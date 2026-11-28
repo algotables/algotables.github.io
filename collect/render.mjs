@@ -369,12 +369,12 @@ ${switcher}
 ${tokenCoverage(tokens, w, meta)}
 <div class="tiles">
 ${tile(`Transfers ${phrase}`, n0(W.total))}
-${tile('Tokens that moved', n0(W.tokens))}
+${tile('Assets that moved', n0(W.tokens), 'NFTs included')}
 </div>
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' } })}
-<p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} tokens. ` : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
+<p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} assets that moved. ` : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
 }
 
