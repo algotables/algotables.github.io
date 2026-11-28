@@ -162,7 +162,8 @@ function monthlyChart(monthly) {
       const rr = Math.min(4, height, barW / 2);
       const d = `M${x.toFixed(1)},${T + plotH} V${(yTop + rr).toFixed(1)} Q${x.toFixed(1)},${yTop.toFixed(1)} ${(x + rr).toFixed(1)},${yTop.toFixed(1)} H${(x + barW - rr).toFixed(1)} Q${(x + barW).toFixed(1)},${yTop.toFixed(1)} ${(x + barW).toFixed(1)},${(yTop + rr).toFixed(1)} V${T + plotH} Z`;
       const tip = `${monthLabel(r.month)}: ${n0(r.payout)} ALGO paid to validators, ${n0(r.fees)} ALGO collected in fees${r.partial ? ' (partial month)' : ''}`;
-      const xLabel = i % every === 0 || i === rows.length - 1
+      // Every `every`th month, plus the newest month when it sits at least two columns past the last label.
+      const xLabel = i % every === 0 || (i === rows.length - 1 && i % every >= 2)
         ? `<text class="tick" x="${cx.toFixed(1)}" y="${H - B + 20}" text-anchor="middle">${monthLabel(r.month)}</text>`
         : '';
       const valueLabel = r === lastFull
