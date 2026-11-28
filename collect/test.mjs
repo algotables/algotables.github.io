@@ -97,7 +97,7 @@ assert(!tokens.windows['7d'].coverage.complete && tokens.windows['24h'].coverage
 
 const dir = `${tmpdir()}/algotables-test`;
 await renderSite(`${dir}/site`, { sb, stake, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
-for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/ytd/index.html', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/security-budget-monthly.csv', 'assets/app.js']) {
+for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);
 }
