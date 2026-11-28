@@ -320,11 +320,17 @@ ${checks}`;
   return page({ title: 'Security Budget · ALGO Tables', description: "Who pays Algorand's validators, how much fees cover, and how long the FeeSink lasts.", depth: 1, active: 'Security Budget', body, meta });
 }
 
+// An account on the Stake table links to its own page here; elsewhere accounts link to Allo.
+const stakeAccountLink = (address, name, root) =>
+  name
+    ? `<a class="addr name" href="${root}account/${address}/index.html">${esc(name).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}</span>`
+    : `<a class="addr" href="${root}account/${address}/index.html">${short(address)}</a>`;
+
 function stakePage({ stake, meta }) {
   const s = stake.summary;
   const columns = [
     { key: 'rank', label: '#', num: true, value: (r) => r.rank, fmt: n0 },
-    { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name) },
+    { key: 'address', label: 'Account', html: (r) => stakeAccountLink(r.address, r.name, '../') },
     { key: 'stake', label: 'Stake (ALGO)', num: true, fmt: n0 },
     { key: 'status', label: 'Status', fmt: (v) => v ?? 'checking' },
     { key: 'eligible', label: 'Takes rewards', fmt: (v) => (v == null ? '—' : v ? 'yes' : 'no') },
@@ -355,6 +361,101 @@ ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspen
 ${table('stake-table', columns, rows, { sorted: { key: 'stake', dir: 'descending' } })}
 <p class="downloads">Download: <a href="../data/stake.csv">CSV</a> · <a href="../data/stake.json">JSON</a></p>`;
   return page({ title: 'Stake · ALGO Tables', description: 'Every Algorand account that proposed a block in the last 90 days, with blocks against stake.', depth: 1, active: 'Stake', body, meta });
+}
+
+// An account's own page: its blocks against what its stake predicts, its pay, and its keys.
+const expectedFmt = (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—');
+function agoText(sec, now) {
+  const h = (now - sec) / 3600;
+  if (h < 1) return `${n0(Math.max(1, h * 60))} minutes ago`;
+  if (h < 48) return `${h < 10 ? n1(h) : n0(h)} hours ago`;
+  return `${n0(h / 24)} days ago`;
+}
+const aboutDay = (sec) => utc(sec).slice(0, 10);
+const largest = (rank) => (rank === 1 ? 'the largest' : `the ${ordinal(rank)} largest`);
+
+function accountChart(daily) {
+  if (daily.filter((d) => d.blocks > 0).length < 2) return '';
+  return barChart({
+    rows: daily,
+    value: (d) => d.blocks,
+    xLabel: (d) => (d.day.endsWith('-01') ? dayLabel(d.day) : ''),
+    tip: (d) => `${dayLabel(d.day)}${d.partial ? ' so far' : ''}: ${n0(d.blocks)} ${d.blocks === 1 ? 'block' : 'blocks'}, ${n0(d.payout)} ALGO paid${d.suspensions ? ', suspended' : ''}`,
+    aria: 'Blocks proposed each day',
+    labelLast: false,
+    caption: 'Blocks the account proposed each UTC day. The lighter column is today so far; hover a column for its pay. The day-by-day table below has every day with a block.',
+  });
+}
+
+function accountFacts(p, meta) {
+  const none = (text) => `<span class="muted">${text}</span>`;
+  const when = (sec) => (sec ? `, about ${agoText(sec, meta.now)}` : '');
+  const blockLink = (round) => `<a href="https://allo.info/block/${round}">${n0(round)}</a>`;
+  const expired = p.keyLast && p.keyLast <= meta.round;
+  const suspended = p.daily.filter((d) => d.suspensions > 0);
+  const rows = [
+    ['Address', `<span class="addr full">${p.address}</span>`],
+    ['Status', p.status ? esc(p.status) : none('not checked yet'), p.status === 'Online' ? 'its stake counts toward consensus, so it can propose blocks' : p.status === 'Offline' ? 'it no longer takes part in consensus' : null],
+    ['Takes rewards', p.eligible == null ? '—' : p.eligible ? 'yes' : 'no', p.eligible === true ? 'its blocks earn the proposer payout' : p.eligible === false ? 'its blocks earn no payout' : null],
+    ['Stake', p.stake > 0 ? `${n0(p.stake)} ALGO` : p.stake === 0 ? none('none online') : none('not checked yet'), p.share ? `${share(p.share)} of online stake, ${largest(p.rank)}` : null],
+    ['Last block', p.lastProposed ? `round ${blockLink(p.lastProposed)}${when(p.lastProposedAt)}` : none('none on record')],
+    ['Last heartbeat', p.lastHeartbeat ? `round ${blockLink(p.lastHeartbeat)}${when(p.lastHeartbeatAt)}` : none('none on record'), p.lastHeartbeat ? 'a transaction that signals its node is working, sent when the network challenges it' : null],
+    ['Participation key', p.keyLast ? `${expired ? 'expired at' : 'valid until'} round ${n0(p.keyLast)}${p.keyLastAt ? `, ${expired ? '' : 'about '}${aboutDay(p.keyLastAt)}` : ''}` : none('none registered'), expired && p.status === 'Online' ? "it can't propose until it registers a new key" : null],
+    ['Suspended, last 90 days', suspended.length ? `${n0(p.windows['90d'].suspensions)} ${p.windows['90d'].suspensions === 1 ? 'time' : 'times'}: ${suspended.map((d) => dayLabel(d.day)).join(', ')}` : 'never', suspended.length ? 'the protocol suspends an account that goes too long without a block for its stake, or misses a heartbeat challenge' : null],
+    ['Checked', p.checkedAt ? agoText(p.checkedAt, meta.now) : none('not yet'), 'status, stake and keys are read from algod every 6 hours'],
+  ];
+  const body = rows.map(([label, value, note]) => `<tr><th scope="row">${esc(label)}</th><td>${value}${note ? `<span class="muted sub">${esc(note)}</span>` : ''}</td></tr>`).join('\n');
+  return `<h2>The account now</h2>
+<div class="card"><table class="facts"><tbody>
+${body}
+</tbody></table></div>`;
+}
+
+function accountPage({ p, stake, meta }) {
+  const r = '../../';
+  const label = p.name ?? short(p.address);
+  const w30 = p.windows['30d'];
+  const pay = w30.payout > 0 ? `, and was paid ${n0(w30.payout)} ALGO` : p.eligible === false ? `. It doesn't take rewards, so it was paid nothing` : ', and was paid nothing';
+  const finding = w30.blocks > 0
+    ? `<p class="finding">${esc(label)} proposed ${n0(w30.blocks)} ${w30.blocks === 1 ? 'block' : 'blocks'} in the last ${w30.days} days${ok(w30.ratio) ? `, ${w30.ratio.toFixed(2)} times the ${expectedFmt(w30.expected)} its stake predicts` : ''}${pay}.</p>`
+    : `<p class="finding">${esc(label)} hasn't proposed a block in the last ${w30.days} days${p.lastProposedAt ? `; its last was ${agoText(p.lastProposedAt, meta.now)}` : ''}.</p>`;
+  const windowColumns = [
+    { key: 'label', label: 'Window' },
+    { key: 'blocks', label: 'Blocks', num: true, fmt: n0 },
+    { key: 'expected', label: 'Expected', num: true, fmt: expectedFmt },
+    { key: 'ratio', label: 'Actual ÷ expected', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—') },
+    { key: 'payout', label: 'ALGO paid', num: true, fmt: n0 },
+  ];
+  const dayColumns = [
+    { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
+    { key: 'blocks', label: 'Blocks', num: true, fmt: n0 },
+    { key: 'payout', label: 'ALGO paid', num: true, fmt: n0 },
+    { key: 'suspensions', label: 'Suspended', fmt: (v) => (v ? 'yes' : '') },
+  ];
+  const active = [...p.daily].reverse().filter((d) => d.blocks > 0 || d.suspensions > 0);
+  const links = [`<a href="https://allo.info/account/${p.address}">Allo</a>`, `<a href="https://explorer.perawallet.app/address/${p.address}/">Pera Explorer</a>`];
+  const body = `
+<p class="crumbs"><a href="${r}stake/index.html">All accounts</a></p>
+<h1${p.name ? '' : ' class="addr-title"'}>${p.name ? esc(p.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
+<p class="subhead muted">Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${largest(p.rank).slice(4)} by stake` : ''}</p>
+${finding}
+<p class="lede">This account's record as a block proposer: blocks against what its share of online stake predicts, what it was paid, and whether it was suspended. "Expected" uses its stake now, so a balance that changed recently looks lucky or unlucky.</p>
+<p class="links">Its transactions and holdings are on ${links.join(' · ')}</p>
+<div class="tiles">
+${tile('Stake', p.stake > 0 ? `${compact(p.stake)} ALGO` : p.stake === 0 ? 'Offline' : '—', p.share ? `${share(p.share)} of online stake` : p.stake === 0 ? 'no stake online now' : 'not checked yet')}
+${tile(`Blocks, last ${w30.days} days`, n0(w30.blocks), ok(w30.expected) ? `${expectedFmt(w30.expected)} expected` : '')}
+${tile(`ALGO paid, last ${w30.days} days`, n0(w30.payout), p.eligible === false ? 'takes no rewards' : '')}
+${tile('Last block', p.lastProposedAt ? agoText(p.lastProposedAt, meta.now) : '—', p.lastProposed ? `round ${n0(p.lastProposed)}` : '')}
+</div>
+${accountChart(p.daily)}
+<h2>By window</h2>
+${table('windows', windowColumns, ['7d', '30d', '90d'].map((w) => ({ label: `Last ${p.windows[w].days} days`, ...p.windows[w] })), { sortable: false })}
+${accountFacts(p, meta)}
+<details class="more"><summary>Day by day</summary>
+${active.length ? table('days', dayColumns, active, { sortable: false }) : '<p class="muted">No blocks or suspensions in the last 90 days.</p>'}
+</details>
+<p class="downloads">Download this page's data: <a href="${r}data/account/${p.address}.json">JSON</a></p>`;
+  return page({ title: `${label} · Stake · ALGO Tables`, description: `Blocks proposed by Algorand account ${short(p.address)} against what its stake predicts, what it was paid, and its keys.`, depth: 2, active: 'Stake', body, meta });
 }
 
 const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d' };
@@ -801,7 +902,8 @@ function methodologyPage({ meta }) {
 <li><strong>Expected blocks</strong> are the blocks in the window times the account's current online stake divided by total online stake. The protocol expects an account to propose once every <em>n</em> rounds, where <em>n</em> is total online stake divided by its own, and suspends it after 20<em>n</em> rounds without a block.</li>
 <li>Stake is the account's balance now, not over the whole window, so accounts whose balance changed recently will look lucky or unlucky.</li>
 <li><strong>Takes rewards</strong> is the account's incentive eligibility. Accounts that don't take rewards include the Foundation's.</li>
-<li><strong>Suspensions</strong> count the times the account appeared in a block's list of accounts suspended for absenteeism.</li>
+<li><strong>Suspensions</strong> count the times the account appeared in a block's list of suspended accounts: those absent too long for their stake, or that missed a heartbeat challenge.</li>
+<li><strong>Account pages</strong> exist for every account in the table: its blocks and pay each day for 90 days, and its status, stake, last block, last heartbeat and participation key as algod reports them, re-read every 6 hours. Rounds are turned into times at the average block time of the last 30 days, so the date a key expires is an estimate.</li>
 </ul>
 <h2>Tokens</h2>
 <ul>
@@ -845,6 +947,12 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest 
   await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, meta }));
+  for (const p of stake.pages) {
+    await writeOut(`${dir}/account/${p.address}/index.html`, accountPage({ p, stake, meta }));
+    const { daily, ...rest } = p;
+    const days = { day: daily.map((d) => d.day), blocks: daily.map((d) => d.blocks), payout: daily.map((d) => d.payout), suspensions: daily.map((d) => d.suspensions), lastDayPartial: Boolean(daily.at(-1)?.partial) };
+    await writeOut(`${dir}/data/account/${p.address}.json`, { generatedAt: meta.generatedAt, ...rest, daily: days });
+  }
   if (tokens) {
     for (const w of WINDOWS) await writeOut(`${dir}/${tokenPath(w)}`, tokensPage({ tokens, w, meta }));
     for (const p of tokens.pages) {
@@ -872,7 +980,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest 
   await writeOut(`${dir}/data/security-budget.json`, { generatedAt: meta.generatedAt, ...sb });
   await writeOut(`${dir}/data/security-budget-monthly.csv`, toCSV(sb.monthly, ['month', 'partial', 'days', 'blocks', 'paidBlocks', 'payout', 'fees', 'feeShare', 'txns', 'feePerTxn', 'neededFeePerTxn', 'bonusEnd']));
   await writeOut(`${dir}/data/security-budget-daily.csv`, toCSV(sb.daily, ['date', 'partial', 'firstRound', 'lastRound', 'blocks', 'paidBlocks', 'payout', 'fees', 'txns', 'bonus', 'suspensions']));
-  await writeOut(`${dir}/data/stake.json`, { generatedAt: meta.generatedAt, ...stake });
+  const { pages: accountPages, ...stakeTable } = stake;
+  await writeOut(`${dir}/data/stake.json`, { generatedAt: meta.generatedAt, ...stakeTable });
   await writeOut(`${dir}/data/stake.csv`, toCSV(stake.rows, ['address', 'name', 'stake', 'status', 'eligible', 'blocks7', 'blocks30', 'blocks90', 'expected30', 'ratio30', 'payout30', 'lastProposed', 'hoursSinceProposal', 'suspensions90']));
   if (tokens) {
     const { pages, ...leaderboards } = tokens;

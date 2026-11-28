@@ -158,6 +158,12 @@ for (const file of ['index.html', 'security-budget/index.html', 'stake/index.htm
 const stakeHtml = await readFile(`${dir}/site/stake/index.html`, 'utf8');
 assert(!stakeHtml.includes('<script>.algo'), 'NFD names are escaped');
 assert(stakeHtml.includes('test&lt;script&gt;.<wbr>algo'), 'escaped name is shown');
+const accountHtml = await readFile(`${dir}/site/account/${proposers[1]}/index.html`, 'utf8');
+assert(accountHtml.includes('<h1>test&lt;script&gt;.<wbr>algo</h1>') && !accountHtml.includes('<script>.algo') && accountHtml.includes(`href="https://allo.info/account/${proposers[1]}"`) && accountHtml.includes(`explorer.perawallet.app/address/${proposers[1]}/`), 'account pages escape the name and link out');
+assert(stakeHtml.includes(`href="../account/${proposers[1]}/index.html"`) && stake.pages.length === stake.rows.length, 'every account on the Stake table has a page');
+const accountJson = JSON.parse(await readFile(`${dir}/site/data/account/${proposers[3]}.json`, 'utf8'));
+const stakeJson = JSON.parse(await readFile(`${dir}/site/data/stake.json`, 'utf8'));
+assert(!('pages' in stakeJson) && accountJson.daily.day.length === accountJson.windows['90d'].days && accountJson.daily.suspensions.reduce((a, b) => a + b, 0) === accountJson.windows['90d'].suspensions && accountJson.windows['90d'].suspensions > 0, 'account data downloads, suspensions included');
 const sbHtml = await readFile(`${dir}/site/security-budget/index.html`, 'utf8');
 assert(sbHtml.includes('<svg viewBox'), 'chart rendered');
 const tokensHtml = await readFile(`${dir}/site/tokens/index.html`, 'utf8');
@@ -183,7 +189,7 @@ assert(appsHtml.includes('href="../project/test-dex/index.html"') && appsHtml.in
 const appsJson = JSON.parse(await readFile(`${dir}/site/data/apps.json`, 'utf8'));
 const projectJson = JSON.parse(await readFile(`${dir}/site/data/project/test-dex.json`, 'utf8'));
 assert(!('projectPages' in appsJson) && appsJson.projectSlugs['name:Test <DEX>'] === 'test-dex' && projectJson.apps[0].id === 600 && projectJson.windows['24h'].wallets === 2 && projectJson.daily.at(-2).wallets === 2, 'project data downloads');
-assert(!/style="/.test(sbHtml + stakeHtml + tokensHtml + token100 + token200 + appsHtml + projectHtml), 'no inline styles, so the CSP holds');
+assert(!/style="/.test(sbHtml + stakeHtml + accountHtml + tokensHtml + token100 + token200 + appsHtml + projectHtml), 'no inline styles, so the CSP holds');
 // The first hours of collection, before any whole day: nothing claims a window it doesn't have.
 const AZ = emptyApps();
 AZ.start = today;
