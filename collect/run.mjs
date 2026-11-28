@@ -6,7 +6,7 @@ import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays } from './
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
 import { refreshAccounts, refreshNames, refreshPrice } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
-import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing } from './tokens.mjs';
+import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing } from './tokens.mjs';
 import { renderSite } from './render.mjs';
 import { verify } from './verify.mjs';
 
@@ -57,7 +57,9 @@ await step('names', async () => {
   await refreshNames(names, recent, nowSec, 125, 4 * 60_000);
   return `${Object.values(names).filter((n) => n.name).length} named`;
 });
-await step('token names', () => refreshTokenMeta(T, leaderboardIds(buildTokens(T, today)), nowSec, 150, 45_000));
+const board = buildTokens(T, today);
+await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
+await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000));
 await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000));
 pruneTracking(S, trackFrom);
@@ -105,7 +107,13 @@ const manifest = {
     'security-budget': { months: sb.monthly.length, days: sb.daily.length, files: ['security-budget.json', 'security-budget-monthly.csv', 'security-budget-daily.csv'] },
     stake: { accounts: stake.rows.length, files: ['stake.json', 'stake.csv'] },
     tokens: tokens
-      ? { asOf: new Date(tokens.asOf * 1000).toISOString(), windows: Object.fromEntries(Object.entries(tokens.windows).map(([w, W]) => [w, { tokens: W.tokens, transfers: W.total, ...W.coverage }])), files: ['tokens.json', 'tokens.csv'] }
+      ? {
+          asOf: new Date(tokens.asOf * 1000).toISOString(),
+          windows: Object.fromEntries(Object.entries(tokens.windows).map(([w, W]) => [w, { tokens: W.tokens, transfers: W.total, ...W.coverage }])),
+          pages: tokens.pages.length,
+          pagesWithHolders: tokens.pages.filter((p) => p.info?.circulating != null).length,
+          files: ['tokens.json', 'tokens.csv', 'token/<asset id>.json'],
+        }
       : { status: 'collecting' },
   },
   sources: { price: price.at ? new Date(price.at * 1000).toISOString() : null, accountsKnown: Object.keys(accounts).length, namesKnown: Object.keys(names).length },

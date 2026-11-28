@@ -6,7 +6,7 @@ import { emptyChain, addBlock, thinSamples, proposersSince } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { renderSite } from './render.mjs';
 import { verify } from './verify.mjs';
-import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens } from './tokens.mjs';
+import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
 import { utcDay, addDays } from './lib.mjs';
 
 const assert = (cond, message) => {
@@ -86,6 +86,16 @@ const P = { count: {}, wallets: {} };
 addToPart(P, axfer(at(addDays(today, -2), '08:00'), 100, A, pad('ZZZ'), 3));
 T.days[addDays(today, -2)] = partTotals(P);
 T.meta = { 100: { n: 'Test <b>Coin</b>', u: 'TST', t: 1e9 }, 200: { n: null, u: 'TWO', t: 5 }, 300: { n: 'NFT', u: 'N', t: 1 } };
+// Holders: the reserve and anything at or under a thousandth of the circulating supply are left out.
+const RES = pad('RES');
+const held = summarizeHolders(
+  [{ address: C, amount: 99_000 }, { address: RES, amount: 400_000 }, { address: A, amount: 300_000 }, { address: D, amount: 600 }, { address: B, amount: 200_000 }],
+  { total: 1_000_000, reserve: RES, reserveAmount: 400_000 },
+);
+assert(held.circ === 600_000 && held.above === 3 && held.aboveSum === 599_000 && JSON.stringify(held.top.map(([a]) => a)) === JSON.stringify([A, B, C]), `holders summary: ${JSON.stringify(held)}`);
+const burned = summarizeHolders([{ address: BURN, amount: 100_000 }, { address: A, amount: 500_000 }, { address: B, amount: 400 }], { total: 1_000_000, reserve: RES, reserveAmount: 0, burnAmount: 100_000 });
+assert(burned.circ === 900_000 && burned.above === 1, `burned tokens are out of circulation: ${JSON.stringify(burned)}`);
+T.pages = { 100: { at: nowSec, d: 2, t: 1_000_000, c: A, m: A, r: RES, f: null, k: CLAW, df: false, cr: 1234, gone: false, names: { [B]: 'bob<i>.algo' }, res: 400_000, burn: 0, ...held } };
 verifyTokens(T, { fwd: null }, S.days);
 const tokens = buildTokens(T, today);
 const row = (w, id) => tokens.windows[w].rows.find((r) => r.id === id);
@@ -94,10 +104,17 @@ assert(row('24h', 100).transfers === 4 && row('24h', 100).wallets === 6 && row('
 assert(!row('24h', 300) && tokens.windows['24h'].total === 6, 'NFTs are left out of the rows but not the total');
 assert(row('7d', 100).transfers === 3 && row('7d', 100).wallets === 3 && tokens.windows['7d'].coverage.days === 2, `7d averages wallets per covered day: ${JSON.stringify(row('7d', 100))}`);
 assert(!tokens.windows['7d'].coverage.complete && tokens.windows['24h'].coverage.complete, 'coverage flags');
+const tokenPageData = (id) => tokens.pages.find((p) => p.id === id);
+assert(JSON.stringify(tokens.pages.map((p) => p.id).sort()) === JSON.stringify([100, 200]), 'pages for tokens on the leaderboards, not NFTs');
+const daily100 = tokenPageData(100).daily;
+assert(daily100.length === 91 && daily100.at(-1).partial && daily100.at(-1).transfers === 2 && daily100.at(-1).wallets === 4, `today is partial: ${JSON.stringify(daily100.at(-1))}`);
+assert(JSON.stringify(daily100.at(-2)) === JSON.stringify({ day: yesterday, transfers: 2, wallets: 4 }) && daily100.at(-3).transfers === 1 && daily100[0].transfers === null, 'whole days, and gaps where nothing was collected');
+assert(tokenPageData(100).windows['24h'].rank === 1 && tokenPageData(200).info === null, 'page ranks and missing info');
+assert(tokenPageData(100).info.holders[1].name === 'bob<i>.algo' && tokenPageData(100).info.circulating === 600_000, 'holders carry names and circulating supply');
 
 const dir = `${tmpdir()}/algotables-test`;
 await renderSite(`${dir}/site`, { sb, stake, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
-for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/security-budget-monthly.csv', 'assets/app.js']) {
+for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);
 }
@@ -109,7 +126,16 @@ assert(sbHtml.includes('<svg viewBox'), 'chart rendered');
 const tokensHtml = await readFile(`${dir}/site/tokens/index.html`, 'utf8');
 assert(tokensHtml.includes('Test &lt;b&gt;Coin&lt;/b&gt;') && !tokensHtml.includes('<b>Coin'), 'token names are escaped');
 assert(tokensHtml.includes('href="../tokens/7d/index.html"') && (await readFile(`${dir}/site/tokens/7d/index.html`, 'utf8')).includes('href="../../tokens/index.html"'), 'window links resolve from both depths');
-assert(!/style="/.test(sbHtml + stakeHtml + tokensHtml), 'no inline styles, so the CSP holds');
+const token100 = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
+const token200 = await readFile(`${dir}/site/token/200/index.html`, 'utf8');
+assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;</h1>') && token100.includes('bob&lt;i&gt;.<wbr>algo') && !token100.includes('<i>.algo'), 'token page names are escaped');
+assert(token100.includes('can move this token out of any account') && token100.includes("no one can freeze holders' balances") && token100.includes('<svg viewBox'), 'settings and chart on the page');
+assert(token200.includes('Not collected yet'), 'a page without holders yet says so');
+assert(tokensHtml.includes('href="../token/100/index.html"') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="token/100/index.html"') && (await readFile(`${dir}/site/tokens/7d/index.html`, 'utf8')).includes('href="../../token/100/index.html"'), 'leaderboards link to token pages from every depth');
+const tokenJson = JSON.parse(await readFile(`${dir}/site/data/token/100.json`, 'utf8'));
+const boardJson = JSON.parse(await readFile(`${dir}/site/data/tokens.json`, 'utf8'));
+assert(tokenJson.daily.day.length === 91 && tokenJson.daily.lastDayPartial && JSON.stringify(boardJson.pages.sort()) === JSON.stringify([100, 200]), 'page data downloads');
+assert(!/style="/.test(sbHtml + stakeHtml + tokensHtml + token100 + token200), 'no inline styles, so the CSP holds');
 const promos = JSON.parse(await readFile(new URL('../registry/promos.json', import.meta.url), 'utf8')).promos.filter((p) => p.show && p.url.startsWith('https://'));
 assert((tokensHtml.match(/class="promo"/g) ?? []).length === promos.length, 'header shows exactly the promos switched on');
 assert(/href="\.\.\/assets\/style\.css\?v=[0-9a-f]{10}"/.test(tokensHtml) && /assets\/app\.js\?v=[0-9a-f]{10}/.test(tokensHtml), 'asset URLs carry a content hash');

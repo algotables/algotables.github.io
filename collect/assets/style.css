@@ -76,6 +76,14 @@ tr.partial td { color: var(--ink-2); font-style: italic; }
 .addr.name { white-space: normal; }
 .sub { display: block; font-size: 0.72rem; line-height: 1.3; }
 .tok { white-space: normal; }
+table:not(.sortable) th { cursor: auto; user-select: auto; }
+.facts th { width: 1%; white-space: nowrap; vertical-align: top; text-wrap: nowrap; }
+.facts td { white-space: normal; }
+.crumbs { margin: 24px 0 -24px; font-size: 0.85rem; }
+.subhead { margin: 0 0 8px; }
+.links { color: var(--ink-2); }
+details.more { margin: 32px 0 8px; }
+details.more summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
 .windows { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 4px; }
 .windows a { padding: 4px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--surface); color: var(--ink-2); text-decoration: none; font-size: 0.85rem; }
 .windows a:hover { color: var(--ink); }
@@ -93,6 +101,6 @@ tr.partial td { color: var(--ink-2); font-style: italic; }
 .chart .label { fill: var(--ink); font-size: 12px; font-weight: 600; }
 .chart .bar path { fill: var(--series-1); }
 .chart .bar.partial path { fill: var(--series-1-soft); }
-.chart .bar .hit { fill: transparent; }
+.chart .bar path.hit { fill: transparent; }
 .chart .bar:hover path { opacity: 0.75; }
 .foot { color: var(--ink-2); font-size: 0.8rem; padding-top: 32px; padding-bottom: 48px; }

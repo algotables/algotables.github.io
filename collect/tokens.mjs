@@ -1,6 +1,8 @@
 // Asset transfers -> per-token activity. Transfers and active wallets are kept in 5-minute buckets
-// for the last day (the 1h and 24h windows) and per UTC day for 90 days.
-import { IDX, getJSON, budget, spent, utcDay, addDays } from './lib.mjs';
+// for the last day (the 1h and 24h windows) and per UTC day for 90 days. The busiest tokens also get
+// a page: their settings and largest holders, refreshed weekly.
+import { IDX, ALGOD, getJSON, budget, spent, utcDay, addDays } from './lib.mjs';
+import { nfdNames } from './sources.mjs';
 
 export const TOKEN_DAYS = 90; // full days kept one by one
 export const WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d'];
@@ -9,9 +11,15 @@ const KEEP = 300; // buckets kept: a little over 24 hours
 const CHUNK = 1000; // rounds per query; every page of a query is fetched before any of it is applied
 // The first 10 characters of an address carry 50 bits of its public key: plenty to tell wallets apart.
 const walletKey = (address) => address.slice(0, 10);
+const WEEK = 7 * 86_400;
+export const PAGE_TOP = 100; // a token in the top 100 of any window gets a page
+const ZERO = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY5HFKQ';
+// The ARC-54 burn app (1257620981): whatever it holds is burned for good.
+export const BURN = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY';
+const address = (a) => (a && a !== ZERO ? a : null);
 
 export function emptyTokens() {
-  return { version: 1, start: null, fwd: null, last: null, cur: null, curCount: {}, buckets: {}, seen: {}, days: {}, part: null, meta: {} };
+  return { version: 1, start: null, fwd: null, last: null, cur: null, curCount: {}, buckets: {}, seen: {}, days: {}, part: null, meta: {}, pages: {} };
 }
 
 // Calls fn(assetId, addresses) for each asset transfer in a transaction and its inner transactions
@@ -184,6 +192,87 @@ export async function refreshTokenMeta(T, ids, nowSec, maxRequests, reserveMs) {
   return `${fetched} fetched, ${Object.keys(T.meta).length} known`;
 }
 
+// The accounts holding more than a thousandth of the circulating supply, largest first. Circulating
+// follows ARC-54: the total minus what the reserve holds and what has been burned. Neither the reserve
+// nor the burn address is listed, since neither balance is in circulation.
+export function summarizeHolders(balances, { total, reserve, reserveAmount, burnAmount = 0 }) {
+  const circ = Math.max(0, total - reserveAmount - burnAmount);
+  const threshold = Math.floor(circ / 1000);
+  const list = balances
+    .filter((b) => b.address !== reserve && b.address !== BURN && b.amount > threshold)
+    .sort((a, b) => b.amount - a.amount || (a.address < b.address ? -1 : 1));
+  return { circ, above: list.length, aboveSum: list.reduce((sum, b) => sum + b.amount, 0), top: list.slice(0, 10).map((b) => [b.address, b.amount]) };
+}
+
+// Weekly, for each token with a page: its settings, and its largest holders with their names. Tokens
+// never refreshed go first, then the oldest. Fewer than 1,000 accounts can each hold over a thousandth
+// of the circulating supply, so one indexer page has them all.
+export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs) {
+  T.pages ??= {};
+  const want = new Set(ids);
+  for (const id of Object.keys(T.pages)) if (!want.has(id) && nowSec - T.pages[id].at > WEEK) delete T.pages[id];
+  const due = ids.filter((id) => !T.pages[id] || nowSec - T.pages[id].at > WEEK).sort((a, b) => (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
+  const done = [];
+  for (const id of due) {
+    if (spent(reserveMs)) break;
+    const old = T.pages[id];
+    const json = await getJSON(`${IDX}/v2/assets/${id}?include-all=true`, { allow: [404] });
+    const p = json?.asset?.params ?? {};
+    const entry = {
+      at: nowSec,
+      d: p.decimals ?? 0,
+      t: p.total ?? null,
+      c: address(p.creator),
+      m: address(p.manager),
+      r: address(p.reserve),
+      f: address(p.freeze),
+      k: address(p.clawback),
+      df: Boolean(p['default-frozen']),
+      cr: json?.asset?.['created-at-round'] ?? null,
+      gone: !json?.asset || Boolean(json.asset.deleted),
+      names: old?.names ?? {},
+    };
+    if (!entry.gone && entry.t != null) {
+      const held = async (a) => (await getJSON(`${ALGOD}/v2/accounts/${a}/assets/${id}`, { allow: [404] }))?.['asset-holding']?.amount ?? 0;
+      const reserveAmount = entry.r ? await held(entry.r) : 0;
+      const burnAmount = entry.r === BURN ? 0 : await held(BURN);
+      const threshold = BigInt(Math.floor(Math.max(0, entry.t - reserveAmount - burnAmount) / 1000));
+      const balances = [];
+      let next = null;
+      do {
+        const page = await getJSON(`${IDX}/v2/assets/${id}/balances?currency-greater-than=${threshold}&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
+        const got = page?.balances ?? [];
+        balances.push(...got);
+        next = got.length === 1000 ? page['next-token'] : null;
+      } while (next && balances.length < 5000);
+      Object.assign(entry, { res: reserveAmount, burn: burnAmount }, summarizeHolders(balances, { total: entry.t, reserve: entry.r, reserveAmount, burnAmount }));
+    }
+    T.pages[id] = entry;
+    done.push(id);
+  }
+
+  // Names for the accounts a page shows. A failure here keeps the names already known.
+  const problems = [];
+  const shown = (e) => [...(e.top ?? []).map(([a]) => a), e.c, e.m, e.r].filter(Boolean);
+  try {
+    const found = await nfdNames([...new Set(done.flatMap((id) => shown(T.pages[id])))], reserveMs);
+    for (const id of done) {
+      const e = T.pages[id];
+      const names = {};
+      for (const a of shown(e)) {
+        const name = a in found ? found[a] : e.names[a];
+        if (name) names[a] = name;
+      }
+      e.names = names;
+    }
+  } catch (error) {
+    problems.push(`names: ${error.message}`);
+  }
+  const summary = `${done.length} refreshed, ${Object.keys(T.pages).length} kept`;
+  if (problems.length) throw new Error(`${summary}; ${problems.join('; ')}`);
+  return summary;
+}
+
 // Consistency checks; a failure means this run's token changes are thrown away.
 export function verifyTokens(T, before, chainDays) {
   const fail = (message) => {
@@ -200,13 +289,17 @@ export function verifyTokens(T, before, chainDays) {
     if (D?.tc0 != null && sum > D.tc1 - D.tc0 + 100_000) fail(`${day} has ${sum} transfers but only about ${D.tc1 - D.tc0} transactions`);
   }
   if (T.part && T.part.next > T.part.last + 1) fail('the backfill cursor ran past its day');
+  for (const [id, e] of Object.entries(T.pages ?? {})) {
+    if (e.top && e.aboveSum > e.circ * 1.01 + 1) fail(`token ${id}'s holders have more than its circulating supply`);
+  }
 }
 
 const daysBack = (yesterday, n) => Array.from({ length: n }, (_, i) => addDays(yesterday, -i));
 
 // The leaderboards: for each window, every token's transfers and active wallets, busiest first.
 // 1h and 24h run up to the newest block collected; the others are whole UTC days up to yesterday.
-export function buildTokens(T, today, { top = 500 } = {}) {
+// Plus a page for each token in the top `pageTop` of any window: every window, and day by day.
+export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP } = {}) {
   if (T.last == null) return null;
   const yesterday = addDays(today, -1);
   const lastBucket = Math.floor(T.last / BUCKET);
@@ -253,6 +346,7 @@ export function buildTokens(T, today, { top = 500 } = {}) {
     '60d': daily(daysBack(yesterday, 60)),
     '90d': daily(daysBack(yesterday, 90)),
   };
+  const ranked = {};
   for (const w of WINDOWS) {
     const { transfers, wallets, coverage } = raw[w];
     const total = Object.values(transfers).reduce((a, b) => a + b, 0);
@@ -261,6 +355,7 @@ export function buildTokens(T, today, { top = 500 } = {}) {
       .map(([id, t]) => ({ id: Number(id), name: T.meta[id]?.n ?? null, unit: T.meta[id]?.u ?? null, transfers: t, wallets: wallets[id] ?? 0, share: total ? t / total : 0 }))
       .sort((a, b) => b.transfers - a.transfers || b.wallets - a.wallets || a.id - b.id);
     rows.forEach((r, i) => (r.rank = i + 1));
+    ranked[w] = new Map(rows.map((r) => [String(r.id), r]));
     out.windows[w] = { coverage, total, tokens: rows.length, rows: rows.slice(0, top) };
   }
   // Every window side by side for each token on any leaderboard (zero where it didn't move).
@@ -275,6 +370,62 @@ export function buildTokens(T, today, { top = 500 } = {}) {
       return entry;
     })
     .sort((a, b) => b['transfers_24h'] - a['transfers_24h'] || b['transfers_30d'] - a['transfers_30d'] || a.id - b.id);
+
+  const pageIds = [...new Set(WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, pageTop).map((r) => String(r.id))))];
+  const series = daysBack(yesterday, TOKEN_DAYS).reverse();
+  const walletsSince = (id, day) => {
+    const from = dayStartBucket(day);
+    let k = 0;
+    for (const b of Object.values(T.seen[id] ?? {})) if (b >= from) k++;
+    return k;
+  };
+  out.pages = pageIds.map((id) => {
+    // Whole days from the daily map; the day still being collected is marked partial.
+    const daily = series.map((day) => {
+      if (T.days[day]) {
+        const v = T.days[day][id];
+        return { day, transfers: v?.[0] ?? 0, wallets: v?.[1] ?? 0 };
+      }
+      if (day === T.cur) return { day, transfers: T.curCount[id] ?? 0, wallets: walletsSince(id, day), partial: true };
+      return { day, transfers: null, wallets: null };
+    });
+    if (T.cur === today) daily.push({ day: today, transfers: T.curCount[id] ?? 0, wallets: walletsSince(id, today), partial: true });
+    const e = T.pages?.[id];
+    return {
+      id: Number(id),
+      name: T.meta[id]?.n ?? null,
+      unit: T.meta[id]?.u ?? null,
+      windows: Object.fromEntries(
+        WINDOWS.map((w) => {
+          const r = ranked[w].get(id);
+          return [w, { transfers: r?.transfers ?? 0, wallets: r?.wallets ?? 0, rank: r?.rank ?? null, share: r?.share ?? 0 }];
+        }),
+      ),
+      daily,
+      info: e
+        ? {
+            asOf: e.at,
+            deleted: e.gone,
+            decimals: e.d,
+            total: e.t,
+            creator: e.c,
+            manager: e.m,
+            reserve: e.r,
+            freeze: e.f,
+            clawback: e.k,
+            defaultFrozen: e.df,
+            createdRound: e.cr,
+            reserveHolds: e.res ?? null,
+            burned: e.burn ?? null,
+            circulating: e.circ ?? null,
+            accountsOverTenthPercent: e.above ?? null,
+            amountOverTenthPercent: e.aboveSum ?? null,
+            holders: (e.top ?? []).map(([a, amount]) => ({ address: a, amount, name: e.names?.[a] ?? null })),
+            names: e.names ?? {},
+          }
+        : null,
+    };
+  });
   return out;
 }
 
