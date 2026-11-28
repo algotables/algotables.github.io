@@ -1,0 +1,288 @@
+// App calls -> per-app activity (see activity.mjs): calls, and the wallets that signed for them, per
+// app and per project. A project is everything one account deployed, directly or through apps it made.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { IDX, getJSON, spent, addDays } from './lib.mjs';
+import { nfdNames } from './sources.mjs';
+import { WINDOWS, BUCKET, dayStartBucket, daysBack, emptyActivity, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals } from './activity.mjs';
+
+export const START_DAYS = Number(process.env.APP_START_DAYS || 7); // the first run reaches back this many days
+const KEEP = 1000; // apps and projects kept per day, most wallets first; day totals keep everything
+const WEEK = 7 * 86_400;
+// Published app IDs and the projects they belong to (registry/apps.json). Tests swap in their own.
+let REGISTRY = JSON.parse(readFileSync(new URL('../registry/apps.json', import.meta.url), 'utf8'));
+export const useRegistry = (registry) => (REGISTRY = registry);
+
+export function emptyApps() {
+  return { ...emptyActivity(), meta: {}, projectDays: {}, totals: {}, names: {} };
+}
+
+// An app's address: what it signs its own transactions with, and how apps it creates record their maker.
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const sha = (bytes) => createHash('sha512-256').update(bytes).digest();
+export function appAddress(id) {
+  const seed = Buffer.alloc(13);
+  seed.write('appID', 0, 'ascii');
+  seed.writeBigUInt64BE(BigInt(id), 5);
+  const key = sha(seed);
+  const bytes = Buffer.concat([key, sha(key).subarray(28)]);
+  let out = '';
+  let value = 0;
+  let bits = 0;
+  for (const b of bytes) {
+    value = ((value << 8) | b) & 0xffff;
+    bits += 8;
+    while (bits >= 5) {
+      out += B32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  return bits ? out + B32[(value << (5 - bits)) & 31] : out;
+}
+
+// Walks a transaction's application calls, inner ones included: fn(appId, txn, parentAppId).
+function walkCalls(txn, fn, parent = null) {
+  let here = parent;
+  if (txn['tx-type'] === 'appl') {
+    const a = txn['application-transaction'] ?? {};
+    here = a['application-id'] || txn['created-application-index'] || null;
+    if (here) fn(here, txn, parent);
+  }
+  for (const inner of txn['inner-txns'] ?? []) walkCalls(inner, fn, here);
+}
+
+// Calls fn(appId, [signer]) for every application call in a transaction and its inner transactions,
+// credited to the account that signed the outer one. An app created and deleted inside the same
+// transaction is a throwaway helper, so its calls count for the app that made it.
+export function eachCall(root, fn) {
+  const made = new Map();
+  const deleted = new Set();
+  const ids = [];
+  walkCalls(root, (id, txn, parent) => {
+    const a = txn['application-transaction'] ?? {};
+    if (!a['application-id']) made.set(id, parent);
+    if (a['on-completion'] === 'delete') deleted.add(id);
+    ids.push(id);
+  });
+  const signer = [root.sender];
+  for (const id of ids) fn(made.has(id) && deleted.has(id) && made.get(id) ? made.get(id) : id, signer);
+}
+
+// The project an app belongs to: its maker, following makers that are apps back to an account. An
+// account with an app in the registry takes that project's name, so a team's accounts count as one.
+function projects(A) {
+  const appAt = new Map();
+  for (const id of Object.keys(A.meta)) appAt.set(appAddress(id), id);
+  const deployer = (id) => {
+    let maker = A.meta[id]?.c ?? null;
+    const visited = new Set([String(id)]);
+    while (maker && appAt.has(maker) && !visited.has(appAt.get(maker))) {
+      const app = appAt.get(maker);
+      visited.add(app);
+      if (!A.meta[app]?.c) break;
+      maker = A.meta[app].c;
+    }
+    return maker;
+  };
+  const named = new Map();
+  for (const [id, r] of Object.entries(REGISTRY.apps ?? {})) {
+    const d = A.meta[id] && deployer(id);
+    if (d && r.project && !named.has(d)) named.set(d, `name:${r.project}`);
+  }
+  const cache = new Map();
+  return (id) => {
+    if (!cache.has(id)) {
+      const d = deployer(id);
+      cache.set(id, d ? (named.get(d) ?? d) : `app:${id}`);
+    }
+    return cache.get(id);
+  };
+}
+
+// Records the makers of apps created in a chunk, and looks up the others before the chunk is applied,
+// so every day's projects are complete. Returns false (stop for this run) when lookups run out.
+async function prepare(A, roots, budget) {
+  const needed = new Set();
+  for (const root of roots) {
+    const made = new Map();
+    const deleted = new Set();
+    const called = [];
+    walkCalls(root, (id, txn) => {
+      const a = txn['application-transaction'] ?? {};
+      if (!a['application-id']) made.set(String(id), txn.sender);
+      if (a['on-completion'] === 'delete') deleted.add(String(id));
+      called.push(String(id));
+    });
+    for (const [id, maker] of made) if (!deleted.has(id) && !A.meta[id]) A.meta[id] = { c: maker };
+    for (const id of called) if (!made.has(id) && !A.meta[id]) needed.add(id);
+  }
+  for (const id of needed) {
+    if (A.meta[id]) continue;
+    if (budget.lookups <= 0 || spent(budget.reserveMs)) return false;
+    const j = await getJSON(`${IDX}/v2/applications/${id}?include-all=true`, { allow: [404] });
+    A.meta[id] = { c: j?.application?.params?.creator ?? null };
+    budget.lookups--;
+  }
+  return true;
+}
+
+// Per day: every project's calls, distinct wallets and apps, and the totals; then only the apps and
+// projects with the most wallets stay in the per-day maps.
+function closeProjects(A, day) {
+  const from = dayStartBucket(day);
+  const projectOf = projects(A);
+  const P = {};
+  for (const [id, n] of Object.entries(A.curCount)) {
+    const p = (P[projectOf(id)] ??= { calls: 0, apps: 0, wallets: new Set() });
+    p.calls += n;
+    p.apps++;
+    for (const [w, b] of Object.entries(A.seen[id] ?? {})) if (b >= from) p.wallets.add(w);
+  }
+  const rows = Object.entries(P).map(([key, p]) => [key, [p.calls, p.wallets.size, p.apps]]);
+  A.totals[day] = [rows.reduce((s, [, r]) => s + r[0], 0), Object.keys(A.curCount).length, rows.length];
+  const mostWallets = (a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0];
+  A.projectDays[day] = Object.fromEntries(rows.sort(mostWallets).slice(0, KEEP));
+  A.days[day] = Object.fromEntries(Object.entries(A.days[day]).sort(mostWallets).slice(0, KEEP));
+}
+
+// Rounds since the last run. The first run starts START_DAYS ago, so the 24-hour and 7-day windows
+// are whole from the start; longer windows fill in as days pass.
+export async function appsForward(A, chainDays, to, today, capBytes, reserveMs, maxLookups) {
+  const budget = { lookups: maxLookups, reserveMs };
+  // Registry apps first, so their projects are named from the first day.
+  for (const id of Object.keys(REGISTRY.apps ?? {})) {
+    if (A.meta[id] || spent(reserveMs)) continue;
+    const j = await getJSON(`${IDX}/v2/applications/${id}?include-all=true`, { allow: [404] });
+    A.meta[id] = { c: j?.application?.params?.creator ?? null };
+  }
+  let blocked = false;
+  const kind = {
+    type: 'appl',
+    each: eachCall,
+    prepare: async (roots) => {
+      const ok = await prepare(A, roots, budget);
+      if (!ok) blocked = true;
+      return ok;
+    },
+    onClose: closeProjects,
+  };
+  const result = await collectForward(A, kind, { chainDays, to, startDay: addDays(today, -START_DAYS), capBytes, reserveMs });
+  return `${result}, ${maxLookups - budget.lookups} makers looked up${blocked ? ', paused for more lookups' : ''}`;
+}
+
+export const applyAppRoot = (A, root) => applyActivity(A, root, { each: eachCall, onClose: closeProjects });
+
+// Weekly NFD names for the accounts behind the busiest projects.
+export async function refreshAppNames(A, keys, nowSec, maxBatches, reserveMs) {
+  const due = keys.filter((k) => !k.includes(':') && (!A.names[k] || nowSec - A.names[k].at > WEEK)).slice(0, maxBatches * 20);
+  for (const [address, name] of Object.entries(await nfdNames(due, reserveMs))) A.names[address] = { at: nowSec, name };
+  return `${due.length} checked, ${Object.values(A.names).filter((n) => n.name).length} named`;
+}
+
+// Old days go; makers and names are kept only for apps and projects still in the data.
+export function pruneApps(A, today) {
+  pruneDays(A, today);
+  const oldest = addDays(today, -90);
+  for (const map of [A.projectDays, A.totals]) for (const day of Object.keys(map)) if (day < oldest) delete map[day];
+  const used = new Set([...Object.keys(A.curCount), ...Object.keys(A.seen), ...Object.values(A.days).flatMap((d) => Object.keys(d))]);
+  const projectOf = projects(A);
+  const makers = new Set([...used].map((id) => A.meta[id]?.c).filter(Boolean));
+  for (const id of Object.keys(A.meta)) if (!used.has(id) && !makers.has(appAddress(id)) && !REGISTRY.apps?.[id]) delete A.meta[id];
+  const keys = new Set([...used].map(projectOf));
+  for (const d of Object.values(A.projectDays)) for (const k of Object.keys(d)) keys.add(k);
+  for (const k of Object.keys(A.names)) if (!keys.has(k)) delete A.names[k];
+}
+
+export function verifyApps(A, before, chainDays) {
+  const fail = (message) => {
+    throw new Error(`apps: ${message}`);
+  };
+  checkDays(A, before, chainDays, fail);
+  for (const [day, rows] of Object.entries(A.projectDays)) {
+    for (const [key, [calls, wallets, apps]] of Object.entries(rows)) {
+      if (!(calls >= 1 && wallets >= 1 && wallets <= calls && apps >= 1 && apps <= calls)) fail(`${day} project ${key} has ${calls} calls, ${wallets} wallets and ${apps} apps`);
+    }
+    const t = A.totals[day];
+    if (!t || t[0] < Object.values(rows).reduce((s, r) => s + r[0], 0)) fail(`${day} totals don't cover its projects`);
+  }
+}
+
+// The leaderboards: projects and apps for each window, most wallets first. 1h and 24h run up to the
+// newest block collected; the others are whole UTC days up to yesterday, with wallets as a daily average.
+// Names come from the registry (naming an app names its project), then the deployer's NFD.
+export function buildApps(A, today, { top = 500 } = {}) {
+  if (A.last == null) return null;
+  const projectOf = projects(A);
+  const apps = windowTotals(A, today);
+  const yesterday = addDays(today, -1);
+  const lastBucket = Math.floor(A.last / BUCKET);
+  const out = { asOf: A.last, start: A.start, windows: {} };
+  const byWallets = (a, b) => b.wallets - a.wallets || b.calls - a.calls || String(a.key ?? a.id).localeCompare(String(b.key ?? b.id));
+  const full = {};
+
+  for (const w of WINDOWS) {
+    const W = apps[w];
+    let total;
+    let projectRows;
+    if (w === '1h' || w === '24h') {
+      const from = lastBucket - (w === '1h' ? 12 : 288) + 1;
+      total = Object.values(W.counts).reduce((a, b) => a + b, 0);
+      const P = {};
+      for (const [id, calls] of Object.entries(W.counts)) {
+        const p = (P[projectOf(id)] ??= { calls: 0, apps: 0, wallets: new Set() });
+        p.calls += calls;
+        p.apps++;
+        for (const [wallet, b] of Object.entries(A.seen[id] ?? {})) if (b >= from) p.wallets.add(wallet);
+      }
+      projectRows = Object.entries(P).map(([key, p]) => ({ key, calls: p.calls, wallets: p.wallets.size, apps: p.apps }));
+    } else {
+      const days = W.days;
+      total = days.reduce((s, d) => s + (A.totals[d]?.[0] ?? 0), 0);
+      const P = {};
+      for (const d of days) {
+        for (const [key, [calls, wallets, n]] of Object.entries(A.projectDays[d] ?? {})) {
+          const p = (P[key] ??= { calls: 0, walletDays: 0, appDays: 0 });
+          p.calls += calls;
+          p.walletDays += wallets;
+          p.appDays += n;
+        }
+      }
+      const span = Math.max(1, days.length);
+      projectRows = Object.entries(P).map(([key, p]) => ({ key, calls: p.calls, wallets: p.walletDays / span, apps: p.appDays / span }));
+    }
+    projectRows.sort(byWallets);
+    projectRows.forEach((r, i) => Object.assign(r, { rank: i + 1, share: total ? r.calls / total : 0 }));
+    full[w] = { projects: new Map(projectRows.map((r) => [r.key, r])), apps: W };
+    const appRows = Object.entries(W.counts)
+      .map(([id, calls]) => ({ id: Number(id), project: projectOf(id), calls, wallets: W.wallets[id] ?? 0, share: total ? calls / total : 0 }))
+      .sort(byWallets);
+    appRows.forEach((r, i) => (r.rank = i + 1));
+    out.windows[w] = { coverage: W.coverage, total, projects: projectRows.length, apps: appRows.length, projectRows: projectRows.slice(0, top), appRows: appRows.slice(0, top) };
+  }
+  const keys = new Set(WINDOWS.flatMap((w) => [...out.windows[w].projectRows.map((r) => r.key), ...out.windows[w].appRows.map((r) => r.project)]));
+  out.names = Object.fromEntries([...keys].map((k) => [k, k.startsWith('name:') ? k.slice(5) : A.names[k]?.name ?? null]).filter(([, n]) => n));
+  out.appNames = Object.fromEntries(Object.entries(REGISTRY.apps ?? {}).map(([id, r]) => [id, r.name]));
+  // Every window side by side, for each project and app on any leaderboard.
+  const side = (get) => Object.fromEntries(WINDOWS.flatMap((w) => {
+    const v = get(w);
+    return [[`calls_${w}`, v?.calls ?? 0], [`wallets_${w}`, Number((v?.wallets ?? 0).toFixed(2))]];
+  }));
+  out.projectTable = [...new Set(WINDOWS.flatMap((w) => out.windows[w].projectRows.map((r) => r.key)))].map((key) => ({ key, name: out.names[key] ?? null, ...side((w) => full[w].projects.get(key)) }));
+  out.appTable = [...new Set(WINDOWS.flatMap((w) => out.windows[w].appRows.map((r) => String(r.id))))].map((id) => ({
+    id: Number(id),
+    name: out.appNames[id] ?? null,
+    project: projectOf(id),
+    ...side((w) => ({ calls: full[w].apps.counts[id] ?? 0, wallets: full[w].apps.wallets[id] ?? 0 })),
+  }));
+  out.daily = daysBack(yesterday, 90).reverse().filter((d) => A.totals[d]).map((d) => ({ day: d, calls: A.totals[d][0], apps: A.totals[d][1], projects: A.totals[d][2] }));
+  return out;
+}
+
+// Project keys worth naming: the top of every list first.
+export function projectKeys(built) {
+  const lists = Object.values(built?.windows ?? {}).map((w) => w.projectRows.map((r) => r.key));
+  const keys = new Set();
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < longest; i++) for (const l of lists) if (l[i]) keys.add(l[i]);
+  return [...keys];
+}

@@ -1,0 +1,20 @@
+{
+  "about": "Names for Algorand apps on the Apps table. A project is every app one account deployed, directly or through apps it made, and naming one of its apps names that account's whole project. Accounts whose apps carry the same project name are counted together as one project. Each entry needs a source anyone can check, such as the project's own SDK or docs.",
+  "apps": {
+    "1002541853": {"name": "Tinyman v2 validator", "project": "Tinyman", "source": "https://github.com/tinymanorg/tinyman-py-sdk/blob/HEAD/tinyman/v2/constants.py"},
+    "552635992": {"name": "Tinyman v1.1 validator", "project": "Tinyman", "source": "https://github.com/tinymanorg/tinyman-py-sdk/blob/HEAD/tinyman/v1/constants.py"},
+    "350338509": {"name": "Tinyman v1.0 validator", "project": "Tinyman", "source": "https://github.com/tinymanorg/tinyman-py-sdk/blob/HEAD/tinyman/v1/constants.py"},
+    "971350278": {"name": "Folks Finance pool manager", "project": "Folks Finance", "source": "https://github.com/folks-finance/folks-finance-js-sdk/blob/HEAD/src/lend/constants/mainnet-constants.ts"},
+    "971353536": {"name": "Folks Finance deposits", "project": "Folks Finance", "source": "https://github.com/folks-finance/folks-finance-js-sdk/blob/HEAD/src/lend/constants/mainnet-constants.ts"},
+    "1093729103": {"name": "Folks Finance deposit staking", "project": "Folks Finance", "source": "https://github.com/folks-finance/folks-finance-js-sdk/blob/HEAD/src/lend/constants/mainnet-constants.ts"},
+    "1072843805": {"name": "Pact pool factory", "project": "Pact", "source": "https://github.com/pactfi/pact-js-sdk/blob/HEAD/src/config.ts"},
+    "1076423760": {"name": "Pact NFT pool factory", "project": "Pact", "source": "https://github.com/pactfi/pact-js-sdk/blob/HEAD/src/config.ts"},
+    "1027956681": {"name": "Pact gas station", "project": "Pact", "source": "https://github.com/pactfi/pact-js-sdk/blob/HEAD/src/config.ts"},
+    "1123472996": {"name": "Pact Folks lending adapter", "project": "Pact", "source": "https://github.com/pactfi/pact-js-sdk/blob/HEAD/src/config.ts"},
+    "3078581851": {"name": "Alpha Arcade matcher", "project": "Alpha Arcade", "source": "https://github.com/phara23/alpha-sdk/blob/HEAD/README.md"},
+    "2714516089": {"name": "Réti registry", "project": "Réti", "source": "https://github.com/algorandfoundation/reti/blob/HEAD/nodemgr/internal/lib/algo/networks.go"},
+    "3147789458": {"name": "xGov registry", "project": "xGov", "source": "https://github.com/algorandfoundation/reti/blob/HEAD/ui/.env.template"},
+    "3757715482": {"name": "Haystack router v4", "project": "Haystack", "source": "https://txnlab.gitbook.io/haystack-dev/haystack-router/architecture/order-router-app-v4.md"},
+    "3172554435": {"name": "Haystack router v3", "project": "Haystack", "source": "https://txnlab.gitbook.io/haystack-dev/haystack-router/architecture/order-router-app-v4.md"}
+  }
+}
