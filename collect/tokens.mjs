@@ -1,9 +1,9 @@
 // Asset transfers -> per-token activity. Transfers and active wallets are kept in 5-minute buckets
-// for the last day (the 1h and 24h windows) and per UTC day for 90 days, plus year-to-date totals.
+// for the last day (the 1h and 24h windows) and per UTC day for 90 days.
 import { IDX, getJSON, budget, spent, utcDay, addDays } from './lib.mjs';
 
 export const TOKEN_DAYS = 90; // full days kept one by one
-export const WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d', 'ytd'];
+export const WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d'];
 const BUCKET = 300; // seconds per bucket
 const KEEP = 300; // buckets kept: a little over 24 hours
 const CHUNK = 1000; // rounds per query; every page of a query is fetched before any of it is applied
@@ -11,7 +11,7 @@ const CHUNK = 1000; // rounds per query; every page of a query is fetched before
 const walletKey = (address) => address.slice(0, 10);
 
 export function emptyTokens() {
-  return { version: 1, start: null, fwd: null, last: null, cur: null, curCount: {}, buckets: {}, seen: {}, days: {}, part: null, ytd: {}, meta: {} };
+  return { version: 1, start: null, fwd: null, last: null, cur: null, curCount: {}, buckets: {}, seen: {}, days: {}, part: null, meta: {} };
 }
 
 // Calls fn(assetId, addresses) for each asset transfer in a transaction and its inner transactions
@@ -158,26 +158,12 @@ export function tokenDaysMissing(T, today) {
   return missing;
 }
 
-// Days older than TOKEN_DAYS leave the daily map; this year's are folded into the year-to-date totals.
+// Days older than TOKEN_DAYS leave the daily map.
 export function pruneTokenDays(T, today) {
   const oldest = addDays(today, -TOKEN_DAYS);
-  const year = today.slice(0, 4);
-  for (const day of Object.keys(T.days).sort()) {
-    if (day >= oldest) break;
-    if (day.startsWith(year)) {
-      const Y = (T.ytd[year] ??= { from: day, days: 0, totals: {} });
-      if (day < Y.from) Y.from = day;
-      Y.days += 1;
-      for (const [id, [t, w]] of Object.entries(T.days[day])) {
-        const total = (Y.totals[id] ??= [0, 0]);
-        total[0] += t;
-        total[1] += w;
-      }
-    }
-    delete T.days[day];
-  }
-  for (const y of Object.keys(T.ytd)) if (y !== year) delete T.ytd[y];
+  for (const day of Object.keys(T.days)) if (day < oldest) delete T.days[day];
   if (T.part && T.part.day < oldest) T.part = null;
+  delete T.ytd; // year-to-date totals were dropped on Nov 28, 2026
 }
 
 // Names, unit names and supply for the tokens on the leaderboards, refreshed weekly.
@@ -245,33 +231,18 @@ export function buildTokens(T, today, { top = 500 } = {}) {
 
   // Sums whole days. Wallets become a daily average: each day's distinct wallets, averaged over the
   // days covered (a token idle on a day counts that day as zero).
-  const sumDays = (days, folded = null) => {
-    const have = days.filter((d) => T.days[d]);
+  const daily = (days) => {
+    const have = days.filter((d) => T.days[d]).sort();
     const transfers = {};
     const walletDays = {};
-    const add = (id, t, w) => {
-      transfers[id] = (transfers[id] ?? 0) + t;
-      walletDays[id] = (walletDays[id] ?? 0) + w;
-    };
-    for (const d of have) for (const [id, [t, w]] of Object.entries(T.days[d])) add(id, t, w);
-    if (folded) for (const [id, [t, w]] of Object.entries(folded.totals)) add(id, t, w);
-    const covered = have.length + (folded?.days ?? 0);
-    const wallets = Object.fromEntries(Object.entries(walletDays).map(([id, w]) => [id, w / Math.max(1, covered)]));
-    const sorted = [folded?.from, ...have].filter(Boolean).sort();
-    return { transfers, wallets, covered, from: sorted[0] ?? null, to: have.length ? have.sort().at(-1) : folded ? yesterday : null };
-  };
-
-  const daily = (days) => {
-    const s = sumDays(days);
-    return { transfers: s.transfers, wallets: s.wallets, coverage: { complete: s.covered === days.length, days: s.covered, of: days.length, from: s.from, to: s.to } };
-  };
-
-  const ytd = () => {
-    const year = yesterday.slice(0, 4);
-    const ofDays = (Date.parse(`${yesterday}T00:00:00Z`) - Date.parse(`${year}-01-01T00:00:00Z`)) / 86_400_000 + 1;
-    const inMap = Object.keys(T.days).filter((d) => d.startsWith(year) && d <= yesterday);
-    const s = sumDays(inMap, T.ytd[year] ?? null);
-    return { transfers: s.transfers, wallets: s.wallets, coverage: { complete: s.covered === ofDays, days: s.covered, of: ofDays, from: s.from, to: s.to } };
+    for (const d of have) {
+      for (const [id, [t, w]] of Object.entries(T.days[d])) {
+        transfers[id] = (transfers[id] ?? 0) + t;
+        walletDays[id] = (walletDays[id] ?? 0) + w;
+      }
+    }
+    const wallets = Object.fromEntries(Object.entries(walletDays).map(([id, w]) => [id, w / Math.max(1, have.length)]));
+    return { transfers, wallets, coverage: { complete: have.length === days.length, days: have.length, of: days.length, from: have[0] ?? null, to: have.at(-1) ?? null } };
   };
 
   const raw = {
@@ -281,7 +252,6 @@ export function buildTokens(T, today, { top = 500 } = {}) {
     '30d': daily(daysBack(yesterday, 30)),
     '60d': daily(daysBack(yesterday, 60)),
     '90d': daily(daysBack(yesterday, 90)),
-    ytd: ytd(),
   };
   for (const w of WINDOWS) {
     const { transfers, wallets, coverage } = raw[w];

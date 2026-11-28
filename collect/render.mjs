@@ -202,7 +202,7 @@ ${tile('Largest proposers holding a third of online stake', ok(s.thirdCount) ? n
 ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
 <h2><a href="tokens/index.html">Tokens</a></h2>
-<p>The most active tokens by transfers, from the last hour to the year so far.</p>
+<p>The most active tokens by transfers, from the last hour to the last 90 days.</p>
 ${tokens ? table('home-tokens', tokenColumns('24h').filter((c) => c.key !== 'share'), tokens.windows['24h'].rows.slice(0, 5), { sorted: { key: 'transfers', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="tokens/index.html">All tokens and windows</a></p>` : '<p class="muted">Collecting the first day of transfers.</p>'}
 <h2>Coming next</h2>
 <ul>
@@ -320,8 +320,8 @@ ${table('stake-table', columns, rows, { sorted: { key: 'stake', dir: 'descending
   return page({ title: 'Stake · ALGO Tables', description: 'Every Algorand account that proposed a block in the last 90 days, with blocks against stake.', depth: 1, active: 'Stake', body, meta });
 }
 
-const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d', ytd: 'Year to date' };
-const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days', ytd: 'so far this year' };
+const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d' };
+const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days' };
 const tokenPath = (w) => (w === '24h' ? 'tokens/index.html' : `tokens/${w}/index.html`);
 const tokenName = (row) => row.name || row.unit || `ASA ${row.id}`;
 // Name, then unit and asset ID underneath; a token with neither name nor unit shows just its ID.
@@ -348,7 +348,6 @@ function tokenCoverage(tokens, w, meta) {
     return behind ? `<p class="notice">Transfers here run to ${utc(tokens.asOf)}.</p>` : '';
   }
   if (c.complete) return '';
-  if (w === 'ytd') return `<p class="notice">Data here starts on ${esc(c.from ?? 'today')}, so this year's totals cover ${n0(c.days)} of ${n0(c.of)} days. From January 1 they cover the whole year.</p>`;
   return `<p class="notice">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${c.from ? ` (${esc(c.from)} to ${esc(c.to)})` : ''}. The rest fills in as the collector works back through older days.</p>`;
 }
 
@@ -420,7 +419,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Transfers</strong> count asset transfers that move a non-zero amount, including the ones apps make on someone's behalf (inner transactions), such as DEX swaps. Opt-ins and other zero-amount transfers don't count. ALGO itself isn't an asset, so it isn't listed.</li>
 <li><strong>Active wallets</strong> are the distinct addresses that sent or received a token. For the last hour and 24 hours they're counted directly. For longer windows, each day's count is averaged over the days in the window, and a day when the token didn't move counts as zero.</li>
-<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days are whole UTC days up to yesterday, and year to date runs from January 1 to yesterday.</li>
+<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days are whole UTC days up to yesterday.</li>
 <li>One-of-one NFTs (a total supply of 1) are left out. Names and unit names are whatever each asset's creator set on-chain and aren't verified, so check the asset ID before trusting a name.</li>
 </ul>
 <h2>Freshness and failures</h2>
