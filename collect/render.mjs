@@ -3,7 +3,7 @@ import { cp } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
-import { WINDOWS } from './tokens.mjs';
+import { WINDOWS, PAGE_TOP } from './tokens.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
@@ -101,7 +101,7 @@ ${stale}${body}
 const tile = (label, value, note = '') =>
   `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${value}</div>${note ? `<div class="note">${note}</div>` : ''}</div>`;
 
-function table(id, columns, rows, { rowKey, sorted } = {}) {
+function table(id, columns, rows, { rowKey, sorted, sortable = true } = {}) {
   const head = columns
     .map((c) => `<th scope="col"${c.num ? ' class="num" data-type="num"' : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${esc(c.label)}</th>`)
     .join('');
@@ -111,7 +111,7 @@ function table(id, columns, rows, { rowKey, sorted } = {}) {
         .map((c) => {
           const value = c.value ? c.value(row) : row[c.key];
           const shown = c.html ? c.html(row) : esc(c.fmt ? c.fmt(value, row) : value ?? '—');
-          const sortValue = c.num ? ` data-v="${ok(value) ? value : ''}"` : '';
+          const sortValue = c.num && sortable ? ` data-v="${ok(value) ? value : ''}"` : '';
           return `<td${c.num ? ' class="num"' : ''}${sortValue}>${shown}</td>`;
         })
         .join('');
@@ -119,7 +119,7 @@ function table(id, columns, rows, { rowKey, sorted } = {}) {
       return `<tr${row.partial ? ' class="partial"' : ''}${key}>${cells}</tr>`;
     })
     .join('\n');
-  return `<div class="card"><table id="${id}" class="sortable"><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>`;
+  return `<div class="card"><table id="${id}"${sortable ? ' class="sortable"' : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>`;
 }
 
 function niceStep(raw) {
@@ -129,9 +129,8 @@ function niceStep(raw) {
 }
 
 // One series, so no legend: the title names it. Thin columns, rounded data end, square at the baseline.
-function monthlyChart(monthly) {
-  const rows = monthly.slice(-24);
-  if (rows.length < 2) return '';
+// Partial periods are lighter, a period without a value leaves a gap, and the newest whole one can be labelled.
+function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = true }) {
   const W = 720;
   const H = 260;
   const L = 56;
@@ -140,39 +139,70 @@ function monthlyChart(monthly) {
   const B = 36;
   const plotW = W - L - R;
   const plotH = H - T - B;
-  const max = Math.max(...rows.map((r) => r.payout));
+  const max = Math.max(1, ...rows.map(value).filter(ok));
   const step = niceStep(max / 4);
   const top = Math.ceil(max / step) * step;
   const y = (v) => T + plotH - (v / top) * plotH;
   const band = plotW / rows.length;
   const barW = Math.max(4, Math.min(24, band - 2));
-  const every = rows.length > 12 ? 3 : 1;
   const ticks = [];
   for (let v = 0; v <= top + step / 2; v += step) ticks.push(v);
   const grid = ticks
     .map((v) => `<line class="${v === 0 ? 'axis' : 'grid'}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${compact(v)}</text>`)
     .join('');
-  const lastFull = [...rows].reverse().find((r) => !r.partial);
+  const lastFull = [...rows].reverse().find((r) => !r.partial && ok(value(r)));
   const bars = rows
     .map((r, i) => {
+      const v = value(r);
       const cx = L + band * i + band / 2;
       const x = cx - barW / 2;
-      const yTop = y(r.payout);
-      const height = T + plotH - yTop;
-      const rr = Math.min(4, height, barW / 2);
-      const d = `M${x.toFixed(1)},${T + plotH} V${(yTop + rr).toFixed(1)} Q${x.toFixed(1)},${yTop.toFixed(1)} ${(x + rr).toFixed(1)},${yTop.toFixed(1)} H${(x + barW - rr).toFixed(1)} Q${(x + barW).toFixed(1)},${yTop.toFixed(1)} ${(x + barW).toFixed(1)},${(yTop + rr).toFixed(1)} V${T + plotH} Z`;
-      const tip = `${monthLabel(r.month)}: ${n0(r.payout)} ALGO paid to validators, ${n0(r.fees)} ALGO collected in fees${r.partial ? ' (partial month)' : ''}`;
-      // Every `every`th month, plus the newest month when it sits at least two columns past the last label.
-      const xLabel = i % every === 0 || (i === rows.length - 1 && i % every >= 2)
-        ? `<text class="tick" x="${cx.toFixed(1)}" y="${H - B + 20}" text-anchor="middle">${monthLabel(r.month)}</text>`
-        : '';
-      const valueLabel = r === lastFull
-        ? `<text class="label" x="${cx.toFixed(1)}" y="${(yTop - 8).toFixed(1)}" text-anchor="middle">${compact(r.payout)}</text>`
-        : '';
-      return `<g class="bar${r.partial ? ' partial' : ''}"><title>${esc(tip)}</title><rect class="hit" x="${(L + band * i).toFixed(1)}" y="${T}" width="${band.toFixed(1)}" height="${plotH}"/><path d="${d}"/></g>${valueLabel}${xLabel}`;
+      let column = '';
+      let valueLabel = '';
+      if (ok(v) && v > 0) {
+        const yTop = y(v);
+        const height = T + plotH - yTop;
+        const rr = Math.min(4, height, barW / 2);
+        const f = (v) => Number(v.toFixed(1));
+        column = `<path d="M${f(x)},${T + plotH}v${f(-(height - rr))}q0,${f(-rr)} ${f(rr)},${f(-rr)}h${f(barW - 2 * rr)}q${f(rr)},0 ${f(rr)},${f(rr)}v${f(height - rr)}z"/>`;
+        if (labelLast && r === lastFull) valueLabel = `<text class="label" x="${cx.toFixed(1)}" y="${(yTop - 8).toFixed(1)}" text-anchor="middle">${compact(v)}</text>`;
+      }
+      const label = xLabel(r, i);
+      const xText = label ? `<text class="tick" x="${cx.toFixed(1)}" y="${H - B + 20}" text-anchor="middle">${esc(label)}</text>` : '';
+      return `<g class="bar${r.partial ? ' partial' : ''}"><title>${esc(tip(r))}</title><path class="hit" d="M${(L + band * i).toFixed(1)},${T}h${band.toFixed(1)}v${plotH}h-${band.toFixed(1)}z"/>${column}</g>${valueLabel}${xText}`;
     })
     .join('');
-  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="ALGO paid to validators each month">${grid}${bars}</svg><figcaption>ALGO paid to validators each month. Lighter columns are partial months; hover a column for its fees. The table below has every value.</figcaption></figure>`;
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${bars}</svg><figcaption>${caption}</figcaption></figure>`;
+}
+
+function monthlyChart(monthly) {
+  const rows = monthly.slice(-24);
+  if (rows.length < 2) return '';
+  const every = rows.length > 12 ? 3 : 1;
+  return barChart({
+    rows,
+    value: (r) => r.payout,
+    // Every `every`th month, plus the newest month when it sits at least two columns past the last label.
+    xLabel: (r, i) => (i % every === 0 || (i === rows.length - 1 && i % every >= 2) ? monthLabel(r.month) : ''),
+    tip: (r) => `${monthLabel(r.month)}: ${n0(r.payout)} ALGO paid to validators, ${n0(r.fees)} ALGO collected in fees${r.partial ? ' (partial month)' : ''}`,
+    aria: 'ALGO paid to validators each month',
+    caption: 'ALGO paid to validators each month. Lighter columns are partial months; hover a column for its fees. The table below has every value.',
+  });
+}
+
+const dayLabel = (day) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
+
+// A token's transfers each day for 90 days, labelled at the start of each month.
+function dailyChart(daily) {
+  if (daily.filter((r) => ok(r.transfers)).length < 2) return '';
+  return barChart({
+    rows: daily,
+    value: (r) => r.transfers,
+    xLabel: (r) => (r.day.endsWith('-01') ? dayLabel(r.day) : ''),
+    tip: (r) => (ok(r.transfers) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.transfers)} transfers, ${n0(r.wallets)} active wallets` : `${dayLabel(r.day)}: not collected yet`),
+    aria: 'Transfers each day',
+    labelLast: false, // its label would sit against today's column
+    caption: 'Transfers each UTC day for the last 90 days. The lighter column is today so far; hover a column for its active wallets. The day-by-day table below has every value.',
+  });
 }
 
 function coverageNote(meta) {
@@ -203,11 +233,10 @@ ${tile('Largest proposers holding a third of online stake', ok(s.thirdCount) ? n
 ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
 <h2><a href="tokens/index.html">Tokens</a></h2>
-<p>The most active tokens by transfers, from the last hour to the last 90 days.</p>
-${tokens ? table('home-tokens', tokenColumns('24h').filter((c) => c.key !== 'share'), tokens.windows['24h'].rows.slice(0, 5), { sorted: { key: 'transfers', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="tokens/index.html">All tokens and windows</a></p>` : '<p class="muted">Collecting the first day of transfers.</p>'}
+<p>The most active tokens by transfers, from the last hour to the last 90 days, with a page for each of the busiest: activity day by day, largest holders and settings.</p>
+${tokens ? table('home-tokens', tokenColumns('24h', tokenLinker('', pageSet(tokens))).filter((c) => c.key !== 'share'), tokens.windows['24h'].rows.slice(0, 5), { sorted: { key: 'transfers', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="tokens/index.html">All tokens and windows</a></p>` : '<p class="muted">Collecting the first day of transfers.</p>'}
 <h2>Coming next</h2>
 <ul>
-<li><strong>Token pages</strong>: holders and activity over time for each token.</li>
 <li><strong>Apps</strong>: which Algorand apps are actually used, measured on-chain.</li>
 </ul>
 <h2>Done well elsewhere</h2>
@@ -325,16 +354,18 @@ const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d'
 const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days' };
 const tokenPath = (w) => (w === '24h' ? 'tokens/index.html' : `tokens/${w}/index.html`);
 const tokenName = (row) => row.name || row.unit || `ASA ${row.id}`;
+const pageSet = (tokens) => new Set((tokens.pages ?? []).map((p) => p.id));
 // Name, then unit and asset ID underneath; a token with neither name nor unit shows just its ID.
-const tokenLink = (row) =>
-  `<a class="tok" href="https://allo.info/asset/${row.id}">${esc(tokenName(row))}</a>${row.name || row.unit ? `<span class="muted sub">${row.unit && row.name ? `${esc(row.unit)} · ` : ''}${row.id}</span>` : ''}`;
+// The name links to the token's page here when it has one, otherwise to Allo.
+const tokenLinker = (root, pages) => (row) =>
+  `<a class="tok" href="${pages.has(row.id) ? `${root}token/${row.id}/index.html` : `https://allo.info/asset/${row.id}`}">${esc(tokenName(row))}</a>${row.name || row.unit ? `<span class="muted sub">${row.unit && row.name ? `${esc(row.unit)} · ` : ''}${row.id}</span>` : ''}`;
 const isRolling = (w) => w === '1h' || w === '24h';
 const walletFmt = (w) => (v) => (isRolling(w) || v >= 10 ? n0(v) : n1(v));
 
-function tokenColumns(w) {
+function tokenColumns(w, link) {
   return [
     { key: 'rank', label: '#', num: true, fmt: n0 },
-    { key: 'name', label: 'Token', html: tokenLink },
+    { key: 'name', label: 'Token', html: link },
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) },
     { key: 'share', label: 'Share of all transfers', num: true, fmt: (v) => pct(v, v >= 0.001 ? 1 : 2) },
@@ -364,7 +395,7 @@ function tokensPage({ tokens, w, meta }) {
   const body = `
 <h1>Tokens</h1>
 ${top ? `<p class="finding">${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.</p>` : ''}
-<p class="lede">Algorand tokens ranked by how often they moved. A transfer is any asset transfer of a non-zero amount, including the ones apps make, such as DEX swaps. Active wallets are the addresses that sent or received the token.</p>
+<p class="lede">Algorand tokens ranked by how often they moved. A transfer is any asset transfer of a non-zero amount, including the ones apps make, such as DEX swaps. Active wallets are the addresses that sent or received the token. Tokens in the top ${PAGE_TOP} of any window have their own page, with activity day by day and their largest holders.</p>
 ${switcher}
 ${tokenCoverage(tokens, w, meta)}
 <div class="tiles">
@@ -373,7 +404,7 @@ ${tile('Assets that moved', n0(W.tokens), 'NFTs included')}
 </div>
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
-${table('token-table', tokenColumns(w), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' } })}
+${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' } })}
 <p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} assets that moved. ` : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
 }
@@ -388,6 +419,136 @@ function tokensPendingPage({ meta }) {
 // One row per token on any leaderboard, every window side by side.
 const tokensCSV = (tokens) => toCSV(tokens.table, ['id', 'name', 'unit', ...WINDOWS.flatMap((w) => [`transfers_${w}`, `wallets_${w}`])]);
 
+const WINDOW_LABEL = { '1h': 'Last hour', '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days', '60d': 'Last 60 days', '90d': 'Last 90 days' };
+const ordinal = (n) => {
+  const suffix = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return `${n0(n)}${suffix[(v - 20) % 10] || suffix[v] || suffix[0]}`;
+};
+const mostActive = (rank) => (rank === 1 ? 'most' : `${ordinal(rank)} most`);
+const units = (base, decimals) => (ok(base) ? base / 10 ** (decimals ?? 0) : null);
+const sig4 = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 });
+const amount = (v) => (!ok(v) ? '—' : Math.abs(v) >= 1000 ? n0(v) : sig4.format(v));
+const sharePct = (v) => pct(v, v >= 0.01 ? 1 : 2);
+
+function holdersSection(p) {
+  const i = p.info;
+  const heading = '<h2>Largest holders</h2>';
+  if (!i) return `${heading}<p class="muted">Not collected yet. Holders and settings are checked weekly, and fill in within a few hours of a token getting its page.</p>`;
+  if (i.deleted) return `${heading}<p class="muted">This asset has been deleted, so nobody holds it.</p>`;
+  if (!(i.circulating > 0)) return `${heading}<p class="muted">None of this token is in circulation: the reserve holds or has burned all of it.</p>`;
+  const n = i.accountsOverTenthPercent;
+  const together = pct(i.amountOverTenthPercent / i.circulating);
+  const top10 = i.holders.reduce((sum, h) => sum + h.amount, 0) / i.circulating;
+  const sentence =
+    n >= 10
+      ? `The 10 largest holders have ${pct(top10)} of the circulating supply. ${n0(n)} accounts hold more than 0.1% each, ${together} between them.`
+      : n > 1
+        ? `Only ${n0(n)} accounts hold more than 0.1% of the circulating supply each, ${together} between them.`
+        : n === 1
+          ? `Only one account holds more than 0.1% of the circulating supply: ${together} of it.`
+          : 'No account holds more than 0.1% of the circulating supply.';
+  const role = (a) => (a === i.creator ? 'creator' : a === i.manager ? 'manager' : '');
+  const rows = i.holders.map((h, k) => ({ ...h, rank: k + 1, units: units(h.amount, i.decimals), share: h.amount / i.circulating }));
+  const columns = [
+    { key: 'rank', label: '#', num: true, fmt: n0 },
+    { key: 'address', label: 'Account', html: (r) => `${accountLink(r.address, r.name)}${role(r.address) ? `<span class="muted sub">${role(r.address)}</span>` : ''}` },
+    { key: 'units', label: p.unit ? `Amount (${p.unit})` : 'Amount', num: true, fmt: amount },
+    { key: 'share', label: 'Share of circulating supply', num: true, fmt: sharePct },
+  ];
+  return `${heading}
+<p>${sentence}</p>
+${rows.length ? table('holders', columns, rows, { sorted: { key: 'units', dir: 'descending' } }) : ''}
+<p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Circulating supply is the total minus what the reserve holds and what has been burned, and neither is listed here. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people.</p>`;
+}
+
+function factsSection(p) {
+  const i = p.info;
+  if (!i) return '';
+  const unit = p.unit ? ` ${esc(p.unit)}` : '';
+  const who = (a) => accountLink(a, i.names[a]);
+  const none = (text) => `<span class="muted">${text}</span>`;
+  const rows = [
+    ['Asset ID', String(p.id)],
+    ['Total supply', `${amount(units(i.total, i.decimals))}${unit}`],
+    ...(i.reserveHolds > 0 || i.burned > 0 ? [['Circulating supply', `${amount(units(i.circulating, i.decimals))}${unit}`, `the total minus what ${i.reserveHolds > 0 && i.burned > 0 ? 'the reserve holds and what has been burned' : i.burned > 0 ? 'has been burned' : 'the reserve holds'}`]] : []),
+    ...(i.burned > 0 ? [['Burned', `${amount(units(i.burned, i.decimals))}${unit}`, 'sent to the ARC-54 burn address, where it can never move again']] : []),
+    ['Decimals', String(i.decimals)],
+    ['Created', ok(i.createdRound) ? `in round <a href="https://allo.info/block/${i.createdRound}">${n0(i.createdRound)}</a>` : '—'],
+    ['Creator', i.creator ? who(i.creator) : none('unknown')],
+    ['Manager', i.manager ? who(i.manager) : none('none, so these addresses can no longer change'), i.manager && 'can change the manager, reserve, freeze and clawback addresses'],
+    ['Reserve', i.reserve ? who(i.reserve) : none('none'), i.reserveHolds > 0 && `holds ${amount(units(i.reserveHolds, i.decimals))}${unit}, not counted as circulating`],
+    ['Freeze', i.freeze ? who(i.freeze) : none("none, so no one can freeze holders' balances"), i.freeze && "can freeze any account's balance of this token"],
+    ['Clawback', i.clawback ? who(i.clawback) : none('none, so no one can take it back from holders'), i.clawback && 'can move this token out of any account'],
+    ...(i.defaultFrozen ? [['Starts frozen', 'yes', 'new holders can only use it once the freeze address unfreezes them']] : []),
+  ];
+  const body = rows.map(([label, value, note]) => `<tr><th scope="row">${esc(label)}</th><td>${value}${note ? `<span class="muted sub">${esc(note)}</span>` : ''}</td></tr>`).join('\n');
+  return `<h2>How it's set up</h2>
+<p>The asset's settings on-chain, as its creator and manager set them${i.deleted ? '. It has since been deleted' : ''}.</p>
+<div class="card"><table class="facts"><tbody>
+${body}
+</tbody></table></div>`;
+}
+
+function tokenPage({ p, meta }) {
+  const r = '../../';
+  const name = tokenName(p);
+  const best = ['24h', '7d', '30d', '60d', '90d', '1h'].find((w) => p.windows[w].transfers > 0 && p.windows[w].rank);
+  const B = best && p.windows[best];
+  const walletsText = best ? (isRolling(best) ? `${n0(B.wallets)} active wallets` : `about ${walletFmt(best)(B.wallets)} active wallets a day`) : '';
+  const finding = best ? `<p class="finding">${esc(name)} was the ${mostActive(B.rank)} active token ${WINDOW_PHRASE[best]}: ${n0(B.transfers)} transfers, ${sharePct(B.share)} of all of them, with ${walletsText}.</p>` : '';
+  const w24 = p.windows['24h'];
+  const w30 = p.windows['30d'];
+  const i = p.info;
+  const n = i?.accountsOverTenthPercent;
+  const holdersTile = i?.circulating > 0 && i.holders.length
+    ? tile(n >= 10 ? 'Held by the 10 largest holders' : 'Held by accounts with over 0.1% each', pct(i.holders.reduce((sum, h) => sum + h.amount, 0) / i.circulating), n >= 10 ? 'of the circulating supply' : `${n0(n)} of them, of the circulating supply`)
+    : '';
+  const windowColumns = [
+    { key: 'w', label: 'Window', html: (row) => `<a href="${r}${tokenPath(row.w)}">${WINDOW_LABEL[row.w]}</a>` },
+    { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
+    { key: 'wallets', label: 'Active wallets', num: true, fmt: (v, row) => (isRolling(row.w) ? n0(v) : `${walletFmt(row.w)(v)} a day`) },
+    { key: 'rank', label: 'Rank among tokens', num: true, fmt: (v) => (ok(v) ? ordinal(v) : '—') },
+    { key: 'share', label: 'Share of all transfers', num: true, fmt: (v) => pct(v, v >= 0.001 ? 1 : 2) },
+  ];
+  const dayColumns = [
+    { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
+    { key: 'transfers', label: 'Transfers', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not collected') },
+    { key: 'wallets', label: 'Active wallets', num: true, fmt: n0 },
+  ];
+  const links = [`<a href="https://allo.info/asset/${p.id}">Allo</a>`, `<a href="https://explorer.perawallet.app/asset/${p.id}/">Pera Explorer</a>`];
+  const body = `
+<p class="crumbs"><a href="${r}tokens/index.html">All tokens</a></p>
+<h1>${esc(name)}</h1>
+<p class="subhead muted">${p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>
+${finding}
+<p class="lede">How often this token moves, who holds the most of it, and how it's set up. Names and units are set by each token's creator and aren't checked; the asset ID is what identifies a token.</p>
+<p class="links">Also on ${links.join(' · ')}</p>
+<div class="tiles">
+${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActive(w24.rank)} of any token` : '')}
+${tile('Active wallets, last 24 hours', n0(w24.wallets))}
+${tile('Transfers, last 30 days', n0(w30.transfers), w30.rank ? `the ${mostActive(w30.rank)} of any token` : '')}
+${holdersTile}
+</div>
+${dailyChart(p.daily)}
+<h2>Activity by window</h2>
+${table('windows', windowColumns, WINDOWS.map((w) => ({ w, ...p.windows[w] })), { sortable: false })}
+${holdersSection(p)}
+${factsSection(p)}
+<details class="more"><summary>Day by day</summary>
+${table('days', dayColumns, [...p.daily].reverse(), { sortable: false })}
+</details>
+<p class="downloads">Download this page's data: <a href="${r}data/token/${p.id}.json">JSON</a></p>`;
+  return page({
+    title: `${name}${p.name && p.unit && p.unit.toLowerCase() !== p.name.toLowerCase() ? ` (${p.unit})` : ''} · ALGO Tables`,
+    description: `How often ${name} (ASA ${p.id}) moves on Algorand, who holds the most of it, and how it's set up.`,
+    depth: 2,
+    active: 'Tokens',
+    body,
+    meta,
+  });
+}
+
 function methodologyPage({ meta }) {
   const body = `
 <h1>How the numbers are made</h1>
@@ -396,7 +557,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Block headers</strong> from Nodely's free Algorand indexer: every block's proposer, payout, fees, bonus and the accounts suspended in it, back to the start of staking rewards in January 2025.</li>
 <li><strong>Accounts and supply</strong> from Nodely's free algod API: each proposer's balance, status and reward eligibility, online stake, and the FeeSink balance.</li>
-<li><strong>Names</strong> from the NFD API, verified links only.</li>
+<li><strong>Names</strong> from the NFD API, verified links only, for proposers and for the accounts on token pages.</li>
 <li><strong>ALGO price</strong> from CoinGecko, used only to show rough dollar figures.</li>
 <li><strong>Foundation holdings and published totals</strong>, copied by hand from the Foundation's transparency reports and monthly reports into <a href="${REPO}/tree/main/registry">a file in the repo</a>.</li>
 </ul>
@@ -423,6 +584,13 @@ function methodologyPage({ meta }) {
 <li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days are whole UTC days up to yesterday.</li>
 <li>One-of-one NFTs (a total supply of 1) are left out. Names and unit names are whatever each asset's creator set on-chain and aren't verified, so check the asset ID before trusting a name.</li>
 </ul>
+<h2>Token pages</h2>
+<ul>
+<li>Every token in the top ${PAGE_TOP} of any window has a page, so pages come and go as activity changes. Other tokens link to Allo.</li>
+<li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
+<li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>
+<li><strong>Settings</strong> are the asset's on-chain parameters. The manager can change the other addresses; a freeze address can freeze any account's balance; a clawback address can move the token out of any account. When an address is empty, nobody can do that, ever.</li>
+</ul>
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
 <h2>Data and code</h2>
@@ -431,7 +599,7 @@ function methodologyPage({ meta }) {
 }
 
 function notFoundPage({ meta }) {
-  const body = `<h1>Not here</h1><p class="lede">ALGO Tables was rebuilt in November 2026 and the old tabs are gone. Start from <a href="/index.html">the home page</a>.</p>`;
+  const body = `<h1>Not here</h1><p class="lede">Nothing at this address. ALGO Tables was rebuilt in November 2026 and the old tabs are gone, and token pages come and go as tokens move in and out of the top ${PAGE_TOP}. Start from <a href="/index.html">the home page</a> or <a href="/tokens/index.html">the tokens list</a>.</p>`;
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
@@ -444,6 +612,13 @@ export async function renderSite(dir, { sb, stake, tokens, meta, manifest }) {
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, meta }));
   if (tokens) {
     for (const w of WINDOWS) await writeOut(`${dir}/${tokenPath(w)}`, tokensPage({ tokens, w, meta }));
+    for (const p of tokens.pages) {
+      await writeOut(`${dir}/token/${p.id}/index.html`, tokenPage({ p, meta }));
+      // Day by day as parallel lists, oldest first; the last day is partial when it's today.
+      const { daily, ...rest } = p;
+      const days = { day: daily.map((d) => d.day), transfers: daily.map((d) => d.transfers), wallets: daily.map((d) => d.wallets), lastDayPartial: Boolean(daily.at(-1)?.partial) };
+      await writeOut(`${dir}/data/token/${p.id}.json`, { generatedAt: meta.generatedAt, ...rest, daily: days });
+    }
   } else {
     await writeOut(`${dir}/tokens/index.html`, tokensPendingPage({ meta }));
   }
@@ -456,7 +631,8 @@ export async function renderSite(dir, { sb, stake, tokens, meta, manifest }) {
   await writeOut(`${dir}/data/stake.json`, { generatedAt: meta.generatedAt, ...stake });
   await writeOut(`${dir}/data/stake.csv`, toCSV(stake.rows, ['address', 'name', 'stake', 'status', 'eligible', 'blocks7', 'blocks30', 'blocks90', 'expected30', 'ratio30', 'payout30', 'lastProposed', 'hoursSinceProposal', 'suspensions90']));
   if (tokens) {
-    await writeOut(`${dir}/data/tokens.json`, { generatedAt: meta.generatedAt, ...tokens });
+    const { pages, ...leaderboards } = tokens;
+    await writeOut(`${dir}/data/tokens.json`, { generatedAt: meta.generatedAt, ...leaderboards, pages: pages.map((p) => p.id) });
     await writeOut(`${dir}/data/tokens.csv`, tokensCSV(tokens));
   }
   await writeOut(`${dir}/data/manifest.json`, JSON.stringify(manifest, null, 2));

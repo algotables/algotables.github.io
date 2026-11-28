@@ -43,6 +43,9 @@ jobs:
           cd out
           rm -rf .git
           git init --quiet --initial-branch site
+          # Only the state is kept on the branch. The pages are rebuilt from it every run and go to
+          # GitHub Pages below, so committing them too would only add a few MB of churn per run.
+          echo 'site/' > .gitignore
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "Tables as of $(date -u +%Y-%m-%dT%H:%MZ)"
           git push --quiet --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site

@@ -26,16 +26,24 @@ export async function refreshAccounts(accounts, addresses, nowSec, maxCount, res
   return refreshed;
 }
 
-// Verified NFD names only, 20 addresses a request, refreshed weekly. A 404 means none of the batch has one.
-export async function refreshNames(names, addresses, nowSec, maxBatches, reserveMs) {
-  const due = addresses.filter((a) => !names[a] || nowSec - names[a].at > 7 * 86_400).slice(0, maxBatches * 20);
-  for (let i = 0; i < due.length; i += 20) {
+// Verified NFD names, 20 addresses a request: { address: name or null } for every address looked up
+// before the time reserve. A 404 means none of the batch has one.
+export async function nfdNames(addresses, reserveMs) {
+  const found = {};
+  for (let i = 0; i < addresses.length; i += 20) {
     if (spent(reserveMs)) break;
-    const batch = due.slice(i, i + 20);
+    const batch = addresses.slice(i, i + 20);
     const query = batch.map((a) => `address=${a}`).join('&');
     const j = await getJSON(`https://api.nf.domains/nfd/lookup?${query}&view=tiny`, { allow: [404] });
-    for (const address of batch) names[address] = { at: nowSec, name: j?.[address]?.name ?? null };
+    for (const address of batch) found[address] = j?.[address]?.name ?? null;
   }
+  return found;
+}
+
+// Proposer names, refreshed weekly.
+export async function refreshNames(names, addresses, nowSec, maxBatches, reserveMs) {
+  const due = addresses.filter((a) => !names[a] || nowSec - names[a].at > 7 * 86_400).slice(0, maxBatches * 20);
+  for (const [address, name] of Object.entries(await nfdNames(due, reserveMs))) names[address] = { at: nowSec, name };
 }
 
 // Same sanity gate as Eden Pods' price feed: a reading over 3x or under 1/3 of the recent average is rejected.

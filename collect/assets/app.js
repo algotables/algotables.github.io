@@ -41,6 +41,7 @@ const fit = () => {
 };
 fit();
 addEventListener('resize', fit);
+addEventListener('toggle', fit, true); // a table inside <details> has no width until it opens
 
 for (const input of document.querySelectorAll('input[data-filter]')) {
   const table = document.getElementById(input.dataset.filter);
