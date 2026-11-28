@@ -90,14 +90,40 @@ function projects(A) {
     if (d && r.project && !named.has(d)) named.set(d, `name:${r.project}`);
   }
   const cache = new Map();
-  return (id) => {
+  const of = (id) => {
     if (!cache.has(id)) {
       const d = deployer(id);
       cache.set(id, d ? (named.get(d) ?? d) : `app:${id}`);
     }
     return cache.get(id);
   };
+  // The accounts behind a project: every deployer under a registry name, or the deployer itself.
+  of.accounts = (key) => (key.startsWith('name:') ? [...named].filter(([, k]) => k === key).map(([d]) => d) : key.startsWith('app:') ? [] : [key]);
+  of.named = named;
+  return of;
 }
+
+// Days closed before a registry entry was added keep the deployer's own key; it joins its project
+// here. When it joins a project that already had that day, wallets that used both count twice.
+function projectDaysNow(A, projectOf) {
+  const out = {};
+  for (const [day, rows] of Object.entries(A.projectDays)) {
+    const d = (out[day] = {});
+    for (const [key, r] of Object.entries(rows)) {
+      const k = projectOf.named.get(key) ?? key;
+      d[k] = d[k] ? d[k].map((v, i) => v + r[i]) : r;
+    }
+  }
+  return out;
+}
+
+// A project's address on the site: its registry name, its deployer's address, or its one app.
+export function projectSlug(key) {
+  if (key.startsWith('app:')) return `app-${key.slice(4)}`;
+  if (!key.startsWith('name:')) return key;
+  return key.slice(5).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+}
+export const PAGE_TOP = 100; // a project in the top 100 of any window gets a page, as does every named one
 
 // Records the makers of apps created in a chunk, and looks up the others before the chunk is applied,
 // so every day's projects are complete. Returns false (stop for this run) when lookups run out.
@@ -213,6 +239,7 @@ export function verifyApps(A, before, chainDays) {
 export function buildApps(A, today, { top = 500 } = {}) {
   if (A.last == null) return null;
   const projectOf = projects(A);
+  const projectDays = projectDaysNow(A, projectOf);
   const apps = windowTotals(A, today);
   const yesterday = addDays(today, -1);
   const lastBucket = Math.floor(A.last / BUCKET);
@@ -240,7 +267,7 @@ export function buildApps(A, today, { top = 500 } = {}) {
       total = days.reduce((s, d) => s + (A.totals[d]?.[0] ?? 0), 0);
       const P = {};
       for (const d of days) {
-        for (const [key, [calls, wallets, n]] of Object.entries(A.projectDays[d] ?? {})) {
+        for (const [key, [calls, wallets, n]] of Object.entries(projectDays[d] ?? {})) {
           const p = (P[key] ??= { calls: 0, walletDays: 0, appDays: 0 });
           p.calls += calls;
           p.walletDays += wallets;
@@ -275,6 +302,72 @@ export function buildApps(A, today, { top = 500 } = {}) {
     ...side((w) => ({ calls: full[w].apps.counts[id] ?? 0, wallets: full[w].apps.wallets[id] ?? 0 })),
   }));
   out.daily = daysBack(yesterday, 90).reverse().filter((d) => A.totals[d]).map((d) => ({ day: d, calls: A.totals[d][0], apps: A.totals[d][1], projects: A.totals[d][2] }));
+
+  // Project pages: every project in the top PAGE_TOP of any window, and every named one.
+  const pageKeys = new Set();
+  for (const w of WINDOWS) {
+    out.windows[w].projectRows.forEach((r, i) => {
+      if (i < PAGE_TOP || r.key.startsWith('name:')) pageKeys.add(r.key);
+    });
+  }
+  const slugs = new Map();
+  const taken = new Set();
+  for (const key of pageKeys) {
+    let slug = projectSlug(key);
+    for (let n = 2; taken.has(slug); n++) slug = `${projectSlug(key)}-${n}`;
+    taken.add(slug);
+    slugs.set(key, slug);
+  }
+  out.projectSlugs = Object.fromEntries(slugs);
+  // Each page project's apps, with the last 24 hours and the last 30 days side by side.
+  const appsOf = new Map();
+  for (const w of ['24h', '30d']) {
+    for (const [id, calls] of Object.entries(apps[w].counts)) {
+      const key = projectOf(id);
+      if (!pageKeys.has(key)) continue;
+      if (!appsOf.has(key)) appsOf.set(key, new Map());
+      const list = appsOf.get(key);
+      if (!list.has(id)) list.set(id, { id: Number(id), name: out.appNames[id] ?? null });
+      Object.assign(list.get(id), { [`calls_${w}`]: calls, [`wallets_${w}`]: apps[w].wallets[id] ?? 0 });
+    }
+  }
+  // The day being collected, per project, so the newest column of a chart isn't missing.
+  const current = {};
+  if (A.cur) {
+    const from = dayStartBucket(A.cur);
+    for (const [id, n] of Object.entries(A.curCount)) {
+      const key = projectOf(id);
+      if (!pageKeys.has(key)) continue;
+      const p = (current[key] ??= { calls: 0, apps: 0, wallets: new Set() });
+      p.calls += n;
+      p.apps++;
+      for (const [wallet, b] of Object.entries(A.seen[id] ?? {})) if (b >= from) p.wallets.add(wallet);
+    }
+  }
+  const series = daysBack(yesterday, 90).reverse().filter((d) => A.start && d >= A.start);
+  if (A.cur && A.cur > (series.at(-1) ?? '')) series.push(A.cur);
+  out.projectPages = [...pageKeys].map((key) => {
+    const list = [...(appsOf.get(key)?.values() ?? [])].sort((a, b) => (b.wallets_24h ?? 0) - (a.wallets_24h ?? 0) || (b.wallets_30d ?? 0) - (a.wallets_30d ?? 0) || (b.calls_30d ?? 0) - (a.calls_30d ?? 0));
+    return {
+      key,
+      slug: slugs.get(key),
+      name: out.names[key] ?? null,
+      accounts: projectOf.accounts(key).map((address) => ({ address, name: A.names[address]?.name ?? null })),
+      windows: Object.fromEntries(WINDOWS.map((w) => {
+        const r = full[w].projects.get(key);
+        return [w, r ? { wallets: r.wallets, calls: r.calls, apps: r.apps, rank: r.rank, share: r.share } : { wallets: 0, calls: 0, apps: 0, rank: null, share: 0 }];
+      })),
+      daily: series.map((day) => {
+        const v = projectDays[day]?.[key];
+        if (projectDays[day]) return { day, calls: v?.[0] ?? 0, wallets: v?.[1] ?? 0, apps: v?.[2] ?? 0 };
+        if (day === A.cur) return { day, calls: current[key]?.calls ?? 0, wallets: current[key]?.wallets.size ?? 0, apps: current[key]?.apps ?? 0, partial: true };
+        return { day, calls: null, wallets: null, apps: null };
+      }),
+      apps: list.slice(0, 50),
+      appsListed: list.length,
+      sources: Object.entries(REGISTRY.apps ?? {}).filter(([, r]) => `name:${r.project}` === key).map(([id, r]) => ({ id: Number(id), name: r.name, source: r.source })),
+    };
+  });
   return out;
 }
 

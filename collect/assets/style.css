@@ -65,6 +65,12 @@ th, td { padding: 7px 8px; border-bottom: 1px solid var(--rule); text-align: lef
 th:first-child, td:first-child { padding-left: 12px; }
 th:last-child, td:last-child { padding-right: 12px; }
 td { white-space: nowrap; }
+#windows td:first-child { white-space: normal; }
+@media (max-width: 480px) {
+  th, td { padding: 7px 6px; }
+  th:first-child, td:first-child { padding-left: 10px; }
+  th:last-child, td:last-child { padding-right: 10px; }
+}
 tbody tr:last-child td { border-bottom: 0; }
 th { color: var(--ink-2); font-weight: 600; background: var(--surface); vertical-align: bottom; text-wrap: balance; cursor: pointer; user-select: none; }
 th:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
@@ -82,6 +88,7 @@ table:not(.sortable) th { cursor: auto; user-select: auto; }
 .crumbs { margin: 24px 0 -24px; font-size: 0.85rem; }
 .subhead { margin: 0 0 8px; }
 .links { color: var(--ink-2); }
+.accounts { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
 details.more { margin: 32px 0 8px; }
 details.more summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
 .windows { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 4px; }

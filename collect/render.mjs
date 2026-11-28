@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, PAGE_TOP } from './tokens.mjs';
+import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
@@ -240,7 +241,7 @@ ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspen
 ${tokens ? table('home-tokens', tokenColumns('24h', tokenLinker('', pageSet(tokens))).filter((c) => c.key !== 'share'), tokens.windows['24h'].rows.slice(0, 5), { sorted: { key: 'transfers', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="tokens/index.html">All tokens and windows</a></p>` : '<p class="muted">Collecting the first day of transfers.</p>'}
 <h2><a href="apps/index.html">Apps</a></h2>
 <p>Which apps people actually use, by the wallets that signed for them, grouped into projects.</p>
-${apps ? table('home-apps', projectColumns(apps, '24h').filter((c) => c.key !== 'share'), apps.windows['24h'].projectRows.slice(0, 5), { sorted: { key: 'wallets', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="apps/index.html">All projects, apps and windows</a></p>` : '<p class="muted">Collecting the first days of app calls.</p>'}
+${apps ? table('home-apps', projectColumns(apps, '24h', '').filter((c) => c.key !== 'share'), apps.windows['24h'].projectRows.slice(0, 5), { sorted: { key: 'wallets', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="apps/index.html">All projects, apps and windows</a></p>` : '<p class="muted">Collecting the first days of app calls.</p>'}
 <h2>Coming next</h2>
 <ul>
 <li><strong>Ways to stake</strong>: native nodes, Réti pools, Valar and liquid staking side by side, with each pool's validator on the Stake table.</li>
@@ -358,6 +359,13 @@ ${table('stake-table', columns, rows, { sorted: { key: 'stake', dir: 'descending
 
 const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d' };
 const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days' };
+// How a window reads in a sentence. A rolling window still catching up names the time it runs to;
+// a daily window not yet full says how many days it covers.
+function phraseFor(board, w, meta) {
+  const W = board.windows[w];
+  if (isRolling(w)) return meta.now - board.asOf > 3600 ? `in the ${w === '1h' ? 'hour' : '24 hours'} to ${utc(board.asOf)}` : WINDOW_PHRASE[w];
+  return W.coverage.complete ? WINDOW_PHRASE[w] : `over the ${n0(W.coverage.days)} ${W.coverage.days === 1 ? 'day' : 'days'} collected so far`;
+}
 const tokenPath = (w) => (w === '24h' ? 'tokens/index.html' : `tokens/${w}/index.html`);
 const tokenName = (row) => row.name || row.unit || `ASA ${row.id}`;
 const pageSet = (tokens) => new Set((tokens.pages ?? []).map((p) => p.id));
@@ -397,7 +405,7 @@ function tokensPage({ tokens, w, meta }) {
   const switcher = `<nav class="windows" aria-label="Time window">${WINDOWS.map((x) => `<a href="${r}${tokenPath(x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
   const walletsText = top ? (isRolling(w) ? `${n0(top.wallets)} active wallets` : `about ${walletFmt(w)(top.wallets)} active wallets a day`) : '';
   // Until a daily window is fully collected, say what the numbers actually cover.
-  const phrase = isRolling(w) || W.coverage.complete ? WINDOW_PHRASE[w] : `over the ${n0(W.coverage.days)} ${W.coverage.days === 1 ? 'day' : 'days'} collected so far`;
+  const phrase = phraseFor(tokens, w, meta);
   const body = `
 <h1>Tokens</h1>
 ${top ? `<p class="finding">${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.</p>` : ''}
@@ -496,13 +504,13 @@ ${body}
 </tbody></table></div>`;
 }
 
-function tokenPage({ p, meta }) {
+function tokenPage({ p, tokens, meta }) {
   const r = '../../';
   const name = tokenName(p);
   const best = ['24h', '7d', '30d', '60d', '90d', '1h'].find((w) => p.windows[w].transfers > 0 && p.windows[w].rank);
   const B = best && p.windows[best];
   const walletsText = best ? (isRolling(best) ? `${n0(B.wallets)} active wallets` : `about ${walletFmt(best)(B.wallets)} active wallets a day`) : '';
-  const finding = best ? `<p class="finding">${esc(name)} was the ${mostActive(B.rank)} active token ${WINDOW_PHRASE[best]}: ${n0(B.transfers)} transfers, ${sharePct(B.share)} of all of them, with ${walletsText}.</p>` : '';
+  const finding = best ? `<p class="finding">${esc(name)} was the ${mostActive(B.rank)} active token ${phraseFor(tokens, best, meta)}: ${n0(B.transfers)} transfers, ${sharePct(B.share)} of all of them, with ${walletsText}.</p>` : '';
   const w24 = p.windows['24h'];
   const w30 = p.windows['30d'];
   const i = p.info;
@@ -514,8 +522,8 @@ function tokenPage({ p, meta }) {
     { key: 'w', label: 'Window', html: (row) => `<a href="${r}${tokenPath(row.w)}">${WINDOW_LABEL[row.w]}</a>` },
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: 'Active wallets', num: true, fmt: (v, row) => (isRolling(row.w) ? n0(v) : `${walletFmt(row.w)(v)} a day`) },
-    { key: 'rank', label: 'Rank among tokens', num: true, fmt: (v) => (ok(v) ? ordinal(v) : '—') },
-    { key: 'share', label: 'Share of all transfers', num: true, fmt: share },
+    { key: 'rank', label: 'Rank', num: true, fmt: (v) => (ok(v) ? ordinal(v) : '—') },
+    { key: 'share', label: 'Share', num: true, fmt: share },
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
@@ -564,33 +572,32 @@ const appsText = (n, w) => {
   const shown = isRolling(w) ? n0(n) : walletFmt(w)(n);
   return `${isRolling(w) ? '' : 'about '}${shown} ${shown === '1' ? 'app' : 'apps'}${isRolling(w) ? '' : ' a day'}`;
 };
-// A registry-named project can span several accounts, so it has no single page to link to.
-function projectLink(apps, row, w) {
-  const named = row.key.startsWith('name:');
-  const nfd = !named && Boolean(apps.names[row.key]);
-  const href = isApp(row.key) ? `https://allo.info/application/${row.key.slice(4)}` : `https://allo.info/account/${row.key}`;
-  const sub = [nfd ? short(row.key) : null, ok(row.apps) ? appsText(row.apps, w) : null].filter(Boolean).join(' · ');
-  const label = esc(projectName(apps, row.key));
-  const main = named ? `<strong class="tok">${label}</strong>` : `<a class="tok${nfd ? '' : ' addr'}" href="${href}">${label}</a>`;
-  return `${main}${sub ? `<span class="muted sub">${esc(sub)}</span>` : ''}`;
+// A project links to its page here when it has one (every named project does), otherwise to Allo.
+const projectHref = (apps, key, root) =>
+  apps.projectSlugs?.[key] ? `${root}project/${apps.projectSlugs[key]}/index.html` : isApp(key) ? `https://allo.info/application/${key.slice(4)}` : `https://allo.info/account/${key}`;
+function projectLink(apps, row, w, root) {
+  const named = row.key.startsWith('name:') || Boolean(apps.names[row.key]);
+  const sub = [named && !row.key.startsWith('name:') ? short(row.key) : null, ok(row.apps) ? appsText(row.apps, w) : null].filter(Boolean).join(' · ');
+  return `<a class="tok${named ? '' : ' addr'}" href="${projectHref(apps, row.key, root)}">${esc(projectName(apps, row.key))}</a>${sub ? `<span class="muted sub">${esc(sub)}</span>` : ''}`;
 }
-function appLink(apps, row) {
+// An app links to Allo, where its code and state live; the project under it links to the project's page.
+function appLink(apps, row, root) {
   const name = apps.appNames[row.id];
-  const sub = name ? `${projectName(apps, row.project)} · ${row.id}` : `by ${projectName(apps, row.project)}`;
-  return `<a class="tok" href="https://allo.info/application/${row.id}">${esc(name ?? `App ${row.id}`)}</a><span class="muted sub">${esc(sub)}</span>`;
+  const project = `<a class="muted" href="${projectHref(apps, row.project, root)}">${esc(projectName(apps, row.project))}</a>`;
+  return `<a class="tok" href="https://allo.info/application/${row.id}">${esc(name ?? `App ${row.id}`)}</a><span class="muted sub">${name ? `${project} · ${row.id}` : `by ${project}`}</span>`;
 }
 const walletColumn = (w) => ({ key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) });
 const callShare = { key: 'share', label: 'Share of calls', num: true, fmt: share };
-const projectColumns = (apps, w) => [
+const projectColumns = (apps, w, root) => [
   { key: 'rank', label: '#', num: true, fmt: n0 },
-  { key: 'key', label: 'Project', html: (row) => projectLink(apps, row, w) },
+  { key: 'key', label: 'Project', html: (row) => projectLink(apps, row, w, root) },
   walletColumn(w),
   { key: 'calls', label: 'Calls', num: true, fmt: n0 },
   callShare,
 ];
-const appColumns = (apps, w) => [
+const appColumns = (apps, w, root) => [
   { key: 'rank', label: '#', num: true, fmt: n0 },
-  { key: 'id', label: 'App', html: (row) => appLink(apps, row) },
+  { key: 'id', label: 'App', html: (row) => appLink(apps, row, root) },
   walletColumn(w),
   { key: 'calls', label: 'Calls', num: true, fmt: n0 },
   callShare,
@@ -625,7 +632,7 @@ function appsPage({ apps, w, meta }) {
   const W = apps.windows[w];
   const top = W.projectRows[0];
   const switcher = `<nav class="windows" aria-label="Time window">${WINDOWS.map((x) => `<a href="${r}${appPath(x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
-  const phrase = isRolling(w) || W.coverage.complete ? WINDOW_PHRASE[w] : `over the ${n0(W.coverage.days)} ${W.coverage.days === 1 ? 'day' : 'days'} collected so far`;
+  const phrase = phraseFor(apps, w, meta);
   const walletsText = top ? (isRolling(w) ? `${n0(top.wallets)} wallets` : `about ${walletFmt(w)(top.wallets)} wallets a day`) : '';
   const finding = top ? `<p class="finding">${esc(projectName(apps, top.key))} was used by the most wallets ${phrase}: ${walletsText} signed ${n0(top.calls)} calls to its apps, ${pct(top.share, 1)} of all app calls.</p>` : '';
   const covered = apps.daily.filter((d) => W.coverage.from && d.day >= W.coverage.from && d.day <= W.coverage.to);
@@ -645,14 +652,100 @@ ${w === '24h' ? appCallsChart(apps.daily) : ''}
 <h2>By project</h2>
 <label class="search-label" for="project-search">Find a project</label>
 <input id="project-search" class="search" type="search" placeholder="Name or address" data-filter="project-table" autocomplete="off">
-${table('project-table', projectColumns(apps, w), W.projectRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' } })}
+${table('project-table', projectColumns(apps, w, r), W.projectRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' } })}
 <p class="downloads">${W.projects > 250 ? `The top 250 of ${n0(W.projects)} projects. ` : ''}<a href="${r}data/app-projects.csv">CSV</a> · <a href="${r}data/apps.json">JSON</a></p>
 <h2>By app</h2>
 <label class="search-label" for="app-search">Find an app</label>
 <input id="app-search" class="search" type="search" placeholder="Name or app ID" data-filter="app-table" autocomplete="off">
-${table('app-table', appColumns(apps, w), W.appRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' } })}
+${table('app-table', appColumns(apps, w, r), W.appRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' } })}
 <p class="downloads">${W.apps > 250 ? `The top 250 of ${n0(W.apps)} apps. ` : ''}<a href="${r}data/apps.csv">CSV</a> · <a href="${r}data/apps.json">JSON</a>. Names come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a>, each with a source; add one by pull request.</p>`;
   return page({ title: `Apps, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The Algorand apps and projects used by the most wallets ${WINDOW_PHRASE[w]}.`, depth, active: 'Apps', body, meta });
+}
+
+// A project's own page: how many wallets use it each day, its apps, and the accounts behind it.
+const mostUsed = (rank) => (rank === 1 ? 'most' : `${ordinal(rank)} most`);
+function projectChart(daily) {
+  if (daily.filter((r) => ok(r.wallets)).length < 2) return '';
+  return barChart({
+    rows: daily,
+    value: (r) => r.wallets,
+    xLabel: (r, i) => (r.day.endsWith('-01') || (daily.length <= 31 && i % 7 === 0) ? dayLabel(r.day) : ''),
+    tip: (r) => (ok(r.wallets) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.wallets)} wallets, ${n0(r.calls)} calls to ${n0(r.apps)} ${r.apps === 1 ? 'app' : 'apps'}` : `${dayLabel(r.day)}: not collected yet`),
+    aria: 'Wallets each day',
+    labelLast: false,
+    caption: 'Wallets that used the project each UTC day since app calls were first collected. The lighter column is the day still being collected; hover a column for its calls and apps. The day-by-day table below has every value.',
+  });
+}
+
+function projectPage({ p, apps, meta }) {
+  const r = '../../';
+  const name = projectName(apps, p.key);
+  const named = p.key.startsWith('name:');
+  const best = ['24h', '7d', '30d', '60d', '90d', '1h'].find((w) => p.windows[w].wallets > 0 && p.windows[w].rank);
+  const B = best && p.windows[best];
+  const walletsText = best ? (isRolling(best) ? `${n0(B.wallets)} wallets` : `about ${walletFmt(best)(B.wallets)} wallets a day`) : '';
+  const finding = best ? `<p class="finding">${esc(name)} was used by ${walletsText} ${phraseFor(apps, best, meta)}, the ${mostUsed(B.rank)} of any project: ${n0(B.calls)} calls, ${share(B.share)} of all app calls.</p>` : '';
+  const w24 = p.windows['24h'];
+  const w30 = p.windows['30d'];
+  const c30 = apps.windows['30d'].coverage;
+  const days30 = c30.complete ? 'last 30 days' : `${n0(c30.days)} ${c30.days === 1 ? 'day' : 'days'} so far`;
+  const c90 = apps.windows['90d'].coverage;
+  const filling = c90.complete ? '' : `<p class="downloads">App calls have been collected for ${n0(c90.days)} ${c90.days === 1 ? 'day' : 'days'} so far${c90.from ? `, since ${esc(c90.from)}` : ''}, so the longer windows cover those days only.</p>`;
+  const windowColumns = [
+    { key: 'w', label: 'Window', html: (row) => `<a href="${r}${appPath(row.w)}">${WINDOW_LABEL[row.w]}</a>` },
+    { key: 'wallets', label: 'Active wallets', num: true, fmt: (v, row) => (isRolling(row.w) ? n0(v) : `${walletFmt(row.w)(v)} a day`) },
+    { key: 'calls', label: 'Calls', num: true, fmt: n0 },
+    { key: 'rank', label: 'Rank', num: true, fmt: (v) => (ok(v) ? ordinal(v) : '—') },
+    { key: 'share', label: 'Share of calls', num: true, fmt: share },
+  ];
+  const appColumns = [
+    { key: 'id', label: 'App', html: (row) => `<a class="tok" href="https://allo.info/application/${row.id}">${esc(row.name ?? `App ${row.id}`)}</a>${row.name ? `<span class="muted sub">${row.id}</span>` : ''}` },
+    { key: 'wallets_24h', label: 'Wallets, 24h', num: true, fmt: n0 },
+    { key: 'calls_24h', label: 'Calls, 24h', num: true, fmt: n0 },
+    { key: 'wallets_30d', label: `Wallets a day, ${days30}`, num: true, fmt: walletFmt('30d') },
+    { key: 'calls_30d', label: `Calls, ${days30}`, num: true, fmt: n0 },
+  ];
+  const dayColumns = [
+    { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
+    { key: 'wallets', label: 'Wallets', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not collected') },
+    { key: 'calls', label: 'Calls', num: true, fmt: n0 },
+    { key: 'apps', label: 'Apps', num: true, fmt: n0 },
+  ];
+  const accounts = p.accounts.length
+    ? `<h2>${p.accounts.length === 1 ? 'Deployed from' : `Deployed from ${p.accounts.length} accounts`}</h2>
+<ul class="accounts">${p.accounts.map((a) => `<li>${accountLink(a.address, a.name)}</li>`).join('')}</ul>
+<p class="downloads">${p.accounts.length > 1 ? 'Apps these accounts deploy, directly or through apps they made, count for the project. Allo has each account\'s own transactions and holdings.' : `${named ? 'Apps this account deploys, directly or through apps it made, count for the project. ' : ''}Allo has the account's own transactions and holdings.`}</p>`
+    : '';
+  const sources = p.sources.length
+    ? `<h2>Where the name comes from</h2>
+<ul>${p.sources.map((x) => `<li>${esc(x.name)} (app <a href="https://allo.info/application/${x.id}">${x.id}</a>)${!x.source ? '' : /^https:\/\//.test(x.source) ? `: <a href="${esc(x.source)}">source</a>` : `: ${esc(x.source)}`}</li>`).join('')}</ul>
+<p class="downloads">From <a href="${REPO}/blob/main/registry/apps.json">the app registry</a>; anyone can add or fix an entry by pull request.</p>`
+    : '';
+  const body = `
+<p class="crumbs"><a href="${r}apps/index.html">All apps</a></p>
+<h1>${esc(name)}</h1>
+<p class="subhead muted">${named ? 'Project' : p.key.startsWith('app:') ? 'One app with an unknown deployer' : `Deployer ${esc(short(p.key))}`}</p>
+${finding}
+<p class="lede">How many wallets use this project's apps, and which apps. A project is every app one account deployed, directly or through apps it made${named ? ', and accounts whose apps the team has published count together' : ''}. Wallets are the accounts that signed the transactions behind the calls.</p>
+<div class="tiles">
+${tile('Wallets, last 24 hours', n0(w24.wallets), w24.rank ? `the ${mostUsed(w24.rank)} of any project` : '')}
+${tile('Calls, last 24 hours', n0(w24.calls), `to ${n0(w24.apps)} ${w24.apps === 1 ? 'app' : 'apps'}`)}
+${tile(`Wallets a day, ${days30}`, walletFmt('30d')(w30.wallets), w30.rank ? `the ${mostUsed(w30.rank)} of any project` : '')}
+</div>
+${projectChart(p.daily)}
+<h2>Activity by window</h2>
+${table('windows', windowColumns, WINDOWS.map((w) => ({ w, ...p.windows[w] })), { sortable: false })}
+${filling}
+<h2>Apps</h2>
+${p.apps.length ? table('project-apps', appColumns, p.apps, { sorted: { key: 'wallets_24h', dir: 'descending' } }) : '<p class="muted">No calls in the last 30 days.</p>'}
+<p class="downloads">${p.appsListed > p.apps.length ? `The 50 most used of ${n0(p.appsListed)} apps called in these windows. ` : ''}Each app links to Allo for its code and state.</p>
+${accounts}
+${sources}
+<details class="more"><summary>Day by day</summary>
+${table('days', dayColumns, [...p.daily].reverse(), { sortable: false })}
+</details>
+<p class="downloads">Download this page's data: <a href="${r}data/project/${p.slug}.json">JSON</a></p>`;
+  return page({ title: `${name} · Apps · ALGO Tables`, description: `How many wallets use ${name}'s apps on Algorand, and which apps.`, depth: 2, active: 'Apps', body, meta });
 }
 
 function appsPendingPage({ meta }) {
@@ -712,7 +805,8 @@ function methodologyPage({ meta }) {
 <li><strong>Calls</strong> count every application call, including the ones apps make to each other (inner transactions). An app created and deleted inside a single transaction is a throwaway helper, so its calls count for the app that made it.</li>
 <li><strong>Active wallets</strong> are the accounts that signed the outer transactions behind the calls. A swap through a router counts for the router and for each pool it touched, with the swapper as the wallet. Longer windows average each day's count, like Tokens.</li>
 <li><strong>Projects</strong> group every app one account deployed, directly or through apps it made, such as a factory that creates a pool or market for each pair. When a team's published app IDs show it deploys from several accounts, those accounts count as one project. Otherwise a project is a deploying account, not a company.</li>
-<li><strong>Names</strong> come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a> that maps published app IDs to projects, each entry with the source it came from, or else from the deployer's NFD. Anyone can add one by pull request.</li>
+<li><strong>Names</strong> come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a> that maps published app IDs to projects, each entry with the source it came from, or else from the deployer's NFD. Anyone can add one by pull request. Days collected before an entry joined a deployer to a project count for the project too; on those days, a wallet that used apps from both of its accounts counts twice.</li>
+<li><strong>Project pages</strong> exist for every project in the top ${APP_PAGE_TOP} of any window and every named project. They count wallets per day for the whole project, and list its most used apps; per-app numbers for longer windows cover each day's 1,000 most used apps.</li>
 <li><strong>Collection</strong> started a week before the Apps table launched, so 30, 60 and 90 days fill in as days pass. App calls take about 780 MB a day from Nodely's indexer.</li>
 </ul>
 <h2>Freshness and failures</h2>
@@ -737,7 +831,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest 
   if (tokens) {
     for (const w of WINDOWS) await writeOut(`${dir}/${tokenPath(w)}`, tokensPage({ tokens, w, meta }));
     for (const p of tokens.pages) {
-      await writeOut(`${dir}/token/${p.id}/index.html`, tokenPage({ p, meta }));
+      await writeOut(`${dir}/token/${p.id}/index.html`, tokenPage({ p, tokens, meta }));
       // Day by day as parallel lists, oldest first; the last day is partial when it's today.
       const { daily, ...rest } = p;
       const days = { day: daily.map((d) => d.day), transfers: daily.map((d) => d.transfers), wallets: daily.map((d) => d.wallets), lastDayPartial: Boolean(daily.at(-1)?.partial) };
@@ -748,6 +842,10 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest 
   }
   if (apps) {
     for (const w of WINDOWS) await writeOut(`${dir}/${appPath(w)}`, appsPage({ apps, w, meta }));
+    for (const p of apps.projectPages) {
+      await writeOut(`${dir}/project/${p.slug}/index.html`, projectPage({ p, apps, meta }));
+      await writeOut(`${dir}/data/project/${p.slug}.json`, { generatedAt: meta.generatedAt, ...p });
+    }
   } else {
     await writeOut(`${dir}/apps/index.html`, appsPendingPage({ meta }));
   }
@@ -765,7 +863,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest 
     await writeOut(`${dir}/data/tokens.csv`, tokensCSV(tokens));
   }
   if (apps) {
-    await writeOut(`${dir}/data/apps.json`, { generatedAt: meta.generatedAt, ...apps });
+    const { projectPages, ...leaderboards } = apps;
+    await writeOut(`${dir}/data/apps.json`, { generatedAt: meta.generatedAt, ...leaderboards });
     await writeOut(`${dir}/data/apps.csv`, appsCSV(apps));
     await writeOut(`${dir}/data/app-projects.csv`, projectsCSV(apps));
   }
