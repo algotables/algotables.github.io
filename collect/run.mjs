@@ -7,6 +7,7 @@ import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSinc
 import { refreshAccounts, refreshNames, refreshPrice } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing } from './tokens.mjs';
+import { emptyApps, appsForward, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys } from './apps.mjs';
 import { renderSite } from './render.mjs';
 import { verify } from './verify.mjs';
 
@@ -38,6 +39,8 @@ const names = await readState(`${STATE}/names.json.gz`, {});
 const price = await readState(`${STATE}/price.json`, {});
 let T = (await readState(`${STATE}/tokens.json.gz`, null)) ?? emptyTokens();
 const tokensBefore = { fwd: T.fwd, missing: tokenDaysMissing(T, today), part: T.part ? `${T.part.day}:${T.part.next}` : null };
+let A = (await readState(`${STATE}/apps.json.gz`, null)) ?? emptyApps();
+const appsBefore = { fwd: A.fwd };
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
@@ -60,6 +63,9 @@ await step('names', async () => {
 const board = buildTokens(T, today);
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
 await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000));
+// App calls come after the cheap steps: catching up on its first days can take a whole run.
+if (S.fwd != null) await step('app calls', () => appsForward(A, S.days, S.fwd, today, Number(process.env.APPS_FWD_MB || 1000) * 1e6, 90_000, Number(process.env.APP_LOOKUPS || 2500)));
+await step('app names', () => refreshAppNames(A, projectKeys(buildApps(A, today)), nowSec, 25, 45_000));
 await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000));
 pruneTracking(S, trackFrom);
@@ -71,6 +77,13 @@ const tokensChecked = await step('token checks', () => {
 });
 if (!tokensChecked) T = (await readState(`${STATE}/tokens.json.gz`, null)) ?? emptyTokens();
 const tokens = buildTokens(T, today);
+pruneApps(A, today);
+const appsChecked = await step('app checks', () => {
+  verifyApps(A, appsBefore, S.days);
+  return 'ok';
+});
+if (!appsChecked) A = (await readState(`${STATE}/apps.json.gz`, null)) ?? emptyApps();
+const apps = buildApps(A, today);
 
 // Forget accounts that haven't proposed in 90 days.
 const active = new Set(proposersSince(S, addDays(today, -89)));
@@ -115,6 +128,14 @@ const manifest = {
           files: ['tokens.json', 'tokens.csv', 'token/<asset id>.json'],
         }
       : { status: 'collecting' },
+    apps: apps
+      ? {
+          asOf: new Date(apps.asOf * 1000).toISOString(),
+          collectedFrom: apps.start,
+          windows: Object.fromEntries(Object.entries(apps.windows).map(([w, W]) => [w, { projects: W.projects, apps: W.apps, calls: W.total, ...W.coverage }])),
+          files: ['apps.json', 'apps.csv', 'app-projects.csv'],
+        }
+      : { status: 'collecting' },
   },
   sources: { price: price.at ? new Date(price.at * 1000).toISOString() : null, accountsKnown: Object.keys(accounts).length, namesKnown: Object.keys(names).length },
   run: { requests: budget.requests, megabytes: Number((budget.bytes / 1e6).toFixed(1)), seconds: Math.round((Date.now() - budget.started) / 1000) },
@@ -122,17 +143,20 @@ const manifest = {
 };
 
 await rm(`${OUT}/site`, { recursive: true, force: true });
-await renderSite(`${OUT}/site`, { sb, stake, tokens, meta, manifest });
+await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
 await writeOut(`${STATE}/names.json.gz`, names);
 await writeOut(`${STATE}/price.json`, price);
 await writeOut(`${STATE}/tokens.json.gz`, T);
+await writeOut(`${STATE}/apps.json.gz`, A);
 // While history is still filling, ask for another run straight away (the workflow dispatches it),
 // but only if this run moved something forward, so a broken source can't loop.
+// App calls catching up on their first days count as history too.
 const missing = tokenDaysMissing(T, today);
-const moved = S.back < (before.back ?? Infinity) || missing < tokensBefore.missing || (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part;
-const more = (!meta.historyDone || missing > 0) && moved;
+const appsBehind = A.fwd == null || A.fwd < S.fwd - 100;
+const moved = S.back < (before.back ?? Infinity) || missing < tokensBefore.missing || (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part || A.fwd !== appsBefore.fwd;
+const more = (!meta.historyDone || missing > 0 || appsBehind) && moved;
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `more=${more}\n`);
-log(`done: rounds ${S.back}-${S.fwd}, ${days.length} days, ${budget.requests} requests, ${(budget.bytes / 1e6).toFixed(0)} MB, ${errors.length} problems; tokens at round ${T.fwd}, ${Object.keys(T.days).length} days, ${missing} to backfill; another run: ${more}`);
+log(`done: rounds ${S.back}-${S.fwd}, ${days.length} days, ${budget.requests} requests, ${(budget.bytes / 1e6).toFixed(0)} MB, ${errors.length} problems; tokens at round ${T.fwd}, ${Object.keys(T.days).length} days, ${missing} to backfill; apps at round ${A.fwd}, ${Object.keys(A.days).length} days; another run: ${more}`);

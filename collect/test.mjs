@@ -7,6 +7,7 @@ import { buildSecurityBudget, buildStake } from './build.mjs';
 import { renderSite } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
+import { emptyApps, eachCall, applyAppRoot, appAddress, verifyApps, buildApps, pruneApps, useRegistry } from './apps.mjs';
 import { utcDay, addDays } from './lib.mjs';
 
 const assert = (cond, message) => {
@@ -112,9 +113,38 @@ assert(JSON.stringify(daily100.at(-2)) === JSON.stringify({ day: yesterday, tran
 assert(tokenPageData(100).windows['24h'].rank === 1 && tokenPageData(200).info === null, 'page ranks and missing info');
 assert(tokenPageData(100).info.holders[1].name === 'bob<i>.algo' && tokenPageData(100).info.circulating === 600_000, 'holders carry names and circulating supply');
 
+// Apps: calls credited to the outer signer, throwaway apps to their maker, projects by deployer.
+useRegistry({ apps: { 600: { name: 'Test Pool', project: 'Test <DEX>' } } });
+const AP = emptyApps();
+AP.start = addDays(today, -7);
+const appl = (time, sender, app, inner = [], extra = {}) => ({ 'tx-type': 'appl', 'round-time': time, sender, 'application-transaction': { 'application-id': app, 'on-completion': 'noop', ...extra }, 'inner-txns': inner });
+const create = (sender, id) => ({ 'tx-type': 'appl', sender, 'created-application-index': id, 'application-transaction': { 'application-id': 0, 'on-completion': 'noop' } });
+const [D1, D2] = [pad('DEPLOYERONE'), pad('DEPLOYERTWO')];
+const factoryRoot = appl(at(yesterday, '12:00'), C, 700, [create(appAddress(700), 800), create(appAddress(700), 900), { ...appl(0, appAddress(700), 900, [], { 'on-completion': 'delete' }) }]);
+const credited = [];
+eachCall(factoryRoot, (id, signers) => credited.push(`${id}:${signers[0].slice(0, 3)}`));
+assert(JSON.stringify(credited) === JSON.stringify(['700:CCC', '800:CCC', '700:CCC', '700:CCC']), `throwaway calls go to their maker: ${credited}`);
+AP.meta = { 500: { c: D1 }, 600: { c: D1 }, 700: { c: D2 }, 800: { c: appAddress(700) } };
+for (const root of [
+  appl(at(yesterday, "10:00"), pad("AAA"), 500, [appl(0, appAddress(500), 600)]),
+  appl(at(yesterday, '11:00'), B, 600),
+  factoryRoot,
+  appl(at(today, '00:10'), pad('AAA'), 800),
+]) applyAppRoot(AP, root);
+assert(JSON.stringify(AP.days[yesterday]) === JSON.stringify({ 500: [1, 1], 600: [2, 2], 700: [3, 1], 800: [1, 1] }), `app days: ${JSON.stringify(AP.days[yesterday])}`);
+assert(JSON.stringify(AP.projectDays[yesterday]) === JSON.stringify({ 'name:Test <DEX>': [3, 2, 2], [D2]: [4, 1, 2] }), `projects follow factories to their deployer, named from the registry: ${JSON.stringify(AP.projectDays[yesterday])}`);
+assert(JSON.stringify(AP.totals[yesterday]) === JSON.stringify([7, 4, 2]), 'day totals');
+pruneApps(AP, today);
+verifyApps(AP, { fwd: null }, S.days);
+const apps = buildApps(AP, today);
+const p24 = apps.windows['24h'].projectRows;
+assert(p24[0].key === D2 && p24[0].calls === 5 && p24[0].wallets === 2 && p24[1].key === 'name:Test <DEX>' && p24[1].wallets === 2, `24h projects: ${JSON.stringify(p24)}`);
+assert(apps.names['name:Test <DEX>'] === 'Test <DEX>' && apps.appNames[600] === 'Test Pool', 'naming an app names its project');
+assert(apps.windows['7d'].coverage.days === 1 && apps.windows['7d'].total === 7, '7d covers the one closed day');
+
 const dir = `${tmpdir()}/algotables-test`;
-await renderSite(`${dir}/site`, { sb, stake, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
-for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
+for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);
 }
@@ -135,7 +165,11 @@ assert(tokensHtml.includes('href="../token/100/index.html"') && (await readFile(
 const tokenJson = JSON.parse(await readFile(`${dir}/site/data/token/100.json`, 'utf8'));
 const boardJson = JSON.parse(await readFile(`${dir}/site/data/tokens.json`, 'utf8'));
 assert(tokenJson.daily.day.length === 91 && tokenJson.daily.lastDayPartial && JSON.stringify(boardJson.pages.sort()) === JSON.stringify([100, 200]), 'page data downloads');
-assert(!/style="/.test(sbHtml + stakeHtml + tokensHtml + token100 + token200), 'no inline styles, so the CSP holds');
+const appsHtml = await readFile(`${dir}/site/apps/index.html`, 'utf8');
+assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && appsHtml.includes('href="https://allo.info/application/600"'), 'app and project names are escaped and linked');
+assert((await readFile(`${dir}/site/apps/7d/index.html`, 'utf8')).includes('Collected so far: 1 of 7 days'), 'daily app windows say what they cover');
+assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-apps"'), 'home page lists the top projects');
+assert(!/style="/.test(sbHtml + stakeHtml + tokensHtml + token100 + token200 + appsHtml), 'no inline styles, so the CSP holds');
 const promos = JSON.parse(await readFile(new URL('../registry/promos.json', import.meta.url), 'utf8')).promos.filter((p) => p.show && p.url.startsWith('https://'));
 assert((tokensHtml.match(/class="promo"/g) ?? []).length === promos.length, 'header shows exactly the promos switched on');
 assert(/href="\.\.\/assets\/style\.css\?v=[0-9a-f]{10}"/.test(tokensHtml) && /assets\/app\.js\?v=[0-9a-f]{10}/.test(tokensHtml), 'asset URLs carry a content hash');

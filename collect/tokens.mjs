@@ -1,16 +1,12 @@
-// Asset transfers -> per-token activity. Transfers and active wallets are kept in 5-minute buckets
-// for the last day (the 1h and 24h windows) and per UTC day for 90 days. The busiest tokens also get
-// a page: their settings and largest holders, refreshed weekly.
-import { IDX, ALGOD, getJSON, budget, spent, utcDay, addDays } from './lib.mjs';
+// Asset transfers -> per-token activity (see activity.mjs): transfers and active wallets per token,
+// for about a day in 5-minute buckets and per UTC day for 90 days. The busiest tokens also get a page:
+// their settings and largest holders, refreshed weekly.
+import { IDX, ALGOD, getJSON, spent, addDays } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
+import { WINDOWS, DAYS, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals } from './activity.mjs';
 
-export const TOKEN_DAYS = 90; // full days kept one by one
-export const WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d'];
-const BUCKET = 300; // seconds per bucket
-const KEEP = 300; // buckets kept: a little over 24 hours
-const CHUNK = 1000; // rounds per query; every page of a query is fetched before any of it is applied
-// The first 10 characters of an address carry 50 bits of its public key: plenty to tell wallets apart.
-const walletKey = (address) => address.slice(0, 10);
+export { WINDOWS };
+export const TOKEN_DAYS = DAYS;
 const WEEK = 7 * 86_400;
 export const PAGE_TOP = 100; // a token in the top 100 of any window gets a page
 const ZERO = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY5HFKQ';
@@ -19,7 +15,7 @@ export const BURN = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY'
 const address = (a) => (a && a !== ZERO ? a : null);
 
 export function emptyTokens() {
-  return { version: 1, start: null, fwd: null, last: null, cur: null, curCount: {}, buckets: {}, seen: {}, days: {}, part: null, meta: {}, pages: {} };
+  return { ...emptyActivity(), meta: {}, pages: {} };
 }
 
 // Calls fn(assetId, addresses) for each asset transfer in a transaction and its inner transactions
@@ -38,85 +34,13 @@ export function eachTransfer(txn, fn) {
   for (const inner of txn['inner-txns'] ?? []) eachTransfer(inner, fn);
 }
 
-// Every root transaction in [from, to] that is, or contains, an asset transfer.
-async function rootsIn(from, to) {
-  const roots = [];
-  let next = null;
-  do {
-    const page = await getJSON(`${IDX}/v2/transactions?tx-type=axfer&min-round=${from}&max-round=${to}&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
-    const txns = page?.transactions ?? [];
-    roots.push(...txns);
-    next = txns.length ? page['next-token'] : null;
-  } while (next);
-  return roots;
-}
+const TOKENS = { type: 'axfer', each: eachTransfer };
 
-const dayStartBucket = (day) => Math.floor(Date.parse(`${day}T00:00:00Z`) / 1000 / BUCKET);
+export const applyRoot = (T, root) => applyActivity(T, root, TOKENS);
 
-// Closes the day being collected: its transfers, and the wallets last seen inside it.
-function closeDay(T) {
-  const from = dayStartBucket(T.cur);
-  const out = {};
-  for (const [id, transfers] of Object.entries(T.curCount)) {
-    let wallets = 0;
-    for (const b of Object.values(T.seen[id] ?? {})) if (b >= from) wallets++;
-    out[id] = [transfers, wallets];
-  }
-  T.days[T.cur] = out;
-}
-
-export function applyRoot(T, root) {
-  const time = root['round-time'];
-  const day = utcDay(time);
-  if (T.cur != null && day < T.cur) throw new Error(`transaction from ${day} after ${T.cur} had started`);
-  if (day !== T.cur) {
-    if (T.cur != null) closeDay(T);
-    T.cur = day;
-    T.curCount = {};
-  }
-  const bucket = Math.floor(time / BUCKET);
-  if (time > (T.last ?? 0)) T.last = time;
-  eachTransfer(root, (id, addresses) => {
-    T.curCount[id] = (T.curCount[id] ?? 0) + 1;
-    const B = (T.buckets[bucket] ??= {});
-    B[id] = (B[id] ?? 0) + 1;
-    const seen = (T.seen[id] ??= {});
-    for (const address of addresses) seen[walletKey(address)] = bucket;
-  });
-}
-
-function pruneRecent(T) {
-  const keepFrom = Math.floor((T.last ?? 0) / BUCKET) - KEEP;
-  for (const b of Object.keys(T.buckets)) if (Number(b) < keepFrom) delete T.buckets[b];
-  for (const [id, seen] of Object.entries(T.seen)) {
-    for (const [w, b] of Object.entries(seen)) if (b < keepFrom) delete seen[w];
-    if (!Object.keys(seen).length) delete T.seen[id];
-  }
-}
-
-// Rounds since the last run, up to `to` (a round the header collector has already seen, so the
-// indexer has it). The first run starts at the beginning of yesterday, so that day is whole.
-export async function tokensForward(T, chainDays, to, today, capBytes, reserveMs) {
-  if (T.fwd == null) {
-    const yesterday = addDays(today, -1);
-    const first = chainDays[yesterday]?.first;
-    if (first == null) throw new Error(`no header data for ${yesterday} yet`);
-    T.start = yesterday;
-    T.fwd = first - 1;
-  }
-  const startBytes = budget.bytes;
-  let roots = 0;
-  while (T.fwd < to && budget.bytes - startBytes < capBytes && !spent(reserveMs)) {
-    const from = T.fwd + 1;
-    const end = Math.min(to, from + CHUNK - 1);
-    const batch = await rootsIn(from, end);
-    for (const root of batch) applyRoot(T, root);
-    T.fwd = end;
-    roots += batch.length;
-    pruneRecent(T);
-  }
-  return `${roots} transactions, now at round ${T.fwd}`;
-}
+// Rounds since the last run. The first run starts at the beginning of yesterday, so that day is whole.
+export const tokensForward = (T, chainDays, to, today, capBytes, reserveMs) =>
+  collectForward(T, TOKENS, { chainDays, to, startDay: addDays(today, -1), capBytes, reserveMs });
 
 // A day collected out of order (backfill): transfers and the set of wallets per token.
 export function addToPart(P, root) {
@@ -145,7 +69,7 @@ export async function tokensBackfill(T, chainDays, today, reserveMs) {
     }
     const P = T.part;
     const end = Math.min(P.last, P.next + CHUNK - 1);
-    const batch = await rootsIn(P.next, end);
+    const batch = await rootsIn('axfer', P.next, end);
     for (const root of batch) addToPart(P, root);
     P.next = end + 1;
     if (P.next > P.last) {
@@ -168,9 +92,7 @@ export function tokenDaysMissing(T, today) {
 
 // Days older than TOKEN_DAYS leave the daily map.
 export function pruneTokenDays(T, today) {
-  const oldest = addDays(today, -TOKEN_DAYS);
-  for (const day of Object.keys(T.days)) if (day < oldest) delete T.days[day];
-  if (T.part && T.part.day < oldest) T.part = null;
+  pruneDays(T, today);
   delete T.ytd; // year-to-date totals were dropped on Nov 28, 2026
 }
 
@@ -278,23 +200,12 @@ export function verifyTokens(T, before, chainDays) {
   const fail = (message) => {
     throw new Error(`tokens: ${message}`);
   };
-  if (before.fwd != null && T.fwd < before.fwd) fail('the forward cursor went backwards');
-  for (const [day, counts] of Object.entries(T.days)) {
-    let sum = 0;
-    for (const [id, [t, w]] of Object.entries(counts)) {
-      if (!Number.isInteger(t) || t < 1 || !Number.isInteger(w) || w < 1 || w > 3 * t) fail(`${day} token ${id} has ${t} transfers and ${w} wallets`);
-      sum += t;
-    }
-    const D = chainDays[day];
-    if (D?.tc0 != null && sum > D.tc1 - D.tc0 + 100_000) fail(`${day} has ${sum} transfers but only about ${D.tc1 - D.tc0} transactions`);
-  }
+  checkDays(T, before, chainDays, fail);
   if (T.part && T.part.next > T.part.last + 1) fail('the backfill cursor ran past its day');
   for (const [id, e] of Object.entries(T.pages ?? {})) {
     if (e.top && e.aboveSum > e.circ * 1.01 + 1) fail(`token ${id}'s holders have more than its circulating supply`);
   }
 }
-
-const daysBack = (yesterday, n) => Array.from({ length: n }, (_, i) => addDays(yesterday, -i));
 
 // The leaderboards: for each window, every token's transfers and active wallets, busiest first.
 // 1h and 24h run up to the newest block collected; the others are whole UTC days up to yesterday.
@@ -302,50 +213,8 @@ const daysBack = (yesterday, n) => Array.from({ length: n }, (_, i) => addDays(y
 export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP } = {}) {
   if (T.last == null) return null;
   const yesterday = addDays(today, -1);
-  const lastBucket = Math.floor(T.last / BUCKET);
   const out = { asOf: T.last, windows: {} };
-
-  const rolling = (buckets) => {
-    const from = lastBucket - buckets + 1;
-    const transfers = {};
-    for (const [b, counts] of Object.entries(T.buckets)) {
-      if (Number(b) < from) continue;
-      for (const [id, c] of Object.entries(counts)) transfers[id] = (transfers[id] ?? 0) + c;
-    }
-    const wallets = {};
-    for (const [id, seen] of Object.entries(T.seen)) {
-      let k = 0;
-      for (const b of Object.values(seen)) if (b >= from) k++;
-      if (k) wallets[id] = k;
-    }
-    const covered = T.start != null && Date.parse(`${T.start}T00:00:00Z`) / 1000 <= (from * BUCKET);
-    return { transfers, wallets, coverage: { complete: covered } };
-  };
-
-  // Sums whole days. Wallets become a daily average: each day's distinct wallets, averaged over the
-  // days covered (a token idle on a day counts that day as zero).
-  const daily = (days) => {
-    const have = days.filter((d) => T.days[d]).sort();
-    const transfers = {};
-    const walletDays = {};
-    for (const d of have) {
-      for (const [id, [t, w]] of Object.entries(T.days[d])) {
-        transfers[id] = (transfers[id] ?? 0) + t;
-        walletDays[id] = (walletDays[id] ?? 0) + w;
-      }
-    }
-    const wallets = Object.fromEntries(Object.entries(walletDays).map(([id, w]) => [id, w / Math.max(1, have.length)]));
-    return { transfers, wallets, coverage: { complete: have.length === days.length, days: have.length, of: days.length, from: have[0] ?? null, to: have.at(-1) ?? null } };
-  };
-
-  const raw = {
-    '1h': rolling(12),
-    '24h': rolling(288),
-    '7d': daily(daysBack(yesterday, 7)),
-    '30d': daily(daysBack(yesterday, 30)),
-    '60d': daily(daysBack(yesterday, 60)),
-    '90d': daily(daysBack(yesterday, 90)),
-  };
+  const raw = Object.fromEntries(Object.entries(windowTotals(T, today)).map(([w, W]) => [w, { transfers: W.counts, wallets: W.wallets, coverage: W.coverage }]));
   const ranked = {};
   for (const w of WINDOWS) {
     const { transfers, wallets, coverage } = raw[w];
