@@ -1,0 +1,162 @@
+{
+  "generatedAt": "2026-11-28T22:57:03.000Z",
+  "chain": {
+    "fromRound": 46500000,
+    "toRound": 67396269,
+    "fromDay": "2025-01-23",
+    "toDay": "2026-11-28",
+    "newestBlock": "2026-11-28T22:56:58.000Z",
+    "historyComplete": true,
+    "historyProgress": 1
+  },
+  "datasets": {
+    "security-budget": {
+      "months": 23,
+      "days": 675,
+      "files": [
+        "security-budget.json",
+        "security-budget-monthly.csv",
+        "security-budget-daily.csv"
+      ]
+    },
+    "stake": {
+      "accounts": 1662,
+      "files": [
+        "stake.json",
+        "stake.csv"
+      ]
+    },
+    "tokens": {
+      "asOf": "2026-11-28T22:56:58.000Z",
+      "windows": {
+        "1h": {
+          "tokens": 127,
+          "transfers": 3463,
+          "complete": true
+        },
+        "24h": {
+          "tokens": 1382,
+          "transfers": 144159,
+          "complete": true
+        },
+        "7d": {
+          "tokens": 10940,
+          "transfers": 1497106,
+          "complete": true,
+          "days": 7,
+          "of": 7,
+          "from": "2026-11-21",
+          "to": "2026-11-27"
+        },
+        "30d": {
+          "tokens": 32283,
+          "transfers": 7005089,
+          "complete": true,
+          "days": 30,
+          "of": 30,
+          "from": "2026-10-29",
+          "to": "2026-11-27"
+        },
+        "60d": {
+          "tokens": 55983,
+          "transfers": 13588418,
+          "complete": true,
+          "days": 60,
+          "of": 60,
+          "from": "2026-09-29",
+          "to": "2026-11-27"
+        },
+        "90d": {
+          "tokens": 73847,
+          "transfers": 20769275,
+          "complete": true,
+          "days": 90,
+          "of": 90,
+          "from": "2026-08-30",
+          "to": "2026-11-27"
+        }
+      },
+      "pages": 183,
+      "pagesWithHolders": 183,
+      "files": [
+        "tokens.json",
+        "tokens.csv",
+        "token/<asset id>.json"
+      ]
+    },
+    "apps": {
+      "asOf": "2026-11-28T22:56:58.000Z",
+      "collectedFrom": "2026-11-27",
+      "windows": {
+        "1h": {
+          "projects": 59,
+          "apps": 1099,
+          "calls": 11297,
+          "complete": true
+        },
+        "24h": {
+          "projects": 222,
+          "apps": 17704,
+          "calls": 293848,
+          "complete": true
+        },
+        "7d": {
+          "projects": 241,
+          "apps": 1000,
+          "calls": 298307,
+          "complete": false,
+          "days": 1,
+          "of": 7,
+          "from": "2026-11-27",
+          "to": "2026-11-27"
+        },
+        "30d": {
+          "projects": 241,
+          "apps": 1000,
+          "calls": 298307,
+          "complete": false,
+          "days": 1,
+          "of": 30,
+          "from": "2026-11-27",
+          "to": "2026-11-27"
+        },
+        "60d": {
+          "projects": 241,
+          "apps": 1000,
+          "calls": 298307,
+          "complete": false,
+          "days": 1,
+          "of": 60,
+          "from": "2026-11-27",
+          "to": "2026-11-27"
+        },
+        "90d": {
+          "projects": 241,
+          "apps": 1000,
+          "calls": 298307,
+          "complete": false,
+          "days": 1,
+          "of": 90,
+          "from": "2026-11-27",
+          "to": "2026-11-27"
+        }
+      },
+      "files": [
+        "apps.json",
+        "apps.csv",
+        "app-projects.csv"
+      ]
+    }
+  },
+  "sources": {
+    "price": "2026-11-28T22:57:03.000Z",
+    "accountsKnown": 1662,
+    "namesKnown": 1662
+  },
+  "run": {
+    "requests": 3558,
+    "megabytes": 1019.4,
+    "seconds": 812
+  },
+  "errors": []
+}
