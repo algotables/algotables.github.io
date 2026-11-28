@@ -184,6 +184,16 @@ const appsJson = JSON.parse(await readFile(`${dir}/site/data/apps.json`, 'utf8')
 const projectJson = JSON.parse(await readFile(`${dir}/site/data/project/test-dex.json`, 'utf8'));
 assert(!('projectPages' in appsJson) && appsJson.projectSlugs['name:Test <DEX>'] === 'test-dex' && projectJson.apps[0].id === 600 && projectJson.windows['24h'].wallets === 2 && projectJson.daily.at(-2).wallets === 2, 'project data downloads');
 assert(!/style="/.test(sbHtml + stakeHtml + tokensHtml + token100 + token200 + appsHtml + projectHtml), 'no inline styles, so the CSP holds');
+// The first hours of collection, before any whole day: nothing claims a window it doesn't have.
+const AZ = emptyApps();
+AZ.start = today;
+AZ.meta = { 600: { c: D1 } };
+applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
+await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today), meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
+const first7d = await readFile(`${dir}/site-first-day/apps/7d/index.html`, 'utf8');
+const firstProject = await readFile(`${dir}/site-first-day/project/test-dex/index.html`, 'utf8');
+assert(first7d.includes('No whole day of app calls has been collected yet') && !first7d.includes('project-table'), 'a daily window with no whole day says so');
+assert(firstProject.includes(`from ${today} 00:00 to`) && firstProject.includes('no whole day collected yet') && !firstProject.includes('0 a day'), `the first day's project page claims no more than it has`);
 const promos = JSON.parse(await readFile(new URL('../registry/promos.json', import.meta.url), 'utf8')).promos.filter((p) => p.show && p.url.startsWith('https://'));
 assert((tokensHtml.match(/class="promo"/g) ?? []).length === promos.length, 'header shows exactly the promos switched on');
 assert(/href="\.\.\/assets\/style\.css\?v=[0-9a-f]{10}"/.test(tokensHtml) && /assets\/app\.js\?v=[0-9a-f]{10}/.test(tokensHtml), 'asset URLs carry a content hash');

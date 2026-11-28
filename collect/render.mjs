@@ -363,7 +363,11 @@ const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours',
 // a daily window not yet full says how many days it covers.
 function phraseFor(board, w, meta) {
   const W = board.windows[w];
-  if (isRolling(w)) return meta.now - board.asOf > 3600 ? `in the ${w === '1h' ? 'hour' : '24 hours'} to ${utc(board.asOf)}` : WINDOW_PHRASE[w];
+  if (isRolling(w)) {
+    // In the first hours of collection the window is shorter than its name.
+    if (!W.coverage.complete && board.start) return `from ${board.start} 00:00 to ${utc(board.asOf)}`;
+    return meta.now - board.asOf > 3600 ? `in the ${w === '1h' ? 'hour' : '24 hours'} to ${utc(board.asOf)}` : WINDOW_PHRASE[w];
+  }
   return W.coverage.complete ? WINDOW_PHRASE[w] : `over the ${n0(W.coverage.days)} ${W.coverage.days === 1 ? 'day' : 'days'} collected so far`;
 }
 const tokenPath = (w) => (w === '24h' ? 'tokens/index.html' : `tokens/${w}/index.html`);
@@ -637,6 +641,14 @@ function appsPage({ apps, w, meta }) {
   const finding = top ? `<p class="finding">${esc(projectName(apps, top.key))} was used by the most wallets ${phrase}: ${walletsText} signed ${n0(top.calls)} calls to its apps, ${pct(top.share, 1)} of all app calls.</p>` : '';
   const covered = apps.daily.filter((d) => W.coverage.from && d.day >= W.coverage.from && d.day <= W.coverage.to);
   const appsTile = isRolling(w) ? tile('Apps called', n0(W.apps)) : tile('Apps called a day', n0(covered.reduce((sum, d) => sum + d.apps, 0) / Math.max(1, covered.length)), 'on average');
+  if (!isRolling(w) && W.coverage.days === 0) {
+    const body = `
+<h1>Apps</h1>
+<p class="lede">Algorand apps ranked by how many wallets used them, over whole UTC days.</p>
+${switcher}
+<p class="notice">No whole day of app calls has been collected yet. Collection started at ${esc(apps.start)} and has reached ${utc(apps.asOf)}; this window starts with the first whole day. <a href="${r}apps/index.html">The last 24 hours</a> are already in.</p>`;
+    return page({ title: `Apps, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The Algorand apps and projects used by the most wallets ${WINDOW_PHRASE[w]}.`, depth, active: 'Apps', body, meta });
+  }
   const body = `
 <h1>Apps</h1>
 ${finding}
@@ -690,20 +702,24 @@ function projectPage({ p, apps, meta }) {
   const c30 = apps.windows['30d'].coverage;
   const days30 = c30.complete ? 'last 30 days' : `${n0(c30.days)} ${c30.days === 1 ? 'day' : 'days'} so far`;
   const c90 = apps.windows['90d'].coverage;
-  const filling = c90.complete ? '' : `<p class="downloads">App calls have been collected for ${n0(c90.days)} ${c90.days === 1 ? 'day' : 'days'} so far${c90.from ? `, since ${esc(c90.from)}` : ''}, so the longer windows cover those days only.</p>`;
+  const filling = c90.complete
+    ? ''
+    : c90.days === 0
+      ? '<p class="downloads">No whole day of app calls has been collected yet, so the longer windows start with the first one.</p>'
+      : `<p class="downloads">App calls have been collected for ${n0(c90.days)} ${c90.days === 1 ? 'day' : 'days'} so far, since ${esc(c90.from)}, so the longer windows cover those days only.</p>`;
+  const none = (row) => !isRolling(row.w) && apps.windows[row.w].coverage.days === 0;
   const windowColumns = [
     { key: 'w', label: 'Window', html: (row) => `<a href="${r}${appPath(row.w)}">${WINDOW_LABEL[row.w]}</a>` },
-    { key: 'wallets', label: 'Active wallets', num: true, fmt: (v, row) => (isRolling(row.w) ? n0(v) : `${walletFmt(row.w)(v)} a day`) },
-    { key: 'calls', label: 'Calls', num: true, fmt: n0 },
+    { key: 'wallets', label: 'Active wallets', num: true, fmt: (v, row) => (none(row) ? '—' : isRolling(row.w) ? n0(v) : `${walletFmt(row.w)(v)} a day`) },
+    { key: 'calls', label: 'Calls', num: true, fmt: (v, row) => (none(row) ? '—' : n0(v)) },
     { key: 'rank', label: 'Rank', num: true, fmt: (v) => (ok(v) ? ordinal(v) : '—') },
-    { key: 'share', label: 'Share of calls', num: true, fmt: share },
+    { key: 'share', label: 'Share of calls', num: true, fmt: (v, row) => (none(row) ? '—' : share(v)) },
   ];
   const appColumns = [
     { key: 'id', label: 'App', html: (row) => `<a class="tok" href="https://allo.info/application/${row.id}">${esc(row.name ?? `App ${row.id}`)}</a>${row.name ? `<span class="muted sub">${row.id}</span>` : ''}` },
     { key: 'wallets_24h', label: 'Wallets, 24h', num: true, fmt: n0 },
     { key: 'calls_24h', label: 'Calls, 24h', num: true, fmt: n0 },
-    { key: 'wallets_30d', label: `Wallets a day, ${days30}`, num: true, fmt: walletFmt('30d') },
-    { key: 'calls_30d', label: `Calls, ${days30}`, num: true, fmt: n0 },
+    ...(c30.days ? [{ key: 'wallets_30d', label: `Wallets a day, ${days30}`, num: true, fmt: walletFmt('30d') }, { key: 'calls_30d', label: `Calls, ${days30}`, num: true, fmt: n0 }] : []),
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
@@ -727,10 +743,11 @@ function projectPage({ p, apps, meta }) {
 <p class="subhead muted">${named ? 'Project' : p.key.startsWith('app:') ? 'One app with an unknown deployer' : `Deployer ${esc(short(p.key))}`}</p>
 ${finding}
 <p class="lede">How many wallets use this project's apps, and which apps. A project is every app one account deployed, directly or through apps it made${named ? ', and accounts whose apps the team has published count together' : ''}. Wallets are the accounts that signed the transactions behind the calls.</p>
+${meta.now - apps.asOf > 3600 ? `<p class="notice">App calls here run to ${utc(apps.asOf)}, so the last hour and 24 hours on this page end there.</p>` : ''}
 <div class="tiles">
 ${tile('Wallets, last 24 hours', n0(w24.wallets), w24.rank ? `the ${mostUsed(w24.rank)} of any project` : '')}
 ${tile('Calls, last 24 hours', n0(w24.calls), `to ${n0(w24.apps)} ${w24.apps === 1 ? 'app' : 'apps'}`)}
-${tile(`Wallets a day, ${days30}`, walletFmt('30d')(w30.wallets), w30.rank ? `the ${mostUsed(w30.rank)} of any project` : '')}
+${c30.days ? tile(`Wallets a day, ${days30}`, walletFmt('30d')(w30.wallets), w30.rank ? `the ${mostUsed(w30.rank)} of any project` : '') : tile('Wallets a day, last 30 days', '—', 'no whole day collected yet')}
 </div>
 ${projectChart(p.daily)}
 <h2>Activity by window</h2>
