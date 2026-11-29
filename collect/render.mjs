@@ -589,16 +589,25 @@ ${active.length ? table('days', dayColumns, active, { sortable: false }) : '<p c
   return page({ title: `${label} · Stake · ALGO Tables`, description: `Blocks proposed by Algorand account ${short(p.address)} against what its stake predicts, what it was paid, and its keys.`, depth: 2, active: 'Stake', body, meta });
 }
 
-// Accounts: the largest ALGO balances. Labels come only from the chain: protocol accounts, and apps' own accounts.
+// Accounts: the largest ALGO balances. What each is comes from the chain (protocol accounts, apps' own accounts)
+// or from registry/labels.json, which cites a source for every label.
 const STATUS = { Online: 'Online', Offline: 'Offline', NotParticipating: 'Not participating' };
+const labelText = (what) => (what.of === 'exchange' ? `Exchange: ${what.label}` : what.label);
+const whatText = (what) =>
+  !what ? ''
+    : what.kind === 'protocol' ? what.label
+      : what.kind === 'label' ? `${labelText(what)} (label from ${what.from})`
+        : `app ${what.id}${what.projectName ? ` (${what.projectName})` : ''}`;
 function whatLink(what, root) {
   if (!what) return '';
   if (what.kind === 'protocol') return esc(what.label);
-  if (what.kind === 'label') return `${esc(what.of === 'exchange' ? `Exchange: ${what.label}` : what.label)}<span class="muted sub">label from ${esc(what.from)}</span>`;
+  if (what.kind === 'label') return `${esc(labelText(what))}<span class="muted sub">label from ${esc(what.from)}</span>`;
   const project = what.projectSlug
     ? `<a href="${root}project/${what.projectSlug}/index.html">${esc(what.projectName ?? short(what.project))}</a>`
     : what.projectName ? esc(what.projectName) : '';
-  return `${project || `App ${what.id}`}<span class="muted sub">app ${what.id}${what.name ? ` · ${esc(what.name)}` : ''}</span>`;
+  const name = what.name ? ` · ${esc(what.name)}` : '';
+  if (!project) return `<a href="${lora.app(what.id)}">App ${what.id}</a>${name ? `<span class="muted sub">${name.slice(3)}</span>` : ''}`;
+  return `${project}<span class="muted sub">app <a href="${lora.app(what.id)}">${what.id}</a>${name}</span>`;
 }
 function accountColumns(largest, root) {
   return [
@@ -1218,7 +1227,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   }
   if (largest) {
     await writeOut(`${dir}/data/accounts.json`, { generatedAt: meta.generatedAt, ...largest });
-    await writeOut(`${dir}/data/accounts.csv`, toCSV(largest.rows.map((r) => ({ ...r, what: r.what ? (r.what.kind === 'protocol' ? r.what.label : `app ${r.what.id}${r.what.projectName ? ` (${r.what.projectName})` : ''}`) : '' })), ['rank', 'address', 'name', 'algo', 'share', 'status', 'eligible', 'rekeyed', 'what']));
+    await writeOut(`${dir}/data/accounts.csv`, toCSV(largest.rows.map((r) => ({ ...r, what: whatText(r.what) })), ['rank', 'address', 'name', 'algo', 'share', 'status', 'eligible', 'rekeyed', 'what']));
   }
   await writeOut(`${dir}/data/manifest.json`, JSON.stringify(manifest, null, 2));
 }

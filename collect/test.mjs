@@ -239,6 +239,9 @@ assert(JSON.parse(await readFile(`${dir}/site/data/accounts.json`, 'utf8')).rows
 assert(!/style="/.test(accountsHtml + whaleHtml), 'Accounts pages have no inline styles');
 // Labels: shown with their source, escaped, and searchable.
 assert(accountsHtml.includes('Exchange: Ex&lt;change&gt;<span class="muted sub">label from Testsource</span>') && !accountsHtml.includes('<change>'), 'a labelled account says where its label comes from');
+assert(accountsHtml.includes('<span class="muted sub">app <a href="https://lora.algokit.io/mainnet/application/600">600</a>'), "an app's account links its project and the app itself");
+const accountsCsv = await readFile(`${dir}/site/data/accounts.csv`, 'utf8');
+assert(accountsCsv.includes('Exchange: Ex<change> (label from Testsource)') && accountsCsv.includes('app 600 (Test <DEX>)') && !accountsCsv.includes('undefined'), `the Accounts CSV says what each account is: ${accountsCsv.split('\n').slice(1, 5).join(' | ')}`);
 assert(/Testsource labels this account as Ex&lt;change&gt;(&#39;|')s, an exchange/.test(whaleHtml) && /where it comes from: Testsource(&#39;|')s list/.test(whaleHtml), 'the account page explains its label and names the source');
 const labelledHtml = await readFile(`${dir}/site/account/${proposers[2]}/index.html`, 'utf8');
 assert(stakeHtml.includes(`>Algorand Foundation</a><span class="addr muted sub">${proposers[2].slice(0, 5)}`) && labelledHtml.includes('<h1>Algorand Foundation</h1>') && labelledHtml.includes('Foundation account, labelled by Testsource'), 'a labelled proposer shows its label on Stake and its page');
