@@ -8,7 +8,7 @@ import { buildSecurityBudget, buildStake } from './build.mjs';
 import { renderSite } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
-import { emptyApps, eachCall, applyAppRoot, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
+import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC } from './staking.mjs';
 import { buildFlows, flowWho } from './flows.mjs';
@@ -130,12 +130,8 @@ const credited = [];
 eachCall(factoryRoot, (id, signers) => credited.push(`${id}:${signers[0].slice(0, 3)}`));
 assert(JSON.stringify(credited) === JSON.stringify(['700:CCC', '800:CCC', '700:CCC', '700:CCC']), `throwaway calls go to their maker: ${credited}`);
 AP.meta = { 500: { c: D1 }, 600: { c: D1 }, 700: { c: D2 }, 800: { c: appAddress(700) } };
-for (const root of [
-  appl(at(yesterday, "10:00"), pad("AAA"), 500, [appl(0, appAddress(500), 600)]),
-  appl(at(yesterday, '11:00'), B, 600),
-  factoryRoot,
-  appl(at(today, '00:10'), pad('AAA'), 800),
-]) applyAppRoot(AP, root);
+const yesterdayCalls = [appl(at(yesterday, '10:00'), pad('AAA'), 500, [appl(0, appAddress(500), 600)]), appl(at(yesterday, '11:00'), B, 600), factoryRoot];
+for (const root of [...yesterdayCalls, appl(at(today, '00:10'), pad('AAA'), 800)]) applyAppRoot(AP, root);
 assert(JSON.stringify(AP.days[yesterday]) === JSON.stringify({ 500: [1, 1], 600: [2, 2], 700: [3, 1], 800: [1, 1] }), `app days: ${JSON.stringify(AP.days[yesterday])}`);
 assert(JSON.stringify(AP.projectDays[yesterday]) === JSON.stringify({ 'name:Test <DEX>': [3, 2, 2], [D2]: [4, 1, 2] }), `projects follow factories to their deployer, named from the registry: ${JSON.stringify(AP.projectDays[yesterday])}`);
 assert(JSON.stringify(AP.totals[yesterday]) === JSON.stringify([7, 4, 2]), 'day totals');
@@ -153,6 +149,46 @@ Object.assign(AQ.projectDays, { [twoDaysAgo]: { [D1]: [5, 3, 1] } });
 Object.assign(AQ.totals, { [twoDaysAgo]: [5, 1, 1] });
 const q7 = buildApps(AQ, today).windows['7d'].projectRows;
 assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) => r.key === D1), `a deployer named after its days closed joins its project: ${JSON.stringify(q7)}`);
+// Backfill: a day collected out of order counts exactly what forward collection counted.
+{
+  const same = emptyApps();
+  same.meta = structuredClone(AP.meta);
+  const part = { day: yesterday, count: {}, wallets: {} };
+  for (const root of yesterdayCalls) addToAppPart(part, root);
+  closeAppPart(same, part);
+  for (const key of ['days', 'projectDays', 'totals']) assert(JSON.stringify(same[key][yesterday]) === JSON.stringify(AP[key][yesterday]), `a backfilled day's ${key} match forward collection: ${JSON.stringify(same[key][yesterday])}`);
+  const AB = structuredClone(AP);
+  assert(appDaysMissing(AB, today) === 83, `the days before forward collection began are missing: ${appDaysMissing(AB, today)}`);
+  const older = addDays(AB.start, -1);
+  const back = { day: older, count: {}, wallets: {} };
+  for (const root of [appl(at(older, '09:00'), pad('OLD'), 600), appl(at(older, '09:30'), pad('OLD'), 4242)]) addToAppPart(back, root);
+  AB.meta[4242] = { c: D1 };
+  closeAppPart(AB, back);
+  AB.part = { day: addDays(older, -1), next: 10, last: 20, count: { 4343: 1 }, wallets: { 4343: { OLDWALLET1: 1 } } };
+  AB.meta[4343] = { c: D2 };
+  pruneApps(AB, today);
+  verifyApps(AB, { fwd: AP.fwd }, S.days);
+  assert(appDaysMissing(AB, today) === 82 && AB.meta[4343]?.c === D2, 'a finished day counts, and makers of apps in the day still being collected are kept');
+  const built = buildApps(AB, today);
+  const dex = built.projectPages.find((p) => p.key === 'name:Test <DEX>');
+  assert(built.from === older && built.windows['30d'].coverage.days === 2 && built.windows['30d'].coverage.from === older, `windows reach back to the backfilled day: ${JSON.stringify(built.windows['30d'].coverage)}`);
+  assert(JSON.stringify(built.windows['30d'].coverage.ranges) === JSON.stringify([[older, older], [yesterday, yesterday]]), `coverage lists the runs of days collected: ${JSON.stringify(built.windows['30d'].coverage.ranges)}`);
+  assert(dex.daily[0].day === older && dex.daily[0].wallets === 1 && dex.daily[0].calls === 2 && dex.daily[1].calls === null, `project charts start at the oldest day: ${JSON.stringify(dex.daily.slice(0, 2))}`);
+}
+// Makers stay for 90 days after an app's last call, so the backfill needn't look them up again, but a
+// deleted app's maker goes once its days are closed.
+{
+  const AM = emptyApps();
+  AM.meta = { 7001: { c: D1 }, 7002: { c: D1 } };
+  const roots = [appl(at(yesterday, '08:00'), pad('MMM'), 7001), appl(at(yesterday, '09:00'), pad('MMM'), 7002, [], { 'on-completion': 'delete' })];
+  assert((await prepare(AM, roots, { lookups: 0, reserveMs: 0 })) && AM.meta[7002].x === 1 && !AM.meta[7001].x, `a deleted app is marked, with no lookups for known apps: ${JSON.stringify(AM.meta)}`);
+  const part = { day: yesterday, count: {}, wallets: {} };
+  for (const root of roots) addToAppPart(part, root);
+  closeAppPart(AM, part);
+  AM.days[yesterday] = {}; // as if neither made the day's 1,000 most used
+  pruneApps(AM, today);
+  assert(AM.meta[7001]?.d === yesterday && !AM.meta[7002], `makers kept and dropped: ${JSON.stringify(AM.meta)}`);
+}
 
 const dir = `${tmpdir()}/algotables-test`;
 await rm(dir, { recursive: true, force: true });

@@ -154,7 +154,14 @@ export function windowTotals(T, today) {
       }
     }
     const wallets = Object.fromEntries(Object.entries(walletDays).map(([id, w]) => [id, w / Math.max(1, have.length)]));
-    return { counts, wallets, coverage: { complete: have.length === days.length, days: have.length, of: days.length, from: have[0] ?? null, to: have.at(-1) ?? null }, days: have };
+    // The days collected, as runs of consecutive days: a backfill still under way leaves a gap.
+    const ranges = [];
+    for (const d of have) {
+      const run = ranges.at(-1);
+      if (run && addDays(run[1], 1) === d) run[1] = d;
+      else ranges.push([d, d]);
+    }
+    return { counts, wallets, coverage: { complete: have.length === days.length, days: have.length, of: days.length, from: have[0] ?? null, to: have.at(-1) ?? null, ranges }, days: have };
   };
   return {
     '1h': rolling(12),

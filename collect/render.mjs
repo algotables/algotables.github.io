@@ -1209,7 +1209,8 @@ function appsCoverage(apps, w, meta) {
     return meta.now - apps.asOf > 3600 ? `<p class="notice">App calls here run to ${utc(apps.asOf)}.</p>` : '';
   }
   if (c.complete) return '';
-  return `<p class="notice">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${c.from ? ` (${esc(c.from)} to ${esc(c.to)})` : ''}. App calls are collected from ${esc(apps.start)} onward, so this window fills in as days pass.</p>`;
+  const spans = (c.ranges ?? []).map(([a, b]) => (a === b ? esc(a) : `${esc(a)} to ${esc(b)}`)).join(' and ');
+  return `<p class="notice">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${spans ? ` (${spans})` : ''}. The rest fills in as the collector works through the older days, oldest first.</p>`;
 }
 
 // Total app calls each day, from the day totals.
@@ -1221,7 +1222,7 @@ function appCallsChart(daily) {
     xLabel: (r, i) => (r.day.endsWith('-01') || (daily.length <= 31 && i % 7 === 0) ? dayLabel(r.day) : ''),
     tip: (r) => `${dayLabel(r.day)}: ${n0(r.calls)} app calls to ${n0(r.apps)} apps in ${n0(r.projects)} projects`,
     aria: 'App calls each day',
-    caption: 'App calls each UTC day since collection started. Hover a column for the number of apps and projects called that day.',
+    caption: 'App calls each UTC day collected so far, up to the last 90. Hover a column for the number of apps and projects called that day.',
   });
 }
 
@@ -1280,7 +1281,7 @@ function projectChart(daily) {
     tip: (r) => (ok(r.wallets) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.wallets)} wallets, ${n0(r.calls)} calls to ${n0(r.apps)} ${r.apps === 1 ? 'app' : 'apps'}` : `${dayLabel(r.day)}: not collected yet`),
     aria: 'Wallets each day',
     labelLast: false,
-    caption: 'Wallets that used the project each UTC day since app calls were first collected. The lighter column is the day still being collected; hover a column for its calls and apps. The day-by-day table below has every value.',
+    caption: 'Wallets that used the project each UTC day collected so far, up to the last 90. The lighter column is the day still being collected; hover a column for its calls and apps. The day-by-day table below has every value.',
   });
 }
 
@@ -1445,7 +1446,7 @@ function methodologyPage({ meta }) {
 <li><strong>Projects</strong> group every app one account deployed, directly or through apps it made, such as a factory that creates a pool or market for each pair. When a team's published app IDs show it deploys from several accounts, those accounts count as one project. Otherwise a project is a deploying account, not a company.</li>
 <li><strong>Names</strong> come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a> that maps published app IDs to projects, each entry with the source it came from, or else from the deployer's NFD. Anyone can add one by pull request. Days collected before an entry joined a deployer to a project count for the project too; on those days, a wallet that used apps from both of its accounts counts twice.</li>
 <li><strong>Project pages</strong> exist for every project in the top ${APP_PAGE_TOP} of any window and every named project. They count wallets per day for the whole project, and list its most used apps; per-app numbers for longer windows cover each day's 1,000 most used apps.</li>
-<li><strong>Collection</strong> started a week before the Apps table launched, so 30, 60 and 90 days fill in as days pass. App calls take about 780 MB a day from Nodely's indexer.</li>
+<li><strong>Collection</strong> reads new blocks every run, and fills in the rest of the last 90 days oldest first. A day collected late counts the same calls and wallets it would have on the day. App calls take 500 to 900 MB a day from Nodely's indexer.</li>
 </ul>
 <h2>Accounts</h2>
 <ul>

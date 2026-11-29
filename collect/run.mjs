@@ -7,7 +7,7 @@ import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSinc
 import { refreshAccounts, refreshNames, refreshPrice, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing } from './tokens.mjs';
-import { emptyApps, appsForward, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
+import { emptyApps, appsForward, appsBackfill, appDaysMissing, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
 import { renderSite } from './render.mjs';
 import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
@@ -44,7 +44,7 @@ const price = await readState(`${STATE}/price.json`, {});
 let T = (await readState(`${STATE}/tokens.json.gz`, null)) ?? emptyTokens();
 const tokensBefore = { fwd: T.fwd, missing: tokenDaysMissing(T, today), part: T.part ? `${T.part.day}:${T.part.next}` : null };
 let A = (await readState(`${STATE}/apps.json.gz`, null)) ?? emptyApps();
-const appsBefore = { fwd: A.fwd };
+const appsBefore = { fwd: A.fwd, missing: appDaysMissing(A, today), part: A.part ? `${A.part.day}:${A.part.next}` : null };
 const B = (await readState(`${STATE}/balances.json.gz`, null)) ?? emptyBalances();
 const R = (await readState(`${STATE}/reti.json.gz`, null)) ?? emptyReti();
 const St = (await readState(`${STATE}/staking.json.gz`, null)) ?? emptyStaking();
@@ -80,6 +80,8 @@ if (S.fwd != null) await step('app calls', () => appsForward(A, S.days, S.fwd, t
 await step('app names', () => refreshAppNames(A, projectKeys(buildApps(A, today)), nowSec, 25, 45_000));
 await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000));
+// Last, so it gets whatever time is left: old days of app calls, and the makers of apps not seen lately.
+await step('app history', () => appsBackfill(A, S.days, today, 90_000, Number(process.env.APP_BACK_LOOKUPS || 6000)));
 pruneTracking(S, trackFrom);
 pruneTokenDays(T, today);
 // A failed token check throws away this run's token changes; everything else still publishes.
@@ -149,7 +151,8 @@ const manifest = {
     apps: apps
       ? {
           asOf: new Date(apps.asOf * 1000).toISOString(),
-          collectedFrom: apps.start,
+          collectedFrom: apps.from,
+          daysToBackfill: appDaysMissing(A, today),
           windows: Object.fromEntries(Object.entries(apps.windows).map(([w, W]) => [w, { projects: W.projects, apps: W.apps, calls: W.total, ...W.coverage }])),
           files: ['apps.json', 'apps.csv', 'app-projects.csv'],
         }
@@ -183,10 +186,17 @@ await writeOut(`${STATE}/tokens.json.gz`, T);
 await writeOut(`${STATE}/apps.json.gz`, A);
 // While history is still filling, ask for another run straight away (the workflow dispatches it),
 // but only if this run moved something forward, so a broken source can't loop.
-// App calls catching up on their first days count as history too.
+// App calls catching up on new blocks or filling in old days count as history too.
 const missing = tokenDaysMissing(T, today);
+const appsMissing = appDaysMissing(A, today);
 const appsBehind = A.fwd == null || A.fwd < S.fwd - 100;
-const moved = S.back < (before.back ?? Infinity) || missing < tokensBefore.missing || (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part || A.fwd !== appsBefore.fwd;
-const more = (!meta.historyDone || missing > 0 || appsBehind) && moved;
+const moved =
+  S.back < (before.back ?? Infinity) ||
+  missing < tokensBefore.missing ||
+  (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part ||
+  A.fwd !== appsBefore.fwd ||
+  appsMissing < appsBefore.missing ||
+  (A.part ? `${A.part.day}:${A.part.next}` : null) !== appsBefore.part;
+const more = (!meta.historyDone || missing > 0 || appsBehind || appsMissing > 0) && moved;
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `more=${more}\n`);
-log(`done: rounds ${S.back}-${S.fwd}, ${days.length} days, ${budget.requests} requests, ${(budget.bytes / 1e6).toFixed(0)} MB, ${errors.length} problems; tokens at round ${T.fwd}, ${Object.keys(T.days).length} days, ${missing} to backfill; apps at round ${A.fwd}, ${Object.keys(A.days).length} days; another run: ${more}`);
+log(`done: rounds ${S.back}-${S.fwd}, ${days.length} days, ${budget.requests} requests, ${(budget.bytes / 1e6).toFixed(0)} MB, ${errors.length} problems; tokens at round ${T.fwd}, ${Object.keys(T.days).length} days, ${missing} to backfill; apps at round ${A.fwd}, ${Object.keys(A.days).length} days, ${appsMissing} to backfill; another run: ${more}`);
