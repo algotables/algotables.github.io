@@ -8,7 +8,8 @@ import { buildSecurityBudget, buildStake } from './build.mjs';
 import { renderSite } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
-import { emptyApps, eachCall, applyAppRoot, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry } from './apps.mjs';
+import { emptyApps, eachCall, applyAppRoot, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
+import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { utcDay, addDays } from './lib.mjs';
 
 const assert = (cond, message) => {
@@ -18,6 +19,7 @@ const nowSec = Math.floor(Date.now() / 1000);
 const today = utcDay(nowSec);
 const S = emptyChain();
 const proposers = Array.from({ length: 40 }, (_, i) => `ADDR${String(i).padStart(2, '0')}${'X'.repeat(52)}`);
+proposers[5] = appAddress(9001); // a Réti pool, below
 const startDay = addDays(today, -120);
 let round = S.floor;
 let tc = 3_000_000_000;
@@ -170,7 +172,34 @@ useLabels({ [WHALE]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource'
 const largest = buildLargest({ B: BAL, total: 100_000_000e6, feeSink: S.feeSink, appIds: appAccounts(AP), apps });
 assert(largest.rows.map((r) => r.address).join() === [WHALE, 'SINK', proposers[1], appAddress(600)].join() && largest.rows[0].share === 0.09 && largest.rows[1].what.label === 'FeeSink' && largest.rows[3].what.projectSlug === 'test-dex', `largest accounts: ${JSON.stringify(largest.rows.map((r) => [r.rank, r.address.slice(0, 5), r.what]))}`);
 assert(largest.summary.top10 === 19_000_000 && largest.summary.onlineAlgo === 3_000_000 && largest.summary.rekeyed === 1 && largest.summary.exchanges.algo === 9_000_000 && largest.rows[0].what.kind === 'label', 'largest accounts summary, labels included');
-await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest });
+// Réti: a validator record packed as the registry stores it decodes back; pools are named and measured.
+{
+  const key = (n) => Buffer.alloc(32, n);
+  const parts = [];
+  const u = (bytes, v) => { const b = Buffer.alloc(bytes); if (bytes === 8) b.writeBigUInt64BE(BigInt(v)); else if (bytes === 4) b.writeUInt32BE(v); else if (bytes === 2) b.writeUInt16BE(v); else b[0] = v; parts.push(b); };
+  u(8, 7); parts.push(key(1), key(2)); u(8, 77); u(1, 2); parts.push(key(3), Buffer.alloc(32)); u(8, 0); u(8, 31566704); u(8, 0); u(4, 30_000); u(4, 50_000); parts.push(key(4)); u(8, 100e6); u(8, 0); u(1, 3); u(8, 0); u(8, 0);
+  u(2, 2); u(8, 12); u(8, 6_000_000e6); u(8, 0);
+  for (let i = 0; i < 24; i++) { u(8, i < 2 ? 9001 + i : 0); u(2, i < 2 ? 6 : 0); u(8, i < 2 ? 3_000_000e6 : 0); }
+  parts.push(Buffer.alloc(392));
+  const v = decodeValidator(Buffer.concat(parts));
+  assert(Buffer.concat(parts).length === 1092 && v.id === 7 && v.owner === encodeAddress(key(1)) && v.manager === encodeAddress(key(2)) && v.nfd === 77 && v.gate === 2 && v.rewardToken === 31566704 && v.epoch === 30_000 && v.commission === 0.05 && v.commissionTo === encodeAddress(key(4)) && v.minEntry === 100e6 && v.stakers === 12 && v.staked === 6_000_000e6 && v.pools.length === 2 && v.pools[1].join() === '9002,6,3000000000000', `Réti validator record decodes: ${JSON.stringify(v)}`);
+}
+const OWNER2 = `OWNER2${'Q'.repeat(52)}`;
+const R = {
+  numV: 3,
+  checked: nowSec,
+  validators: {
+    1: { id: 1, at: nowSec, owner: proposers[1], manager: proposers[9], nfd: 77, gate: 0, rewardToken: 0, epoch: 30_000, commission: 0.05, commissionTo: proposers[9], minEntry: 100e6, maxPerPool: 0, sunsetOn: 0, sunsetTo: 0, numPools: 2, stakers: 12, staked: 6_000_000e6, pools: [[9001, 10, 5_000_000e6], [9002, 2, 1_000_000e6]] },
+    2: { id: 2, at: nowSec, owner: OWNER2, manager: OWNER2, nfd: 0, gate: 2, rewardToken: 31566704, epoch: 300, commission: 1, commissionTo: OWNER2, minEntry: 1e6, maxPerPool: 70_000_000e6, sunsetOn: nowSec + 30 * 86_400, sunsetTo: 1, numPools: 1, stakers: 1, staked: 20_000e6, pools: [[9003, 1, 20_000e6]] },
+    3: { id: 3, at: nowSec, staked: 0, pools: [] },
+  },
+  nfd: { 77: { at: nowSec, name: 'pool<x>.algo' } },
+};
+const reti = buildReti({ R, stake, blockTime: sb.headline.blockTime });
+const v1 = reti.rows[0];
+assert(reti.rows.length === 2 && v1.id === 1 && v1.name === 'pool<x>.algo' && v1.nameFrom === 'nfd' && reti.rows[1].name === 'Validator 2' && v1.blocks30 > 0 && v1.payout30 > 0 && Math.abs(v1.net - v1.gross * 0.95) < 1e-12 && reti.rows[1].net === 0, `Réti validators measured: ${JSON.stringify(reti.rows.map((r) => [r.id, r.name, r.blocks30, r.payout30, r.gross, r.net]))}`);
+assert(reti.base.yearly > 0 && reti.summary.staked === 6_020_000 && reti.summary.validators === 2 && reti.summary.pools === 3 && reti.summary.commonCommission === 0.05, `Réti summary: ${JSON.stringify(reti.summary)} ${JSON.stringify(reti.base)}`);
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R) });
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);
@@ -239,6 +268,24 @@ assert(JSON.parse(await readFile(`${dir}/site/data/accounts.json`, 'utf8')).rows
 assert(!/style="/.test(accountsHtml + whaleHtml), 'Accounts pages have no inline styles');
 // Labels: shown with their source, escaped, and searchable.
 assert(accountsHtml.includes('Exchange: Ex&lt;change&gt;<span class="muted sub">label from Testsource</span>') && !accountsHtml.includes('<change>'), 'a labelled account says where its label comes from');
+// Réti pages: the list, a validator, its pool on Stake and on the pool's own page, downloads and search.
+const retiHtml = await readFile(`${dir}/site/stake/reti/index.html`, 'utf8');
+assert(retiHtml.includes('pool&lt;x&gt;.<wbr>algo') && !retiHtml.includes('<x>') && retiHtml.includes('href="1/index.html"') && retiHtml.includes('Keeps all pay, Gated, Also pays a token, Closing, Pools under 30,000 ALGO') && retiHtml.includes('2 Réti validators hold'), 'the Réti list names, links and flags its validators');
+const v1Html = await readFile(`${dir}/site/stake/reti/1/index.html`, 'utf8');
+assert(v1Html.includes(`href="../../../account/${proposers[5]}/index.html">Pool 1</a>`) && v1Html.includes('Commission goes to') && v1Html.includes('https://reti.nodely.io/validators/1') && v1Html.includes('5% commission') && !/style="/.test(v1Html + retiHtml), 'a validator page lists its pools and settings');
+const v2Html = await readFile(`${dir}/site/stake/reti/2/index.html`, 'utf8');
+assert(v2Html.includes('it keeps everything its pools are paid') && v2Html.includes('only stakers holding a set token') && v2Html.includes('href="../../../stake/reti/1/index.html">validator 1</a>') && v2Html.includes("It hasn't set an NFD"), 'a validator page explains its commission, gate and closing');
+const stakeHtmlReti = await readFile(`${dir}/site/stake/index.html`, 'utf8');
+assert(stakeHtmlReti.includes('href="reti/index.html">Réti&#39;s 2 validators</a>') || stakeHtmlReti.includes("href=\"reti/index.html\">Réti's 2 validators</a>"), 'Stake points to the Réti validators');
+assert(stakeHtmlReti.includes('>pool&lt;x&gt;.<wbr>algo</a><span class="addr muted sub">') && stakeHtmlReti.includes(' · Réti pool 1</span>'), 'a Réti pool is named for its validator on Stake');
+const poolHtml = await readFile(`${dir}/site/account/${proposers[5]}/index.html`, 'utf8');
+assert(poolHtml.includes('pool 1 of <a href="../../stake/reti/1/index.html">pool&lt;x&gt;.algo</a>, a Réti validator that keeps 5%') && poolHtml.includes('<h1>pool&lt;x&gt;.algo, pool 1</h1>') && poolHtml.includes('Réti pool 1 · Block proposer'), "a pool's page names its validator");
+const retiJson = JSON.parse(await readFile(`${dir}/site/data/reti.json`, 'utf8'));
+const retiCsv = await readFile(`${dir}/site/data/reti.csv`, 'utf8');
+assert(retiJson.rows.length === 2 && retiCsv.startsWith('rank,id,name,staked,stakers,pools,commission') && retiCsv.split('\n')[1].startsWith('1,1,pool<x>.algo,6000000,12,2,0.05'), `Réti downloads: ${retiCsv.split('\n')[1]}`);
+const searchJson = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'utf8'));
+assert(JSON.stringify(searchJson.validators) === JSON.stringify([[1, 'pool<x>.algo'], [2, 'Validator 2']]) && searchJson.accounts.some(([a, n]) => a === proposers[5] && n === 'pool<x>.algo pool 1'), 'search finds validators and their pools');
+assert((await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('<h2>Réti validators</h2>'), 'the method explains Réti');
 assert(accountsHtml.includes('<span class="muted sub">app <a href="https://lora.algokit.io/mainnet/application/600">600</a>'), "an app's account links its project and the app itself");
 const accountsCsv = await readFile(`${dir}/site/data/accounts.csv`, 'utf8');
 assert(accountsCsv.includes('Exchange: Ex<change> (label from Testsource)') && accountsCsv.includes('app 600 (Test <DEX>)') && !accountsCsv.includes('undefined'), `the Accounts CSV says what each account is: ${accountsCsv.split('\n').slice(1, 5).join(' | ')}`);

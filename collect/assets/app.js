@@ -71,7 +71,7 @@ const loadIndex = () =>
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       searchIndex = j;
-      if (j) for (const list of [j.accounts, j.tokens, j.projects, j.apps]) for (const row of list) row.push(row.map((v) => (typeof v === 'string' ? v.toLowerCase() : '')).join(' '));
+      if (j) for (const list of [j.accounts, j.tokens, j.projects, j.apps, j.validators ?? []]) for (const row of list) row.push(row.map((v) => (typeof v === 'string' ? v.toLowerCase() : '')).join(' '));
       return j;
     })
     .catch(() => null));
@@ -104,6 +104,10 @@ function findMatches(text) {
     for (const [id, name, slug, hay] of searchIndex.apps) {
       const s = String(id) === query ? 5 : score(name, hay);
       if (s) scored.push([s, { kind: 'App', name: name ?? `App ${id}`, sub: `${id}, on its project's page`, href: `${root}project/${slug}/index.html`, key: String(id) }]);
+    }
+    for (const [id, name, hay] of searchIndex.validators ?? []) {
+      const s = score(name, `${hay} réti ${id} reti ${id}`);
+      if (s) scored.push([s, { kind: 'Validator', name, sub: `Réti validator ${id}`, href: `${root}stake/reti/${id}/index.html`, key: `reti-${id}` }]);
     }
   }
   scored.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length);
