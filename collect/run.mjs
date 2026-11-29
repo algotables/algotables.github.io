@@ -7,7 +7,7 @@ import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSinc
 import { refreshAccounts, refreshNames, refreshPrice } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing } from './tokens.mjs';
-import { emptyApps, appsForward, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys } from './apps.mjs';
+import { emptyApps, appsForward, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
 import { renderSite } from './render.mjs';
 import { verify } from './verify.mjs';
 
@@ -143,7 +143,7 @@ const manifest = {
 };
 
 await rm(`${OUT}/site`, { recursive: true, force: true });
-await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest });
+await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds: apps ? appAccounts(A) : new Map() });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);

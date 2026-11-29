@@ -117,6 +117,14 @@ function projectDaysNow(A, projectOf) {
   return out;
 }
 
+// Which app owns each app account, and that app's project, for every app seen or named.
+export function appAccounts(A) {
+  const of = projects(A);
+  const owners = new Map();
+  for (const id of new Set([...Object.keys(A.meta), ...Object.keys(REGISTRY.apps ?? {})])) owners.set(appAddress(id), { id: Number(id), project: of(id) });
+  return owners;
+}
+
 // A project's address on the site: its registry name, its deployer's address, or its one app.
 export function projectSlug(key) {
   if (key.startsWith('app:')) return `app-${key.slice(4)}`;
