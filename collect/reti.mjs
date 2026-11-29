@@ -2,6 +2,7 @@
 // registry contract, and what the pools earned for their stakers, measured from the blocks they proposed.
 import { ALGOD, ALGO, getJSON, spent } from './lib.mjs';
 import { appAddress, encodeAddress } from './apps.mjs';
+import { stakingRates } from './staking.mjs';
 
 // The registry's app ID, as Réti's node manager has it (nodemgr/internal/lib/algo/networks.go).
 export const RETI_REGISTRY = 2714516089;
@@ -116,9 +117,7 @@ export function buildReti({ R, stake, blockTime }) {
   if (!R?.numV) return null;
   const s = stake.summary;
   const byAddress = new Map(stake.rows.map((r) => [r.address, r]));
-  const yearRounds = blockTime ? (365 * DAY) / blockTime : null;
-  const scale = yearRounds && s.rounds30 ? yearRounds / s.rounds30 : null;
-  const base = yearRounds && s.paidBlocks30 && s.onlineStake ? ((s.payout30 / s.paidBlocks30) * yearRounds) / s.onlineStake : null;
+  const { scale, base } = stakingRates(stake, blockTime);
   const sum = (list, key) => list.reduce((total, x) => total + (x[key] ?? 0), 0);
   const rows = Object.values(R.validators)
     .filter((v) => v.staked > 0)
