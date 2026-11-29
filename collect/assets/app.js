@@ -61,6 +61,8 @@ for (const input of document.querySelectorAll('input[data-filter]')) {
 // names come from token creators and NFD owners.
 const LORA = 'https://lora.algokit.io/mainnet';
 const ADDRESS = /^[A-Z2-7]{58}$/;
+// An NFD name: lowercase letters and digits, with any segments, ending in .algo (like algotables.algo).
+const NFD = /^[a-z0-9]+(\.[a-z0-9]+)*\.algo$/;
 const shortAddress = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
 const box = document.querySelector('.site-search');
 const root = box ? box.dataset.root : '';
@@ -115,6 +117,10 @@ function findMatches(text) {
   if (ADDRESS.test(upper) && !out.some((x) => x.key === upper)) {
     out.unshift({ kind: 'Address', name: 'Look it up live', sub: shortAddress(upper), href: `${root}lookup/?address=${upper}` });
   }
+  // Most people know their NFD better than their address, so an NFD without a page here is looked up live too.
+  if (NFD.test(lower) && !out.some((x) => x.kind === 'Account' && x.name.toLowerCase() === lower)) {
+    out.unshift({ kind: 'NFD', name: 'Look it up live', sub: lower, href: `${root}lookup/?nfd=${encodeURIComponent(lower)}`, key: lower });
+  }
   if (/^\d+$/.test(query) && !out.some((x) => x.key === query)) {
     out.push({ kind: 'Lora', name: `Token ${query}`, sub: 'on Lora', href: `${LORA}/asset/${query}` });
     out.push({ kind: 'Lora', name: `App ${query}`, sub: 'on Lora', href: `${LORA}/application/${query}` });
@@ -157,7 +163,7 @@ if (box) {
     if (!matches.length) {
       const li = document.createElement('li');
       li.className = 'empty';
-      li.textContent = searchIndex ? 'Nothing here by that name. Try an address or an ID.' : 'Loading…';
+      li.textContent = searchIndex ? 'Nothing here by that name. Paste an address or an NFD (like algotables.algo) to look it up live.' : 'Loading…';
       list.append(li);
     }
     list.hidden = false;
@@ -205,8 +211,29 @@ if (lookup) {
   };
   const algo = (micro) => (micro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const say = (text) => out.replaceChildren(el('p', { className: 'muted', textContent: text }));
-  const address = (new URLSearchParams(location.search).get('address') ?? '').trim().toUpperCase();
+  const params = new URLSearchParams(location.search);
+  const address = (params.get('address') ?? '').trim().toUpperCase();
+  const nfd = (params.get('nfd') ?? '').trim().toLowerCase();
   (async () => {
+    // An NFD name is looked up on NFDomains, then its account is looked up like any address.
+    if (nfd && !address) {
+      if (!NFD.test(nfd)) return say("That isn't an NFD name: it should end in .algo, like algotables.algo.");
+      if (box) box.querySelector('input').value = nfd;
+      say(`Looking up ${nfd}…`);
+      let to = null;
+      try {
+        const res = await fetch(`https://api.nf.domains/nfd/${encodeURIComponent(nfd)}?view=tiny`);
+        if (res.status === 404) return say(`No NFD is named ${nfd}. Check it for typos.`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const j = await res.json();
+        to = j.depositAccount ?? j.owner ?? null;
+      } catch {
+        return say("Couldn't reach NFDomains just now. Try again in a minute.");
+      }
+      if (!to || !ADDRESS.test(to)) return say(`${nfd} doesn't point at an account.`);
+      location.replace(`${root}lookup/?address=${to}`);
+      return;
+    }
     if (!address) return;
     if (!ADDRESS.test(address)) return say("That isn't an Algorand address: it should be 58 letters and digits.");
     if (box) box.querySelector('input').value = address;
