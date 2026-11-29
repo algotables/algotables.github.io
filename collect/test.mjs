@@ -236,6 +236,12 @@ assert(whaleHtml.includes('the largest balance on Algorand') && whaleHtml.includ
 assert((await readFile(`${dir}/site/account/${proposers[1]}/index.html`, 'utf8')).includes('<h2>ALGO balance</h2>') && (await readFile(`${dir}/site/account/SINK/index.html`, 'utf8')).includes('This is the FeeSink'), 'proposer and protocol pages show their balance');
 assert(JSON.parse(await readFile(`${dir}/site/data/accounts.json`, 'utf8')).rows.length === 4 && (await readFile(`${dir}/site/data/accounts.csv`, 'utf8')).split('\n')[1].startsWith(`1,${WHALE}`), 'Accounts downloads');
 assert(!/style="/.test(accountsHtml + whaleHtml), 'Accounts pages have no inline styles');
+// Search: every page has the box, and the index lists everything with a page.
+const searchIndex = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'utf8'));
+assert(searchIndex.accounts.some(([a, n]) => a === proposers[1] && n === 'test<script>.algo') && searchIndex.accounts.some(([a]) => a === WHALE) && searchIndex.accounts.length === new Set(searchIndex.accounts.map(([a]) => a)).size, 'the search index lists every account page once');
+assert(JSON.stringify(searchIndex.tokens.find(([id]) => id === 100)) === JSON.stringify([100, 'Test <b>Coin</b>', 'TST', 2]) && searchIndex.projects.some(([slug]) => slug === 'test-dex') && searchIndex.apps.some(([id, , slug]) => id === 600 && slug === 'test-dex'), `the search index lists tokens, projects and apps: ${JSON.stringify(searchIndex.tokens)}`);
+assert(token100.includes('<div class="site-search" role="search" data-root="../../">') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('data-root=""') && (await readFile(`${dir}/site/lookup/index.html`, 'utf8')).includes('id="lookup"'), 'every page has the search box, and the lookup page exists');
+assert(token100.includes('connect-src \'self\' https://mainnet-api.4160.nodely.dev'), 'the CSP lets the lookup reach Nodely');
 // Chain links go to Lora; no page links to other explorers or portfolio trackers.
 const pages = (await readdir(`${dir}/site`, { recursive: true })).filter((f) => f.endsWith('.html'));
 for (const f of pages) {

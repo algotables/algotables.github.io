@@ -113,3 +113,17 @@ details.more summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
 .chart .bar path.hit { fill: transparent; }
 .chart .bar:hover path { opacity: 0.75; }
 .foot { color: var(--ink-2); font-size: 0.8rem; padding-top: 32px; padding-bottom: 48px; }
+
+/* Search: top right of every page; a list of matches drops down under it. */
+main.wrap { position: relative; }
+.site-search { position: absolute; top: 20px; right: 20px; width: 300px; z-index: 5; }
+.site-search input { width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.9rem; }
+.site-search .results { position: absolute; right: 0; top: calc(100% + 4px); width: min(440px, calc(100vw - 40px)); margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); max-height: 70vh; overflow-y: auto; }
+.site-search .results a { display: grid; grid-template-columns: 64px 1fr; column-gap: 10px; padding: 7px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.site-search .results a.active, .site-search .results a:hover { background: var(--plane); }
+.site-search .kind { grid-row: span 2; align-self: center; color: var(--ink-2); font-size: 0.75rem; }
+.site-search .name { overflow-wrap: anywhere; }
+.site-search .sub { color: var(--ink-2); font-size: 0.75rem; overflow-wrap: anywhere; }
+.site-search .empty { padding: 7px 8px; color: var(--ink-2); font-size: 0.85rem; }
+@media (min-width: 721px) { main > .crumbs, main > h1 { margin-right: 320px; } }
+@media (max-width: 720px) { .site-search { position: relative; top: auto; right: auto; width: auto; margin-top: 16px; } .site-search .results { left: 0; width: auto; } }
