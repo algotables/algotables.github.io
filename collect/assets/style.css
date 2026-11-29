@@ -127,3 +127,10 @@ main.wrap { position: relative; }
 .site-search .empty { padding: 7px 8px; color: var(--ink-2); font-size: 0.85rem; }
 @media (min-width: 721px) { main > .crumbs, main > h1 { margin-right: 320px; } }
 @media (max-width: 720px) { .site-search { position: relative; top: auto; right: auto; width: auto; margin-top: 16px; } .site-search .results { left: 0; width: auto; } }
+.update-toast { position: fixed; right: 16px; bottom: 16px; z-index: 50; display: flex; gap: 12px; align-items: flex-start; max-width: 300px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
+.update-toast p { margin: 0; }
+.update-toast .title { font-weight: 600; }
+.update-toast .text { margin-top: 2px; color: var(--ink-2); font-size: 0.875rem; }
+.update-toast .refresh { margin-top: 10px; padding: 6px 12px; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--surface); background: var(--ink); border: 0; border-radius: 8px; cursor: pointer; }
+.update-toast .close { padding: 0 2px; font: inherit; font-size: 1.25rem; line-height: 1; color: var(--ink-2); background: none; border: 0; cursor: pointer; }
+@media (max-width: 480px) { .update-toast { left: 12px; right: 12px; bottom: 12px; max-width: none; } }

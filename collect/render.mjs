@@ -67,6 +67,9 @@ const utc = (sec) => new Date(sec * 1000).toISOString().replace('T', ' ').slice(
 // An account links to its page here; every account the site lists has one. Anything else goes to Lora.
 let ACCOUNT_PAGES = new Set();
 const accountHref = (address, root) => (ACCOUNT_PAGES.has(address) ? `${root}account/${address}/index.html` : lora.account(address));
+// The commit the pages were built from. Each page carries it, and data/version.json names the one being
+// served now, so an open page can tell a new version has gone live (app.js).
+let BUILD = null;
 // Réti pools are app accounts named by the chain for their validator; validators holding stake have a page.
 let RETI_POOLS = new Map();
 let RETI_PAGES = new Set();
@@ -112,7 +115,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <script src="${assetUrl(r, 'ga.js')}"></script>
 <script src="${assetUrl(r, 'app.js')}" defer></script>
 </head>
-<body>
+<body${BUILD ? ` data-build="${BUILD}"` : ''} data-root="${r}">
 <header class="top"><div class="wrap"><a class="brand" href="${r}index.html">ALGO Tables</a><nav aria-label="Main">${links}</nav>${promoBar()}</div></header>
 <main class="wrap">
 <div class="site-search" role="search" data-root="${r}">
@@ -1283,6 +1286,7 @@ function notFoundPage({ meta }) {
 }
 
 export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {} }) {
+  BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   const accounts = buildAccountPages({ stake, tokens, apps, appIds, largest });
@@ -1347,6 +1351,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     validators: (reti?.rows ?? []).map((v) => [v.id, v.name]),
   }));
   await writeOut(`${dir}/404.html`, notFoundPage({ meta }));
+  await writeOut(`${dir}/data/version.json`, { build: BUILD, generatedAt: meta.generatedAt });
 
   await writeOut(`${dir}/data/security-budget.json`, { generatedAt: meta.generatedAt, ...sb });
   await writeOut(`${dir}/data/security-budget-monthly.csv`, toCSV(sb.monthly, ['month', 'partial', 'days', 'blocks', 'paidBlocks', 'payout', 'fees', 'feeShare', 'txns', 'feePerTxn', 'neededFeePerTxn', 'bonusEnd']));

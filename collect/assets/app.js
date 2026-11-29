@@ -284,3 +284,53 @@ if (lookup) {
     out.replaceChildren(...parts);
   })();
 }
+
+// When a new version of the site goes live, say so, as Eden Pods does. Each page carries the commit it was
+// built from, and data/version.json names the one served now. The data refreshes every 15 minutes without
+// changing it, so only new code shows the notice. Checked 30 seconds after the page loads, every 5 minutes
+// while the tab is visible, and whenever the tab comes back into view.
+{
+  const build = document.body.dataset.build;
+  const base = document.body.dataset.root ?? '';
+  let timer = null;
+  let found = false;
+  const make = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const show = () => {
+    const close = make('button', { type: 'button', className: 'close', textContent: '×', onclick: () => toast.remove() });
+    close.setAttribute('aria-label', 'Dismiss');
+    const toast = make('div', { className: 'update-toast' },
+      make('div', {},
+        make('p', { className: 'title', textContent: 'Update available' }),
+        make('p', { className: 'text', textContent: 'A new version of ALGO Tables is ready.' }),
+        make('button', { type: 'button', className: 'refresh', textContent: 'Refresh now →', onclick: () => location.reload() })),
+      close);
+    toast.setAttribute('role', 'status');
+    document.body.append(toast);
+  };
+  const check = async () => {
+    if (found || document.hidden) return;
+    try {
+      const res = await fetch(`${base}data/version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const now = (await res.json()).build;
+      if (now && now !== build) {
+        found = true;
+        clearInterval(timer);
+        show();
+      }
+    } catch {
+      // offline or mid-deploy: try again next time
+    }
+  };
+  if (build) {
+    setTimeout(check, 30_000);
+    timer = setInterval(check, 5 * 60_000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) check();
+    });
+  }
+}
