@@ -10,6 +10,7 @@ import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
+import { buildStaking, stakingRates, USDC } from './staking.mjs';
 import { utcDay, addDays } from './lib.mjs';
 
 const assert = (cond, message) => {
@@ -200,7 +201,21 @@ const reti = buildReti({ R, stake, blockTime: sb.headline.blockTime });
 const v1 = reti.rows[0];
 assert(reti.rows.length === 2 && v1.id === 1 && v1.name === 'pool<x>.algo' && v1.nameFrom === 'nfd' && reti.rows[1].name === 'Validator 2' && v1.blocks30 > 0 && v1.payout30 > 0 && Math.abs(v1.net - v1.gross * 0.95) < 1e-12 && reti.rows[1].net === 0, `Réti validators measured: ${JSON.stringify(reti.rows.map((r) => [r.id, r.name, r.blocks30, r.payout30, r.gross, r.net]))}`);
 assert(reti.base.yearly > 0 && reti.summary.staked === 6_020_000 && reti.summary.validators === 2 && reti.summary.pools === 3 && reti.summary.commonCommission === 0.05, `Réti summary: ${JSON.stringify(reti.summary)} ${JSON.stringify(reti.base)}`);
-await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R) });
+// Ways to stake: liquid staking, Valar and Pact measured from their accounts' blocks, with each one's fee.
+const St = {
+  xalgo: { at: nowSec, fee: 0.1, accounts: [proposers[10], proposers[11]] },
+  talgo: { at: nowSec, fee: 0.08, accounts: [proposers[12], 'EMPTY' + 'Q'.repeat(53)] },
+  dual: { checked: nowSec, apps: { 9101: { at: nowSec, dual: true, fee: 0.065, asa: 1 }, 9103: { at: nowSec, dual: true, fee: 0.07, asa: 2 }, 9102: { at: nowSec, dual: false } } },
+  valar: { checked: nowSec, ads: { 9200: { at: nowSec, owner: OWNER2, dels: [9201, 9202] } }, dels: { 9201: { at: nowSec, account: proposers[13], live: true, perRound: 1000, asset: 0 }, 9202: { at: nowSec, account: proposers[14], live: true, perRound: 1000, asset: USDC } } },
+};
+const ways = buildStaking({ St, stake, reti, appIds: new Map([[proposers[15], { id: 9300, project: 'name:Pact' }]]), price: { usd: 0.25 }, blockTime: sb.headline.blockTime });
+const way = Object.fromEntries(ways.rows.map((w) => [w.key, w]));
+const { yearRounds } = stakingRates(stake, sb.headline.blockTime);
+const valarFees = (1000 * yearRounds) / 1e6 + (1000 * yearRounds) / 1e6 / 0.25;
+assert(ways.rows[0].key === 'node' && ways.rows[0].net === reti.base.yearly && way.xalgo.accounts === 2 && Math.abs(way.xalgo.net - way.xalgo.gross * 0.9) < 1e-12 && way.talgo.accounts === 1 && Math.abs(way.talgo.net - way.talgo.gross * 0.92) < 1e-12 && way.dualstake.staked === 0 && way.dualstake.fee === '6.5% to 7% of rewards' && way.dualstake.feeNote === 'by contract' && way.pact.accounts === 1 && way.pact.net === null, `ways measured: ${JSON.stringify(ways.rows.map((w) => [w.key, w.accounts, w.staked, w.gross, w.net]))}`);
+assert(way.valar.delegators === 2 && way.valar.nodeRunners === 1 && Math.abs(way.valar.feeYear - valarFees) < 1e-6 && Math.abs(way.valar.net - (way.valar.gross - valarFees / way.valar.staked)) < 1e-12 && !ways.named[proposers[13]] && ways.named[proposers[10]].note === 'Folks Finance proposer 1', `Valar measured, its delegators unnamed: ${JSON.stringify(way.valar)}`);
+assert(Math.abs(way.reti.net - v1.net) < 1e-12 && ways.rows.slice(1).every((w, k, list) => k === 0 || (list[k - 1].staked ?? 0) >= (w.staked ?? 0)), 'Réti joins the ways at its median; ways are ordered by stake');
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways });
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);
@@ -285,8 +300,18 @@ const retiJson = JSON.parse(await readFile(`${dir}/site/data/reti.json`, 'utf8')
 const retiCsv = await readFile(`${dir}/site/data/reti.csv`, 'utf8');
 assert(retiJson.rows.length === 2 && retiCsv.startsWith('rank,id,name,staked,stakers,pools,commission') && retiCsv.split('\n')[1].startsWith('1,1,pool<x>.algo,6000000,12,2,0.05'), `Réti downloads: ${retiCsv.split('\n')[1]}`);
 const searchJson = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'utf8'));
-assert(JSON.stringify(searchJson.validators) === JSON.stringify([[1, 'pool<x>.algo'], [2, 'Validator 2']]) && searchJson.accounts.some(([a, n]) => a === proposers[5] && n === 'pool<x>.algo pool 1'), 'search finds validators and their pools');
+assert(JSON.stringify(searchJson.validators) === JSON.stringify([[1, 'pool<x>.algo'], [2, 'Validator 2']]) && searchJson.accounts.some(([a, n]) => a === proposers[5] && n === 'pool<x>.algo Réti pool 1'), 'search finds validators and their pools');
 assert((await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('<h2>Réti validators</h2>'), 'the method explains Réti');
+const waysHtml = await readFile(`${dir}/site/stake/ways/index.html`, 'utf8');
+assert(waysHtml.includes('<h1>Ways to stake</h1>') && waysHtml.includes('href="../reti/index.html">Réti pools</a>') && waysHtml.includes('Not measured here') && waysHtml.includes('P2P.org') && waysHtml.includes("goes to Pact&#39;s rewards program") && !/style="/.test(waysHtml), 'the ways page compares every way and lists the ones not measured');
+assert(stakeHtmlReti.includes('href="ways/index.html">Compare the ways to stake</a>') && stakeHtmlReti.includes('>xALGO</a><span class="addr muted sub">') && stakeHtmlReti.includes(' · Folks Finance proposer 1</span>'), 'Stake names staking contracts');
+const delegatorHtml = await readFile(`${dir}/site/account/${proposers[13]}/index.html`, 'utf8');
+assert(delegatorHtml.includes('<h1 class="addr-title">') && !delegatorHtml.includes('Valar'), "a Valar delegator's own account isn't named");
+const xalgoHtml = await readFile(`${dir}/site/account/${proposers[10]}/index.html`, 'utf8');
+assert(xalgoHtml.includes('<h1>xALGO, Folks Finance proposer 1</h1>') && xalgoHtml.includes("one of the 2 accounts that stake xALGO holders&#39; ALGO for Folks Finance, which keeps 10% of their rewards"), "a liquid staking account's page says whose it is");
+const stakingCsv = await readFile(`${dir}/site/data/staking.csv`, 'utf8');
+assert(stakingCsv.startsWith('key,name,provider,kind') && stakingCsv.includes('\nvalar,Valar,') && !JSON.stringify(JSON.parse(await readFile(`${dir}/site/data/staking.json`, 'utf8'))).includes(proposers[13]), "staking downloads, without Valar delegators' accounts");
+assert((await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('<h2>Ways to stake</h2>') && (await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('app (1134695678)'), 'the method explains the ways to stake');
 // Every page carries the commit it was built from, and data/version.json names it, for the update notice.
 const build = process.env.GITHUB_SHA.slice(0, 12);
 assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes(`<body data-build="${build}" data-root="">`) && stakeHtmlReti.includes(`<body data-build="${build}" data-root="../">`) && v1Html.includes(`data-root="../../../"`), 'pages carry their build and their way to the site root');
