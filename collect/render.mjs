@@ -7,7 +7,8 @@ import { WINDOWS, PAGE_TOP } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
-import { XALGO_APP, TALGO_APP } from './staking.mjs';
+import { XALGO_APP, TALGO_APP, USDC as USDC_ID } from './staking.mjs';
+import { FLOW_ASSETS } from './flows.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
@@ -554,10 +555,11 @@ ${table('ways-unmeasured', [
   return page({ title: 'Ways to stake · Stake · ALGO Tables', description: 'Every way to stake ALGO, with who holds your ALGO, the minimum, the fee and what each paid over the last 30 days.', depth: 2, active: 'Stake', body, meta });
 }
 
-// Flows: every payment of 100,000 ALGO or more over 90 days, with each side named where a label or the chain
-// says whose it is.
-const FLOW_GROUP = { exchange: 'Exchange', foundation: 'Foundation', staking: 'Staking', app: 'App', protocol: 'Protocol', other: 'Unlabelled' };
-const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
+// Flows: every payment of 100,000 ALGO or more, and every transfer of 100,000 USDC or more, over 90 days,
+// with each side named where a label or the chain says whose it is. ALGO is at flows/, USDC at flows/usdc/.
+const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
+const FLOW_PATH = { ALGO: 'flows/index.html', USDC: 'flows/usdc/index.html' };
+const plural = (n, noun) => `${noun}${n === 1 ? '' : 's'}`;
 function flowSide(m, side, root) {
   const address = m[side];
   const w = m[`${side}Who`];
@@ -568,82 +570,100 @@ function flowSide(m, side, root) {
   return `<a class="addr name" href="${accountHref(address, root)}"${w.label ? ` title="Label from ${esc(labelOf(address)?.source ?? '')}"` : ''}>${esc(shown).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${esc(note.join(' · '))}</span>`;
 }
 const whenFmt = (sec) => utc(sec).slice(5, 16).replace('-', '/');
-function flowColumns(root) {
+function flowColumns(root, f) {
   return [
     { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v) },
-    { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
+    { key: 'amount', label: f.unit, num: true, fmt: n0 },
     { key: 'from', label: 'From', html: (m) => flowSide(m, 'from', root) },
     { key: 'to', label: 'To', html: (m) => flowSide(m, 'to', root) },
   ];
 }
-function flowsChart(daily) {
-  if (daily.length < 2) return '';
+function flowsChart(f) {
+  if (f.daily.length < 2) return '';
   return barChart({
-    rows: daily,
-    value: (r) => r.algo,
-    xLabel: (r, i) => (r.day.endsWith('-01') || (daily.length <= 31 && i % 7 === 0) ? dayLabel(r.day) : ''),
-    tip: (r) => `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${compact(r.algo)} ALGO in ${n0(r.moves)} ${r.moves === 1 ? 'payment' : 'payments'}`,
-    aria: 'ALGO moved in large payments each day',
+    rows: f.daily,
+    value: (r) => r.amount,
+    xLabel: (r, i) => (r.day.endsWith('-01') || (f.daily.length <= 31 && i % 7 === 0) ? dayLabel(r.day) : ''),
+    tip: (r) => `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${compact(r.amount)} ${f.unit} in ${n0(r.moves)} ${plural(r.moves, f.noun)}`,
+    aria: `${f.unit} moved in large ${f.noun}s each day`,
     labelLast: false,
-    caption: 'ALGO moved each UTC day in payments of 100,000 ALGO or more. The lighter column is today so far; hover a column for its payments.',
+    caption: `${f.unit} moved each UTC day in ${f.noun}s of ${n0(f.min)} ${f.unit} or more. The lighter column is today so far; hover a column for its ${f.noun}s.`,
   });
 }
-function flowsPage({ flows, meta }) {
-  const r = '../';
-  const w = flows.windows;
+// The two kinds side by side, as the window switcher on Tokens and Apps does it.
+const flowSwitcher = (unit, root) => `<nav class="windows" aria-label="Asset">${['ALGO', 'USDC'].map((u) => `<a href="${root}${FLOW_PATH[u]}"${u === unit ? ' aria-current="page"' : ''}>${u}</a>`).join('')}</nav>`;
+function flowsPage({ f, meta }) {
+  const usdc = f.unit === 'USDC';
+  const depth = usdc ? 2 : 1;
+  const r = '../'.repeat(depth);
+  const w = f.windows;
   const top = w['24h'].largest;
+  const Noun = f.noun[0].toUpperCase() + f.noun.slice(1);
   const finding = w['24h'].moves
-    ? `In the last 24 hours, ${n0(w['24h'].moves)} ${w['24h'].moves === 1 ? 'payment' : 'payments'} of ${compact(flows.min)} ALGO or more moved ${compact(w['24h'].algo)} ALGO. The largest, ${compact(top.algo)} ALGO, went from ${esc(top.fromName ?? flowsWhoName(top.fromWho) ?? short(top.from))} to ${esc(top.toName ?? flowsWhoName(top.toWho) ?? short(top.to))}.`
-    : `No payment of ${compact(flows.min)} ALGO or more in the last 24 hours.`;
+    ? `In the last 24 hours, ${n0(w['24h'].moves)} ${plural(w['24h'].moves, f.noun)} of ${compact(f.min)} ${f.unit} or more moved ${compact(w['24h'].amount)} ${f.unit}. The largest, ${compact(top.amount)} ${f.unit}, went from ${esc(top.fromName ?? flowsWhoName(top.fromWho) ?? short(top.from))} to ${esc(top.toName ?? flowsWhoName(top.toWho) ?? short(top.to))}.`
+    : `No ${f.noun} of ${compact(f.min)} ${f.unit} or more in the last 24 hours.`;
   const labelColumns = [
     { key: 'name', label: 'Labelled as', html: (x) => `${esc(x.name)}<span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Foundation'}</span>` },
-    { key: 'sent', label: 'Sent (ALGO)', num: true, fmt: n0 },
-    { key: 'received', label: 'Received (ALGO)', num: true, fmt: n0 },
-    { key: 'moves', label: 'Payments', num: true, fmt: n0 },
+    { key: 'sent', label: `Sent (${f.unit})`, num: true, fmt: n0 },
+    { key: 'received', label: `Received (${f.unit})`, num: true, fmt: n0 },
+    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },
   ];
   const pairColumns = [
     { key: 'from', label: 'From', fmt: (v) => FLOW_GROUPS[v] },
     { key: 'to', label: 'To', fmt: (v) => FLOW_GROUPS[v] },
-    { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
-    { key: 'moves', label: 'Payments', num: true, fmt: n0 },
+    { key: 'amount', label: f.unit, num: true, fmt: n0 },
+    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
-    { key: 'moves', label: 'Payments', num: true, fmt: n0 },
-    { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
+    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },
+    { key: 'amount', label: f.unit, num: true, fmt: n0 },
   ];
+  const what = usdc
+    ? `Every transfer of ${compact(f.min)} USDC or more, read from the chain, including transfers apps make and accounts closed out to another. USDC leaving its reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token's own settings.`
+    : `Every payment of ${compact(f.min)} ALGO or more, read from the chain, including payments apps make and accounts closed out to another.`;
+  const file = usdc ? 'flows-usdc' : 'flows';
   const body = `
 <h1>Flows</h1>
 <p class="finding">${finding}</p>
-<p class="lede">Every payment of ${compact(flows.min)} ALGO or more, read from the chain, including payments apps make and accounts closed out to another. Exchanges and the Algorand Foundation are named from <a href="${r}methodology/index.html">cited labels</a>, staking contracts and apps from the chain, and other accounts by their own NFD where they have one. An exchange moving ALGO between its own accounts shows up here too, so a payment to or from one isn't necessarily a trade.</p>
-${flows.complete ? '' : `<p class="notice">History is still filling in: payments here go back to ${flows.from ? utc(flows.from).slice(0, 10) : 'the first run'} so far, and reach back ${flows.days} days as it fills.</p>`}
+<p class="lede">${what} Exchanges and the Algorand Foundation are named from <a href="${r}methodology/index.html">cited labels</a>, staking contracts and apps from the chain, and other accounts by their own NFD where they have one. An exchange moving ${f.unit} between its own accounts shows up here too, so a ${f.noun} to or from one isn't necessarily a trade.</p>
+${flowSwitcher(f.unit, r)}
+${f.complete ? '' : `<p class="notice">History is still filling in: ${f.noun}s here go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far, and reach back ${f.days} days as it fills.</p>`}
 <div class="tiles">
-${tile('Payments, last 24 hours', n0(w['24h'].moves), `${compact(w['24h'].algo)} ALGO`)}
-${tile('Payments, last 7 days', n0(w['7d'].moves), `${compact(w['7d'].algo)} ALGO, ${n0(w['7d'].big)} over 1M`)}
-${tile('Payments, last 30 days', n0(w['30d'].moves), `${compact(w['30d'].algo)} ALGO`)}
+${tile(`${Noun}s, last 24 hours`, n0(w['24h'].moves), `${compact(w['24h'].amount)} ${f.unit}`)}
+${tile(`${Noun}s, last 7 days`, n0(w['7d'].moves), `${compact(w['7d'].amount)} ${f.unit}, ${n0(w['7d'].big)} over ${compact(f.page)}`)}
+${tile(`${Noun}s, last 30 days`, n0(w['30d'].moves), `${compact(w['30d'].amount)} ${f.unit}`)}
 </div>
-${flowsChart(flows.daily)}
+${flowsChart(f)}
 <h2>Last 24 hours</h2>
-${flows.recent.length ? table('flows-recent', flowColumns(r), flows.recent, { sortable: false }) : '<p class="muted">None.</p>'}
+${f.recent.length ? table('flows-recent', flowColumns(r, f), f.recent, { sortable: false }) : '<p class="muted">None.</p>'}
 <h2>Largest, last 7 days</h2>
-${flows.largest.length ? table('flows-largest', flowColumns(r), flows.largest, { sorted: { key: 'algo', dir: 'descending' } }) : '<p class="muted">None.</p>'}
+${f.largest.length ? table('flows-largest', flowColumns(r, f), f.largest, { sorted: { key: 'amount', dir: 'descending' } }) : '<p class="muted">None.</p>'}
 <h2>Labelled accounts, last 30 days</h2>
-${flows.labelled.length ? table('flows-labelled', labelColumns, flows.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : '<p class="muted">No payment to or from a labelled account.</p>'}
-<p class="downloads">Payments between accounts with the same label, such as one Kraken account to another, are left out. Labels only cover the largest accounts, so an exchange's smaller accounts count as unlabelled.</p>
+${f.labelled.length ? table('flows-labelled', labelColumns, f.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : `<p class="muted">No ${f.noun} to or from a labelled account.</p>`}
+<p class="downloads">${Noun}s between accounts with the same label, such as one Kraken account to another, are left out. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</p>
 <h2>Between groups, last 30 days</h2>
-${table('flows-groups', pairColumns, flows.pairs, { sortable: false })}
+${f.pairs.length ? table('flows-groups', pairColumns, f.pairs, { sortable: false }) : '<p class="muted">None.</p>'}
 <details class="more"><summary>Day by day</summary>
-${table('flows-days', dayColumns, [...flows.daily].reverse(), { sortable: false })}
+${table('flows-days', dayColumns, [...f.daily].reverse(), { sortable: false })}
 </details>
-<p class="downloads">Download: <a href="${r}data/flows.csv">CSV</a> (every payment of the last ${flows.days} days) · <a href="${r}data/flows.json">JSON</a></p>`;
-  return page({ title: 'Flows · ALGO Tables', description: 'Every Algorand payment of 100,000 ALGO or more over the last 90 days, with exchanges, the Foundation, staking contracts and apps named.', depth: 1, active: 'Flows', body, meta });
+<p class="downloads">Download: <a href="${r}data/${file}.csv">CSV</a> (every ${f.noun} of the last ${f.days} days) · <a href="${r}data/${file}.json">JSON</a></p>`;
+  const description = usdc
+    ? 'Every Algorand transfer of 100,000 USDC or more over the last 90 days, with exchanges, the USDC reserve, staking contracts and apps named.'
+    : 'Every Algorand payment of 100,000 ALGO or more over the last 90 days, with exchanges, the Foundation, staking contracts and apps named.';
+  return page({ title: `Flows${usdc ? ', USDC' : ''} · ALGO Tables`, description, depth, active: 'Flows', body, meta });
 }
 const flowsWhoName = (w) => (w?.name ? `${w.name}${w.note ? ` (${w.note})` : ''}` : null);
-function flowsPendingPage({ meta }) {
+// What an account sent and received in large moves, for its page.
+const flowFinding = (label, f, t) =>
+  `${esc(label)} ${[t.sent ? `sent ${compact(t.sent)} ${f.unit}` : null, t.received ? `received ${compact(t.received)} ${f.unit}` : null].filter(Boolean).join(' and ')} in ${f.noun}s of ${n0(f.min)} ${f.unit} or more over the last 90 days.`;
+function flowsPendingPage({ meta, unit = 'ALGO' }) {
+  const usdc = unit === 'USDC';
   const body = `
 <h1>Flows</h1>
-<p class="lede">Every payment of 100,000 ALGO or more over the last 90 days. The first payments come in with the next collector run.</p>`;
-  return page({ title: 'Flows · ALGO Tables', description: 'Every Algorand payment of 100,000 ALGO or more over the last 90 days.', depth: 1, active: 'Flows', body, meta });
+<p class="lede">Every ${usdc ? 'transfer of 100,000 USDC' : 'payment of 100,000 ALGO'} or more over the last 90 days. The first ${usdc ? 'transfers' : 'payments'} come in with the next collector run.</p>
+${flowSwitcher(unit, usdc ? '../../' : '../')}`;
+  return page({ title: `Flows${usdc ? ', USDC' : ''} · ALGO Tables`, description: `Every Algorand ${usdc ? 'transfer of 100,000 USDC' : 'payment of 100,000 ALGO'} or more over the last 90 days.`, depth: usdc ? 2 : 1, active: 'Flows', body, meta });
 }
 
 // An account's own page: its blocks against what its stake predicts, its pay, and its keys.
@@ -736,16 +756,17 @@ function accountSections(a, apps, r) {
     out.push(`<h2>Whose account it is</h2>
 <p>This is the account of app <a href="${lora.app(x.id)}">${x.id}</a>${x.name ? `, ${esc(x.name)}` : ''}${project ? `, part of ${project}` : ''}.${reti}</p>`);
   }
-  if (a.moves?.length) {
+  for (const [list, f, title, id] of [[a.moves, FLOW_ASSETS.algo, 'Large payments', 'account-moves'], [a.usdcMoves, FLOW_ASSETS.usdc, 'Large USDC transfers', 'account-usdc-moves']]) {
+    if (!list?.length) continue;
     const columns = [
       { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v) },
       { key: 'way', label: '', value: (m) => (m.from === a.address ? 'Sent' : 'Received') },
-      { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
+      { key: 'amount', label: f.unit, num: true, fmt: n0 },
       { key: 'other', label: 'To or from', html: (m) => flowSide(m, m.from === a.address ? 'to' : 'from', r) },
     ];
-    out.push(`<h2>Large payments</h2>
-${table('account-moves', columns, a.moves, { sortable: false })}
-<p class="downloads">Payments of 100,000 ALGO or more in the last 90 days${a.moves.length === 25 ? ', the 25 most recent' : ''}. <a href="${r}flows/index.html">All large payments</a></p>`);
+    out.push(`<h2>${title}</h2>
+${table(id, columns, list, { sortable: false })}
+<p class="downloads">${f.noun[0].toUpperCase()}${f.noun.slice(1)}s of ${n0(f.min)} ${f.unit} or more in the last 90 days${list.length === 25 ? ', the 25 most recent' : ''}. <a href="${r}${FLOW_PATH[f.unit]}">All large ${f.unit === 'USDC' ? 'USDC transfers' : 'payments'}</a></p>`);
   }
   if (a.projects.length) {
     const c30 = apps?.windows['30d'].coverage;
@@ -803,8 +824,8 @@ function trackedPage(a, apps, meta) {
           ? `${esc(label)} is the ${joinAnd(a.roles[0].roles)} of ${esc(tokenLabel(a.roles[0]))}${a.roles.length > 1 ? ` and ${n0(a.roles.length - 1)} more ${a.roles.length === 2 ? 'token' : 'tokens'}` : ''}.`
           : a.app
             ? `${esc(label)} is the account of app ${a.app.id}.`
-            : a.flow
-              ? `${esc(label)} ${[a.flow.sent ? `sent ${compact(a.flow.sent)} ALGO` : null, a.flow.received ? `received ${compact(a.flow.received)} ALGO` : null].filter(Boolean).join(' and ')} in payments of 100,000 ALGO or more over the last 90 days.`
+            : a.flow || a.usdcFlow
+              ? flowFinding(label, a.flow ? FLOW_ASSETS.algo : FLOW_ASSETS.usdc, a.flow ?? a.usdcFlow)
               : '';
   const kinds = [
     a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${a.label.from}` : null,
@@ -814,7 +835,8 @@ function trackedPage(a, apps, meta) {
     a.projects.length ? 'App deployer' : null,
     a.holdings.length ? `Large holder of ${n0(a.holdings.length)} ${a.holdings.length === 1 ? 'token' : 'tokens'}` : null,
     roleNames.length ? `Token ${joinAnd(roleNames)}` : null,
-    a.flow ? `In ${n0(a.flow.moves)} large ${a.flow.moves === 1 ? 'payment' : 'payments'}` : null,
+    a.flow ? `In ${n0(a.flow.moves)} large ${plural(a.flow.moves, 'payment')}` : null,
+    a.usdcFlow ? `In ${n0(a.usdcFlow.moves)} large USDC ${plural(a.usdcFlow.moves, 'transfer')}` : null,
   ].filter(Boolean);
   const body = `
 <h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
@@ -1403,10 +1425,11 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Flows</h2>
 <ul>
-<li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. Asset transfers aren't counted. History reaches back 90 days.</li>
-<li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled.</li>
-<li><strong>Labelled accounts</strong> leave out payments between two accounts with the same label. Labels cover only the largest accounts, so a payment from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
-<li>Accounts in a payment of 1M ALGO or more get a page, and every account page lists its large payments.</li>
+<li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
+<li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
+<li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
+<li><strong>Labelled accounts</strong> leave out moves between two accounts with the same label. Labels cover only the largest accounts, so a move from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
+<li>Accounts in a move of 1M ALGO or 1M USDC or more get a page, and every account page lists its large payments and USDC transfers.</li>
 </ul>
 <h2>Ways to stake</h2>
 <ul>
@@ -1477,8 +1500,10 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   STAKERS = new Map(Object.entries(ways?.named ?? {}));
   const accounts = buildAccountPages({ stake, tokens, apps, appIds, largest, flows });
   for (const a of accounts) {
-    a.moves = flows ? flows.movesOf(a.address) : [];
-    a.flow = a.moves.length ? flows.totalsOf(a.address) : null;
+    a.moves = flows ? flows.algo.movesOf(a.address) : [];
+    a.flow = a.moves.length ? flows.algo.totalsOf(a.address) : null;
+    a.usdcMoves = flows?.usdc ? flows.usdc.movesOf(a.address) : [];
+    a.usdcFlow = a.usdcMoves.length ? flows.usdc.totalsOf(a.address) : null;
   }
   ACCOUNT_PAGES = new Set(accounts.map((a) => a.address));
   const assets = new URL('./assets/', import.meta.url);
@@ -1493,7 +1518,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     for (const v of reti.rows) await writeOut(`${dir}/stake/reti/${v.id}/index.html`, validatorPage({ v, reti, meta }));
   }
   if (ways) await writeOut(`${dir}/stake/ways/index.html`, waysPage({ ways, meta }));
-  await writeOut(`${dir}/flows/index.html`, flows ? flowsPage({ flows, meta }) : flowsPendingPage({ meta }));
+  await writeOut(`${dir}/flows/index.html`, flows ? flowsPage({ f: flows.algo, meta }) : flowsPendingPage({ meta }));
+  await writeOut(`${dir}/flows/usdc/index.html`, flows?.usdc ? flowsPage({ f: flows.usdc, meta }) : flowsPendingPage({ meta, unit: 'USDC' }));
   for (const a of accounts) {
     await writeOut(`${dir}/account/${a.address}/index.html`, accountPage({ a, apps, meta }));
     const { proposer, ...known } = a;
@@ -1562,10 +1588,11 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/data/apps.csv`, appsCSV(apps));
     await writeOut(`${dir}/data/app-projects.csv`, projectsCSV(apps));
   }
-  if (flows) {
-    const { movesOf, totalsOf, names, pageAccounts, csvRows, ...tables } = flows;
-    await writeOut(`${dir}/data/flows.json`, { generatedAt: meta.generatedAt, ...tables });
-    await writeOut(`${dir}/data/flows.csv`, toCSV(csvRows, ['time', 'round', 'algo', 'from', 'from_group', 'from_name', 'to', 'to_group', 'to_name']));
+  for (const f of [flows?.algo, flows?.usdc].filter(Boolean)) {
+    const { movesOf, totalsOf, pageAccounts, csvRows, ...tables } = f;
+    const file = f.unit === 'USDC' ? 'flows-usdc' : 'flows';
+    await writeOut(`${dir}/data/${file}.json`, { generatedAt: meta.generatedAt, ...tables });
+    await writeOut(`${dir}/data/${file}.csv`, toCSV(csvRows, ['time', 'round', f.unit.toLowerCase(), 'from', 'from_group', 'from_name', 'to', 'to_group', 'to_name']));
   }
   if (ways) {
     const { named, ...table } = ways;
