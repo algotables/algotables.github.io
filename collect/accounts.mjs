@@ -3,17 +3,59 @@
 // and the accounts behind projects from Apps. An account that belongs to an app is named as such.
 
 const ROLES = ['creator', 'manager', 'reserve', 'freeze', 'clawback'];
+export const REWARDS_POOL = '737777777777777777777777777777777777777777777777777UFEJ2CI';
 
-export function buildAccountPages({ stake, tokens, apps, appIds = new Map() }) {
+// What the chain itself says an account is: a protocol account, or an app's own account.
+function whatItIs(address, { feeSink, appIds, apps }) {
+  if (address === feeSink) return { kind: 'protocol', label: 'FeeSink' };
+  if (address === REWARDS_POOL) return { kind: 'protocol', label: 'Rewards pool' };
+  const owner = appIds.get(address);
+  if (!owner) return null;
+  const key = owner.project ?? null;
+  return { kind: 'app', id: owner.id, name: apps?.appNames?.[owner.id] ?? null, project: key, projectName: key ? apps?.names?.[key] ?? null : null, projectSlug: key ? apps?.projectSlugs?.[key] ?? null : null };
+}
+
+// The Accounts table: every account over the threshold, largest first, as a share of all ALGO.
+export function buildLargest({ B, total, feeSink = null, appIds = new Map(), apps = null }) {
+  if (!B?.at || !B.rows.length) return null;
+  const rows = [...B.rows]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .map(([address, amount, status, eligible, auth], i) => ({
+      rank: i + 1,
+      address,
+      name: B.names[address]?.name ?? null,
+      algo: amount / 1e6,
+      share: total ? amount / total : null,
+      status,
+      eligible,
+      rekeyed: Boolean(auth),
+      what: whatItIs(address, { feeSink, appIds, apps }),
+    }));
+  const sum = (list) => list.reduce((s, r) => s + r.algo, 0);
+  const online = rows.filter((r) => r.status === 'Online');
+  return {
+    asOf: B.at,
+    round: B.round,
+    min: B.min / 1e6,
+    total: total ? total / 1e6 : null,
+    summary: { accounts: rows.length, held: sum(rows), top10: sum(rows.slice(0, 10)), top100: sum(rows.slice(0, 100)), online: online.length, onlineAlgo: sum(online), eligible: rows.filter((r) => r.eligible).length, rekeyed: rows.filter((r) => r.rekeyed).length },
+    rows,
+  };
+}
+
+export function buildAccountPages({ stake, tokens, apps, appIds = new Map(), largest = null }) {
   const pages = new Map();
   const get = (address, name) => {
     let a = pages.get(address);
-    if (!a) pages.set(address, (a = { address, name: null, proposer: null, app: null, holdings: [], roles: [], projects: [] }));
+    if (!a) pages.set(address, (a = { address, name: null, proposer: null, balance: null, app: null, holdings: [], roles: [], projects: [] }));
     if (name && !a.name) a.name = name;
     return a;
   };
 
   for (const p of stake?.pages ?? []) get(p.address, p.name).proposer = p;
+  for (const r of largest?.rows ?? []) {
+    get(r.address, r.name).balance = { rank: r.rank, algo: r.algo, share: r.share, status: r.status, eligible: r.eligible, rekeyed: r.rekeyed, protocol: r.what?.kind === 'protocol' ? r.what.label : null, asOf: largest.asOf };
+  }
 
   for (const t of tokens?.pages ?? []) {
     const i = t.info;

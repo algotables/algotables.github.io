@@ -79,6 +79,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['stake/index.html', 'Stake'],
     ['tokens/index.html', 'Tokens'],
     ['apps/index.html', 'Apps'],
+    ['accounts/index.html', 'Accounts'],
     ['methodology/index.html', 'Method'],
   ]
     .map(([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`)
@@ -226,7 +227,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   const body = `
@@ -254,6 +255,9 @@ ${tokens ? table('home-tokens', tokenColumns('24h', tokenLinker('', pageSet(toke
 <h2><a href="apps/index.html">Apps</a></h2>
 <p>Which apps people actually use, by the wallets that signed for them, grouped into projects.</p>
 ${apps ? table('home-apps', projectColumns(apps, '24h', '').filter((c) => c.key !== 'share'), apps.windows['24h'].projectRows.slice(0, 5), { sorted: { key: 'wallets', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="apps/index.html">All projects, apps and windows</a></p>` : '<p class="muted">Collecting the first days of app calls.</p>'}
+<h2><a href="accounts/index.html">Accounts</a></h2>
+<p>The largest ALGO balances, and how much of them is online.</p>
+${largest ? table('home-accounts', accountColumns(largest, '').filter((c) => ['rank', 'address', 'algo', 'share', 'status'].includes(c.key)), largest.rows.slice(0, 5), { sorted: { key: 'algo', dir: 'descending' } }) + `<p class="downloads"><a href="accounts/index.html">Every account over ${compact(largest.min)} ALGO</a></p>` : '<p class="muted">Listing the largest accounts.</p>'}
 <h2>Coming next</h2>
 <ul>
 <li><strong>Ways to stake</strong>: native nodes, Réti pools, Valar and liquid staking side by side, with each pool's validator on the Stake table.</li>
@@ -380,7 +384,7 @@ function agoText(sec, now) {
   return `${n0(h / 24)} days ago`;
 }
 const aboutDay = (sec) => utc(sec).slice(0, 10);
-const largest = (rank) => (rank === 1 ? 'the largest' : `the ${ordinal(rank)} largest`);
+const nthLargest = (rank) => (rank === 1 ? 'the largest' : `the ${ordinal(rank)} largest`);
 
 function accountChart(daily) {
   if (daily.filter((d) => d.blocks > 0).length < 2) return '';
@@ -405,7 +409,7 @@ function accountFacts(p, meta) {
     ['Address', `<span class="addr full">${p.address}</span>`],
     ['Status', p.status ? esc(p.status) : none('not checked yet'), p.status === 'Online' ? 'its stake counts toward consensus, so it can propose blocks' : p.status === 'Offline' ? 'it no longer takes part in consensus' : null],
     ['Takes rewards', p.eligible == null ? '—' : p.eligible ? 'yes' : 'no', p.eligible === true ? 'its blocks earn the proposer payout' : p.eligible === false ? 'its blocks earn no payout' : null],
-    ['Stake', p.stake > 0 ? `${n0(p.stake)} ALGO` : p.stake === 0 ? none('none online') : none('not checked yet'), p.share ? `${share(p.share)} of online stake, ${largest(p.rank)}` : null],
+    ['Stake', p.stake > 0 ? `${n0(p.stake)} ALGO` : p.stake === 0 ? none('none online') : none('not checked yet'), p.share ? `${share(p.share)} of online stake, ${nthLargest(p.rank)}` : null],
     ['Last block', p.lastProposed ? `round ${blockLink(p.lastProposed)}${when(p.lastProposedAt)}` : none('none on record')],
     ['Last heartbeat', p.lastHeartbeat ? `round ${blockLink(p.lastHeartbeat)}${when(p.lastHeartbeatAt)}` : none('none on record'), p.lastHeartbeat ? 'a transaction that signals its node is working, sent when the network challenges it' : null],
     ['Participation key', p.keyLast ? `${expired ? 'expired at' : 'valid until'} round ${n0(p.keyLast)}${p.keyLastAt ? `, ${expired ? '' : 'about '}${aboutDay(p.keyLastAt)}` : ''}` : none('none registered'), expired && p.status === 'Online' ? "it can't propose until it registers a new key" : null],
@@ -425,6 +429,14 @@ const tokenLabel = (t) => t.name || t.unit || `ASA ${t.id}`;
 const joinAnd = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 function accountSections(a, apps, r) {
   const out = [];
+  if (a.balance) {
+    const b = a.balance;
+    const what = b.protocol === 'FeeSink' ? ' This is the FeeSink, the protocol account that pays block proposers.' : b.protocol === 'Rewards pool' ? ' This is the rewards pool, a protocol account.' : '';
+    const status = b.status === 'Online' ? `Its ALGO is online${b.eligible ? ' and takes rewards' : ', without taking rewards'}.` : b.status === 'Offline' ? 'Its ALGO is offline.' : "Its ALGO doesn't take part in consensus.";
+    out.push(`<h2>ALGO balance</h2>
+<p>It holds ${n0(b.algo)} ALGO, ${share(b.share)} of all ALGO: the ${b.rank === 1 ? 'largest' : `${ordinal(b.rank)} largest`} balance on Algorand.${what} ${status}${b.rekeyed ? ' Another account signs its transactions: it has been rekeyed.' : ''}</p>
+<p class="downloads">Balances over 1M ALGO are listed every 6 hours; this one is as of ${utc(b.asOf)}. <a href="${r}accounts/index.html">All the largest accounts</a></p>`);
+  }
   if (a.app) {
     const x = a.app;
     const project = x.projectSlug
@@ -478,17 +490,22 @@ function trackedPage(a, apps, meta) {
   const label = a.name ?? short(a.address);
   const lead = a.projects.find((x) => x.wallets_24h > 0);
   const top = a.holdings[0];
+  const b = a.balance;
   const roleNames = ['creator', 'manager', 'reserve', 'freeze', 'clawback'].filter((role) => a.roles.some((t) => t.roles.includes(role)));
   const finding = lead
     ? `${esc(label)} deploys ${lead.key === a.address ? 'apps' : `apps for ${esc(lead.name ?? short(lead.key))}`} that ${n0(lead.wallets_24h)} ${lead.wallets_24h === 1 ? 'wallet' : 'wallets'} used in the last 24 hours.`
-    : top
-      ? `${esc(label)} holds ${share(top.share)} of ${esc(tokenLabel(top))}'s circulating supply, ${largest(top.rank)} holder.`
-      : a.roles.length
-        ? `${esc(label)} is the ${joinAnd(a.roles[0].roles)} of ${esc(tokenLabel(a.roles[0]))}${a.roles.length > 1 ? ` and ${n0(a.roles.length - 1)} more ${a.roles.length === 2 ? 'token' : 'tokens'}` : ''}.`
-        : a.app
-          ? `${esc(label)} is the account of app ${a.app.id}.`
-          : '';
+    : b
+      ? `${esc(label)} holds ${compact(b.algo)} ALGO, ${nthLargest(b.rank)} balance on Algorand.`
+      : top
+        ? `${esc(label)} holds ${share(top.share)} of ${esc(tokenLabel(top))}'s circulating supply, ${nthLargest(top.rank)} holder.`
+        : a.roles.length
+          ? `${esc(label)} is the ${joinAnd(a.roles[0].roles)} of ${esc(tokenLabel(a.roles[0]))}${a.roles.length > 1 ? ` and ${n0(a.roles.length - 1)} more ${a.roles.length === 2 ? 'token' : 'tokens'}` : ''}.`
+          : a.app
+            ? `${esc(label)} is the account of app ${a.app.id}.`
+            : '';
   const kinds = [
+    b?.protocol ? 'Protocol account' : null,
+    b ? `${nthLargest(b.rank).replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} ALGO balance` : null,
     a.app ? 'App account' : null,
     a.projects.length ? 'App deployer' : null,
     a.holdings.length ? `Large holder of ${n0(a.holdings.length)} ${a.holdings.length === 1 ? 'token' : 'tokens'}` : null,
@@ -537,7 +554,7 @@ function proposerPage(a, apps, meta) {
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">All accounts</a></p>
 <h1${a.name ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
-<p class="subhead muted">Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${largest(p.rank).slice(4)} by stake` : ''}</p>
+<p class="subhead muted">Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
 ${finding}
 <p class="lede">This account's record as a block proposer: blocks against what its share of online stake predicts, what it was paid, and whether it was suspended. "Expected" uses its stake now, so a balance that changed recently looks lucky or unlucky.</p>
 <p class="links">Its transactions and holdings are on <a href="${lora.account(p.address)}">Lora</a>.</p>
@@ -557,6 +574,56 @@ ${active.length ? table('days', dayColumns, active, { sortable: false }) : '<p c
 </details>
 <p class="downloads">Download this page's data: <a href="${r}data/account/${p.address}.json">JSON</a></p>`;
   return page({ title: `${label} · Stake · ALGO Tables`, description: `Blocks proposed by Algorand account ${short(p.address)} against what its stake predicts, what it was paid, and its keys.`, depth: 2, active: 'Stake', body, meta });
+}
+
+// Accounts: the largest ALGO balances. Labels come only from the chain: protocol accounts, and apps' own accounts.
+const STATUS = { Online: 'Online', Offline: 'Offline', NotParticipating: 'Not participating' };
+function whatLink(what, root) {
+  if (!what) return '';
+  if (what.kind === 'protocol') return esc(what.label);
+  const project = what.projectSlug
+    ? `<a href="${root}project/${what.projectSlug}/index.html">${esc(what.projectName ?? short(what.project))}</a>`
+    : what.projectName ? esc(what.projectName) : '';
+  return `${project || `App ${what.id}`}<span class="muted sub">app ${what.id}${what.name ? ` · ${esc(what.name)}` : ''}</span>`;
+}
+function accountColumns(largest, root) {
+  return [
+    { key: 'rank', label: '#', num: true, fmt: n0 },
+    { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, root) },
+    { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
+    { key: 'share', label: 'Share of all ALGO', num: true, fmt: share },
+    { key: 'status', label: 'Status', fmt: (v) => STATUS[v] ?? v ?? '—' },
+    { key: 'eligible', label: 'Takes rewards', fmt: (v, r) => (r.status === 'Online' ? (v ? 'yes' : 'no') : '—') },
+    { key: 'what', label: 'What it is', html: (r) => whatLink(r.what, root) },
+  ];
+}
+
+function accountsPage({ largest, meta }) {
+  const L = largest;
+  const s = L.summary;
+  const of = (v) => (L.total ? pct(v / L.total) : '—');
+  const body = `
+<h1>Accounts</h1>
+<p class="finding">The 10 largest accounts hold ${of(s.top10)} of all ALGO. The ${n0(s.accounts)} accounts with over ${compact(L.min)} hold ${of(s.held)}, and ${pct(s.onlineAlgo / s.held)} of that is online.</p>
+<p class="lede">Every account holding over ${compact(L.min)} ALGO, largest first, checked every 6 hours. Online means the account's ALGO counts toward consensus. Names are the NFDs accounts set for themselves. An account is labelled only when the chain says what it is: a protocol account, or an app's own account.</p>
+<div class="tiles">
+${tile('Held by the 10 largest', of(s.top10), `${compact(s.top10)} ALGO`)}
+${tile('Held by the 100 largest', of(s.top100), `${compact(s.top100)} ALGO`)}
+${tile(`Accounts over ${compact(L.min)} ALGO`, n0(s.accounts), `${of(s.held)} of all ALGO`)}
+${tile('Online, of their ALGO', pct(s.onlineAlgo / s.held), `${n0(s.online)} accounts, ${n0(s.eligible)} taking rewards`)}
+</div>
+<label class="search-label" for="accounts-search">Find an account</label>
+<input id="accounts-search" class="search" type="search" placeholder="Address or NFD name" data-filter="accounts-table" autocomplete="off">
+${table('accounts-table', accountColumns(L, '../'), L.rows, { sorted: { key: 'algo', dir: 'descending' } })}
+<p class="downloads">Shares are of the ${compact(L.total)} ALGO in all accounts. Balances as of ${utc(L.asOf)}. Download: <a href="../data/accounts.csv">CSV</a> · <a href="../data/accounts.json">JSON</a></p>`;
+  return page({ title: 'Accounts · ALGO Tables', description: 'Every Algorand account holding over 1 million ALGO, how much of all ALGO it holds, and whether it is online.', depth: 1, active: 'Accounts', body, meta });
+}
+
+function accountsPendingPage({ meta }) {
+  const body = `
+<h1>Accounts</h1>
+<p class="lede">Every account holding over 1 million ALGO, largest first. The first list comes in with the next collector run.</p>`;
+  return page({ title: 'Accounts · ALGO Tables', description: 'Every Algorand account holding over 1 million ALGO.', depth: 1, active: 'Accounts', body, meta });
 }
 
 const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d' };
@@ -1029,6 +1096,12 @@ function methodologyPage({ meta }) {
 <li><strong>Project pages</strong> exist for every project in the top ${APP_PAGE_TOP} of any window and every named project. They count wallets per day for the whole project, and list its most used apps; per-app numbers for longer windows cover each day's 1,000 most used apps.</li>
 <li><strong>Collection</strong> started a week before the Apps table launched, so 30, 60 and 90 days fill in as days pass. App calls take about 780 MB a day from Nodely's indexer.</li>
 </ul>
+<h2>Accounts</h2>
+<ul>
+<li><strong>Balances</strong> come from Nodely's indexer: every account holding over 1 million ALGO, listed every 6 hours. Shares are of all ALGO in accounts, from algod's ledger supply.</li>
+<li><strong>Online</strong> is the account's participation status, and <strong>takes rewards</strong> its incentive eligibility, as on Stake.</li>
+<li><strong>What it is</strong> comes only from the chain: the FeeSink and the rewards pool are protocol accounts, and an app's own account is named by its app and project. Other accounts carry only the NFD names they set for themselves; ALGO Tables doesn't guess who owns an account.</li>
+</ul>
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
 <h2>Data and code</h2>
@@ -1041,13 +1114,14 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds }) {
-  const accounts = buildAccountPages({ stake, tokens, apps, appIds });
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null }) {
+  const accounts = buildAccountPages({ stake, tokens, apps, appIds, largest });
   ACCOUNT_PAGES = new Set(accounts.map((a) => a.address));
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, meta }));
+  await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, meta }));
   for (const a of accounts) {
@@ -1101,6 +1175,10 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/data/apps.json`, { generatedAt: meta.generatedAt, ...leaderboards });
     await writeOut(`${dir}/data/apps.csv`, appsCSV(apps));
     await writeOut(`${dir}/data/app-projects.csv`, projectsCSV(apps));
+  }
+  if (largest) {
+    await writeOut(`${dir}/data/accounts.json`, { generatedAt: meta.generatedAt, ...largest });
+    await writeOut(`${dir}/data/accounts.csv`, toCSV(largest.rows.map((r) => ({ ...r, what: r.what ? (r.what.kind === 'protocol' ? r.what.label : `app ${r.what.id}${r.what.projectName ? ` (${r.what.projectName})` : ''}`) : '' })), ['rank', 'address', 'name', 'algo', 'share', 'status', 'eligible', 'rekeyed', 'what']));
   }
   await writeOut(`${dir}/data/manifest.json`, JSON.stringify(manifest, null, 2));
 }

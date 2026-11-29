@@ -4,11 +4,12 @@
 import { readFile, rm, appendFile } from 'node:fs/promises';
 import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays } from './lib.mjs';
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
-import { refreshAccounts, refreshNames, refreshPrice } from './sources.mjs';
+import { refreshAccounts, refreshNames, refreshPrice, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing } from './tokens.mjs';
 import { emptyApps, appsForward, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
 import { renderSite } from './render.mjs';
+import { buildLargest } from './accounts.mjs';
 import { verify } from './verify.mjs';
 
 const OUT = process.argv[2] || 'out';
@@ -41,6 +42,7 @@ let T = (await readState(`${STATE}/tokens.json.gz`, null)) ?? emptyTokens();
 const tokensBefore = { fwd: T.fwd, missing: tokenDaysMissing(T, today), part: T.part ? `${T.part.day}:${T.part.next}` : null };
 let A = (await readState(`${STATE}/apps.json.gz`, null)) ?? emptyApps();
 const appsBefore = { fwd: A.fwd };
+const B = (await readState(`${STATE}/balances.json.gz`, null)) ?? emptyBalances();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
@@ -60,6 +62,7 @@ await step('names', async () => {
   await refreshNames(names, recent, nowSec, 125, 4 * 60_000);
   return `${Object.values(names).filter((n) => n.name).length} named`;
 });
+await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6, 60_000));
 const board = buildTokens(T, today);
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
 await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000));
@@ -105,6 +108,8 @@ const meta = {
   historyProgress: S.fwd != null && S.fwd > S.floor ? (S.fwd - S.back + 1) / (S.fwd - S.floor + 1) : 0,
   firstSample: keptSamples[0] ? utcDay(keptSamples[0].t) : null,
 };
+const appIds = apps ? appAccounts(A) : new Map();
+const largest = buildLargest({ B, total: keptSamples.at(-1)?.total ?? null, feeSink: S.feeSink, appIds, apps });
 const manifest = {
   generatedAt: meta.generatedAt,
   chain: {
@@ -136,6 +141,9 @@ const manifest = {
           files: ['apps.json', 'apps.csv', 'app-projects.csv'],
         }
       : { status: 'collecting' },
+    accounts: largest
+      ? { asOf: new Date(largest.asOf * 1000).toISOString(), overAlgo: largest.min, accounts: largest.rows.length, files: ['accounts.json', 'accounts.csv'] }
+      : { status: 'collecting' },
   },
   sources: { price: price.at ? new Date(price.at * 1000).toISOString() : null, accountsKnown: Object.keys(accounts).length, namesKnown: Object.keys(names).length },
   run: { requests: budget.requests, megabytes: Number((budget.bytes / 1e6).toFixed(1)), seconds: Math.round((Date.now() - budget.started) / 1000) },
@@ -143,11 +151,12 @@ const manifest = {
 };
 
 await rm(`${OUT}/site`, { recursive: true, force: true });
-await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds: apps ? appAccounts(A) : new Map() });
+await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
 await writeOut(`${STATE}/names.json.gz`, names);
+await writeOut(`${STATE}/balances.json.gz`, B);
 await writeOut(`${STATE}/price.json`, price);
 await writeOut(`${STATE}/tokens.json.gz`, T);
 await writeOut(`${STATE}/apps.json.gz`, A);
