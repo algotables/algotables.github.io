@@ -258,9 +258,11 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, meta }) {
   const h = sb.headline;
   const s = stake.summary;
+  // Each kind of large move over a window: how many, and how much moved.
+  const moved = (f, w, label) => tile(`${label}, last ${w === '24h' ? '24 hours' : '30 days'}`, n0(f.windows[w].moves), `${compact(f.windows[w].amount)} ${f.unit}`);
   const body = `
 <h1>ALGO Tables</h1>
 <p class="lede">Independent tables built straight from the Algorand chain and refreshed every 15 minutes. Each page says how its numbers are made, and every table downloads as CSV or JSON.</p>
@@ -280,6 +282,7 @@ ${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30))}
 ${tile('Largest proposers holding a third of online stake', ok(s.thirdCount) ? n0(s.thirdCount) : '—')}
 ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
+${ways ? `<p class="links">Not running a node? <a href="stake/ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="stake/reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>` : ''}
 <h2><a href="tokens/index.html">Tokens</a></h2>
 <p>The most active tokens by transfers, from the last hour to the last 90 days, with a page for each of the busiest: activity day by day, largest holders and settings.</p>
 ${tokens ? table('home-tokens', tokenColumns('24h', tokenLinker('', pageSet(tokens))).filter((c) => c.key !== 'share'), tokens.windows['24h'].rows.slice(0, 5), { sorted: { key: 'transfers', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="tokens/index.html">All tokens and windows</a></p>` : '<p class="muted">Collecting the first day of transfers.</p>'}
@@ -289,10 +292,15 @@ ${apps ? table('home-apps', projectColumns(apps, '24h', '').filter((c) => c.key 
 <h2><a href="accounts/index.html">Accounts</a></h2>
 <p>The largest ALGO balances, and how much of them is online.</p>
 ${largest ? table('home-accounts', accountColumns(largest, '').filter((c) => ['rank', 'address', 'algo', 'share', 'status'].includes(c.key)), largest.rows.slice(0, 5), { sorted: { key: 'algo', dir: 'descending' } }) + `<p class="downloads"><a href="accounts/index.html">Every account over ${compact(largest.min)} ALGO</a></p>` : '<p class="muted">Listing the largest accounts.</p>'}
-<h2>Coming next</h2>
-<ul>
-<li><strong>Ways to stake</strong>: native nodes, Réti pools, Valar and liquid staking side by side, with each pool's validator on the Stake table.</li>
-</ul>
+<h2><a href="flows/index.html">Flows</a></h2>
+<p>Every payment of 100,000 ALGO or more, and every transfer of 100,000 USDC or more, with exchanges, the Foundation, staking contracts and apps named.</p>
+${flows ? `<div class="tiles">
+${moved(flows.algo, '24h', 'Large ALGO payments')}
+${moved(flows.algo, '30d', 'Large ALGO payments')}
+${flows.usdc ? `${moved(flows.usdc, '24h', 'Large USDC transfers')}
+${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
+</div>
+<p class="downloads"><a href="flows/index.html">ALGO payments</a> · <a href="flows/usdc/index.html">USDC transfers</a></p>` : '<p class="muted">Collecting the first large payments.</p>'}
 <h2>Done well elsewhere</h2>
 <ul class="elsewhere">
 <li><a href="https://lora.algokit.io">Lora</a> for accounts, assets, apps and transactions</li>
@@ -1513,7 +1521,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));

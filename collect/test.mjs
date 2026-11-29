@@ -391,6 +391,10 @@ for (const file of ['index.html', 'stake/index.html', 'flows/usdc/index.html', `
   assert(!/href="[^"]*index\.html/.test(html) && html.includes('aria-label="Main"><a href="'), `${file} links to folders`);
 }
 assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('<a class="brand" href="./"'), 'the home page links to itself');
+{
+  const home = await readFile(`${dir}/site/index.html`, 'utf8');
+  assert(home.includes('<h2><a href="flows/">Flows</a></h2>') && home.includes('Large USDC transfers, last 30 days') && home.includes('href="stake/ways/">Compare the ways to stake</a>') && !home.includes('Coming next'), 'the home page sums up Flows and links to the ways to stake');
+}
 // Every page carries the commit it was built from, and data/version.json names it, for the update notice.
 const build = process.env.GITHUB_SHA.slice(0, 12);
 assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes(`<body data-build="${build}" data-root="">`) && stakeHtmlReti.includes(`<body data-build="${build}" data-root="../">`) && v1Html.includes(`data-root="../../../"`), 'pages carry their build and their way to the site root');
