@@ -55,7 +55,7 @@ export function buildLargest({ B, total, feeSink = null, appIds = new Map(), app
   };
 }
 
-export function buildAccountPages({ stake, tokens, apps, appIds = new Map(), largest = null }) {
+export function buildAccountPages({ stake, tokens, apps, appIds = new Map(), largest = null, flows = null }) {
   const pages = new Map();
   const get = (address, name) => {
     let a = pages.get(address);
@@ -65,6 +65,8 @@ export function buildAccountPages({ stake, tokens, apps, appIds = new Map(), lar
   };
 
   for (const p of stake?.pages ?? []) get(p.address, p.name).proposer = p;
+  // Accounts in a large move get a page too (collect/flows.mjs).
+  for (const address of flows?.pageAccounts ?? []) get(address, flows.names?.[address]?.name ?? null);
   for (const r of largest?.rows ?? []) {
     get(r.address, r.name).balance = { rank: r.rank, algo: r.algo, share: r.share, status: r.status, eligible: r.eligible, rekeyed: r.rekeyed, protocol: r.what?.kind === 'protocol' ? r.what.label : null, asOf: largest.asOf };
   }

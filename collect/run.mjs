@@ -12,6 +12,7 @@ import { renderSite } from './render.mjs';
 import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyStaking, refreshStaking, buildStaking } from './staking.mjs';
+import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
 import { verify } from './verify.mjs';
 
 const OUT = process.argv[2] || 'out';
@@ -47,6 +48,7 @@ const appsBefore = { fwd: A.fwd };
 const B = (await readState(`${STATE}/balances.json.gz`, null)) ?? emptyBalances();
 const R = (await readState(`${STATE}/reti.json.gz`, null)) ?? emptyReti();
 const St = (await readState(`${STATE}/staking.json.gz`, null)) ?? emptyStaking();
+const F = (await readState(`${STATE}/flows.json.gz`, null)) ?? emptyFlows();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
@@ -69,6 +71,7 @@ await step('names', async () => {
 await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6, 60_000));
 await step('reti', () => refreshReti(R, nowSec, 60_000));
 await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
+await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
 const board = buildTokens(T, today);
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
 await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000));
@@ -118,6 +121,8 @@ const appIds = apps ? appAccounts(A) : new Map();
 const largest = buildLargest({ B, total: keptSamples.at(-1)?.total ?? null, feeSink: S.feeSink, appIds, apps });
 const reti = buildReti({ R, stake, blockTime: sb.headline.blockTime });
 const ways = buildStaking({ St, stake, reti, appIds, price, blockTime: sb.headline.blockTime });
+const pools = retiPools(R);
+const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named }) });
 const manifest = {
   generatedAt: meta.generatedAt,
   chain: {
@@ -156,6 +161,7 @@ const manifest = {
       ? { asOf: reti.asOf ? new Date(reti.asOf * 1000).toISOString() : null, validators: reti.rows.length, registered: reti.summary.registered, files: ['reti.json', 'reti.csv'] }
       : { status: 'collecting' },
     staking: { asOf: ways.asOf ? new Date(ways.asOf * 1000).toISOString() : null, ways: ways.rows.length, files: ['staking.json', 'staking.csv'] },
+    flows: flows ? { asOf: flows.asOf ? new Date(flows.asOf * 1000).toISOString() : null, moves: flows.windows['90d'].moves, historyComplete: flows.complete, files: ['flows.json', 'flows.csv'] } : { status: 'collecting' },
   },
   sources: { price: price.at ? new Date(price.at * 1000).toISOString() : null, accountsKnown: Object.keys(accounts).length, namesKnown: Object.keys(names).length },
   run: { requests: budget.requests, megabytes: Number((budget.bytes / 1e6).toFixed(1)), seconds: Math.round((Date.now() - budget.started) / 1000) },
@@ -163,7 +169,7 @@ const manifest = {
 };
 
 await rm(`${OUT}/site`, { recursive: true, force: true });
-await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: retiPools(R), ways });
+await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
@@ -171,6 +177,7 @@ await writeOut(`${STATE}/names.json.gz`, names);
 await writeOut(`${STATE}/balances.json.gz`, B);
 await writeOut(`${STATE}/reti.json.gz`, R);
 await writeOut(`${STATE}/staking.json.gz`, St);
+await writeOut(`${STATE}/flows.json.gz`, F);
 await writeOut(`${STATE}/price.json`, price);
 await writeOut(`${STATE}/tokens.json.gz`, T);
 await writeOut(`${STATE}/apps.json.gz`, A);

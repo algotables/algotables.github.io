@@ -96,12 +96,12 @@ const accountLink = (address, name, root) => {
 function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
   const links = [
-    ['index.html', 'Home'],
     ['security-budget/index.html', 'Security Budget'],
     ['stake/index.html', 'Stake'],
     ['tokens/index.html', 'Tokens'],
     ['apps/index.html', 'Apps'],
     ['accounts/index.html', 'Accounts'],
+    ['flows/index.html', 'Flows'],
     ['methodology/index.html', 'Method'],
   ]
     .map(([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`)
@@ -124,7 +124,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <script src="${assetUrl(r, 'app.js')}" defer></script>
 </head>
 <body${BUILD ? ` data-build="${BUILD}"` : ''} data-root="${r}">
-<header class="top"><div class="wrap"><a class="brand" href="${r}index.html">ALGO Tables</a><nav aria-label="Main">${links}</nav>${promoBar()}</div></header>
+<header class="top"><div class="wrap"><a class="brand" href="${r}index.html"${active === 'Home' ? ' aria-current="page"' : ''}>ALGO Tables</a><nav aria-label="Main">${links}</nav>${promoBar()}</div></header>
 <main class="wrap">
 <div class="site-search" role="search" data-root="${r}">
 <input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address" autocomplete="off" spellcheck="false">
@@ -554,6 +554,98 @@ ${table('ways-unmeasured', [
   return page({ title: 'Ways to stake · Stake · ALGO Tables', description: 'Every way to stake ALGO, with who holds your ALGO, the minimum, the fee and what each paid over the last 30 days.', depth: 2, active: 'Stake', body, meta });
 }
 
+// Flows: every payment of 100,000 ALGO or more over 90 days, with each side named where a label or the chain
+// says whose it is.
+const FLOW_GROUP = { exchange: 'Exchange', foundation: 'Foundation', staking: 'Staking', app: 'App', protocol: 'Protocol', other: 'Unlabelled' };
+const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
+function flowSide(m, side, root) {
+  const address = m[side];
+  const w = m[`${side}Who`];
+  const nfd = m[`${side}Name`];
+  const shown = nfd ?? w.name;
+  const note = [w.note, w.label ? 'label' : null, !nfd && !w.name ? null : short(address)].filter(Boolean);
+  if (!shown) return `<a class="addr" href="${accountHref(address, root)}">${short(address)}</a>`;
+  return `<a class="addr name" href="${accountHref(address, root)}"${w.label ? ` title="Label from ${esc(labelOf(address)?.source ?? '')}"` : ''}>${esc(shown).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${esc(note.join(' · '))}</span>`;
+}
+const whenFmt = (sec) => utc(sec).slice(5, 16).replace('-', '/');
+function flowColumns(root) {
+  return [
+    { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v) },
+    { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
+    { key: 'from', label: 'From', html: (m) => flowSide(m, 'from', root) },
+    { key: 'to', label: 'To', html: (m) => flowSide(m, 'to', root) },
+  ];
+}
+function flowsChart(daily) {
+  if (daily.length < 2) return '';
+  return barChart({
+    rows: daily,
+    value: (r) => r.algo,
+    xLabel: (r, i) => (r.day.endsWith('-01') || (daily.length <= 31 && i % 7 === 0) ? dayLabel(r.day) : ''),
+    tip: (r) => `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${compact(r.algo)} ALGO in ${n0(r.moves)} ${r.moves === 1 ? 'payment' : 'payments'}`,
+    aria: 'ALGO moved in large payments each day',
+    labelLast: false,
+    caption: 'ALGO moved each UTC day in payments of 100,000 ALGO or more. The lighter column is today so far; hover a column for its payments.',
+  });
+}
+function flowsPage({ flows, meta }) {
+  const r = '../';
+  const w = flows.windows;
+  const top = w['24h'].largest;
+  const finding = w['24h'].moves
+    ? `In the last 24 hours, ${n0(w['24h'].moves)} ${w['24h'].moves === 1 ? 'payment' : 'payments'} of ${compact(flows.min)} ALGO or more moved ${compact(w['24h'].algo)} ALGO. The largest, ${compact(top.algo)} ALGO, went from ${esc(top.fromName ?? flowsWhoName(top.fromWho) ?? short(top.from))} to ${esc(top.toName ?? flowsWhoName(top.toWho) ?? short(top.to))}.`
+    : `No payment of ${compact(flows.min)} ALGO or more in the last 24 hours.`;
+  const labelColumns = [
+    { key: 'name', label: 'Labelled as', html: (x) => `${esc(x.name)}<span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Foundation'}</span>` },
+    { key: 'sent', label: 'Sent (ALGO)', num: true, fmt: n0 },
+    { key: 'received', label: 'Received (ALGO)', num: true, fmt: n0 },
+    { key: 'moves', label: 'Payments', num: true, fmt: n0 },
+  ];
+  const pairColumns = [
+    { key: 'from', label: 'From', fmt: (v) => FLOW_GROUPS[v] },
+    { key: 'to', label: 'To', fmt: (v) => FLOW_GROUPS[v] },
+    { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
+    { key: 'moves', label: 'Payments', num: true, fmt: n0 },
+  ];
+  const dayColumns = [
+    { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
+    { key: 'moves', label: 'Payments', num: true, fmt: n0 },
+    { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
+  ];
+  const body = `
+<h1>Flows</h1>
+<p class="finding">${finding}</p>
+<p class="lede">Every payment of ${compact(flows.min)} ALGO or more, read from the chain, including payments apps make and accounts closed out to another. Exchanges and the Algorand Foundation are named from <a href="${r}methodology/index.html">cited labels</a>, staking contracts and apps from the chain, and other accounts by their own NFD where they have one. An exchange moving ALGO between its own accounts shows up here too, so a payment to or from one isn't necessarily a trade.</p>
+${flows.complete ? '' : `<p class="notice">History is still filling in: payments here go back to ${flows.from ? utc(flows.from).slice(0, 10) : 'the first run'} so far, and reach back ${flows.days} days as it fills.</p>`}
+<div class="tiles">
+${tile('Payments, last 24 hours', n0(w['24h'].moves), `${compact(w['24h'].algo)} ALGO`)}
+${tile('Payments, last 7 days', n0(w['7d'].moves), `${compact(w['7d'].algo)} ALGO, ${n0(w['7d'].big)} over 1M`)}
+${tile('Payments, last 30 days', n0(w['30d'].moves), `${compact(w['30d'].algo)} ALGO`)}
+</div>
+${flowsChart(flows.daily)}
+<h2>Last 24 hours</h2>
+${flows.recent.length ? table('flows-recent', flowColumns(r), flows.recent, { sortable: false }) : '<p class="muted">None.</p>'}
+<h2>Largest, last 7 days</h2>
+${flows.largest.length ? table('flows-largest', flowColumns(r), flows.largest, { sorted: { key: 'algo', dir: 'descending' } }) : '<p class="muted">None.</p>'}
+<h2>Labelled accounts, last 30 days</h2>
+${flows.labelled.length ? table('flows-labelled', labelColumns, flows.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : '<p class="muted">No payment to or from a labelled account.</p>'}
+<p class="downloads">Payments between accounts with the same label, such as one Kraken account to another, are left out. Labels only cover the largest accounts, so an exchange's smaller accounts count as unlabelled.</p>
+<h2>Between groups, last 30 days</h2>
+${table('flows-groups', pairColumns, flows.pairs, { sortable: false })}
+<details class="more"><summary>Day by day</summary>
+${table('flows-days', dayColumns, [...flows.daily].reverse(), { sortable: false })}
+</details>
+<p class="downloads">Download: <a href="${r}data/flows.csv">CSV</a> (every payment of the last ${flows.days} days) · <a href="${r}data/flows.json">JSON</a></p>`;
+  return page({ title: 'Flows · ALGO Tables', description: 'Every Algorand payment of 100,000 ALGO or more over the last 90 days, with exchanges, the Foundation, staking contracts and apps named.', depth: 1, active: 'Flows', body, meta });
+}
+const flowsWhoName = (w) => (w?.name ? `${w.name}${w.note ? ` (${w.note})` : ''}` : null);
+function flowsPendingPage({ meta }) {
+  const body = `
+<h1>Flows</h1>
+<p class="lede">Every payment of 100,000 ALGO or more over the last 90 days. The first payments come in with the next collector run.</p>`;
+  return page({ title: 'Flows · ALGO Tables', description: 'Every Algorand payment of 100,000 ALGO or more over the last 90 days.', depth: 1, active: 'Flows', body, meta });
+}
+
 // An account's own page: its blocks against what its stake predicts, its pay, and its keys.
 const expectedFmt = (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—');
 function agoText(sec, now) {
@@ -644,6 +736,17 @@ function accountSections(a, apps, r) {
     out.push(`<h2>Whose account it is</h2>
 <p>This is the account of app <a href="${lora.app(x.id)}">${x.id}</a>${x.name ? `, ${esc(x.name)}` : ''}${project ? `, part of ${project}` : ''}.${reti}</p>`);
   }
+  if (a.moves?.length) {
+    const columns = [
+      { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v) },
+      { key: 'way', label: '', value: (m) => (m.from === a.address ? 'Sent' : 'Received') },
+      { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
+      { key: 'other', label: 'To or from', html: (m) => flowSide(m, m.from === a.address ? 'to' : 'from', r) },
+    ];
+    out.push(`<h2>Large payments</h2>
+${table('account-moves', columns, a.moves, { sortable: false })}
+<p class="downloads">Payments of 100,000 ALGO or more in the last 90 days${a.moves.length === 25 ? ', the 25 most recent' : ''}. <a href="${r}flows/index.html">All large payments</a></p>`);
+  }
   if (a.projects.length) {
     const c30 = apps?.windows['30d'].coverage;
     const days30 = !c30 || c30.complete ? 'last 30 days' : `${n0(c30.days)} ${c30.days === 1 ? 'day' : 'days'} so far`;
@@ -700,7 +803,9 @@ function trackedPage(a, apps, meta) {
           ? `${esc(label)} is the ${joinAnd(a.roles[0].roles)} of ${esc(tokenLabel(a.roles[0]))}${a.roles.length > 1 ? ` and ${n0(a.roles.length - 1)} more ${a.roles.length === 2 ? 'token' : 'tokens'}` : ''}.`
           : a.app
             ? `${esc(label)} is the account of app ${a.app.id}.`
-            : '';
+            : a.flow
+              ? `${esc(label)} ${[a.flow.sent ? `sent ${compact(a.flow.sent)} ALGO` : null, a.flow.received ? `received ${compact(a.flow.received)} ALGO` : null].filter(Boolean).join(' and ')} in payments of 100,000 ALGO or more over the last 90 days.`
+              : '';
   const kinds = [
     a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${a.label.from}` : null,
     b?.protocol ? 'Protocol account' : null,
@@ -709,6 +814,7 @@ function trackedPage(a, apps, meta) {
     a.projects.length ? 'App deployer' : null,
     a.holdings.length ? `Large holder of ${n0(a.holdings.length)} ${a.holdings.length === 1 ? 'token' : 'tokens'}` : null,
     roleNames.length ? `Token ${joinAnd(roleNames)}` : null,
+    a.flow ? `In ${n0(a.flow.moves)} large ${a.flow.moves === 1 ? 'payment' : 'payments'}` : null,
   ].filter(Boolean);
   const body = `
 <h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
@@ -1294,6 +1400,13 @@ function methodologyPage({ meta }) {
 <li><strong>Account pages</strong> exist for every account in the table: its blocks and pay each day for 90 days, and its status, stake, last block, last heartbeat and participation key as algod reports them, re-read every 6 hours. Rounds are turned into times at the average block time of the last 30 days, so the date a key expires is an estimate.</li>
 <li>Every other account the site lists has a page too: the 10 largest holders of each token with a page, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Balances and full histories are on Lora.</li>
 </ul>
+<h2>Flows</h2>
+<ul>
+<li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. Asset transfers aren't counted. History reaches back 90 days.</li>
+<li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled.</li>
+<li><strong>Labelled accounts</strong> leave out payments between two accounts with the same label. Labels cover only the largest accounts, so a payment from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
+<li>Accounts in a payment of 1M ALGO or more get a page, and every account page lists its large payments.</li>
+</ul>
 <h2>Ways to stake</h2>
 <ul>
 <li><strong>The list</strong> follows the <a href="https://algorand.co/staking-rewards/">Algorand Foundation's staking page</a>. A way is measured when the chain shows which accounts stake for it; the others are listed with the reason they aren't.</li>
@@ -1356,12 +1469,16 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   STAKERS = new Map(Object.entries(ways?.named ?? {}));
-  const accounts = buildAccountPages({ stake, tokens, apps, appIds, largest });
+  const accounts = buildAccountPages({ stake, tokens, apps, appIds, largest, flows });
+  for (const a of accounts) {
+    a.moves = flows ? flows.movesOf(a.address) : [];
+    a.flow = a.moves.length ? flows.totalsOf(a.address) : null;
+  }
   ACCOUNT_PAGES = new Set(accounts.map((a) => a.address));
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
@@ -1375,6 +1492,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     for (const v of reti.rows) await writeOut(`${dir}/stake/reti/${v.id}/index.html`, validatorPage({ v, reti, meta }));
   }
   if (ways) await writeOut(`${dir}/stake/ways/index.html`, waysPage({ ways, meta }));
+  await writeOut(`${dir}/flows/index.html`, flows ? flowsPage({ flows, meta }) : flowsPendingPage({ meta }));
   for (const a of accounts) {
     await writeOut(`${dir}/account/${a.address}/index.html`, accountPage({ a, apps, meta }));
     const { proposer, ...known } = a;
@@ -1442,6 +1560,11 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/data/apps.json`, { generatedAt: meta.generatedAt, ...leaderboards });
     await writeOut(`${dir}/data/apps.csv`, appsCSV(apps));
     await writeOut(`${dir}/data/app-projects.csv`, projectsCSV(apps));
+  }
+  if (flows) {
+    const { movesOf, totalsOf, names, pageAccounts, csvRows, ...tables } = flows;
+    await writeOut(`${dir}/data/flows.json`, { generatedAt: meta.generatedAt, ...tables });
+    await writeOut(`${dir}/data/flows.csv`, toCSV(csvRows, ['time', 'round', 'algo', 'from', 'from_group', 'from_name', 'to', 'to_group', 'to_name']));
   }
   if (ways) {
     const { named, ...table } = ways;
