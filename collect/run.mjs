@@ -11,7 +11,7 @@ import { emptyApps, appsForward, appsBackfill, appDaysMissing, refreshAppNames, 
 import { renderSite } from './render.mjs';
 import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
-import { emptyStaking, refreshStaking, buildStaking } from './staking.mjs';
+import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
 import { verify } from './verify.mjs';
 
@@ -124,7 +124,11 @@ const largest = buildLargest({ B, total: keptSamples.at(-1)?.total ?? null, feeS
 const reti = buildReti({ R, stake, blockTime: sb.headline.blockTime });
 const ways = buildStaking({ St, stake, reti, appIds, price, blockTime: sb.headline.blockTime });
 const pools = retiPools(R);
-const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named }) });
+// A token's reserve, from its settings on the token pages: USDC leaving its reserve enters circulation,
+// and USDC sent back leaves it.
+const usdcReserve = T.pages?.[USDC]?.r;
+const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
+const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
 const manifest = {
   generatedAt: meta.generatedAt,
   chain: {
@@ -164,7 +168,15 @@ const manifest = {
       ? { asOf: reti.asOf ? new Date(reti.asOf * 1000).toISOString() : null, validators: reti.rows.length, registered: reti.summary.registered, files: ['reti.json', 'reti.csv'] }
       : { status: 'collecting' },
     staking: { asOf: ways.asOf ? new Date(ways.asOf * 1000).toISOString() : null, ways: ways.rows.length, files: ['staking.json', 'staking.csv'] },
-    flows: flows ? { asOf: flows.asOf ? new Date(flows.asOf * 1000).toISOString() : null, moves: flows.windows['90d'].moves, historyComplete: flows.complete, files: ['flows.json', 'flows.csv'] } : { status: 'collecting' },
+    flows: flows
+      ? {
+          asOf: flows.algo.asOf ? new Date(flows.algo.asOf * 1000).toISOString() : null,
+          moves: flows.algo.windows['90d'].moves,
+          historyComplete: flows.algo.complete,
+          usdc: flows.usdc ? { transfers: flows.usdc.windows['90d'].moves, historyComplete: flows.usdc.complete } : { status: 'collecting' },
+          files: ['flows.json', 'flows.csv', 'flows-usdc.json', 'flows-usdc.csv'],
+        }
+      : { status: 'collecting' },
   },
   sources: { price: price.at ? new Date(price.at * 1000).toISOString() : null, accountsKnown: Object.keys(accounts).length, namesKnown: Object.keys(names).length },
   run: { requests: budget.requests, megabytes: Number((budget.bytes / 1e6).toFixed(1)), seconds: Math.round((Date.now() - budget.started) / 1000) },

@@ -11,7 +11,7 @@ import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildToken
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC } from './staking.mjs';
-import { buildFlows, flowWho } from './flows.mjs';
+import { buildFlows, flowWho, FLOW_ASSETS } from './flows.mjs';
 import { utcDay, addDays } from './lib.mjs';
 
 const assert = (cond, message) => {
@@ -256,16 +256,30 @@ assert(Math.abs(way.reti.net - v1.net) < 1e-12 && ways.rows.slice(1).every((w, k
 const OTHER = `OTHER${'Z'.repeat(53)}`;
 const EX2 = `EXTWO${'Q'.repeat(53)}`;
 useLabels({ [WHALE]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [EX2]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [proposers[2]]: { label: 'Algorand Foundation', kind: 'foundation', from: 'Testsource', source: "Testsource's list" } });
+const RESERVE = `RESERVE${'Q'.repeat(51)}`;
 const FL = { fwd: S.fwd, back: 100, floor: 100, names: { [OTHER]: { at: nowSec, name: 'other<i>.algo' } }, moves: [
   [S.fwd - 90, nowSec - 20 * 86_400, WHALE, EX2, 1_000_000e6],
   [S.fwd - 30, nowSec - 3 * 86_400, OTHER, proposers[10], 150_000e6],
   [S.fwd - 20, nowSec - 1200, proposers[2], WHALE, 300_000e6],
   [S.fwd - 10, nowSec - 600, WHALE, OTHER, 2_500_000e6],
-] };
-const flows = buildFlows({ F: FL, nowSec, who: flowWho({ feeSink: S.feeSink, appIds: appAccounts(AP), apps, retiPools: retiPools(R), named: ways.named }) });
-const exLabel = flows.labelled.find((x) => x.name === 'Ex<change>');
-assert(flows.complete && flows.windows['24h'].moves === 2 && flows.windows['24h'].algo === 2_800_000 && flows.windows['24h'].largest.to === OTHER && flows.recent[0].to === OTHER && exLabel.sent === 2_500_000 && exLabel.received === 300_000 && exLabel.moves === 2, `flows measured: ${JSON.stringify({ w: flows.windows['24h'], labelled: flows.labelled })}`);
-assert(flows.pairs.find((x) => x.from === 'other' && x.to === 'staking').algo === 150_000 && flows.pageAccounts.includes(OTHER) && !flows.pageAccounts.includes(proposers[10]) && flows.csvRows.length === 4 && flows.csvRows[3].to_name === 'other<i>.algo', 'flows group totals, pages for big movers and downloads');
+], usdc: { fwd: S.fwd, back: 500, moves: [
+  [S.fwd - 40, nowSec - 2 * 86_400, RESERVE, WHALE, 2_000_000e6],
+  [S.fwd - 15, nowSec - 900, OTHER, EX2, 150_000e6],
+] } };
+const flows = buildFlows({ F: FL, nowSec, who: flowWho({ feeSink: S.feeSink, appIds: appAccounts(AP), apps, retiPools: retiPools(R), named: ways.named, reserves: { [RESERVE]: 'USDC reserve' } }) });
+const fa = flows.algo;
+const exLabel = fa.labelled.find((x) => x.name === 'Ex<change>');
+assert(fa.complete && fa.windows['24h'].moves === 2 && fa.windows['24h'].amount === 2_800_000 && fa.windows['24h'].largest.to === OTHER && fa.recent[0].to === OTHER && exLabel.sent === 2_500_000 && exLabel.received === 300_000 && exLabel.moves === 2, `flows measured: ${JSON.stringify({ w: fa.windows['24h'], labelled: fa.labelled })}`);
+assert(fa.pairs.find((x) => x.from === 'other' && x.to === 'staking').amount === 150_000 && flows.pageAccounts.includes(OTHER) && !flows.pageAccounts.includes(proposers[10]) && fa.csvRows.length === 4 && fa.csvRows[3].to_name === 'other<i>.algo', 'flows group totals, pages for big movers and downloads');
+// USDC: its own cursors (history not complete yet here), the reserve named from the token's settings.
+const fu = flows.usdc;
+assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.windows['7d'].amount === 2_150_000 && fu.pairs.find((x) => x.from === 'issuer' && x.to === 'exchange').amount === 2_000_000 && flows.pageAccounts.includes(RESERVE) && fu.csvRows[0].usdc === 2_000_000, `USDC flows: ${JSON.stringify(fu.pairs)}`);
+{
+  const got = [];
+  const axfer2 = (asset, amount, extra = {}, sender = 'S') => ({ 'tx-type': 'axfer', sender, 'asset-transfer-transaction': { 'asset-id': asset, receiver: 'R', amount, ...extra } });
+  for (const t of [axfer2(USDC, 200_000e6), axfer2(USDC, 99_999e6), axfer2(312769, 500_000e6), axfer2(USDC, 300_000e6, { sender: 'CLAWED' }), axfer2(USDC, 0, { 'close-amount': 150_000e6, 'close-to': 'C' }), { 'tx-type': 'pay', sender: 'S', 'payment-transaction': { amount: 500_000e6, receiver: 'R' } }]) FLOW_ASSETS.usdc.each(t, 100_000e6, (from, to, amount) => got.push(`${from}>${to}:${amount / 1e6}`));
+  assert(got.join() === 'S>R:200000,CLAWED>R:300000,S>C:150000', `USDC transfers read from transactions: ${got}`);
+}
 await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows });
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
@@ -367,6 +381,9 @@ assert(flowsHtml.includes('2.5M ALGO, went from Ex&lt;change&gt; to other&lt;i&g
 const otherHtml = await readFile(`${dir}/site/account/${OTHER}/index.html`, 'utf8');
 assert(otherHtml.includes('<h1>other&lt;i&gt;.<wbr>algo</h1>') && otherHtml.includes('sent 150K ALGO and received 2.5M ALGO in payments of 100,000 ALGO or more') && otherHtml.includes('<h2>Large payments</h2>') && (await readFile(`${dir}/site/account/${WHALE}/index.html`, 'utf8')).includes('<h2>Large payments</h2>'), 'big movers get a page, and pages list large payments');
 assert((await readFile(`${dir}/site/data/flows.csv`, 'utf8')).startsWith('time,round,algo,from,from_group') && JSON.parse(await readFile(`${dir}/site/data/flows.json`, 'utf8')).windows['24h'].moves === 2, 'flows downloads');
+const usdcHtml = await readFile(`${dir}/site/flows/usdc/index.html`, 'utf8');
+assert(usdcHtml.includes('<h1>Flows</h1>') && usdcHtml.includes('aria-current="page">USDC</a>') && usdcHtml.includes('<td>Issuer</td>') && usdcHtml.includes('USDC reserve') && usdcHtml.includes('href="../../data/flows-usdc.csv"') && flowsHtml.includes('aria-current="page">ALGO</a>'), 'the USDC page, with the reserve named and a switch between the two');
+assert(otherHtml.includes('<h2>Large USDC transfers</h2>') && otherHtml.includes('large USDC transfer') && (await readFile(`${dir}/site/data/flows-usdc.csv`, 'utf8')).startsWith('time,round,usdc,from') && (await readFile(`${dir}/site/account/${RESERVE}/index.html`, 'utf8')).includes('sent 2M USDC in transfers of 100,000 USDC or more'), 'account pages list large USDC transfers; USDC downloads');
 assert((await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('<h2>Ways to stake</h2>') && (await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('app (1134695678)'), 'the method explains the ways to stake');
 // Every page carries the commit it was built from, and data/version.json names it, for the update notice.
 const build = process.env.GITHUB_SHA.slice(0, 12);
