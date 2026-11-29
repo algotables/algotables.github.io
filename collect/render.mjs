@@ -6,6 +6,7 @@ import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, PAGE_TOP } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
+import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
@@ -66,11 +67,18 @@ const utc = (sec) => new Date(sec * 1000).toISOString().replace('T', ' ').slice(
 // An account links to its page here; every account the site lists has one. Anything else goes to Lora.
 let ACCOUNT_PAGES = new Set();
 const accountHref = (address, root) => (ACCOUNT_PAGES.has(address) ? `${root}account/${address}/index.html` : lora.account(address));
+// Réti pools are app accounts named by the chain for their validator; validators holding stake have a page.
+let RETI_POOLS = new Map();
+let RETI_PAGES = new Set();
+const retiHref = (id, root) => (RETI_PAGES.has(id) ? `${root}stake/reti/${id}/index.html` : `${RETI_SITE}/validators/${id}`);
+const poolTitle = (pool) => `${pool.name}, pool ${pool.pool}`;
 const accountLink = (address, name, root) => {
-  const label = name ? null : labelOf(address);
+  const pool = RETI_POOLS.get(address);
+  const label = name || pool ? null : labelOf(address);
   if (label) return `<a class="addr name" href="${accountHref(address, root)}" title="Label from ${esc(label.source)}">${esc(label.label)}</a><span class="addr muted sub">${short(address)} · label</span>`;
-  return name
-    ? `<a class="addr name" href="${accountHref(address, root)}">${esc(name).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}</span>`
+  const shown = name ?? pool?.name;
+  return shown
+    ? `<a class="addr name" href="${accountHref(address, root)}">${esc(shown).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}${pool ? ` · Réti pool ${pool.pool}` : ''}</span>`
     : `<a class="addr" href="${accountHref(address, root)}">${short(address)}</a>`;
 };
 
@@ -345,7 +353,7 @@ ${checks}`;
   return page({ title: 'Security Budget · ALGO Tables', description: "Who pays Algorand's validators, how much fees cover, and how long the FeeSink lasts.", depth: 1, active: 'Security Budget', body, meta });
 }
 
-function stakePage({ stake, meta }) {
+function stakePage({ stake, reti, meta }) {
   const s = stake.summary;
   const columns = [
     { key: 'rank', label: '#', num: true, value: (r) => r.rank, fmt: n0 },
@@ -375,6 +383,7 @@ ${tile('Largest proposers holding a third of online stake', ok(s.thirdCount) ? n
 ${tile('Blocks proposed by accounts not taking rewards', pct(s.unpaidShare30), `last ${s.windowDays.d30} days`)}
 ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
+${reti?.rows.length ? `<p class="links">Staking through a pool instead? <a href="reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>, with their commission and what each paid its stakers.</p>` : ''}
 <label class="search-label" for="stake-search">Find an account</label>
 <input id="stake-search" class="search" type="search" placeholder="Address or NFD name" data-filter="stake-table" autocomplete="off">
 ${table('stake-table', columns, rows, { sorted: { key: 'stake', dir: 'descending' } })}
@@ -382,12 +391,118 @@ ${table('stake-table', columns, rows, { sorted: { key: 'stake', dir: 'descending
   return page({ title: 'Stake · ALGO Tables', description: 'Every Algorand account that proposed a block in the last 90 days, with blocks against stake.', depth: 1, active: 'Stake', body, meta });
 }
 
+// Réti: validators, the pools they run for their stakers, and what those pools were paid.
+const commissionFmt = (c) => (ok(c) ? `${+(c * 100).toFixed(2)}%` : '—');
+const yearlyFmt = (v) => (ok(v) ? `${(v * 100).toFixed(2)}%` : '—');
+const GATES = {
+  1: 'only stakers holding a token made by a set account',
+  2: 'only stakers holding a set token',
+  3: "only stakers holding a token made by one of an NFD's addresses",
+  4: 'only stakers holding a segment of a set NFD',
+};
+const retiNotes = (v) =>
+  [v.commission >= 1 ? 'Keeps all pay' : null, v.gate ? 'Gated' : null, v.rewardToken ? 'Also pays a token' : null, v.sunsetOn ? 'Closing' : null, !v.pools.some((p) => p.staked >= 30_000) ? 'Pools under 30,000 ALGO' : null].filter(Boolean);
+function retiPage({ reti, meta }) {
+  const r = '../../';
+  const s = reti.summary;
+  const b = reti.base;
+  const columns = [
+    { key: 'rank', label: '#', num: true, fmt: n0 },
+    { key: 'name', label: 'Validator', html: (v) => `<a class="name" href="${v.id}/index.html">${esc(v.name).replaceAll('.', '.<wbr>')}</a>${v.nameFrom ? `<span class="muted sub">Réti ${v.id}</span>` : ''}` },
+    { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0 },
+    { key: 'stakers', label: 'Stakers', num: true, fmt: n0 },
+    { key: 'poolsHolding', label: 'Pools', num: true, fmt: n0 },
+    { key: 'commission', label: 'Commission', num: true, fmt: commissionFmt },
+    { key: 'ratio30', label: 'Blocks ÷ expected, 30 days', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—') },
+    { key: 'net', label: 'Paid stakers, a year', num: true, fmt: yearlyFmt },
+    { key: 'minEntry', label: 'Minimum stake (ALGO)', num: true, fmt: n0 },
+    { key: 'notes', label: 'Notes', value: (v) => retiNotes(v).join(', ') },
+  ];
+  const body = `
+<p class="crumbs"><a href="${r}stake/index.html">Stake</a></p>
+<h1>Réti validators</h1>
+<p class="finding">${n0(s.validators)} Réti validators hold ${compact(s.staked)} ALGO for ${n0(s.stakers)} stakers, ${pct(s.share)} of online stake.${ok(b.yearly) ? ` Over the last ${b.days} days staking paid ${yearlyFmt(b.yearly)} a year to accounts taking rewards; a Réti staker gets that less the validator's commission, most often ${commissionFmt(s.commonCommission)}.` : ''}</p>
+<p class="lede">Réti lets anyone stake through a validator's pools instead of running a node. Each pool is an account that goes online with its stakers' ALGO and proposes blocks like any other, and the validator keeps a commission on what the pool is paid. "Paid stakers" is what a validator's pools were paid over the last ${b.days} days, less its commission, as a yearly rate of what's staked now. Over 30 days luck still moves small validators' numbers, so commission and blocks against expected are the steadier guides.</p>
+<div class="tiles">
+${tile('Staked through Réti', `${compact(s.staked)} ALGO`, `${pct(s.share)} of online stake`)}
+${tile('Validators with stake', n0(s.validators), `${n0(s.pools)} pools; ${n0(s.registered)} registered in all`)}
+${tile('Stakers', n0(s.stakers), 'counted once in each pool they use')}
+${tile(`Staking paid, last ${b.days} days`, ok(b.yearly) ? `${yearlyFmt(b.yearly)} a year` : '—', 'to accounts taking rewards, before any commission')}
+</div>
+<label class="search-label" for="reti-search">Find a validator</label>
+<input id="reti-search" class="search" type="search" placeholder="Name or number" data-filter="reti-table" autocomplete="off">
+${table('reti-table', columns, reti.rows, { sorted: { key: 'staked', dir: 'descending' } })}
+<p class="downloads">From Réti's registry contract (app <a href="${lora.app(reti.registry)}">${reti.registry}</a>), read daily${reti.asOf ? `, last at ${utc(reti.asOf)}` : ''}; blocks and pay from the Stake table. Validators are named by the NFD they chose to describe themselves, or else by number. Stake with any of them on <a href="${RETI_SITE}">Réti</a>.</p>
+<p class="downloads">Download: <a href="${r}data/reti.csv">CSV</a> · <a href="${r}data/reti.json">JSON</a></p>`;
+  return page({ title: 'Réti validators · Stake · ALGO Tables', description: "Every Réti staking validator on Algorand: what's staked, commission, and what its pools paid stakers over the last 30 days.", depth: 2, active: 'Stake', body, meta });
+}
+function validatorPage({ v, reti, meta }) {
+  const r = '../../../';
+  const b = reti.base;
+  const n = v.poolsHolding;
+  const pools = v.pools.filter((p) => p.staked > 0 || p.blocks30 > 0);
+  const empty = v.pools.length - pools.length;
+  const paid = v.payout30 > 0
+    ? ` and were paid ${n0(v.payout30)} ALGO: ${yearlyFmt(v.gross)} a year, or ${yearlyFmt(v.net)} for stakers after its ${commissionFmt(v.commission)} commission.`
+    : ', and were paid nothing.';
+  const finding = `${esc(v.name)}'s ${n === 1 ? 'pool holds' : `${n0(n)} pools hold`} ${n0(v.staked)} ALGO for ${n0(v.stakers)} ${v.stakers === 1 ? 'staker' : 'stakers'}. In the last ${b.days} days ${n === 1 ? 'it' : 'they'} proposed ${n0(v.blocks30)} ${v.blocks30 === 1 ? 'block' : 'blocks'}${ok(v.ratio30) ? `, ${v.ratio30.toFixed(2)} times the ${expectedFmt(v.expected30)} ${n === 1 ? 'its' : 'their'} stake predicts,` : ''}${paid}`;
+  const poolColumns = [
+    { key: 'pool', label: 'Pool', html: (p) => `<a class="addr name" href="${accountHref(p.address, r)}">Pool ${p.pool}</a><span class="addr muted sub">${short(p.address)}</span>` },
+    { key: 'stakers', label: 'Stakers', num: true, fmt: n0 },
+    { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0 },
+    { key: 'status', label: 'Status', fmt: (x) => x ?? '—' },
+    { key: 'eligible', label: 'Takes rewards', fmt: (x) => (x == null ? '—' : x ? 'yes' : 'no') },
+    { key: 'blocks30', label: 'Blocks, 30 days', num: true, fmt: n0 },
+    { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: expectedFmt },
+    { key: 'payout30', label: 'ALGO paid, 30 days', num: true, fmt: n0 },
+  ];
+  const hours = ok(v.epochHours) ? (v.epochHours < 1.5 ? `about ${n0(v.epochHours * 60)} minutes` : v.epochHours < 36 ? `about ${n0(v.epochHours)} hours` : `about ${n0(v.epochHours / 24)} days`) : null;
+  const facts = [
+    ['Commission', commissionFmt(v.commission), v.commission >= 1 ? 'it keeps everything its pools are paid, so stakers earn nothing through Réti' : 'of what its pools are paid, taken at each payout'],
+    ['Minimum stake', `${n0(v.minEntry)} ALGO`],
+    ['Most per pool', v.maxPerPool ? `${n0(v.maxPerPool)} ALGO` : "Réti's own limit"],
+    ['Pays out', `every ${n0(v.epochRounds)} rounds${hours ? `, ${hours}` : ''}`, "stakers' shares grow at each payout"],
+    ['Who can stake', v.gate ? GATES[v.gate] ?? 'only stakers meeting its conditions' : 'anyone'],
+    ['Also pays', v.rewardToken ? `token <a href="${lora.asset(v.rewardToken)}">${v.rewardToken}</a>` : 'ALGO only'],
+    ...(v.sunsetOn ? [['Closing', `${aboutDay(v.sunsetOn)}${v.sunsetTo ? `, moving to <a href="${retiHref(v.sunsetTo, r)}">validator ${v.sunsetTo}</a>` : ''}`]] : []),
+    ['Owner', accountLink(v.owner, null, r)],
+    ['Manager', accountLink(v.manager, null, r), 'runs its nodes and payouts'],
+    ['Commission goes to', accountLink(v.commissionTo, null, r)],
+    ['Checked', agoText(v.checkedAt, meta.now), 'read from the Réti registry daily'],
+  ];
+  const factRows = facts.map(([label, value, note]) => `<tr><th scope="row">${esc(label)}</th><td>${value}${note ? `<span class="muted sub">${esc(note)}</span>` : ''}</td></tr>`).join('\n');
+  const body = `
+<p class="crumbs"><a href="${r}stake/reti/index.html">All Réti validators</a></p>
+<h1>${esc(v.name).replaceAll('.', '.<wbr>')}</h1>
+<p class="subhead muted">Réti validator ${v.id} · ${n0(n)} ${n === 1 ? 'pool' : 'pools'} · ${commissionFmt(v.commission)} commission${v.rank ? ` · ${nthLargest(v.rank).slice(4)} by stake` : ''}</p>
+<p class="finding">${finding}</p>
+<p class="lede">A Réti validator runs pools that stake for other people: each is an account that goes online with its stakers' ALGO and proposes blocks. "Expected" is what the pools' share of online stake predicts. ${v.nameFrom ? "It's named by the NFD it chose to describe itself." : "It hasn't set an NFD, so it goes by its number."}</p>
+<p class="links">Its page on Réti, with its stakers: <a href="${RETI_SITE}/validators/${v.id}">reti.nodely.io/validators/${v.id}</a></p>
+<div class="tiles">
+${tile('Staked', `${compact(v.staked)} ALGO`, v.share ? `${share(v.share)} of online stake` : '')}
+${tile('Stakers', n0(v.stakers), 'counted once in each pool they use')}
+${tile('Commission', commissionFmt(v.commission), 'of what its pools are paid')}
+${tile(`Paid stakers, last ${b.days} days`, ok(v.net) ? `${yearlyFmt(v.net)} a year` : '—', ok(b.yearly) ? `staking paid ${yearlyFmt(b.yearly)} before commission` : '')}
+</div>
+<h2>Pools</h2>
+${table('pools', poolColumns, pools, { sortable: false })}
+<p class="downloads">${empty ? `Plus ${n0(empty)} empty ${empty === 1 ? 'pool' : 'pools'}. ` : ''}Each pool links to its account page, with its blocks day by day. Pools under 30,000 ALGO are paid nothing for their blocks.</p>
+<h2>Its settings</h2>
+<div class="card"><table class="facts"><tbody>
+${factRows}
+</tbody></table></div>
+<p class="downloads">Download all validators' data: <a href="${r}data/reti.json">JSON</a></p>`;
+  return page({ title: `${v.name} · Réti · ALGO Tables`, description: `Réti validator ${v.id} on Algorand: its pools, stakers, commission, and what its pools paid stakers over the last 30 days.`, depth: 3, active: 'Stake', body, meta });
+}
+
 // An account's own page: its blocks against what its stake predicts, its pay, and its keys.
 const expectedFmt = (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—');
 function agoText(sec, now) {
   const h = (now - sec) / 3600;
-  if (h < 1) return `${n0(Math.max(1, h * 60))} minutes ago`;
-  if (h < 48) return `${h < 10 ? n1(h) : n0(h)} hours ago`;
+  const m = n0(Math.max(1, h * 60));
+  if (h < 1) return `${m} ${m === '1' ? 'minute' : 'minutes'} ago`;
+  const t = h < 10 ? n1(h) : n0(h);
+  if (h < 48) return `${t} ${t === '1' ? 'hour' : 'hours'} ago`;
   return `${n0(h / 24)} days ago`;
 }
 const aboutDay = (sec) => utc(sec).slice(0, 10);
@@ -449,15 +564,19 @@ function accountSections(a, apps, r) {
 <p>It holds ${n0(b.algo)} ALGO, ${share(b.share)} of all ALGO: the ${b.rank === 1 ? 'largest' : `${ordinal(b.rank)} largest`} balance on Algorand.${what} ${status}${b.rekeyed ? ' Another account signs its transactions: it has been rekeyed.' : ''}</p>
 <p class="downloads">Balances over 1M ALGO are listed every 6 hours; this one is as of ${utc(b.asOf)}. <a href="${r}accounts/index.html">All the largest accounts</a></p>`);
   }
-  if (a.app) {
-    const x = a.app;
+  const pool = RETI_POOLS.get(a.address);
+  if (a.app || pool) {
+    const x = a.app ?? { id: pool.app };
     const project = x.projectSlug
       ? `<a href="${r}project/${x.projectSlug}/index.html">${esc(x.projectName ?? short(x.project))}</a>`
       : x.project && !x.project.includes(':')
         ? `<a href="${accountHref(x.project, r)}">${esc(x.projectName ?? short(x.project))}</a>`
         : x.projectName ? esc(x.projectName) : '';
+    const reti = pool
+      ? ` It is pool ${pool.pool} of <a href="${retiHref(pool.validator, r)}">${esc(pool.name)}</a>, a Réti validator that keeps ${commissionFmt(pool.commission)} of what its pools are paid. Stakers' ALGO sits in this account, which goes online to propose blocks for them.`
+      : ' An app keeps its own ALGO and tokens in its account, such as a pool\'s reserves.';
     out.push(`<h2>Whose account it is</h2>
-<p>This is the account of app <a href="${lora.app(x.id)}">${x.id}</a>${x.name ? `, ${esc(x.name)}` : ''}${project ? `, part of ${project}` : ''}. An app keeps its own ALGO and tokens in its account, such as a pool's reserves.</p>`);
+<p>This is the account of app <a href="${lora.app(x.id)}">${x.id}</a>${x.name ? `, ${esc(x.name)}` : ''}${project ? `, part of ${project}` : ''}.${reti}</p>`);
   }
   if (a.projects.length) {
     const c30 = apps?.windows['30d'].coverage;
@@ -499,7 +618,8 @@ ${table('account-roles', columns, a.roles, { sortable: false })}
 // An account the site lists that isn't a block proposer: what the tables know about it.
 function trackedPage(a, apps, meta) {
   const r = '../../';
-  const label = a.name ?? a.label?.label ?? short(a.address);
+  const pool = RETI_POOLS.get(a.address);
+  const label = a.name ?? a.label?.label ?? (pool ? poolTitle(pool) : short(a.address));
   const lead = a.projects.find((x) => x.wallets_24h > 0);
   const top = a.holdings[0];
   const b = a.balance;
@@ -519,13 +639,13 @@ function trackedPage(a, apps, meta) {
     a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${a.label.from}` : null,
     b?.protocol ? 'Protocol account' : null,
     b ? `${nthLargest(b.rank).replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} ALGO balance` : null,
-    a.app ? 'App account' : null,
+    pool ? `Réti pool ${pool.pool}` : a.app ? 'App account' : null,
     a.projects.length ? 'App deployer' : null,
     a.holdings.length ? `Large holder of ${n0(a.holdings.length)} ${a.holdings.length === 1 ? 'token' : 'tokens'}` : null,
     roleNames.length ? `Token ${joinAnd(roleNames)}` : null,
   ].filter(Boolean);
   const body = `
-<h1${a.name || a.label ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
+<h1${a.name || a.label || pool ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
 <p class="subhead muted">${kinds.join(' · ')}</p>
 ${finding ? `<p class="finding">${finding}</p>` : ''}
 <p class="lede">What the tables on this site know about this account.</p>
@@ -543,7 +663,8 @@ function accountPage({ a, apps, meta }) {
 function proposerPage(a, apps, meta) {
   const p = a.proposer;
   const r = '../../';
-  const label = a.name ?? a.label?.label ?? short(p.address);
+  const pool = RETI_POOLS.get(p.address);
+  const label = a.name ?? a.label?.label ?? (pool ? poolTitle(pool) : short(p.address));
   const w30 = p.windows['30d'];
   const pay = w30.payout > 0 ? `, and was paid ${n0(w30.payout)} ALGO` : p.eligible === false ? `. It doesn't take rewards, so it was paid nothing` : ', and was paid nothing';
   const finding = w30.blocks > 0
@@ -566,8 +687,8 @@ function proposerPage(a, apps, meta) {
 
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">All accounts</a></p>
-<h1${a.name || a.label ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
-<p class="subhead muted">${a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${esc(a.label.from)} · ` : ''}Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
+<h1${a.name || a.label || pool ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
+<p class="subhead muted">${a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${esc(a.label.from)} · ` : ''}${pool ? `Réti pool ${pool.pool} · ` : ''}Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
 ${finding}
 <p class="lede">This account's record as a block proposer: blocks against what its share of online stake predicts, what it was paid, and whether it was suspended. "Expected" uses its stake now, so a balance that changed recently looks lucky or unlucky.</p>
 <p class="links">Its transactions and holdings are on <a href="${lora.account(p.address)}">Lora</a>.</p>
@@ -1107,6 +1228,15 @@ function methodologyPage({ meta }) {
 <li><strong>Account pages</strong> exist for every account in the table: its blocks and pay each day for 90 days, and its status, stake, last block, last heartbeat and participation key as algod reports them, re-read every 6 hours. Rounds are turned into times at the average block time of the last 30 days, so the date a key expires is an estimate.</li>
 <li>Every other account the site lists has a page too: the 10 largest holders of each token with a page, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Balances and full histories are on Lora.</li>
 </ul>
+<h2>Réti validators</h2>
+<ul>
+<li><strong>Validators and pools</strong> come from Réti's registry contract (app ${RETI_REGISTRY}): each validator's record holds its settings, its pools and what each pool has staked. Records of validators holding stake are read daily, the rest weekly.</li>
+<li><strong>Names</strong> come from the NFD a validator chose to describe itself, read from that NFD's own contract weekly; a validator without one goes by its number. Each pool is named for its validator wherever the site lists it.</li>
+<li><strong>Blocks and pay</strong> are the pools' own, from the Stake table: each pool is an account that proposes blocks and is paid like any other. Pools under 30,000 ALGO are paid nothing for their blocks.</li>
+<li><strong>Paid stakers, a year</strong> is what a validator's pools were paid over Stake's last 30 days, divided by what's staked with it now, scaled from the window's rounds to a year's at the current block time, less its commission. It's a simple yearly rate: payouts compound for stakers, which adds a little. Stake that came or went during the window makes it look higher or lower, and over 30 days luck still moves small validators' numbers.</li>
+<li><strong>Staking paid</strong> is what an account taking rewards earned on average over the same window: the average payout of a paid block, times a year's blocks, divided by online stake.</li>
+<li><strong>Stakers</strong> is the registry's count for each pool, so someone in two pools counts twice.</li>
+</ul>
 <h2>Tokens</h2>
 <ul>
 <li><strong>Transfers</strong> count asset transfers that move a non-zero amount, including the ones apps make on someone's behalf (inner transactions), such as DEX swaps. Opt-ins and other zero-amount transfers don't count. ALGO itself isn't an asset, so it isn't listed.</li>
@@ -1152,7 +1282,9 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {} }) {
+  RETI_POOLS = new Map(Object.entries(retiPools));
+  RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   const accounts = buildAccountPages({ stake, tokens, apps, appIds, largest });
   ACCOUNT_PAGES = new Set(accounts.map((a) => a.address));
   const assets = new URL('./assets/', import.meta.url);
@@ -1161,7 +1293,11 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
-  await writeOut(`${dir}/stake/index.html`, stakePage({ stake, meta }));
+  await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
+  if (reti) {
+    await writeOut(`${dir}/stake/reti/index.html`, retiPage({ reti, meta }));
+    for (const v of reti.rows) await writeOut(`${dir}/stake/reti/${v.id}/index.html`, validatorPage({ v, reti, meta }));
+  }
   for (const a of accounts) {
     await writeOut(`${dir}/account/${a.address}/index.html`, accountPage({ a, apps, meta }));
     const { proposer, ...known } = a;
@@ -1201,10 +1337,14 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const appEntries = new Map();
   for (const p of apps?.projectPages ?? []) for (const x of p.apps) if (!appEntries.has(x.id)) appEntries.set(x.id, [x.id, x.name ?? null, p.slug]);
   await writeOut(`${dir}/data/search.json`, JSON.stringify({
-    accounts: accounts.map((a) => [a.address, a.name ?? a.label?.label ?? null]),
+    accounts: accounts.map((a) => {
+      const pool = RETI_POOLS.get(a.address);
+      return [a.address, a.name ?? a.label?.label ?? (pool ? `${pool.name} pool ${pool.pool}` : null)];
+    }),
     tokens: (tokens?.pages ?? []).map((t) => [t.id, t.name ?? null, t.unit ?? null, t.info?.decimals ?? null]),
     projects: (apps?.projectPages ?? []).map((p) => [p.slug, projectName(apps, p.key)]),
     apps: [...appEntries.values()],
+    validators: (reti?.rows ?? []).map((v) => [v.id, v.name]),
   }));
   await writeOut(`${dir}/404.html`, notFoundPage({ meta }));
 
@@ -1224,6 +1364,10 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/data/apps.json`, { generatedAt: meta.generatedAt, ...leaderboards });
     await writeOut(`${dir}/data/apps.csv`, appsCSV(apps));
     await writeOut(`${dir}/data/app-projects.csv`, projectsCSV(apps));
+  }
+  if (reti) {
+    await writeOut(`${dir}/data/reti.json`, { generatedAt: meta.generatedAt, ...reti });
+    await writeOut(`${dir}/data/reti.csv`, toCSV(reti.rows.map((v) => ({ ...v, pools: v.poolsHolding, gated: v.gate > 0, sunsetOn: v.sunsetOn ? new Date(v.sunsetOn * 1000).toISOString() : null })), ['rank', 'id', 'name', 'staked', 'stakers', 'pools', 'commission', 'blocks30', 'expected30', 'ratio30', 'payout30', 'gross', 'net', 'minEntry', 'maxPerPool', 'epochRounds', 'gated', 'rewardToken', 'sunsetOn', 'owner']));
   }
   if (largest) {
     await writeOut(`${dir}/data/accounts.json`, { generatedAt: meta.generatedAt, ...largest });

@@ -24,7 +24,10 @@ export function appAddress(id) {
   const seed = Buffer.alloc(13);
   seed.write('appID', 0, 'ascii');
   seed.writeBigUInt64BE(BigInt(id), 5);
-  const key = sha(seed);
+  return encodeAddress(sha(seed));
+}
+// An address from its 32-byte public key: base32 of the key and a 4-byte checksum, without padding.
+export function encodeAddress(key) {
   const bytes = Buffer.concat([key, sha(key).subarray(28)]);
   let out = '';
   let value = 0;
