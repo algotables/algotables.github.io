@@ -1,5 +1,5 @@
 // Off-header sources: proposer accounts (algod), names (NFD) and the ALGO price (CoinGecko).
-import { ALGOD, getJSON, spent } from './lib.mjs';
+import { ALGOD, IDX, getJSON, spent } from './lib.mjs';
 
 // Current stake and status for proposers, oldest-refreshed first, each at most every 6 hours.
 export async function refreshAccounts(accounts, addresses, nowSec, maxCount, reserveMs) {
@@ -59,4 +59,33 @@ export async function refreshPrice(price, nowSec) {
   recent.push(usd);
   while (recent.length > 24) recent.shift();
   Object.assign(price, { usd, at: nowSec, recent });
+}
+
+// Every account holding over `min` microalgos, from the indexer, every 6 hours: about 500 accounts
+// over 1M ALGO, one request. NFD names for them are kept here too, refreshed weekly.
+export function emptyBalances() {
+  return { at: 0, min: null, round: null, rows: [], names: {} };
+}
+export async function refreshBalances(B, nowSec, min, reserveMs) {
+  let note = `${B.rows.length} accounts, checked ${Math.round((nowSec - B.at) / 3600)} h ago`;
+  if (!B.at || nowSec - B.at >= 6 * 3600 || B.min !== min) {
+    const rows = [];
+    let next = null;
+    let round = null;
+    do {
+      if (spent(reserveMs)) throw new Error('ran out of time listing the largest accounts');
+      const j = await getJSON(`${IDX}/v2/accounts?currency-greater-than=${min}&exclude=all&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
+      round = j['current-round'] ?? round;
+      for (const a of j.accounts) rows.push([a.address, a.amount, a.status ?? null, Boolean(a['incentive-eligible']), a['auth-addr'] ?? null]);
+      next = j.accounts.length === 1000 ? j['next-token'] : null;
+    } while (next);
+    if (!rows.length) throw new Error('the indexer listed no accounts');
+    Object.assign(B, { at: nowSec, min, round, rows });
+    note = `${rows.length} accounts over ${min / 1e6} ALGO`;
+  }
+  const listed = new Set(B.rows.map(([address]) => address));
+  for (const address of Object.keys(B.names)) if (!listed.has(address)) delete B.names[address];
+  const due = [...listed].filter((a) => !B.names[a] || nowSec - B.names[a].at > 7 * 86_400);
+  for (const [address, name] of Object.entries(await nfdNames(due, reserveMs))) B.names[address] = { at: nowSec, name };
+  return `${note}, ${Object.values(B.names).filter((n) => n.name).length} named`;
 }

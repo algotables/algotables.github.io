@@ -1,6 +1,7 @@
 // Offline smoke test: synthetic blocks through the real build, verify and render code.
 // Usage: node collect/test.mjs   (writes to a temp dir, needs no network)
 import { readFile, readdir, rm, stat } from 'node:fs/promises';
+import { buildLargest } from './accounts.mjs';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
@@ -151,7 +152,24 @@ assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) 
 
 const dir = `${tmpdir()}/algotables-test`;
 await rm(dir, { recursive: true, force: true });
-await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP) });
+// The largest balances: a protocol account, an app's own account, a proposer and an unknown whale.
+const WHALE = pad('WHALE');
+const BAL = {
+  at: nowSec,
+  min: 1_000_000e6,
+  round: S.fwd,
+  rows: [
+    [proposers[1], 3_000_000e6, 'Online', true, null],
+    ['SINK', 5_000_000e6, 'Offline', false, null],
+    [WHALE, 9_000_000e6, 'Offline', false, pad('SIGNER')],
+    [appAddress(600), 2_000_000e6, 'NotParticipating', false, null],
+  ],
+  names: { [WHALE]: { at: nowSec, name: 'whale<b>.algo' } },
+};
+const largest = buildLargest({ B: BAL, total: 100_000_000e6, feeSink: S.feeSink, appIds: appAccounts(AP), apps });
+assert(largest.rows.map((r) => r.address).join() === [WHALE, 'SINK', proposers[1], appAddress(600)].join() && largest.rows[0].share === 0.09 && largest.rows[1].what.label === 'FeeSink' && largest.rows[3].what.projectSlug === 'test-dex', `largest accounts: ${JSON.stringify(largest.rows.map((r) => [r.rank, r.address.slice(0, 5), r.what]))}`);
+assert(largest.summary.top10 === 19_000_000 && largest.summary.onlineAlgo === 3_000_000 && largest.summary.rekeyed === 1, 'largest accounts summary');
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest });
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);
@@ -210,6 +228,14 @@ assert(holderHtml.includes('<h1>bob&lt;i&gt;.<wbr>algo</h1>') && !holderHtml.inc
 assert(appAccountHtml.includes('This is the account of app') && appAccountHtml.includes('Test Pool') && appAccountHtml.includes('href="../../project/test-dex/index.html"') && appAccountHtml.includes('clawback'), "an app's own account names its app, project and token roles");
 assert(deployerHtml.includes('App deployer') && deployerHtml.includes('href="../../project/test-dex/index.html"'), 'a deployer page links to its project');
 assert(!/style="/.test(holderHtml + appAccountHtml + deployerHtml), 'account pages have no inline styles');
+const accountsHtml = await readFile(`${dir}/site/accounts/index.html`, 'utf8');
+assert(accountsHtml.includes('whale&lt;b&gt;.<wbr>algo') && !accountsHtml.includes('<b>.algo') && accountsHtml.includes('FeeSink') && accountsHtml.includes('href="../project/test-dex/index.html"') && accountsHtml.includes(`href="../account/${WHALE}/index.html"`), 'the Accounts table names, labels and links its accounts');
+assert(accountsHtml.includes('The 10 largest accounts hold 19.0% of all ALGO') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-accounts"'), 'the Accounts finding and the home page list');
+const whaleHtml = await readFile(`${dir}/site/account/${WHALE}/index.html`, 'utf8');
+assert(whaleHtml.includes('the largest balance on Algorand') && whaleHtml.includes('it has been rekeyed') && whaleHtml.includes('href="../../accounts/index.html"') && whaleHtml.includes('Largest ALGO balance'), 'a whale gets a page with its balance');
+assert((await readFile(`${dir}/site/account/${proposers[1]}/index.html`, 'utf8')).includes('<h2>ALGO balance</h2>') && (await readFile(`${dir}/site/account/SINK/index.html`, 'utf8')).includes('This is the FeeSink'), 'proposer and protocol pages show their balance');
+assert(JSON.parse(await readFile(`${dir}/site/data/accounts.json`, 'utf8')).rows.length === 4 && (await readFile(`${dir}/site/data/accounts.csv`, 'utf8')).split('\n')[1].startsWith(`1,${WHALE}`), 'Accounts downloads');
+assert(!/style="/.test(accountsHtml + whaleHtml), 'Accounts pages have no inline styles');
 // Chain links go to Lora; no page links to other explorers or portfolio trackers.
 const pages = (await readdir(`${dir}/site`, { recursive: true })).filter((f) => f.endsWith('.html'));
 for (const f of pages) {
