@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, PAGE_TOP } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
+import { buildAccountPages } from './accounts.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
@@ -62,10 +63,13 @@ const short = (address) => `${address.slice(0, 5)}…${address.slice(-4)}`;
 const monthLabel = (key) => `${MONTHS[Number(key.slice(5, 7)) - 1]} '${key.slice(2, 4)}`;
 const utc = (sec) => new Date(sec * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 // Long NFD names may break after a dot, so a narrow window can still fit the whole table.
-const accountLink = (address, name) =>
+// An account links to its page here; every account the site lists has one. Anything else goes to Lora.
+let ACCOUNT_PAGES = new Set();
+const accountHref = (address, root) => (ACCOUNT_PAGES.has(address) ? `${root}account/${address}/index.html` : lora.account(address));
+const accountLink = (address, name, root) =>
   name
-    ? `<a class="addr name" href="${lora.account(address)}">${esc(name).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}</span>`
-    : `<a class="addr" href="${lora.account(address)}">${short(address)}</a>`;
+    ? `<a class="addr name" href="${accountHref(address, root)}">${esc(name).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}</span>`
+    : `<a class="addr" href="${accountHref(address, root)}">${short(address)}</a>`;
 
 function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
@@ -330,17 +334,11 @@ ${checks}`;
   return page({ title: 'Security Budget · ALGO Tables', description: "Who pays Algorand's validators, how much fees cover, and how long the FeeSink lasts.", depth: 1, active: 'Security Budget', body, meta });
 }
 
-// An account on the Stake table links to its own page here; elsewhere accounts link to Lora.
-const stakeAccountLink = (address, name, root) =>
-  name
-    ? `<a class="addr name" href="${root}account/${address}/index.html">${esc(name).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}</span>`
-    : `<a class="addr" href="${root}account/${address}/index.html">${short(address)}</a>`;
-
 function stakePage({ stake, meta }) {
   const s = stake.summary;
   const columns = [
     { key: 'rank', label: '#', num: true, value: (r) => r.rank, fmt: n0 },
-    { key: 'address', label: 'Account', html: (r) => stakeAccountLink(r.address, r.name, '../') },
+    { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, '../') },
     { key: 'stake', label: 'Stake (ALGO)', num: true, fmt: n0 },
     { key: 'status', label: 'Status', fmt: (v) => v ?? 'checking' },
     { key: 'eligible', label: 'Takes rewards', fmt: (v) => (v == null ? '—' : v ? 'yes' : 'no') },
@@ -421,9 +419,101 @@ ${body}
 </tbody></table></div>`;
 }
 
-function accountPage({ p, stake, meta }) {
+// What the other tables know about an account: the app it belongs to, the projects it deploys,
+// the tokens it's one of the largest holders of, and the tokens whose settings name it.
+const tokenLabel = (t) => t.name || t.unit || `ASA ${t.id}`;
+const joinAnd = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+function accountSections(a, apps, r) {
+  const out = [];
+  if (a.app) {
+    const x = a.app;
+    const project = x.projectSlug
+      ? `<a href="${r}project/${x.projectSlug}/index.html">${esc(x.projectName ?? short(x.project))}</a>`
+      : x.project && !x.project.includes(':')
+        ? `<a href="${accountHref(x.project, r)}">${esc(x.projectName ?? short(x.project))}</a>`
+        : x.projectName ? esc(x.projectName) : '';
+    out.push(`<h2>Whose account it is</h2>
+<p>This is the account of app <a href="${lora.app(x.id)}">${x.id}</a>${x.name ? `, ${esc(x.name)}` : ''}${project ? `, part of ${project}` : ''}. An app keeps its own ALGO and tokens in its account, such as a pool's reserves.</p>`);
+  }
+  if (a.projects.length) {
+    const c30 = apps?.windows['30d'].coverage;
+    const days30 = !c30 || c30.complete ? 'last 30 days' : `${n0(c30.days)} ${c30.days === 1 ? 'day' : 'days'} so far`;
+    const name = (x) => (x.key === a.address ? "This account's apps" : x.name ?? short(x.key));
+    const columns = [
+      { key: 'key', label: 'Project', html: (x) => (x.slug ? `<a class="tok" href="${r}project/${x.slug}/index.html">${esc(name(x))}</a>` : esc(name(x))) },
+      { key: 'wallets_24h', label: 'Wallets, 24h', num: true, fmt: n0 },
+      { key: 'calls_24h', label: 'Calls, 24h', num: true, fmt: n0 },
+      ...(c30?.days ? [{ key: 'wallets_30d', label: `Wallets a day, ${days30}`, num: true, fmt: walletFmt('30d') }] : []),
+    ];
+    out.push(`<h2>Apps it deploys</h2>
+${table('account-projects', columns, a.projects, { sortable: false })}
+<p class="downloads">Apps it deployed, directly or through apps it made, count for these projects on the Apps table.</p>`);
+  }
+  if (a.holdings.length) {
+    const columns = [
+      { key: 'id', label: 'Token', html: (t) => `<a class="tok" href="${r}token/${t.id}/index.html">${esc(tokenLabel(t))}</a><span class="muted sub">${t.unit && t.name ? `${esc(t.unit)} · ` : ''}${t.id}</span>` },
+      { key: 'amount', label: 'Amount', num: true, fmt: amount },
+      { key: 'share', label: 'Share of circulating', num: true, fmt: share },
+      { key: 'rank', label: 'Rank', num: true, fmt: (v) => ordinal(v) },
+    ];
+    out.push(`<h2>Among the largest holders</h2>
+${table('account-holdings', columns, a.holdings, { sortable: false })}
+<p class="downloads">Tokens with a page here where this account is one of the 10 largest holders, with over 0.1% of the circulating supply. Holders are checked weekly.</p>`);
+  }
+  if (a.roles.length) {
+    const columns = [
+      { key: 'id', label: 'Token', html: (t) => `<a class="tok" href="${r}token/${t.id}/index.html">${esc(tokenLabel(t))}</a><span class="muted sub">${t.unit && t.name ? `${esc(t.unit)} · ` : ''}${t.id}</span>` },
+      { key: 'roles', label: 'Named as', fmt: (v) => joinAnd(v) },
+    ];
+    out.push(`<h2>In token settings</h2>
+${table('account-roles', columns, a.roles, { sortable: false })}
+<p class="downloads">Tokens with a page here whose settings name this account. Each token's page says what these addresses can do.</p>`);
+  }
+  return out.join('\n');
+}
+
+// An account the site lists that isn't a block proposer: what the tables know about it.
+function trackedPage(a, apps, meta) {
   const r = '../../';
-  const label = p.name ?? short(p.address);
+  const label = a.name ?? short(a.address);
+  const lead = a.projects.find((x) => x.wallets_24h > 0);
+  const top = a.holdings[0];
+  const roleNames = ['creator', 'manager', 'reserve', 'freeze', 'clawback'].filter((role) => a.roles.some((t) => t.roles.includes(role)));
+  const finding = lead
+    ? `${esc(label)} deploys ${lead.key === a.address ? 'apps' : `apps for ${esc(lead.name ?? short(lead.key))}`} that ${n0(lead.wallets_24h)} ${lead.wallets_24h === 1 ? 'wallet' : 'wallets'} used in the last 24 hours.`
+    : top
+      ? `${esc(label)} holds ${share(top.share)} of ${esc(tokenLabel(top))}'s circulating supply, ${largest(top.rank)} holder.`
+      : a.roles.length
+        ? `${esc(label)} is the ${joinAnd(a.roles[0].roles)} of ${esc(tokenLabel(a.roles[0]))}${a.roles.length > 1 ? ` and ${n0(a.roles.length - 1)} more ${a.roles.length === 2 ? 'token' : 'tokens'}` : ''}.`
+        : a.app
+          ? `${esc(label)} is the account of app ${a.app.id}.`
+          : '';
+  const kinds = [
+    a.app ? 'App account' : null,
+    a.projects.length ? 'App deployer' : null,
+    a.holdings.length ? `Large holder of ${n0(a.holdings.length)} ${a.holdings.length === 1 ? 'token' : 'tokens'}` : null,
+    roleNames.length ? `Token ${joinAnd(roleNames)}` : null,
+  ].filter(Boolean);
+  const body = `
+<h1${a.name ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
+<p class="subhead muted">${kinds.join(' · ')}</p>
+${finding ? `<p class="finding">${finding}</p>` : ''}
+<p class="lede">What the tables on this site know about this account.</p>
+<p class="links">Its balance and full history are on <a href="${lora.account(a.address)}">Lora</a>.</p>
+<p class="addr full">${a.address}</p>
+${accountSections(a, apps, r)}
+<p class="downloads">Download this page's data: <a href="${r}data/account/${a.address}.json">JSON</a></p>`;
+  return page({ title: `${label} · ALGO Tables`, description: `What ALGO Tables tracks about Algorand account ${short(a.address)}: the apps it deploys, the tokens it holds most of, and token settings that name it.`, depth: 2, body, meta });
+}
+
+function accountPage({ a, apps, meta }) {
+  return a.proposer ? proposerPage(a, apps, meta) : trackedPage(a, apps, meta);
+}
+
+function proposerPage(a, apps, meta) {
+  const p = a.proposer;
+  const r = '../../';
+  const label = a.name ?? short(p.address);
   const w30 = p.windows['30d'];
   const pay = w30.payout > 0 ? `, and was paid ${n0(w30.payout)} ALGO` : p.eligible === false ? `. It doesn't take rewards, so it was paid nothing` : ', and was paid nothing';
   const finding = w30.blocks > 0
@@ -446,7 +536,7 @@ function accountPage({ p, stake, meta }) {
 
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">All accounts</a></p>
-<h1${p.name ? '' : ' class="addr-title"'}>${p.name ? esc(p.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
+<h1${a.name ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
 <p class="subhead muted">Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${largest(p.rank).slice(4)} by stake` : ''}</p>
 ${finding}
 <p class="lede">This account's record as a block proposer: blocks against what its share of online stake predicts, what it was paid, and whether it was suspended. "Expected" uses its stake now, so a balance that changed recently looks lucky or unlucky.</p>
@@ -461,6 +551,7 @@ ${accountChart(p.daily)}
 <h2>By window</h2>
 ${table('windows', windowColumns, ['7d', '30d', '90d'].map((w) => ({ label: `Last ${p.windows[w].days} days`, ...p.windows[w] })), { sortable: false })}
 ${accountFacts(p, meta)}
+${accountSections(a, apps, r)}
 <details class="more"><summary>Day by day</summary>
 ${active.length ? table('days', dayColumns, active, { sortable: false }) : '<p class="muted">No blocks or suspensions in the last 90 days.</p>'}
 </details>
@@ -581,7 +672,7 @@ function holdersSection(p) {
   const rows = i.holders.map((h, k) => ({ ...h, rank: k + 1, units: units(h.amount, i.decimals), share: h.amount / i.circulating }));
   const columns = [
     { key: 'rank', label: '#', num: true, fmt: n0 },
-    { key: 'address', label: 'Account', html: (r) => `${accountLink(r.address, r.name)}${role(r.address) ? `<span class="muted sub">${role(r.address)}</span>` : ''}` },
+    { key: 'address', label: 'Account', html: (r) => `${accountLink(r.address, r.name, '../../')}${role(r.address) ? `<span class="muted sub">${role(r.address)}</span>` : ''}` },
     { key: 'units', label: p.unit ? `Amount (${p.unit})` : 'Amount', num: true, fmt: amount },
     { key: 'share', label: 'Share of circulating supply', num: true, fmt: sharePct },
   ];
@@ -595,7 +686,7 @@ function factsSection(p) {
   const i = p.info;
   if (!i) return '';
   const unit = p.unit ? ` ${esc(p.unit)}` : '';
-  const who = (a) => accountLink(a, i.names[a]);
+  const who = (a) => accountLink(a, i.names[a], '../../');
   const none = (text) => `<span class="muted">${text}</span>`;
   const rows = [
     ['Asset ID', String(p.id)],
@@ -688,7 +779,7 @@ const appsText = (n, w) => {
 };
 // A project links to its page here when it has one (every named project does), otherwise to Lora.
 const projectHref = (apps, key, root) =>
-  apps.projectSlugs?.[key] ? `${root}project/${apps.projectSlugs[key]}/index.html` : isApp(key) ? lora.app(key.slice(4)) : lora.account(key);
+  apps.projectSlugs?.[key] ? `${root}project/${apps.projectSlugs[key]}/index.html` : isApp(key) ? lora.app(key.slice(4)) : accountHref(key, root);
 function projectLink(apps, row, w, root) {
   const named = row.key.startsWith('name:') || Boolean(apps.names[row.key]);
   const sub = [named && !row.key.startsWith('name:') ? short(row.key) : null, ok(row.apps) ? appsText(row.apps, w) : null].filter(Boolean).join(' · ');
@@ -839,7 +930,7 @@ function projectPage({ p, apps, meta }) {
   ];
   const accounts = p.accounts.length
     ? `<h2>${p.accounts.length === 1 ? 'Deployed from' : `Deployed from ${p.accounts.length} accounts`}</h2>
-<ul class="accounts">${p.accounts.map((a) => `<li>${accountLink(a.address, a.name)}</li>`).join('')}</ul>
+<ul class="accounts">${p.accounts.map((a) => `<li>${accountLink(a.address, a.name, r)}</li>`).join('')}</ul>
 <p class="downloads">${p.accounts.length > 1 ? 'Apps these accounts deploy, directly or through apps they made, count for the project. Lora has each account\'s own transactions and holdings.' : `${named ? 'Apps this account deploys, directly or through apps it made, count for the project. ' : ''}Lora has the account's own transactions and holdings.`}</p>`
     : '';
   const sources = p.sources.length
@@ -913,6 +1004,7 @@ function methodologyPage({ meta }) {
 <li><strong>Takes rewards</strong> is the account's incentive eligibility. Accounts that don't take rewards include the Foundation's.</li>
 <li><strong>Suspensions</strong> count the times the account appeared in a block's list of suspended accounts: those absent too long for their stake, or that missed a heartbeat challenge.</li>
 <li><strong>Account pages</strong> exist for every account in the table: its blocks and pay each day for 90 days, and its status, stake, last block, last heartbeat and participation key as algod reports them, re-read every 6 hours. Rounds are turned into times at the average block time of the last 30 days, so the date a key expires is an estimate.</li>
+<li>Every other account the site lists has a page too: the 10 largest holders of each token with a page, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Balances and full histories are on Lora.</li>
 </ul>
 <h2>Tokens</h2>
 <ul>
@@ -949,18 +1041,25 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds }) {
+  const accounts = buildAccountPages({ stake, tokens, apps, appIds });
+  ACCOUNT_PAGES = new Set(accounts.map((a) => a.address));
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
   await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, meta }));
-  for (const p of stake.pages) {
-    await writeOut(`${dir}/account/${p.address}/index.html`, accountPage({ p, stake, meta }));
-    const { daily, ...rest } = p;
-    const days = { day: daily.map((d) => d.day), blocks: daily.map((d) => d.blocks), payout: daily.map((d) => d.payout), suspensions: daily.map((d) => d.suspensions), lastDayPartial: Boolean(daily.at(-1)?.partial) };
-    await writeOut(`${dir}/data/account/${p.address}.json`, { generatedAt: meta.generatedAt, ...rest, daily: days });
+  for (const a of accounts) {
+    await writeOut(`${dir}/account/${a.address}/index.html`, accountPage({ a, apps, meta }));
+    const { proposer, ...known } = a;
+    let record = known;
+    if (proposer) {
+      const { daily, ...rest } = proposer;
+      const days = { day: daily.map((d) => d.day), blocks: daily.map((d) => d.blocks), payout: daily.map((d) => d.payout), suspensions: daily.map((d) => d.suspensions), lastDayPartial: Boolean(daily.at(-1)?.partial) };
+      record = { ...rest, daily: days, ...known };
+    }
+    await writeOut(`${dir}/data/account/${a.address}.json`, { generatedAt: meta.generatedAt, ...record });
   }
   if (tokens) {
     for (const w of WINDOWS) await writeOut(`${dir}/${tokenPath(w)}`, tokensPage({ tokens, w, meta }));

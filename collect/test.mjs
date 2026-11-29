@@ -7,7 +7,7 @@ import { buildSecurityBudget, buildStake } from './build.mjs';
 import { renderSite } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
-import { emptyApps, eachCall, applyAppRoot, appAddress, verifyApps, buildApps, pruneApps, useRegistry } from './apps.mjs';
+import { emptyApps, eachCall, applyAppRoot, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry } from './apps.mjs';
 import { utcDay, addDays } from './lib.mjs';
 
 const assert = (cond, message) => {
@@ -96,7 +96,7 @@ const held = summarizeHolders(
 assert(held.circ === 600_000 && held.above === 3 && held.aboveSum === 599_000 && JSON.stringify(held.top.map(([a]) => a)) === JSON.stringify([A, B, C]), `holders summary: ${JSON.stringify(held)}`);
 const burned = summarizeHolders([{ address: BURN, amount: 100_000 }, { address: A, amount: 500_000 }, { address: B, amount: 400 }], { total: 1_000_000, reserve: RES, reserveAmount: 0, burnAmount: 100_000 });
 assert(burned.circ === 900_000 && burned.above === 1, `burned tokens are out of circulation: ${JSON.stringify(burned)}`);
-T.pages = { 100: { at: nowSec, d: 2, t: 1_000_000, c: A, m: A, r: RES, f: null, k: CLAW, df: false, cr: 1234, gone: false, names: { [B]: 'bob<i>.algo' }, res: 400_000, burn: 0, ...held } };
+T.pages = { 100: { at: nowSec, d: 2, t: 1_000_000, c: A, m: A, r: RES, f: null, k: appAddress(600), df: false, cr: 1234, gone: false, names: { [B]: 'bob<i>.algo' }, res: 400_000, burn: 0, ...held } };
 verifyTokens(T, { fwd: null }, S.days);
 const tokens = buildTokens(T, today);
 const row = (w, id) => tokens.windows[w].rows.find((r) => r.id === id);
@@ -151,7 +151,7 @@ assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) 
 
 const dir = `${tmpdir()}/algotables-test`;
 await rm(dir, { recursive: true, force: true });
-await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP) });
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);
@@ -184,7 +184,7 @@ assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && a
 assert((await readFile(`${dir}/site/apps/7d/index.html`, 'utf8')).includes('Collected so far: 1 of 7 days'), 'daily app windows say what they cover');
 assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-apps"'), 'home page lists the top projects');
 const projectHtml = await readFile(`${dir}/site/project/test-dex/index.html`, 'utf8');
-assert(projectHtml.includes('<h1>Test &lt;DEX&gt;</h1>') && !projectHtml.includes('<DEX>') && projectHtml.includes('href="https://lora.algokit.io/mainnet/application/600"') && projectHtml.includes(`href="https://lora.algokit.io/mainnet/account/${D1}"`), 'project pages escape the name and link apps and accounts');
+assert(projectHtml.includes('<h1>Test &lt;DEX&gt;</h1>') && !projectHtml.includes('<DEX>') && projectHtml.includes('href="https://lora.algokit.io/mainnet/application/600"') && projectHtml.includes(`href="../../account/${D1}/index.html"`), 'project pages escape the name and link apps and accounts');
 assert(projectHtml.includes('the 2nd most of any project') && projectHtml.includes('collected for 1 day so far'), 'project pages rank the project and say what is collected');
 assert(appsHtml.includes('href="../project/test-dex/index.html"') && appsHtml.includes(`href="../project/${D2}/index.html"`) && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="project/test-dex/index.html"'), 'every listed project links to its page');
 const appsJson = JSON.parse(await readFile(`${dir}/site/data/apps.json`, 'utf8'));
@@ -201,6 +201,15 @@ const first7d = await readFile(`${dir}/site-first-day/apps/7d/index.html`, 'utf8
 const firstProject = await readFile(`${dir}/site-first-day/project/test-dex/index.html`, 'utf8');
 assert(first7d.includes('No whole day of app calls has been collected yet') && !first7d.includes('project-table'), 'a daily window with no whole day says so');
 assert(firstProject.includes(`from ${today} 00:00 to`) && firstProject.includes('no whole day collected yet') && !firstProject.includes('0 a day'), `the first day's project page claims no more than it has`);
+// Every account the site lists has a page saying what the tables know about it.
+const holderHtml = await readFile(`${dir}/site/account/${B}/index.html`, 'utf8');
+const appAccountHtml = await readFile(`${dir}/site/account/${appAddress(600)}/index.html`, 'utf8');
+const deployerHtml = await readFile(`${dir}/site/account/${D1}/index.html`, 'utf8');
+assert(token100.includes(`href="../../account/${B}/index.html"`) && token100.includes(`href="../../account/${appAddress(600)}/index.html"`), "a token's holders and settings link to account pages");
+assert(holderHtml.includes('<h1>bob&lt;i&gt;.<wbr>algo</h1>') && !holderHtml.includes('<i>.algo') && holderHtml.includes('the 2nd largest holder') && holderHtml.includes('href="../../token/100/index.html"'), 'a holder page names its holdings');
+assert(appAccountHtml.includes('This is the account of app') && appAccountHtml.includes('Test Pool') && appAccountHtml.includes('href="../../project/test-dex/index.html"') && appAccountHtml.includes('clawback'), "an app's own account names its app, project and token roles");
+assert(deployerHtml.includes('App deployer') && deployerHtml.includes('href="../../project/test-dex/index.html"'), 'a deployer page links to its project');
+assert(!/style="/.test(holderHtml + appAccountHtml + deployerHtml), 'account pages have no inline styles');
 // Chain links go to Lora; no page links to other explorers or portfolio trackers.
 const pages = (await readdir(`${dir}/site`, { recursive: true })).filter((f) => f.endsWith('.html'));
 for (const f of pages) {
