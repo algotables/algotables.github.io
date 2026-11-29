@@ -132,7 +132,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <header class="top"><div class="wrap"><a class="brand" href="${r}index.html"${active === 'Home' ? ' aria-current="page"' : ''}>ALGO Tables</a><nav aria-label="Main">${links}</nav>${promoBar()}</div></header>
 <main class="wrap">
 <div class="site-search" role="search" data-root="${r}">
-<input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address" autocomplete="off" spellcheck="false">
+<input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address or NFD" autocomplete="off" spellcheck="false">
 <ul class="results" hidden></ul>
 </div>
 ${stale}${body}
@@ -980,11 +980,11 @@ function accountsPendingPage({ meta }) {
 function lookupPage({ meta }) {
   const body = `
 <div id="lookup" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../">
-<h1 id="lookup-title">Look up an address</h1>
+<h1 id="lookup-title">Look up an address or NFD</h1>
 <p class="subhead muted" id="lookup-sub">Live from the chain</p>
-<div id="lookup-out"><p class="lede">ALGO Tables keeps a page for every account its tables list. For any other address, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, and the tokens it holds that have pages here. Type an address into the search box.</p></div>
+<div id="lookup-out"><p class="lede">ALGO Tables keeps a page for every account its tables list. For any other address, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, and the tokens it holds that have pages here. Type an address or an NFD name (like algotables.algo) into the search box.</p></div>
 </div>`;
-  return page({ title: 'Look up an address · ALGO Tables', description: "Any Algorand address's ALGO balance, status and tokens, live from the chain.", depth: 1, body, meta });
+  return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, status and tokens, live from the chain.", depth: 1, body, meta });
 }
 
 const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d' };
