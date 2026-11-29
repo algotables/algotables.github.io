@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { IDX, getJSON, spent, addDays } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
-import { WINDOWS, BUCKET, dayStartBucket, daysBack, emptyActivity, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals } from './activity.mjs';
+import { WINDOWS, DAYS, BUCKET, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals } from './activity.mjs';
 
 export const START_DAYS = Number(process.env.APP_START_DAYS || 7); // the first run reaches back this many days
 const KEEP = 1000; // apps and projects kept per day, most wallets first; day totals keep everything
@@ -138,8 +138,10 @@ export const PAGE_TOP = 100; // a project in the top 100 of any window gets a pa
 
 // Records the makers of apps created in a chunk, and looks up the others before the chunk is applied,
 // so every day's projects are complete. Returns false (stop for this run) when lookups run out.
-async function prepare(A, roots, budget) {
+// Apps deleted in the chunk are marked, since they can't be called again (see pruneApps).
+export async function prepare(A, roots, budget) {
   const needed = new Set();
+  const gone = new Set();
   for (const root of roots) {
     const made = new Map();
     const deleted = new Set();
@@ -152,6 +154,7 @@ async function prepare(A, roots, budget) {
     });
     for (const [id, maker] of made) if (!deleted.has(id) && !A.meta[id]) A.meta[id] = { c: maker };
     for (const id of called) if (!made.has(id) && !A.meta[id]) needed.add(id);
+    for (const id of deleted) if (!made.has(id)) gone.add(id);
   }
   for (const id of needed) {
     if (A.meta[id]) continue;
@@ -160,30 +163,42 @@ async function prepare(A, roots, budget) {
     A.meta[id] = { c: j?.application?.params?.creator ?? null };
     budget.lookups--;
   }
+  for (const id of gone) A.meta[id].x = 1;
   return true;
 }
 
-// Per day: every project's calls, distinct wallets and apps, and the totals; then only the apps and
-// projects with the most wallets stay in the per-day maps.
-function closeProjects(A, day) {
-  const from = dayStartBucket(day);
+// A closed day, forward or backfilled: every app's and project's calls and distinct wallets, and the
+// totals; then only the apps and projects with the most wallets stay in the per-day maps.
+// walletsOf(id) lists the wallets that called an app that day.
+function closeWith(A, day, counts, walletsOf) {
   const projectOf = projects(A);
   const P = {};
-  for (const [id, n] of Object.entries(A.curCount)) {
+  const appRows = [];
+  for (const [id, n] of Object.entries(counts)) {
+    const wallets = walletsOf(id);
+    appRows.push([id, [n, wallets.length]]);
     const p = (P[projectOf(id)] ??= { calls: 0, apps: 0, wallets: new Set() });
     p.calls += n;
     p.apps++;
-    for (const [w, b] of Object.entries(A.seen[id] ?? {})) if (b >= from) p.wallets.add(w);
+    for (const w of wallets) p.wallets.add(w);
   }
+  // Makers are kept for every app used in the last 90 days, so the backfill doesn't look them up again.
+  for (const id of Object.keys(counts)) if (A.meta[id] && !(A.meta[id].d >= day)) A.meta[id].d = day;
   const rows = Object.entries(P).map(([key, p]) => [key, [p.calls, p.wallets.size, p.apps]]);
-  A.totals[day] = [rows.reduce((s, [, r]) => s + r[0], 0), Object.keys(A.curCount).length, rows.length];
+  A.totals[day] = [rows.reduce((s, [, r]) => s + r[0], 0), appRows.length, rows.length];
   const mostWallets = (a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0];
   A.projectDays[day] = Object.fromEntries(rows.sort(mostWallets).slice(0, KEEP));
-  A.days[day] = Object.fromEntries(Object.entries(A.days[day]).sort(mostWallets).slice(0, KEEP));
+  A.days[day] = Object.fromEntries(appRows.sort(mostWallets).slice(0, KEEP));
+}
+
+// Forward collection: the wallets last seen inside the day, while the recent buckets still hold it.
+function closeProjects(A, day) {
+  const from = dayStartBucket(day);
+  closeWith(A, day, A.curCount, (id) => Object.entries(A.seen[id] ?? {}).filter(([, b]) => b >= from).map(([w]) => w));
 }
 
 // Rounds since the last run. The first run starts START_DAYS ago, so the 24-hour and 7-day windows
-// are whole from the start; longer windows fill in as days pass.
+// are whole from the start; the backfill below fills in the longer ones.
 export async function appsForward(A, chainDays, to, today, capBytes, reserveMs, maxLookups) {
   const budget = { lookups: maxLookups, reserveMs };
   // Registry apps first, so their projects are named from the first day.
@@ -204,10 +219,64 @@ export async function appsForward(A, chainDays, to, today, capBytes, reserveMs, 
     onClose: closeProjects,
   };
   const result = await collectForward(A, kind, { chainDays, to, startDay: addDays(today, -START_DAYS), capBytes, reserveMs });
-  return `${result}, ${maxLookups - budget.lookups} makers looked up${blocked ? ', paused for more lookups' : ''}`;
+  return `${result}, ${maxLookups - budget.lookups} makers looked up${blocked && budget.lookups <= 0 ? ', paused for more lookups' : ''}`;
 }
 
 export const applyAppRoot = (A, root) => applyActivity(A, root, { each: eachCall, onClose: closeProjects });
+
+// A day collected out of order (backfill): calls and the set of wallets per app.
+export function addToAppPart(P, root) {
+  eachCall(root, (id, [signer]) => {
+    P.count[id] = (P.count[id] ?? 0) + 1;
+    (P.wallets[id] ??= {})[walletKey(signer)] = 1;
+  });
+}
+export const closeAppPart = (A, P) => closeWith(A, P.day, P.count, (id) => Object.keys(P.wallets[id]));
+
+// The whole days from DAYS days ago up to where forward collection began, so the longer windows don't
+// wait for days to pass. Oldest first, like forward collection: an app made on one day and called on a
+// later one is known from its creation, so only apps made before the window need their maker looked up.
+// A day can take several runs; its progress is kept in A.part.
+export async function appsBackfill(A, chainDays, today, reserveMs, maxLookups) {
+  if (A.start == null) return 'waiting for forward collection to start';
+  const budget = { lookups: maxLookups, reserveMs };
+  let finished = 0;
+  let blocked = false;
+  while (!spent(reserveMs)) {
+    if (!A.part) {
+      let day = addDays(today, -DAYS);
+      while (day < A.start && A.totals[day]) day = addDays(day, 1);
+      if (day >= A.start) break;
+      const D = chainDays[day];
+      if (!D || D.last - D.first + 1 !== D.blocks) throw new Error(`no complete header data for ${day}`);
+      A.part = { day, next: D.first, last: D.last, count: {}, wallets: {} };
+    }
+    const P = A.part;
+    const end = Math.min(P.last, P.next + CHUNK - 1);
+    const batch = await rootsIn('appl', P.next, end);
+    if (!(await prepare(A, batch, budget))) {
+      blocked = true;
+      break;
+    }
+    for (const root of batch) addToAppPart(P, root);
+    P.next = end + 1;
+    if (P.next > P.last) {
+      closeAppPart(A, P);
+      A.part = null;
+      finished++;
+    }
+  }
+  const pending = A.part ? `, ${A.part.day} in progress` : '';
+  return `${finished} days finished${pending}, ${maxLookups - budget.lookups} makers looked up${blocked && budget.lookups <= 0 ? ', paused for more lookups' : ''}, ${appDaysMissing(A, today)} to go`;
+}
+
+// Whole days still to backfill (forward collection covers its start day onward).
+export function appDaysMissing(A, today) {
+  if (A.start == null) return DAYS;
+  let missing = 0;
+  for (let day = addDays(A.start, -1); day >= addDays(today, -DAYS); day = addDays(day, -1)) if (!A.totals[day]) missing++;
+  return missing;
+}
 
 // Weekly NFD names for the accounts behind the busiest projects.
 export async function refreshAppNames(A, keys, nowSec, maxBatches, reserveMs) {
@@ -216,12 +285,14 @@ export async function refreshAppNames(A, keys, nowSec, maxBatches, reserveMs) {
   return `${due.length} checked, ${Object.values(A.names).filter((n) => n.name).length} named`;
 }
 
-// Old days go; makers and names are kept only for apps and projects still in the data.
+// Old days go; makers and names are kept only for apps used in the last 90 days and their projects.
+// A deleted app's maker goes once the days it was called on are closed, unless a day's list still has it.
 export function pruneApps(A, today) {
   pruneDays(A, today);
   const oldest = addDays(today, -90);
   for (const map of [A.projectDays, A.totals]) for (const day of Object.keys(map)) if (day < oldest) delete map[day];
-  const used = new Set([...Object.keys(A.curCount), ...Object.keys(A.seen), ...Object.values(A.days).flatMap((d) => Object.keys(d))]);
+  const used = new Set([...Object.keys(A.curCount), ...Object.keys(A.seen), ...Object.keys(A.part?.count ?? {}), ...Object.values(A.days).flatMap((d) => Object.keys(d))]);
+  for (const [id, m] of Object.entries(A.meta)) if (m.d >= oldest && !m.x) used.add(id);
   const projectOf = projects(A);
   const makers = new Set([...used].map((id) => A.meta[id]?.c).filter(Boolean));
   for (const id of Object.keys(A.meta)) if (!used.has(id) && !makers.has(appAddress(id)) && !REGISTRY.apps?.[id]) delete A.meta[id];
@@ -235,6 +306,8 @@ export function verifyApps(A, before, chainDays) {
     throw new Error(`apps: ${message}`);
   };
   checkDays(A, before, chainDays, fail);
+  if (A.part && A.part.next > A.part.last + 1) fail('the backfill cursor ran past its day');
+  if (A.part && A.start && A.part.day >= A.start) fail(`backfilling ${A.part.day}, which forward collection covers`);
   for (const [day, rows] of Object.entries(A.projectDays)) {
     for (const [key, [calls, wallets, apps]] of Object.entries(rows)) {
       if (!(calls >= 1 && wallets >= 1 && wallets <= calls && apps >= 1 && apps <= calls)) fail(`${day} project ${key} has ${calls} calls, ${wallets} wallets and ${apps} apps`);
@@ -254,7 +327,10 @@ export function buildApps(A, today, { top = 500 } = {}) {
   const apps = windowTotals(A, today);
   const yesterday = addDays(today, -1);
   const lastBucket = Math.floor(A.last / BUCKET);
-  const out = { asOf: A.last, start: A.start, windows: {} };
+  // Forward collection runs from A.start and the backfill fills in the days before it, oldest first,
+  // so the days run from firstDay, with a gap while the backfill is under way.
+  const firstDay = Object.keys(A.totals).sort()[0] ?? A.start;
+  const out = { asOf: A.last, start: A.start, from: firstDay, windows: {} };
   const byWallets = (a, b) => b.wallets - a.wallets || b.calls - a.calls || String(a.key ?? a.id).localeCompare(String(b.key ?? b.id));
   const full = {};
 
@@ -355,7 +431,7 @@ export function buildApps(A, today, { top = 500 } = {}) {
       for (const [wallet, b] of Object.entries(A.seen[id] ?? {})) if (b >= from) p.wallets.add(wallet);
     }
   }
-  const series = daysBack(yesterday, 90).reverse().filter((d) => A.start && d >= A.start);
+  const series = daysBack(yesterday, 90).reverse().filter((d) => firstDay && d >= firstDay);
   if (A.cur && A.cur > (series.at(-1) ?? '')) series.push(A.cur);
   out.projectPages = [...pageKeys].map((key) => {
     const list = [...(appsOf.get(key)?.values() ?? [])].sort((a, b) => (b.wallets_24h ?? 0) - (a.wallets_24h ?? 0) || (b.wallets_30d ?? 0) - (a.wallets_30d ?? 0) || (b.calls_30d ?? 0) - (a.calls_30d ?? 0));
