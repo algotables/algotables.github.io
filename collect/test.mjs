@@ -172,6 +172,7 @@ useLabels({ [WHALE]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource'
 const largest = buildLargest({ B: BAL, total: 100_000_000e6, feeSink: S.feeSink, appIds: appAccounts(AP), apps });
 assert(largest.rows.map((r) => r.address).join() === [WHALE, 'SINK', proposers[1], appAddress(600)].join() && largest.rows[0].share === 0.09 && largest.rows[1].what.label === 'FeeSink' && largest.rows[3].what.projectSlug === 'test-dex', `largest accounts: ${JSON.stringify(largest.rows.map((r) => [r.rank, r.address.slice(0, 5), r.what]))}`);
 assert(largest.summary.top10 === 19_000_000 && largest.summary.onlineAlgo === 3_000_000 && largest.summary.rekeyed === 1 && largest.summary.exchanges.algo === 9_000_000 && largest.rows[0].what.kind === 'label', 'largest accounts summary, labels included');
+process.env.GITHUB_SHA ??= '0123456789abcdef0123456789abcdef01234567'; // the commit pages are stamped with
 // Réti: a validator record packed as the registry stores it decodes back; pools are named and measured.
 {
   const key = (n) => Buffer.alloc(32, n);
@@ -286,6 +287,10 @@ assert(retiJson.rows.length === 2 && retiCsv.startsWith('rank,id,name,staked,sta
 const searchJson = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'utf8'));
 assert(JSON.stringify(searchJson.validators) === JSON.stringify([[1, 'pool<x>.algo'], [2, 'Validator 2']]) && searchJson.accounts.some(([a, n]) => a === proposers[5] && n === 'pool<x>.algo pool 1'), 'search finds validators and their pools');
 assert((await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('<h2>Réti validators</h2>'), 'the method explains Réti');
+// Every page carries the commit it was built from, and data/version.json names it, for the update notice.
+const build = process.env.GITHUB_SHA.slice(0, 12);
+assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes(`<body data-build="${build}" data-root="">`) && stakeHtmlReti.includes(`<body data-build="${build}" data-root="../">`) && v1Html.includes(`data-root="../../../"`), 'pages carry their build and their way to the site root');
+assert(JSON.parse(await readFile(`${dir}/site/data/version.json`, 'utf8')).build === build && (await readFile(`${dir}/site/assets/app.js`, 'utf8')).includes('A new version of ALGO Tables is ready.'), 'the version file and the update notice');
 assert(accountsHtml.includes('<span class="muted sub">app <a href="https://lora.algokit.io/mainnet/application/600">600</a>'), "an app's account links its project and the app itself");
 const accountsCsv = await readFile(`${dir}/site/data/accounts.csv`, 'utf8');
 assert(accountsCsv.includes('Exchange: Ex<change> (label from Testsource)') && accountsCsv.includes('app 600 (Test <DEX>)') && !accountsCsv.includes('undefined'), `the Accounts CSV says what each account is: ${accountsCsv.split('\n').slice(1, 5).join(' | ')}`);
