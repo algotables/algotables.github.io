@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, PAGE_TOP } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
-import { buildAccountPages } from './accounts.mjs';
+import { buildAccountPages, labelOf } from './accounts.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
@@ -66,10 +66,13 @@ const utc = (sec) => new Date(sec * 1000).toISOString().replace('T', ' ').slice(
 // An account links to its page here; every account the site lists has one. Anything else goes to Lora.
 let ACCOUNT_PAGES = new Set();
 const accountHref = (address, root) => (ACCOUNT_PAGES.has(address) ? `${root}account/${address}/index.html` : lora.account(address));
-const accountLink = (address, name, root) =>
-  name
+const accountLink = (address, name, root) => {
+  const label = name ? null : labelOf(address);
+  if (label) return `<a class="addr name" href="${accountHref(address, root)}" title="Label from ${esc(label.source)}">${esc(label.label)}</a><span class="addr muted sub">${short(address)} · label</span>`;
+  return name
     ? `<a class="addr name" href="${accountHref(address, root)}">${esc(name).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}</span>`
     : `<a class="addr" href="${accountHref(address, root)}">${short(address)}</a>`;
+};
 
 function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
@@ -433,6 +436,11 @@ const tokenLabel = (t) => t.name || t.unit || `ASA ${t.id}`;
 const joinAnd = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 function accountSections(a, apps, r) {
   const out = [];
+  if (a.label) {
+    const l = a.label;
+    out.push(`<h2>Whose account it is</h2>
+<p>${esc(l.from)} labels this account ${l.kind === 'exchange' ? `as ${esc(l.label)}'s, an exchange` : `as ${esc(l.label)}'s`}. The chain can't confirm a label like this, so ALGO Tables shows where it comes from: ${esc(l.source)}.</p>`);
+  }
   if (a.balance) {
     const b = a.balance;
     const what = b.protocol === 'FeeSink' ? ' This is the FeeSink, the protocol account that pays block proposers.' : b.protocol === 'Rewards pool' ? ' This is the rewards pool, a protocol account.' : '';
@@ -491,7 +499,7 @@ ${table('account-roles', columns, a.roles, { sortable: false })}
 // An account the site lists that isn't a block proposer: what the tables know about it.
 function trackedPage(a, apps, meta) {
   const r = '../../';
-  const label = a.name ?? short(a.address);
+  const label = a.name ?? a.label?.label ?? short(a.address);
   const lead = a.projects.find((x) => x.wallets_24h > 0);
   const top = a.holdings[0];
   const b = a.balance;
@@ -508,6 +516,7 @@ function trackedPage(a, apps, meta) {
             ? `${esc(label)} is the account of app ${a.app.id}.`
             : '';
   const kinds = [
+    a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${a.label.from}` : null,
     b?.protocol ? 'Protocol account' : null,
     b ? `${nthLargest(b.rank).replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} ALGO balance` : null,
     a.app ? 'App account' : null,
@@ -516,7 +525,7 @@ function trackedPage(a, apps, meta) {
     roleNames.length ? `Token ${joinAnd(roleNames)}` : null,
   ].filter(Boolean);
   const body = `
-<h1${a.name ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
+<h1${a.name || a.label ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
 <p class="subhead muted">${kinds.join(' · ')}</p>
 ${finding ? `<p class="finding">${finding}</p>` : ''}
 <p class="lede">What the tables on this site know about this account.</p>
@@ -534,7 +543,7 @@ function accountPage({ a, apps, meta }) {
 function proposerPage(a, apps, meta) {
   const p = a.proposer;
   const r = '../../';
-  const label = a.name ?? short(p.address);
+  const label = a.name ?? a.label?.label ?? short(p.address);
   const w30 = p.windows['30d'];
   const pay = w30.payout > 0 ? `, and was paid ${n0(w30.payout)} ALGO` : p.eligible === false ? `. It doesn't take rewards, so it was paid nothing` : ', and was paid nothing';
   const finding = w30.blocks > 0
@@ -557,8 +566,8 @@ function proposerPage(a, apps, meta) {
 
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">All accounts</a></p>
-<h1${a.name ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
-<p class="subhead muted">Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
+<h1${a.name || a.label ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
+<p class="subhead muted">${a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${esc(a.label.from)} · ` : ''}Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
 ${finding}
 <p class="lede">This account's record as a block proposer: blocks against what its share of online stake predicts, what it was paid, and whether it was suspended. "Expected" uses its stake now, so a balance that changed recently looks lucky or unlucky.</p>
 <p class="links">Its transactions and holdings are on <a href="${lora.account(p.address)}">Lora</a>.</p>
@@ -585,6 +594,7 @@ const STATUS = { Online: 'Online', Offline: 'Offline', NotParticipating: 'Not pa
 function whatLink(what, root) {
   if (!what) return '';
   if (what.kind === 'protocol') return esc(what.label);
+  if (what.kind === 'label') return `${esc(what.of === 'exchange' ? `Exchange: ${what.label}` : what.label)}<span class="muted sub">label from ${esc(what.from)}</span>`;
   const project = what.projectSlug
     ? `<a href="${root}project/${what.projectSlug}/index.html">${esc(what.projectName ?? short(what.project))}</a>`
     : what.projectName ? esc(what.projectName) : '';
@@ -608,8 +618,8 @@ function accountsPage({ largest, meta }) {
   const of = (v) => (L.total ? pct(v / L.total) : '—');
   const body = `
 <h1>Accounts</h1>
-<p class="finding">The 10 largest accounts hold ${of(s.top10)} of all ALGO. The ${n0(s.accounts)} accounts with over ${compact(L.min)} hold ${of(s.held)}, and ${pct(s.onlineAlgo / s.held)} of that is online.</p>
-<p class="lede">Every account holding over ${compact(L.min)} ALGO, largest first, checked every 6 hours. Online means the account's ALGO counts toward consensus. Names are the NFDs accounts set for themselves. An account is labelled only when the chain says what it is: a protocol account, or an app's own account.</p>
+<p class="finding">The 10 largest accounts hold ${of(s.top10)} of all ALGO. The ${n0(s.accounts)} accounts with over ${compact(L.min)} hold ${of(s.held)}, and ${pct(s.onlineAlgo / s.held)} of that is online.${s.exchanges.accounts || s.foundation.accounts ? ` Accounts labelled as exchanges hold ${of(s.exchanges.algo)}, and the Algorand Foundation's ${of(s.foundation.algo)}.` : ''}</p>
+<p class="lede">Every account holding over ${compact(L.min)} ALGO, largest first, checked every 6 hours. Online means the account's ALGO counts toward consensus. Names are the NFDs accounts set for themselves. The chain names protocol accounts and apps' own accounts; exchanges and the Foundation are labelled from Haystack's holders list, since the chain can't name them.</p>
 <div class="tiles">
 ${tile('Held by the 10 largest', of(s.top10), `${compact(s.top10)} ALGO`)}
 ${tile('Held by the 100 largest', of(s.top100), `${compact(s.top100)} ALGO`)}
@@ -617,7 +627,7 @@ ${tile(`Accounts over ${compact(L.min)} ALGO`, n0(s.accounts), `${of(s.held)} of
 ${tile('Online, of their ALGO', pct(s.onlineAlgo / s.held), `${n0(s.online)} accounts, ${n0(s.eligible)} taking rewards`)}
 </div>
 <label class="search-label" for="accounts-search">Find an account</label>
-<input id="accounts-search" class="search" type="search" placeholder="Address or NFD name" data-filter="accounts-table" autocomplete="off">
+<input id="accounts-search" class="search" type="search" placeholder="Address, NFD name or label" data-filter="accounts-table" autocomplete="off">
 ${table('accounts-table', accountColumns(L, '../'), L.rows, { sorted: { key: 'algo', dir: 'descending' } })}
 <p class="downloads">Shares are of the ${compact(L.total)} ALGO in all accounts. Balances as of ${utc(L.asOf)}. Download: <a href="../data/accounts.csv">CSV</a> · <a href="../data/accounts.json">JSON</a></p>`;
   return page({ title: 'Accounts · ALGO Tables', description: 'Every Algorand account holding over 1 million ALGO, how much of all ALGO it holds, and whether it is online.', depth: 1, active: 'Accounts', body, meta });
@@ -1115,7 +1125,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Balances</strong> come from Nodely's indexer: every account holding over 1 million ALGO, listed every 6 hours. Shares are of all ALGO in accounts, from algod's ledger supply.</li>
 <li><strong>Online</strong> is the account's participation status, and <strong>takes rewards</strong> its incentive eligibility, as on Stake.</li>
-<li><strong>What it is</strong> comes only from the chain: the FeeSink and the rewards pool are protocol accounts, and an app's own account is named by its app and project. Other accounts carry only the NFD names they set for themselves; ALGO Tables doesn't guess who owns an account.</li>
+<li><strong>What it is</strong> comes from the chain where it can: the FeeSink and the rewards pool are protocol accounts, and an app's own account is named by its app and project. Exchanges and the Algorand Foundation can't be named from the chain, so their labels come from <a href="${REPO}/blob/main/registry/labels.json">a file in the repo</a> that cites a source for each, today Haystack's ALGO holders list. The site shows the source wherever it shows a label. ALGO Tables doesn't label private individuals.</li>
 </ul>
 <h2>Search</h2>
 <ul>
@@ -1182,7 +1192,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const appEntries = new Map();
   for (const p of apps?.projectPages ?? []) for (const x of p.apps) if (!appEntries.has(x.id)) appEntries.set(x.id, [x.id, x.name ?? null, p.slug]);
   await writeOut(`${dir}/data/search.json`, JSON.stringify({
-    accounts: accounts.map((a) => [a.address, a.name ?? null]),
+    accounts: accounts.map((a) => [a.address, a.name ?? a.label?.label ?? null]),
     tokens: (tokens?.pages ?? []).map((t) => [t.id, t.name ?? null, t.unit ?? null, t.info?.decimals ?? null]),
     projects: (apps?.projectPages ?? []).map((p) => [p.slug, projectName(apps, p.key)]),
     apps: [...appEntries.values()],
