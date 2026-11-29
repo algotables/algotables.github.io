@@ -141,10 +141,17 @@ const p24 = apps.windows['24h'].projectRows;
 assert(p24[0].key === D2 && p24[0].calls === 5 && p24[0].wallets === 2 && p24[1].key === 'name:Test <DEX>' && p24[1].wallets === 2, `24h projects: ${JSON.stringify(p24)}`);
 assert(apps.names['name:Test <DEX>'] === 'Test <DEX>' && apps.appNames[600] === 'Test Pool', 'naming an app names its project');
 assert(apps.windows['7d'].coverage.days === 1 && apps.windows['7d'].total === 7, '7d covers the one closed day');
+const AQ = structuredClone(AP);
+const twoDaysAgo = addDays(today, -2);
+Object.assign(AQ.days, { [twoDaysAgo]: { 500: [5, 3] } });
+Object.assign(AQ.projectDays, { [twoDaysAgo]: { [D1]: [5, 3, 1] } });
+Object.assign(AQ.totals, { [twoDaysAgo]: [5, 1, 1] });
+const q7 = buildApps(AQ, today).windows['7d'].projectRows;
+assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) => r.key === D1), `a deployer named after its days closed joins its project: ${JSON.stringify(q7)}`);
 
 const dir = `${tmpdir()}/algotables-test`;
 await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
-for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
+for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);
 }
@@ -169,7 +176,24 @@ const appsHtml = await readFile(`${dir}/site/apps/index.html`, 'utf8');
 assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && appsHtml.includes('href="https://allo.info/application/600"'), 'app and project names are escaped and linked');
 assert((await readFile(`${dir}/site/apps/7d/index.html`, 'utf8')).includes('Collected so far: 1 of 7 days'), 'daily app windows say what they cover');
 assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-apps"'), 'home page lists the top projects');
-assert(!/style="/.test(sbHtml + stakeHtml + tokensHtml + token100 + token200 + appsHtml), 'no inline styles, so the CSP holds');
+const projectHtml = await readFile(`${dir}/site/project/test-dex/index.html`, 'utf8');
+assert(projectHtml.includes('<h1>Test &lt;DEX&gt;</h1>') && !projectHtml.includes('<DEX>') && projectHtml.includes('href="https://allo.info/application/600"') && projectHtml.includes(`href="https://allo.info/account/${D1}"`), 'project pages escape the name and link apps and accounts');
+assert(projectHtml.includes('the 2nd most of any project') && projectHtml.includes('collected for 1 day so far'), 'project pages rank the project and say what is collected');
+assert(appsHtml.includes('href="../project/test-dex/index.html"') && appsHtml.includes(`href="../project/${D2}/index.html"`) && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="project/test-dex/index.html"'), 'every listed project links to its page');
+const appsJson = JSON.parse(await readFile(`${dir}/site/data/apps.json`, 'utf8'));
+const projectJson = JSON.parse(await readFile(`${dir}/site/data/project/test-dex.json`, 'utf8'));
+assert(!('projectPages' in appsJson) && appsJson.projectSlugs['name:Test <DEX>'] === 'test-dex' && projectJson.apps[0].id === 600 && projectJson.windows['24h'].wallets === 2 && projectJson.daily.at(-2).wallets === 2, 'project data downloads');
+assert(!/style="/.test(sbHtml + stakeHtml + tokensHtml + token100 + token200 + appsHtml + projectHtml), 'no inline styles, so the CSP holds');
+// The first hours of collection, before any whole day: nothing claims a window it doesn't have.
+const AZ = emptyApps();
+AZ.start = today;
+AZ.meta = { 600: { c: D1 } };
+applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
+await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today), meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
+const first7d = await readFile(`${dir}/site-first-day/apps/7d/index.html`, 'utf8');
+const firstProject = await readFile(`${dir}/site-first-day/project/test-dex/index.html`, 'utf8');
+assert(first7d.includes('No whole day of app calls has been collected yet') && !first7d.includes('project-table'), 'a daily window with no whole day says so');
+assert(firstProject.includes(`from ${today} 00:00 to`) && firstProject.includes('no whole day collected yet') && !firstProject.includes('0 a day'), `the first day's project page claims no more than it has`);
 const promos = JSON.parse(await readFile(new URL('../registry/promos.json', import.meta.url), 'utf8')).promos.filter((p) => p.show && p.url.startsWith('https://'));
 assert((tokensHtml.match(/class="promo"/g) ?? []).length === promos.length, 'header shows exactly the promos switched on');
 assert(/href="\.\.\/assets\/style\.css\?v=[0-9a-f]{10}"/.test(tokensHtml) && /assets\/app\.js\?v=[0-9a-f]{10}/.test(tokensHtml), 'asset URLs carry a content hash');
