@@ -9,6 +9,14 @@ import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
 const TIP_ADDRESS = 'AT5FZJ3SMNUA5EBVFB65TJ4T4T6KJZUFTXQFRXITQKXFBIGHJLPETATYUM';
+// Chain links go to Lora, the Algorand Foundation's open-source explorer.
+const LORA = 'https://lora.algokit.io/mainnet';
+const lora = {
+  account: (address) => `${LORA}/account/${address}`,
+  app: (id) => `${LORA}/application/${id}`,
+  asset: (id) => `${LORA}/asset/${id}`,
+  block: (round) => `${LORA}/block/${round}`,
+};
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://www.googletagmanager.com",
@@ -56,8 +64,8 @@ const utc = (sec) => new Date(sec * 1000).toISOString().replace('T', ' ').slice(
 // Long NFD names may break after a dot, so a narrow window can still fit the whole table.
 const accountLink = (address, name) =>
   name
-    ? `<a class="addr name" href="https://allo.info/account/${address}">${esc(name).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}</span>`
-    : `<a class="addr" href="https://allo.info/account/${address}">${short(address)}</a>`;
+    ? `<a class="addr name" href="${lora.account(address)}">${esc(name).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}</span>`
+    : `<a class="addr" href="${lora.account(address)}">${short(address)}</a>`;
 
 function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
@@ -95,7 +103,7 @@ ${stale}${body}
 </main>
 <footer class="wrap foot">
 <p>Chain data through round ${n0(meta.round)}${meta.lastTime ? ` (${utc(meta.lastTime)})` : ''}, refreshed about every 15 minutes from Algorand blocks, asset transfers and app calls via Nodely's free API. <a href="${r}methodology/index.html">How the numbers are made</a> · <a href="${r}data/manifest.json">Data status</a> · <a href="${REPO}">Code</a></p>
-<p>ALGO Tables is independent and free. Tips go to <a href="https://allo.info/account/${TIP_ADDRESS}">algotables.algo</a>.</p>
+<p>ALGO Tables is independent and free. Tips go to <a href="https://app.nf.domains/name/algotables.algo">algotables.algo</a>.</p>
 </footer>
 </body>
 </html>
@@ -248,10 +256,12 @@ ${apps ? table('home-apps', projectColumns(apps, '24h', '').filter((c) => c.key 
 </ul>
 <h2>Done well elsewhere</h2>
 <ul class="elsewhere">
-<li><a href="https://allo.info">Allo</a> and <a href="https://explorer.perawallet.app">Pera Explorer</a> for accounts, assets and transactions; <a href="https://lora.algokit.io">Lora</a> for developers</li>
+<li><a href="https://lora.algokit.io">Lora</a> for accounts, assets, apps and transactions</li>
 <li><a href="https://hay.app">Haystack</a> for prices, charts and swaps</li>
 <li><a href="https://defillama.com/chain/algorand">DefiLlama</a> for DeFi TVL and fees</li>
-<li><a href="https://www.asastats.com">ASA Stats</a> for portfolios</li>
+<li><a href="https://app.nf.domains">NFDomains</a> for .algo names</li>
+<li><a href="https://reti.nodely.io">Réti Pooling</a> for staking with a validator's pool</li>
+<li><a href="https://zerosignal.ai">ZeroSignal</a> for private AI, paid per question and settled on Algorand</li>
 </ul>`;
   return page({ title: 'ALGO Tables: independent Algorand data', description: 'Independent tables built from the Algorand chain: who pays validators, how stake performs, and more.', depth: 0, active: 'Home', body, meta });
 }
@@ -274,7 +284,7 @@ function securityPage({ sb, meta }) {
     ? table('topups', [
         { key: 'date', label: 'Date' },
         { key: 'algo', label: 'Inferred top-up (ALGO)', num: true, fmt: n0 },
-        { key: 'round', label: 'Seen by round', num: true, fmt: n0, html: (r) => `<a href="https://allo.info/block/${r.round}">${n0(r.round)}</a>` },
+        { key: 'round', label: 'Seen by round', num: true, fmt: n0, html: (r) => `<a href="${lora.block(r.round)}">${n0(r.round)}</a>` },
       ], [...sb.topups].reverse())
     : `<p class="muted">None seen since tracking began${meta.firstSample ? ` on ${esc(meta.firstSample)}` : ''}.</p>`;
   const holdings = table('holdings', [
@@ -320,7 +330,7 @@ ${checks}`;
   return page({ title: 'Security Budget · ALGO Tables', description: "Who pays Algorand's validators, how much fees cover, and how long the FeeSink lasts.", depth: 1, active: 'Security Budget', body, meta });
 }
 
-// An account on the Stake table links to its own page here; elsewhere accounts link to Allo.
+// An account on the Stake table links to its own page here; elsewhere accounts link to Lora.
 const stakeAccountLink = (address, name, root) =>
   name
     ? `<a class="addr name" href="${root}account/${address}/index.html">${esc(name).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${short(address)}</span>`
@@ -390,7 +400,7 @@ function accountChart(daily) {
 function accountFacts(p, meta) {
   const none = (text) => `<span class="muted">${text}</span>`;
   const when = (sec) => (sec ? `, about ${agoText(sec, meta.now)}` : '');
-  const blockLink = (round) => `<a href="https://allo.info/block/${round}">${n0(round)}</a>`;
+  const blockLink = (round) => `<a href="${lora.block(round)}">${n0(round)}</a>`;
   const expired = p.keyLast && p.keyLast <= meta.round;
   const suspended = p.daily.filter((d) => d.suspensions > 0);
   const rows = [
@@ -433,14 +443,14 @@ function accountPage({ p, stake, meta }) {
     { key: 'suspensions', label: 'Suspended', fmt: (v) => (v ? 'yes' : '') },
   ];
   const active = [...p.daily].reverse().filter((d) => d.blocks > 0 || d.suspensions > 0);
-  const links = [`<a href="https://allo.info/account/${p.address}">Allo</a>`, `<a href="https://explorer.perawallet.app/address/${p.address}/">Pera Explorer</a>`];
+
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">All accounts</a></p>
 <h1${p.name ? '' : ' class="addr-title"'}>${p.name ? esc(p.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
 <p class="subhead muted">Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${largest(p.rank).slice(4)} by stake` : ''}</p>
 ${finding}
 <p class="lede">This account's record as a block proposer: blocks against what its share of online stake predicts, what it was paid, and whether it was suspended. "Expected" uses its stake now, so a balance that changed recently looks lucky or unlucky.</p>
-<p class="links">Its transactions and holdings are on ${links.join(' · ')}</p>
+<p class="links">Its transactions and holdings are on <a href="${lora.account(p.address)}">Lora</a>.</p>
 <div class="tiles">
 ${tile('Stake', p.stake > 0 ? `${compact(p.stake)} ALGO` : p.stake === 0 ? 'Offline' : '—', p.share ? `${share(p.share)} of online stake` : p.stake === 0 ? 'no stake online now' : 'not checked yet')}
 ${tile(`Blocks, last ${w30.days} days`, n0(w30.blocks), ok(w30.expected) ? `${expectedFmt(w30.expected)} expected` : '')}
@@ -475,9 +485,9 @@ const tokenPath = (w) => (w === '24h' ? 'tokens/index.html' : `tokens/${w}/index
 const tokenName = (row) => row.name || row.unit || `ASA ${row.id}`;
 const pageSet = (tokens) => new Set((tokens.pages ?? []).map((p) => p.id));
 // Name, then unit and asset ID underneath; a token with neither name nor unit shows just its ID.
-// The name links to the token's page here when it has one, otherwise to Allo.
+// The name links to the token's page here when it has one, otherwise to Lora.
 const tokenLinker = (root, pages) => (row) =>
-  `<a class="tok" href="${pages.has(row.id) ? `${root}token/${row.id}/index.html` : `https://allo.info/asset/${row.id}`}">${esc(tokenName(row))}</a>${row.name || row.unit ? `<span class="muted sub">${row.unit && row.name ? `${esc(row.unit)} · ` : ''}${row.id}</span>` : ''}`;
+  `<a class="tok" href="${pages.has(row.id) ? `${root}token/${row.id}/index.html` : lora.asset(row.id)}">${esc(tokenName(row))}</a>${row.name || row.unit ? `<span class="muted sub">${row.unit && row.name ? `${esc(row.unit)} · ` : ''}${row.id}</span>` : ''}`;
 const isRolling = (w) => w === '1h' || w === '24h';
 const walletFmt = (w) => (v) => (isRolling(w) || v >= 10 ? n0(v) : n1(v));
 
@@ -593,7 +603,7 @@ function factsSection(p) {
     ...(i.reserveHolds > 0 || i.burned > 0 ? [['Circulating supply', `${amount(units(i.circulating, i.decimals))}${unit}`, `the total minus what ${i.reserveHolds > 0 && i.burned > 0 ? 'the reserve holds and what has been burned' : i.burned > 0 ? 'has been burned' : 'the reserve holds'}`]] : []),
     ...(i.burned > 0 ? [['Burned', `${amount(units(i.burned, i.decimals))}${unit}`, 'sent to the ARC-54 burn address, where it can never move again']] : []),
     ['Decimals', String(i.decimals)],
-    ['Created', ok(i.createdRound) ? `in round <a href="https://allo.info/block/${i.createdRound}">${n0(i.createdRound)}</a>` : '—'],
+    ['Created', ok(i.createdRound) ? `in round <a href="${lora.block(i.createdRound)}">${n0(i.createdRound)}</a>` : '—'],
     ['Creator', i.creator ? who(i.creator) : none('unknown')],
     ['Manager', i.manager ? who(i.manager) : none('none, so these addresses can no longer change'), i.manager && 'can change the manager, reserve, freeze and clawback addresses'],
     ['Reserve', i.reserve ? who(i.reserve) : none('none'), i.reserveHolds > 0 && `holds ${amount(units(i.reserveHolds, i.decimals))}${unit}, not counted as circulating`],
@@ -624,7 +634,7 @@ function tokenPage({ p, tokens, meta }) {
     ? tile(n >= 10 ? 'Held by the 10 largest holders' : 'Held by accounts with over 0.1% each', pct(i.holders.reduce((sum, h) => sum + h.amount, 0) / i.circulating), n >= 10 ? 'of the circulating supply' : `${n0(n)} of them, of the circulating supply`)
     : '';
   const windowColumns = [
-    { key: 'w', label: 'Window', html: (row) => `<a href="${r}${tokenPath(row.w)}">${WINDOW_LABEL[row.w]}</a>` },
+    { key: 'w', label: 'Window', fmt: (v) => WINDOW_LABEL[v] },
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: 'Active wallets', num: true, fmt: (v, row) => (isRolling(row.w) ? n0(v) : `${walletFmt(row.w)(v)} a day`) },
     { key: 'rank', label: 'Rank', num: true, fmt: (v) => (ok(v) ? ordinal(v) : '—') },
@@ -635,14 +645,13 @@ function tokenPage({ p, tokens, meta }) {
     { key: 'transfers', label: 'Transfers', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not collected') },
     { key: 'wallets', label: 'Active wallets', num: true, fmt: n0 },
   ];
-  const links = [`<a href="https://allo.info/asset/${p.id}">Allo</a>`, `<a href="https://explorer.perawallet.app/asset/${p.id}/">Pera Explorer</a>`];
   const body = `
 <p class="crumbs"><a href="${r}tokens/index.html">All tokens</a></p>
 <h1>${esc(name)}</h1>
 <p class="subhead muted">${p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>
 ${finding}
 <p class="lede">How often this token moves, who holds the most of it, and how it's set up. Names and units are set by each token's creator and aren't checked; the asset ID is what identifies a token.</p>
-<p class="links">Also on ${links.join(' · ')}</p>
+<p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.</p>
 <div class="tiles">
 ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActive(w24.rank)} of any token` : '')}
 ${tile('Active wallets, last 24 hours', n0(w24.wallets))}
@@ -677,19 +686,19 @@ const appsText = (n, w) => {
   const shown = isRolling(w) ? n0(n) : walletFmt(w)(n);
   return `${isRolling(w) ? '' : 'about '}${shown} ${shown === '1' ? 'app' : 'apps'}${isRolling(w) ? '' : ' a day'}`;
 };
-// A project links to its page here when it has one (every named project does), otherwise to Allo.
+// A project links to its page here when it has one (every named project does), otherwise to Lora.
 const projectHref = (apps, key, root) =>
-  apps.projectSlugs?.[key] ? `${root}project/${apps.projectSlugs[key]}/index.html` : isApp(key) ? `https://allo.info/application/${key.slice(4)}` : `https://allo.info/account/${key}`;
+  apps.projectSlugs?.[key] ? `${root}project/${apps.projectSlugs[key]}/index.html` : isApp(key) ? lora.app(key.slice(4)) : lora.account(key);
 function projectLink(apps, row, w, root) {
   const named = row.key.startsWith('name:') || Boolean(apps.names[row.key]);
   const sub = [named && !row.key.startsWith('name:') ? short(row.key) : null, ok(row.apps) ? appsText(row.apps, w) : null].filter(Boolean).join(' · ');
   return `<a class="tok${named ? '' : ' addr'}" href="${projectHref(apps, row.key, root)}">${esc(projectName(apps, row.key))}</a>${sub ? `<span class="muted sub">${esc(sub)}</span>` : ''}`;
 }
-// An app links to Allo, where its code and state live; the project under it links to the project's page.
+// An app links to Lora, where its code and state live; the project under it links to the project's page.
 function appLink(apps, row, root) {
   const name = apps.appNames[row.id];
   const project = `<a class="muted" href="${projectHref(apps, row.project, root)}">${esc(projectName(apps, row.project))}</a>`;
-  return `<a class="tok" href="https://allo.info/application/${row.id}">${esc(name ?? `App ${row.id}`)}</a><span class="muted sub">${name ? `${project} · ${row.id}` : `by ${project}`}</span>`;
+  return `<a class="tok" href="${lora.app(row.id)}">${esc(name ?? `App ${row.id}`)}</a><span class="muted sub">${name ? `${project} · ${row.id}` : `by ${project}`}</span>`;
 }
 const walletColumn = (w) => ({ key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) });
 const callShare = { key: 'share', label: 'Share of calls', num: true, fmt: share };
@@ -810,14 +819,14 @@ function projectPage({ p, apps, meta }) {
       : `<p class="downloads">App calls have been collected for ${n0(c90.days)} ${c90.days === 1 ? 'day' : 'days'} so far, since ${esc(c90.from)}, so the longer windows cover those days only.</p>`;
   const none = (row) => !isRolling(row.w) && apps.windows[row.w].coverage.days === 0;
   const windowColumns = [
-    { key: 'w', label: 'Window', html: (row) => `<a href="${r}${appPath(row.w)}">${WINDOW_LABEL[row.w]}</a>` },
+    { key: 'w', label: 'Window', fmt: (v) => WINDOW_LABEL[v] },
     { key: 'wallets', label: 'Active wallets', num: true, fmt: (v, row) => (none(row) ? '—' : isRolling(row.w) ? n0(v) : `${walletFmt(row.w)(v)} a day`) },
     { key: 'calls', label: 'Calls', num: true, fmt: (v, row) => (none(row) ? '—' : n0(v)) },
     { key: 'rank', label: 'Rank', num: true, fmt: (v) => (ok(v) ? ordinal(v) : '—') },
     { key: 'share', label: 'Share of calls', num: true, fmt: (v, row) => (none(row) ? '—' : share(v)) },
   ];
   const appColumns = [
-    { key: 'id', label: 'App', html: (row) => `<a class="tok" href="https://allo.info/application/${row.id}">${esc(row.name ?? `App ${row.id}`)}</a>${row.name ? `<span class="muted sub">${row.id}</span>` : ''}` },
+    { key: 'id', label: 'App', html: (row) => `<a class="tok" href="${lora.app(row.id)}">${esc(row.name ?? `App ${row.id}`)}</a>${row.name ? `<span class="muted sub">${row.id}</span>` : ''}` },
     { key: 'wallets_24h', label: 'Wallets, 24h', num: true, fmt: n0 },
     { key: 'calls_24h', label: 'Calls, 24h', num: true, fmt: n0 },
     ...(c30.days ? [{ key: 'wallets_30d', label: `Wallets a day, ${days30}`, num: true, fmt: walletFmt('30d') }, { key: 'calls_30d', label: `Calls, ${days30}`, num: true, fmt: n0 }] : []),
@@ -831,11 +840,11 @@ function projectPage({ p, apps, meta }) {
   const accounts = p.accounts.length
     ? `<h2>${p.accounts.length === 1 ? 'Deployed from' : `Deployed from ${p.accounts.length} accounts`}</h2>
 <ul class="accounts">${p.accounts.map((a) => `<li>${accountLink(a.address, a.name)}</li>`).join('')}</ul>
-<p class="downloads">${p.accounts.length > 1 ? 'Apps these accounts deploy, directly or through apps they made, count for the project. Allo has each account\'s own transactions and holdings.' : `${named ? 'Apps this account deploys, directly or through apps it made, count for the project. ' : ''}Allo has the account's own transactions and holdings.`}</p>`
+<p class="downloads">${p.accounts.length > 1 ? 'Apps these accounts deploy, directly or through apps they made, count for the project. Lora has each account\'s own transactions and holdings.' : `${named ? 'Apps this account deploys, directly or through apps it made, count for the project. ' : ''}Lora has the account's own transactions and holdings.`}</p>`
     : '';
   const sources = p.sources.length
     ? `<h2>Where the name comes from</h2>
-<ul>${p.sources.map((x) => `<li>${esc(x.name)} (app <a href="https://allo.info/application/${x.id}">${x.id}</a>)${!x.source ? '' : /^https:\/\//.test(x.source) ? `: <a href="${esc(x.source)}">source</a>` : `: ${esc(x.source)}`}</li>`).join('')}</ul>
+<ul>${p.sources.map((x) => `<li>${esc(x.name)} (app <a href="${lora.app(x.id)}">${x.id}</a>)${!x.source ? '' : /^https:\/\//.test(x.source) ? `: <a href="${esc(x.source)}">source</a>` : `: ${esc(x.source)}`}</li>`).join('')}</ul>
 <p class="downloads">From <a href="${REPO}/blob/main/registry/apps.json">the app registry</a>; anyone can add or fix an entry by pull request.</p>`
     : '';
   const body = `
@@ -856,7 +865,7 @@ ${table('windows', windowColumns, WINDOWS.map((w) => ({ w, ...p.windows[w] })), 
 ${filling}
 <h2>Apps</h2>
 ${p.apps.length ? table('project-apps', appColumns, p.apps, { sorted: { key: 'wallets_24h', dir: 'descending' } }) : '<p class="muted">No calls in the last 30 days.</p>'}
-<p class="downloads">${p.appsListed > p.apps.length ? `The 50 most used of ${n0(p.appsListed)} apps called in these windows. ` : ''}Each app links to Allo for its code and state.</p>
+<p class="downloads">${p.appsListed > p.apps.length ? `The 50 most used of ${n0(p.appsListed)} apps called in these windows. ` : ''}Each app links to Lora for its code and state.</p>
 ${accounts}
 ${sources}
 <details class="more"><summary>Day by day</summary>
@@ -914,7 +923,7 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Token pages</h2>
 <ul>
-<li>Every token in the top ${PAGE_TOP} of any window has a page, so pages come and go as activity changes. Other tokens link to Allo.</li>
+<li>Every token in the top ${PAGE_TOP} of any window has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
 <li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>
 <li><strong>Settings</strong> are the asset's on-chain parameters. The manager can change the other addresses; a freeze address can freeze any account's balance; a clawback address can move the token out of any account. When an address is empty, nobody can do that, ever.</li>

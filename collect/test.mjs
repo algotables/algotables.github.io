@@ -1,6 +1,6 @@
 // Offline smoke test: synthetic blocks through the real build, verify and render code.
 // Usage: node collect/test.mjs   (writes to a temp dir, needs no network)
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
@@ -150,6 +150,7 @@ const q7 = buildApps(AQ, today).windows['7d'].projectRows;
 assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) => r.key === D1), `a deployer named after its days closed joins its project: ${JSON.stringify(q7)}`);
 
 const dir = `${tmpdir()}/algotables-test`;
+await rm(dir, { recursive: true, force: true });
 await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
@@ -159,7 +160,7 @@ const stakeHtml = await readFile(`${dir}/site/stake/index.html`, 'utf8');
 assert(!stakeHtml.includes('<script>.algo'), 'NFD names are escaped');
 assert(stakeHtml.includes('test&lt;script&gt;.<wbr>algo'), 'escaped name is shown');
 const accountHtml = await readFile(`${dir}/site/account/${proposers[1]}/index.html`, 'utf8');
-assert(accountHtml.includes('<h1>test&lt;script&gt;.<wbr>algo</h1>') && !accountHtml.includes('<script>.algo') && accountHtml.includes(`href="https://allo.info/account/${proposers[1]}"`) && accountHtml.includes(`explorer.perawallet.app/address/${proposers[1]}/`), 'account pages escape the name and link out');
+assert(accountHtml.includes('<h1>test&lt;script&gt;.<wbr>algo</h1>') && !accountHtml.includes('<script>.algo') && accountHtml.includes(`href="https://lora.algokit.io/mainnet/account/${proposers[1]}"`), 'account pages escape the name and link out');
 assert(stakeHtml.includes(`href="../account/${proposers[1]}/index.html"`) && stake.pages.length === stake.rows.length, 'every account on the Stake table has a page');
 const accountJson = JSON.parse(await readFile(`${dir}/site/data/account/${proposers[3]}.json`, 'utf8'));
 const stakeJson = JSON.parse(await readFile(`${dir}/site/data/stake.json`, 'utf8'));
@@ -179,11 +180,11 @@ const tokenJson = JSON.parse(await readFile(`${dir}/site/data/token/100.json`, '
 const boardJson = JSON.parse(await readFile(`${dir}/site/data/tokens.json`, 'utf8'));
 assert(tokenJson.daily.day.length === 91 && tokenJson.daily.lastDayPartial && JSON.stringify(boardJson.pages.sort()) === JSON.stringify([100, 200]), 'page data downloads');
 const appsHtml = await readFile(`${dir}/site/apps/index.html`, 'utf8');
-assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && appsHtml.includes('href="https://allo.info/application/600"'), 'app and project names are escaped and linked');
+assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && appsHtml.includes('href="https://lora.algokit.io/mainnet/application/600"'), 'app and project names are escaped and linked');
 assert((await readFile(`${dir}/site/apps/7d/index.html`, 'utf8')).includes('Collected so far: 1 of 7 days'), 'daily app windows say what they cover');
 assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-apps"'), 'home page lists the top projects');
 const projectHtml = await readFile(`${dir}/site/project/test-dex/index.html`, 'utf8');
-assert(projectHtml.includes('<h1>Test &lt;DEX&gt;</h1>') && !projectHtml.includes('<DEX>') && projectHtml.includes('href="https://allo.info/application/600"') && projectHtml.includes(`href="https://allo.info/account/${D1}"`), 'project pages escape the name and link apps and accounts');
+assert(projectHtml.includes('<h1>Test &lt;DEX&gt;</h1>') && !projectHtml.includes('<DEX>') && projectHtml.includes('href="https://lora.algokit.io/mainnet/application/600"') && projectHtml.includes(`href="https://lora.algokit.io/mainnet/account/${D1}"`), 'project pages escape the name and link apps and accounts');
 assert(projectHtml.includes('the 2nd most of any project') && projectHtml.includes('collected for 1 day so far'), 'project pages rank the project and say what is collected');
 assert(appsHtml.includes('href="../project/test-dex/index.html"') && appsHtml.includes(`href="../project/${D2}/index.html"`) && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="project/test-dex/index.html"'), 'every listed project links to its page');
 const appsJson = JSON.parse(await readFile(`${dir}/site/data/apps.json`, 'utf8'));
@@ -200,6 +201,14 @@ const first7d = await readFile(`${dir}/site-first-day/apps/7d/index.html`, 'utf8
 const firstProject = await readFile(`${dir}/site-first-day/project/test-dex/index.html`, 'utf8');
 assert(first7d.includes('No whole day of app calls has been collected yet') && !first7d.includes('project-table'), 'a daily window with no whole day says so');
 assert(firstProject.includes(`from ${today} 00:00 to`) && firstProject.includes('no whole day collected yet') && !firstProject.includes('0 a day'), `the first day's project page claims no more than it has`);
+// Chain links go to Lora; no page links to other explorers or portfolio trackers.
+const pages = (await readdir(`${dir}/site`, { recursive: true })).filter((f) => f.endsWith('.html'));
+for (const f of pages) {
+  const html = await readFile(`${dir}/site/${f}`, 'utf8');
+  assert(!/allo\.info|perawallet|asastats/i.test(html), `${f} links only to Lora for chain data`);
+}
+const windowTable = (html) => html.match(/<table id="windows"[\s\S]*?<\/table>/)[0];
+assert(!windowTable(projectHtml).includes('<a ') && !windowTable(token100).includes('<a '), "a project's or token's window table doesn't link to the leaderboards");
 const promos = JSON.parse(await readFile(new URL('../registry/promos.json', import.meta.url), 'utf8')).promos.filter((p) => p.show && p.url.startsWith('https://'));
 assert((tokensHtml.match(/class="promo"/g) ?? []).length === promos.length, 'header shows exactly the promos switched on');
 assert(/href="\.\.\/assets\/style\.css\?v=[0-9a-f]{10}"/.test(tokensHtml) && /assets\/app\.js\?v=[0-9a-f]{10}/.test(tokensHtml), 'asset URLs carry a content hash');
