@@ -201,6 +201,48 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
     }
   }
   const paid30 = W30.days.reduce((total, day) => total + S.days[day].paid, 0);
+
+  // A page for every account in the table: its days, its windows, and what algod says about it now.
+  // Rounds become times at the recent average block time, so future rounds (key expiry) are estimates.
+  const roundTime = (round) => (round && blockTime ? Math.round(S.lastTime + (round - S.fwd) * blockTime) : null);
+  const spans = { '7d': [W7, t7], '30d': [W30, t30], '90d': [W90, t90] };
+  const pages = rows.map((r, i) => {
+    const acct = accounts[r.address];
+    const micro = r.stake > 0 ? r.stake * ALGO : null;
+    const windows = Object.fromEntries(Object.entries(spans).map(([w, [W, t]]) => {
+      const expected = micro && online ? (W.rounds * micro) / online : null;
+      const blocks = t.get(r.address)?.[0] ?? 0;
+      return [w, {
+        days: W.days.length,
+        blocks,
+        expected,
+        ratio: expected != null && expected >= 5 ? blocks / expected : null,
+        payout: (t.get(r.address)?.[1] ?? 0) / ALGO,
+        suspensions: W.days.reduce((n, day) => n + (S.absent[day]?.[r.address] ?? 0), 0),
+      }];
+    }));
+    return {
+      address: r.address,
+      name: r.name,
+      rank: micro ? i + 1 : null,
+      stake: r.stake,
+      share: micro && online ? micro / online : null,
+      status: r.status,
+      eligible: r.eligible,
+      checkedAt: acct?.at ?? null,
+      lastProposed: r.lastProposed,
+      lastProposedAt: roundTime(r.lastProposed),
+      lastHeartbeat: acct?.lastHeartbeat || null,
+      lastHeartbeatAt: roundTime(acct?.lastHeartbeat),
+      keyLast: acct?.voteLast || null,
+      keyLastAt: roundTime(acct?.voteLast),
+      windows,
+      daily: W90.days.map((day) => {
+        const [blocks, pay] = S.prop[day]?.[r.address] ?? [0, 0];
+        return { day, blocks, payout: pay / ALGO, suspensions: S.absent[day]?.[r.address] ?? 0, ...(day === today ? { partial: true } : {}) };
+      }),
+    };
+  });
   return {
     summary: {
       windowDays: { d7: W7.days.length, d30: W30.days.length, d90: W90.days.length },
@@ -216,5 +258,7 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
       accountsRefreshed: rows.filter((r) => r.status != null).length,
     },
     rows,
+    round: S.fwd,
+    pages,
   };
 }

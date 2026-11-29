@@ -80,6 +80,8 @@ th[aria-sort="descending"]::after { content: "\00a0▼"; }
 tr.partial td { color: var(--ink-2); font-style: italic; }
 .addr { font-family: var(--mono); font-size: 0.8rem; }
 .addr.name { white-space: normal; }
+.addr.full { word-break: break-all; white-space: normal; }
+h1.addr-title { font-family: var(--mono); }
 .sub { display: block; font-size: 0.72rem; line-height: 1.3; }
 .tok { white-space: normal; }
 table:not(.sortable) th { cursor: auto; user-select: auto; }
