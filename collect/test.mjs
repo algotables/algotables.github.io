@@ -182,6 +182,13 @@ assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) 
   AM.meta = { 7001: { c: D1 }, 7002: { c: D1 } };
   const roots = [appl(at(yesterday, '08:00'), pad('MMM'), 7001), appl(at(yesterday, '09:00'), pad('MMM'), 7002, [], { 'on-completion': 'delete' })];
   assert((await prepare(AM, roots, { lookups: 0, reserveMs: 0 })) && AM.meta[7002].x === 1 && !AM.meta[7001].x, `a deleted app is marked, with no lookups for known apps: ${JSON.stringify(AM.meta)}`);
+  // A maker found for a chunk is stamped with the day of its call, so the prune keeps it if the run ends
+  // before the chunk is applied (one chunk can need more lookups than a run can make).
+  const early = emptyApps();
+  const made = { ...appl(at(yesterday, '07:00'), pad('MMM'), 0), 'created-application-index': 7101 };
+  assert(await prepare(early, [made], { lookups: 0, reserveMs: 0 }), 'a chunk whose apps are all made in it needs no lookups');
+  pruneApps(early, today);
+  assert(early.meta[7101]?.c === pad('MMM') && early.meta[7101].d === yesterday, `a maker found before its chunk is applied survives the prune: ${JSON.stringify(early.meta)}`);
   const part = { day: yesterday, count: {}, wallets: {} };
   for (const root of roots) addToAppPart(part, root);
   closeAppPart(AM, part);
