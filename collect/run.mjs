@@ -81,7 +81,9 @@ await step('app names', () => refreshAppNames(A, projectKeys(buildApps(A, today)
 await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000));
 // Last, so it gets whatever time is left: old days of app calls, and the makers of apps not seen lately.
+const makersBefore = Object.keys(A.meta).length;
 await step('app history', () => appsBackfill(A, S.days, today, 90_000, Number(process.env.APP_BACK_LOOKUPS || 6000)));
+const makersFound = Object.keys(A.meta).length > makersBefore;
 pruneTracking(S, trackFrom);
 pruneTokenDays(T, today);
 // A failed token check throws away this run's token changes; everything else still publishes.
@@ -196,19 +198,18 @@ await writeOut(`${STATE}/flows.json.gz`, F);
 await writeOut(`${STATE}/price.json`, price);
 await writeOut(`${STATE}/tokens.json.gz`, T);
 await writeOut(`${STATE}/apps.json.gz`, A);
-// While history is still filling, ask for another run straight away (the workflow dispatches it),
-// but only if this run moved something forward, so a broken source can't loop.
-// App calls catching up on new blocks or filling in old days count as history too.
+// While history is still filling, ask for another run straight away (the workflow dispatches it): headers,
+// token days, app calls catching up on new blocks, and app days before forward collection began. Each asks
+// only when this run moved it on, so one that's stuck waits for the schedule instead of running back to back.
+// New blocks arrive every run, so they say nothing about the backfills. Makers looked up for the app
+// backfill count as moving it on, since one chunk can need several runs of them.
 const missing = tokenDaysMissing(T, today);
 const appsMissing = appDaysMissing(A, today);
 const appsBehind = A.fwd == null || A.fwd < S.fwd - 100;
-const moved =
-  S.back < (before.back ?? Infinity) ||
-  missing < tokensBefore.missing ||
-  (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part ||
-  A.fwd !== appsBefore.fwd ||
-  appsMissing < appsBefore.missing ||
-  (A.part ? `${A.part.day}:${A.part.next}` : null) !== appsBefore.part;
-const more = (!meta.historyDone || missing > 0 || appsBehind || appsMissing > 0) && moved;
+const more =
+  (!meta.historyDone && S.back < (before.back ?? Infinity)) ||
+  (missing > 0 && (missing < tokensBefore.missing || (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part)) ||
+  (appsBehind && A.fwd !== appsBefore.fwd) ||
+  (appsMissing > 0 && (appsMissing < appsBefore.missing || (A.part ? `${A.part.day}:${A.part.next}` : null) !== appsBefore.part || makersFound));
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `more=${more}\n`);
 log(`done: rounds ${S.back}-${S.fwd}, ${days.length} days, ${budget.requests} requests, ${(budget.bytes / 1e6).toFixed(0)} MB, ${errors.length} problems; tokens at round ${T.fwd}, ${Object.keys(T.days).length} days, ${missing} to backfill; apps at round ${A.fwd}, ${Object.keys(A.days).length} days, ${appsMissing} to backfill; another run: ${more}`);

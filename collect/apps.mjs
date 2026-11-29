@@ -2,7 +2,7 @@
 // app and per project. A project is everything one account deployed, directly or through apps it made.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { IDX, getJSON, spent, addDays } from './lib.mjs';
+import { IDX, getJSON, spent, addDays, utcDay } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
 import { WINDOWS, DAYS, BUCKET, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals } from './activity.mjs';
 
@@ -139,10 +139,14 @@ export const PAGE_TOP = 100; // a project in the top 100 of any window gets a pa
 // Records the makers of apps created in a chunk, and looks up the others before the chunk is applied,
 // so every day's projects are complete. Returns false (stop for this run) when lookups run out.
 // Apps deleted in the chunk are marked, since they can't be called again (see pruneApps).
+// Every maker is stamped with the day of its call, so the prune keeps it even when the run ends before the
+// chunk is applied: a chunk needing more lookups than one run can make then finishes over several runs,
+// instead of looking up the same apps again every run.
 export async function prepare(A, roots, budget) {
-  const needed = new Set();
+  const needed = new Map();
   const gone = new Set();
   for (const root of roots) {
+    const day = utcDay(root['round-time']);
     const made = new Map();
     const deleted = new Set();
     const called = [];
@@ -152,15 +156,15 @@ export async function prepare(A, roots, budget) {
       if (a['on-completion'] === 'delete') deleted.add(String(id));
       called.push(String(id));
     });
-    for (const [id, maker] of made) if (!deleted.has(id) && !A.meta[id]) A.meta[id] = { c: maker };
-    for (const id of called) if (!made.has(id) && !A.meta[id]) needed.add(id);
+    for (const [id, maker] of made) if (!deleted.has(id) && !A.meta[id]) A.meta[id] = { c: maker, d: day };
+    for (const id of called) if (!made.has(id) && !A.meta[id]) needed.set(id, day);
     for (const id of deleted) if (!made.has(id)) gone.add(id);
   }
-  for (const id of needed) {
+  for (const [id, day] of needed) {
     if (A.meta[id]) continue;
     if (budget.lookups <= 0 || spent(budget.reserveMs)) return false;
     const j = await getJSON(`${IDX}/v2/applications/${id}?include-all=true`, { allow: [404] });
-    A.meta[id] = { c: j?.application?.params?.creator ?? null };
+    A.meta[id] = { c: j?.application?.params?.creator ?? null, d: day };
     budget.lookups--;
   }
   for (const id of gone) A.meta[id].x = 1;
