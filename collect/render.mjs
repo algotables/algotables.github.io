@@ -94,6 +94,10 @@ const accountLink = (address, name, root) => {
     : `<a class="addr" href="${accountHref(address, root)}">${short(address)}</a>`;
 };
 
+// Links point at the folder, not its index.html: GitHub Pages serves the same page at both, and the
+// shorter address is the one people copy and share. Links to other sites are left alone.
+const cleanLinks = (html) => html.replace(/href="([^"]*?)index\.html(?=[?#"])/g, (m, path) => (/^([a-z]+:|\/\/)/i.test(path) ? m : `href="${path || './'}`));
+
 function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
   const links = [
@@ -110,7 +114,7 @@ function page({ title, description, depth, active, body, meta, root }) {
   const stale = meta.lastTime && meta.now - meta.lastTime > 3 * 3600
     ? `<p class="notice">The newest block here is from ${utc(meta.lastTime)}. Updates are behind; numbers below are the latest that passed checks.</p>`
     : '';
-  return `<!doctype html>
+  return cleanLinks(`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -139,7 +143,7 @@ ${stale}${body}
 </footer>
 </body>
 </html>
-`;
+`);
 }
 
 const tile = (label, value, note = '') =>

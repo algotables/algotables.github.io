@@ -91,29 +91,29 @@ function findMatches(text) {
   if (searchIndex) {
     for (const [address, name, hay] of searchIndex.accounts) {
       const s = address === upper ? 5 : score(name, hay);
-      if (s) scored.push([s, { kind: 'Account', name: name ?? shortAddress(address), sub: name ? shortAddress(address) : '', href: `${root}account/${address}/index.html`, key: address }]);
+      if (s) scored.push([s, { kind: 'Account', name: name ?? shortAddress(address), sub: name ? shortAddress(address) : '', href: `${root}account/${address}/`, key: address }]);
     }
     for (const [id, name, unit, , hay] of searchIndex.tokens) {
       const s = String(id) === query ? 5 : Math.max(score(name, hay), score(unit, ''));
-      if (s) scored.push([s, { kind: 'Token', name: name || unit || `ASA ${id}`, sub: `${name && unit ? `${unit} · ` : ''}${id}`, href: `${root}token/${id}/index.html`, key: String(id) }]);
+      if (s) scored.push([s, { kind: 'Token', name: name || unit || `ASA ${id}`, sub: `${name && unit ? `${unit} · ` : ''}${id}`, href: `${root}token/${id}/`, key: String(id) }]);
     }
     for (const [slug, name, hay] of searchIndex.projects) {
       const s = score(name, hay);
-      if (s) scored.push([s, { kind: 'Project', name, sub: '', href: `${root}project/${slug}/index.html`, key: slug }]);
+      if (s) scored.push([s, { kind: 'Project', name, sub: '', href: `${root}project/${slug}/`, key: slug }]);
     }
     for (const [id, name, slug, hay] of searchIndex.apps) {
       const s = String(id) === query ? 5 : score(name, hay);
-      if (s) scored.push([s, { kind: 'App', name: name ?? `App ${id}`, sub: `${id}, on its project's page`, href: `${root}project/${slug}/index.html`, key: String(id) }]);
+      if (s) scored.push([s, { kind: 'App', name: name ?? `App ${id}`, sub: `${id}, on its project's page`, href: `${root}project/${slug}/`, key: String(id) }]);
     }
     for (const [id, name, hay] of searchIndex.validators ?? []) {
       const s = score(name, `${hay} réti ${id} reti ${id}`);
-      if (s) scored.push([s, { kind: 'Validator', name, sub: `Réti validator ${id}`, href: `${root}stake/reti/${id}/index.html`, key: `reti-${id}` }]);
+      if (s) scored.push([s, { kind: 'Validator', name, sub: `Réti validator ${id}`, href: `${root}stake/reti/${id}/`, key: `reti-${id}` }]);
     }
   }
   scored.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length);
   const out = scored.slice(0, 8).map(([, item]) => item);
   if (ADDRESS.test(upper) && !out.some((x) => x.key === upper)) {
-    out.unshift({ kind: 'Address', name: 'Look it up live', sub: shortAddress(upper), href: `${root}lookup/index.html?address=${upper}` });
+    out.unshift({ kind: 'Address', name: 'Look it up live', sub: shortAddress(upper), href: `${root}lookup/?address=${upper}` });
   }
   if (/^\d+$/.test(query) && !out.some((x) => x.key === query)) {
     out.push({ kind: 'Lora', name: `Token ${query}`, sub: 'on Lora', href: `${LORA}/asset/${query}` });
@@ -212,7 +212,7 @@ if (lookup) {
     if (box) box.querySelector('input').value = address;
     const index = await loadIndex();
     if (index?.accounts.some(([a]) => a === address)) {
-      location.replace(`${root}account/${address}/index.html`);
+      location.replace(`${root}account/${address}/`);
       return;
     }
     say('Asking the chain…');
@@ -250,7 +250,7 @@ if (lookup) {
       row('Address', el('span', { className: 'addr full', textContent: address })),
       row('Status', online ? 'Online: its ALGO counts toward consensus' : account.status === 'Offline' ? 'Offline' : "Not taking part in consensus"),
       row('Minimum balance', `${algo(account['min-balance'] ?? 0)} ALGO`),
-      ...(account['auth-addr'] ? [row('Signed for by', el('a', { href: `${root}lookup/index.html?address=${account['auth-addr']}`, textContent: shortAddress(account['auth-addr']) }), ' (rekeyed)')] : []),
+      ...(account['auth-addr'] ? [row('Signed for by', el('a', { href: `${root}lookup/?address=${account['auth-addr']}`, textContent: shortAddress(account['auth-addr']) }), ' (rekeyed)')] : []),
       row('Apps', `opted into ${Number(account['total-apps-opted-in'] ?? 0).toLocaleString('en-US')}, created ${Number(account['total-created-apps'] ?? 0).toLocaleString('en-US')}`),
       row('Tokens created', Number(account['total-created-assets'] ?? 0).toLocaleString('en-US')),
     ];
@@ -271,7 +271,7 @@ if (lookup) {
         const label = t.n || t.unit || `ASA ${h['asset-id']}`;
         const amount = h.amount / 10 ** (t.decimals ?? 0);
         return el('tr', {},
-          el('td', {}, el('a', { className: 'tok', href: `${root}token/${h['asset-id']}/index.html`, textContent: label }), el('span', { className: 'muted sub', textContent: `${t.n && t.unit ? `${t.unit} · ` : ''}${h['asset-id']}` })),
+          el('td', {}, el('a', { className: 'tok', href: `${root}token/${h['asset-id']}/`, textContent: label }), el('span', { className: 'muted sub', textContent: `${t.n && t.unit ? `${t.unit} · ` : ''}${h['asset-id']}` })),
           el('td', { className: 'num', textContent: amount.toLocaleString('en-US', { maximumFractionDigits: 4 }) }));
       });
       parts.push(
