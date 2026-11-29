@@ -21,7 +21,7 @@ const lora = {
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://www.googletagmanager.com",
-  "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+  "connect-src 'self' https://mainnet-api.4160.nodely.dev https://mainnet-idx.4160.nodely.dev https://api.nf.domains https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
   "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com",
   "style-src 'self'",
   "base-uri 'self'",
@@ -104,6 +104,10 @@ function page({ title, description, depth, active, body, meta, root }) {
 <body>
 <header class="top"><div class="wrap"><a class="brand" href="${r}index.html">ALGO Tables</a><nav aria-label="Main">${links}</nav>${promoBar()}</div></header>
 <main class="wrap">
+<div class="site-search" role="search" data-root="${r}">
+<input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address" autocomplete="off" spellcheck="false">
+<ul class="results" hidden></ul>
+</div>
 ${stale}${body}
 </main>
 <footer class="wrap foot">
@@ -626,6 +630,17 @@ function accountsPendingPage({ meta }) {
   return page({ title: 'Accounts · ALGO Tables', description: 'Every Algorand account holding over 1 million ALGO.', depth: 1, active: 'Accounts', body, meta });
 }
 
+// Any address, looked up live in the visitor's browser: the tables only keep pages for accounts they list.
+function lookupPage({ meta }) {
+  const body = `
+<div id="lookup" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../">
+<h1 id="lookup-title">Look up an address</h1>
+<p class="subhead muted" id="lookup-sub">Live from the chain</p>
+<div id="lookup-out"><p class="lede">ALGO Tables keeps a page for every account its tables list. For any other address, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, and the tokens it holds that have pages here. Type an address into the search box.</p></div>
+</div>`;
+  return page({ title: 'Look up an address · ALGO Tables', description: "Any Algorand address's ALGO balance, status and tokens, live from the chain.", depth: 1, body, meta });
+}
+
 const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d' };
 const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days' };
 // How a window reads in a sentence. A rolling window still catching up names the time it runs to;
@@ -1102,6 +1117,10 @@ function methodologyPage({ meta }) {
 <li><strong>Online</strong> is the account's participation status, and <strong>takes rewards</strong> its incentive eligibility, as on Stake.</li>
 <li><strong>What it is</strong> comes only from the chain: the FeeSink and the rewards pool are protocol accounts, and an app's own account is named by its app and project. Other accounts carry only the NFD names they set for themselves; ALGO Tables doesn't guess who owns an account.</li>
 </ul>
+<h2>Search</h2>
+<ul>
+<li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, which your browser asks Nodely's public API for directly: its balance, status and tokens, as of that moment. Any other number links to Lora as an asset or an app.</li>
+</ul>
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
 <h2>Data and code</h2>
@@ -1157,6 +1176,17 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/apps/index.html`, appsPendingPage({ meta }));
   }
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta }));
+  await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta }));
+  // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
+  // projects, and the apps listed on project pages.
+  const appEntries = new Map();
+  for (const p of apps?.projectPages ?? []) for (const x of p.apps) if (!appEntries.has(x.id)) appEntries.set(x.id, [x.id, x.name ?? null, p.slug]);
+  await writeOut(`${dir}/data/search.json`, JSON.stringify({
+    accounts: accounts.map((a) => [a.address, a.name ?? null]),
+    tokens: (tokens?.pages ?? []).map((t) => [t.id, t.name ?? null, t.unit ?? null, t.info?.decimals ?? null]),
+    projects: (apps?.projectPages ?? []).map((p) => [p.slug, projectName(apps, p.key)]),
+    apps: [...appEntries.values()],
+  }));
   await writeOut(`${dir}/404.html`, notFoundPage({ meta }));
 
   await writeOut(`${dir}/data/security-budget.json`, { generatedAt: meta.generatedAt, ...sb });

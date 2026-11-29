@@ -55,3 +55,228 @@ for (const input of document.querySelectorAll('input[data-filter]')) {
     }
   });
 }
+
+// Search: everything with a page here, from data/search.json (loaded the first time the box is used).
+// Any other address goes to the live lookup; any other number to Lora. Built with textContent only:
+// names come from token creators and NFD owners.
+const LORA = 'https://lora.algokit.io/mainnet';
+const ADDRESS = /^[A-Z2-7]{58}$/;
+const shortAddress = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
+const box = document.querySelector('.site-search');
+const root = box ? box.dataset.root : '';
+let searchIndex = null;
+let indexLoading = null;
+const loadIndex = () =>
+  (indexLoading ??= fetch(`${root}data/search.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      searchIndex = j;
+      if (j) for (const list of [j.accounts, j.tokens, j.projects, j.apps]) for (const row of list) row.push(row.map((v) => (typeof v === 'string' ? v.toLowerCase() : '')).join(' '));
+      return j;
+    })
+    .catch(() => null));
+
+function findMatches(text) {
+  const query = text.trim();
+  if (!query) return [];
+  const lower = query.toLowerCase();
+  const upper = query.toUpperCase();
+  const scored = [];
+  const score = (name, haystack) => {
+    const n = (name ?? '').toLowerCase();
+    if (n && n === lower) return 3;
+    if (n && n.startsWith(lower)) return 2;
+    return haystack.includes(lower) ? 1 : 0;
+  };
+  if (searchIndex) {
+    for (const [address, name, hay] of searchIndex.accounts) {
+      const s = address === upper ? 5 : score(name, hay);
+      if (s) scored.push([s, { kind: 'Account', name: name ?? shortAddress(address), sub: name ? shortAddress(address) : '', href: `${root}account/${address}/index.html`, key: address }]);
+    }
+    for (const [id, name, unit, , hay] of searchIndex.tokens) {
+      const s = String(id) === query ? 5 : Math.max(score(name, hay), score(unit, ''));
+      if (s) scored.push([s, { kind: 'Token', name: name || unit || `ASA ${id}`, sub: `${name && unit ? `${unit} · ` : ''}${id}`, href: `${root}token/${id}/index.html`, key: String(id) }]);
+    }
+    for (const [slug, name, hay] of searchIndex.projects) {
+      const s = score(name, hay);
+      if (s) scored.push([s, { kind: 'Project', name, sub: '', href: `${root}project/${slug}/index.html`, key: slug }]);
+    }
+    for (const [id, name, slug, hay] of searchIndex.apps) {
+      const s = String(id) === query ? 5 : score(name, hay);
+      if (s) scored.push([s, { kind: 'App', name: name ?? `App ${id}`, sub: `${id}, on its project's page`, href: `${root}project/${slug}/index.html`, key: String(id) }]);
+    }
+  }
+  scored.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length);
+  const out = scored.slice(0, 8).map(([, item]) => item);
+  if (ADDRESS.test(upper) && !out.some((x) => x.key === upper)) {
+    out.unshift({ kind: 'Address', name: 'Look it up live', sub: shortAddress(upper), href: `${root}lookup/index.html?address=${upper}` });
+  }
+  if (/^\d+$/.test(query) && !out.some((x) => x.key === query)) {
+    out.push({ kind: 'Lora', name: `Token ${query}`, sub: 'on Lora', href: `${LORA}/asset/${query}` });
+    out.push({ kind: 'Lora', name: `App ${query}`, sub: 'on Lora', href: `${LORA}/application/${query}` });
+  }
+  return out;
+}
+
+if (box) {
+  const input = box.querySelector('input');
+  const list = box.querySelector('.results');
+  let active = -1;
+  const links = () => [...list.querySelectorAll('a')];
+  const highlight = (i) => {
+    const all = links();
+    active = all.length ? (i + all.length) % all.length : -1;
+    all.forEach((a, k) => a.classList.toggle('active', k === active));
+  };
+  const show = () => {
+    const query = input.value.trim();
+    list.replaceChildren();
+    active = -1;
+    if (!query) {
+      list.hidden = true;
+      return;
+    }
+    const matches = findMatches(query);
+    for (const m of matches) {
+      const a = document.createElement('a');
+      a.href = m.href;
+      for (const [cls, text] of [['kind', m.kind], ['name', m.name], ['sub', m.sub]]) {
+        const span = document.createElement('span');
+        span.className = cls;
+        span.textContent = text;
+        a.append(span);
+      }
+      const li = document.createElement('li');
+      li.append(a);
+      list.append(li);
+    }
+    if (!matches.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = searchIndex ? 'Nothing here by that name. Try an address or an ID.' : 'Loading…';
+      list.append(li);
+    }
+    list.hidden = false;
+  };
+  input.addEventListener('focus', () => loadIndex().then(show));
+  input.addEventListener('input', () => {
+    show();
+    if (!searchIndex) loadIndex().then(show);
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      highlight(active + (event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const target = links()[active >= 0 ? active : 0];
+      if (target) location.href = target.href;
+    } else if (event.key === 'Escape') {
+      list.hidden = true;
+      input.blur();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (!box.contains(event.target)) list.hidden = true;
+  });
+  // "/" jumps to the search box from anywhere but another input.
+  document.addEventListener('keydown', (event) => {
+    if (event.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) {
+      event.preventDefault();
+      input.focus();
+    }
+  });
+}
+
+// The live lookup: any address's balance, status and tokens, asked of Nodely by this browser.
+const lookup = document.getElementById('lookup');
+if (lookup) {
+  const out = document.getElementById('lookup-out');
+  const title = document.getElementById('lookup-title');
+  const sub = document.getElementById('lookup-sub');
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const algo = (micro) => (micro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const say = (text) => out.replaceChildren(el('p', { className: 'muted', textContent: text }));
+  const address = (new URLSearchParams(location.search).get('address') ?? '').trim().toUpperCase();
+  (async () => {
+    if (!address) return;
+    if (!ADDRESS.test(address)) return say("That isn't an Algorand address: it should be 58 letters and digits.");
+    if (box) box.querySelector('input').value = address;
+    const index = await loadIndex();
+    if (index?.accounts.some(([a]) => a === address)) {
+      location.replace(`${root}account/${address}/index.html`);
+      return;
+    }
+    say('Asking the chain…');
+    let account;
+    let holdings = [];
+    try {
+      const res = await fetch(`${lookup.dataset.algod}/v2/accounts/${address}?exclude=all`);
+      if (res.status === 400 || res.status === 404) return say("The chain doesn't recognise that address. Check it for typos.");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      account = await res.json();
+    } catch {
+      return say("Couldn't reach Nodely's public API just now. Try again in a minute.");
+    }
+    try {
+      const res = await fetch(`${lookup.dataset.indexer}/v2/accounts/${address}/assets?limit=1000`);
+      if (res.ok) holdings = (await res.json()).assets ?? [];
+    } catch {}
+    let name = null;
+    try {
+      const res = await fetch(`https://api.nf.domains/nfd/lookup?address=${address}&view=tiny`);
+      if (res.ok) name = (await res.json())?.[address]?.name ?? null;
+    } catch {}
+
+    document.title = `${name ?? shortAddress(address)} · ALGO Tables`;
+    title.textContent = name ?? shortAddress(address);
+    if (!name) title.className = 'addr-title';
+    sub.textContent = `Live from the chain at round ${Number(account.round).toLocaleString('en-US')}`;
+    const online = account.status === 'Online';
+    const tokens = new Map((index?.tokens ?? []).map(([id, n, unit, decimals]) => [id, { n, unit, decimals }]));
+    const held = holdings.filter((h) => h.amount > 0);
+    const known = held.filter((h) => tokens.has(h['asset-id']));
+    const tile = (label, value, note) => el('div', { className: 'tile' }, el('div', { className: 'label', textContent: label }), el('div', { className: 'value', textContent: value }), ...(note ? [el('div', { className: 'note', textContent: note })] : []));
+    const row = (label, ...value) => el('tr', {}, el('th', { scope: 'row', textContent: label }), el('td', {}, ...value));
+    const facts = [
+      row('Address', el('span', { className: 'addr full', textContent: address })),
+      row('Status', online ? 'Online: its ALGO counts toward consensus' : account.status === 'Offline' ? 'Offline' : "Not taking part in consensus"),
+      row('Minimum balance', `${algo(account['min-balance'] ?? 0)} ALGO`),
+      ...(account['auth-addr'] ? [row('Signed for by', el('a', { href: `${root}lookup/index.html?address=${account['auth-addr']}`, textContent: shortAddress(account['auth-addr']) }), ' (rekeyed)')] : []),
+      row('Apps', `opted into ${Number(account['total-apps-opted-in'] ?? 0).toLocaleString('en-US')}, created ${Number(account['total-created-apps'] ?? 0).toLocaleString('en-US')}`),
+      row('Tokens created', Number(account['total-created-assets'] ?? 0).toLocaleString('en-US')),
+    ];
+    const parts = [
+      el('p', { className: 'finding', textContent: `${name ?? shortAddress(address)} holds ${algo(account.amount)} ALGO${online ? `, online${account['incentive-eligible'] ? ' and taking rewards' : ''}` : ''}.` }),
+      el('p', { className: 'links' }, 'Its full history is on ', el('a', { href: `${LORA}/account/${address}`, textContent: 'Lora' }), '.'),
+      el('div', { className: 'tiles' },
+        tile('ALGO', algo(account.amount)),
+        tile('Status', online ? 'Online' : account.status === 'Offline' ? 'Offline' : 'Not participating', online ? (account['incentive-eligible'] ? 'takes rewards' : 'takes no rewards') : ''),
+        tile('Tokens held', held.length.toLocaleString('en-US'), `opted into ${Number(account['total-assets-opted-in'] ?? holdings.length).toLocaleString('en-US')}`)),
+      el('h2', { textContent: 'The account now' }),
+      el('div', { className: 'card' }, el('table', { className: 'facts' }, el('tbody', {}, ...facts))),
+    ];
+    if (known.length) {
+      known.sort((a, b) => b.amount / 10 ** (tokens.get(b['asset-id']).decimals ?? 0) - a.amount / 10 ** (tokens.get(a['asset-id']).decimals ?? 0));
+      const rows = known.map((h) => {
+        const t = tokens.get(h['asset-id']);
+        const label = t.n || t.unit || `ASA ${h['asset-id']}`;
+        const amount = h.amount / 10 ** (t.decimals ?? 0);
+        return el('tr', {},
+          el('td', {}, el('a', { className: 'tok', href: `${root}token/${h['asset-id']}/index.html`, textContent: label }), el('span', { className: 'muted sub', textContent: `${t.n && t.unit ? `${t.unit} · ` : ''}${h['asset-id']}` })),
+          el('td', { className: 'num', textContent: amount.toLocaleString('en-US', { maximumFractionDigits: 4 }) }));
+      });
+      parts.push(
+        el('h2', { textContent: 'Tokens with pages here' }),
+        el('div', { className: 'card' }, el('table', { id: 'lookup-tokens' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }))), el('tbody', {}, ...rows))),
+        el('p', { className: 'downloads', textContent: `${held.length - known.length ? `It holds ${(held.length - known.length).toLocaleString('en-US')} other ${held.length - known.length === 1 ? 'token' : 'tokens'} too, listed on Lora. ` : ''}Amounts as of round ${Number(account.round).toLocaleString('en-US')}.` }),
+      );
+    }
+    parts.push(el('p', { className: 'downloads', textContent: "ALGO Tables keeps a page for every account its tables list. This address isn't one of them, so your browser asked the chain for it directly, through Nodely's public API." }));
+    out.replaceChildren(...parts);
+  })();
+}
