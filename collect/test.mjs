@@ -1,7 +1,7 @@
 // Offline smoke test: synthetic blocks through the real build, verify and render code.
 // Usage: node collect/test.mjs   (writes to a temp dir, needs no network)
 import { readFile, readdir, rm, stat } from 'node:fs/promises';
-import { buildLargest } from './accounts.mjs';
+import { buildLargest, useLabels } from './accounts.mjs';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
@@ -166,9 +166,10 @@ const BAL = {
   ],
   names: { [WHALE]: { at: nowSec, name: 'whale<b>.algo' } },
 };
+useLabels({ [WHALE]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [proposers[2]]: { label: 'Algorand Foundation', kind: 'foundation', from: 'Testsource', source: "Testsource's list" } });
 const largest = buildLargest({ B: BAL, total: 100_000_000e6, feeSink: S.feeSink, appIds: appAccounts(AP), apps });
 assert(largest.rows.map((r) => r.address).join() === [WHALE, 'SINK', proposers[1], appAddress(600)].join() && largest.rows[0].share === 0.09 && largest.rows[1].what.label === 'FeeSink' && largest.rows[3].what.projectSlug === 'test-dex', `largest accounts: ${JSON.stringify(largest.rows.map((r) => [r.rank, r.address.slice(0, 5), r.what]))}`);
-assert(largest.summary.top10 === 19_000_000 && largest.summary.onlineAlgo === 3_000_000 && largest.summary.rekeyed === 1, 'largest accounts summary');
+assert(largest.summary.top10 === 19_000_000 && largest.summary.onlineAlgo === 3_000_000 && largest.summary.rekeyed === 1 && largest.summary.exchanges.algo === 9_000_000 && largest.rows[0].what.kind === 'label', 'largest accounts summary, labels included');
 await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest });
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
@@ -236,9 +237,14 @@ assert(whaleHtml.includes('the largest balance on Algorand') && whaleHtml.includ
 assert((await readFile(`${dir}/site/account/${proposers[1]}/index.html`, 'utf8')).includes('<h2>ALGO balance</h2>') && (await readFile(`${dir}/site/account/SINK/index.html`, 'utf8')).includes('This is the FeeSink'), 'proposer and protocol pages show their balance');
 assert(JSON.parse(await readFile(`${dir}/site/data/accounts.json`, 'utf8')).rows.length === 4 && (await readFile(`${dir}/site/data/accounts.csv`, 'utf8')).split('\n')[1].startsWith(`1,${WHALE}`), 'Accounts downloads');
 assert(!/style="/.test(accountsHtml + whaleHtml), 'Accounts pages have no inline styles');
+// Labels: shown with their source, escaped, and searchable.
+assert(accountsHtml.includes('Exchange: Ex&lt;change&gt;<span class="muted sub">label from Testsource</span>') && !accountsHtml.includes('<change>'), 'a labelled account says where its label comes from');
+assert(/Testsource labels this account as Ex&lt;change&gt;(&#39;|')s, an exchange/.test(whaleHtml) && /where it comes from: Testsource(&#39;|')s list/.test(whaleHtml), 'the account page explains its label and names the source');
+const labelledHtml = await readFile(`${dir}/site/account/${proposers[2]}/index.html`, 'utf8');
+assert(stakeHtml.includes(`>Algorand Foundation</a><span class="addr muted sub">${proposers[2].slice(0, 5)}`) && labelledHtml.includes('<h1>Algorand Foundation</h1>') && labelledHtml.includes('Foundation account, labelled by Testsource'), 'a labelled proposer shows its label on Stake and its page');
 // Search: every page has the box, and the index lists everything with a page.
 const searchIndex = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'utf8'));
-assert(searchIndex.accounts.some(([a, n]) => a === proposers[1] && n === 'test<script>.algo') && searchIndex.accounts.some(([a]) => a === WHALE) && searchIndex.accounts.length === new Set(searchIndex.accounts.map(([a]) => a)).size, 'the search index lists every account page once');
+assert(searchIndex.accounts.some(([a, n]) => a === proposers[1] && n === 'test<script>.algo') && searchIndex.accounts.some(([a, n]) => a === proposers[2] && n === 'Algorand Foundation') && searchIndex.accounts.some(([a]) => a === WHALE) && searchIndex.accounts.length === new Set(searchIndex.accounts.map(([a]) => a)).size, 'the search index lists every account page once');
 assert(JSON.stringify(searchIndex.tokens.find(([id]) => id === 100)) === JSON.stringify([100, 'Test <b>Coin</b>', 'TST', 2]) && searchIndex.projects.some(([slug]) => slug === 'test-dex') && searchIndex.apps.some(([id, , slug]) => id === 600 && slug === 'test-dex'), `the search index lists tokens, projects and apps: ${JSON.stringify(searchIndex.tokens)}`);
 assert(token100.includes('<div class="site-search" role="search" data-root="../../">') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('data-root=""') && (await readFile(`${dir}/site/lookup/index.html`, 'utf8')).includes('id="lookup"'), 'every page has the search box, and the lookup page exists');
 assert(token100.includes('connect-src \'self\' https://mainnet-api.4160.nodely.dev'), 'the CSP lets the lookup reach Nodely');

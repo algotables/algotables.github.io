@@ -1,14 +1,22 @@
 // Every account the site links to gets a page: what each table knows about it, in one place.
+import { readFileSync } from 'node:fs';
 // Proposers come from Stake, the largest holders and the addresses in a token's settings from Tokens,
 // and the accounts behind projects from Apps. An account that belongs to an app is named as such.
 
 const ROLES = ['creator', 'manager', 'reserve', 'freeze', 'clawback'];
 export const REWARDS_POOL = '737777777777777777777777777777777777777777777777777UFEJ2CI';
 
+// Exchanges and the Foundation, which the chain can't name: each label cites its source.
+let LABELS = JSON.parse(readFileSync(new URL('../registry/labels.json', import.meta.url), 'utf8')).accounts;
+export const useLabels = (labels) => (LABELS = labels);
+export const labelOf = (address) => LABELS[address] ?? null;
+
 // What the chain itself says an account is: a protocol account, or an app's own account.
 function whatItIs(address, { feeSink, appIds, apps }) {
   if (address === feeSink) return { kind: 'protocol', label: 'FeeSink' };
   if (address === REWARDS_POOL) return { kind: 'protocol', label: 'Rewards pool' };
+  const named = labelOf(address);
+  if (named) return { kind: 'label', label: named.label, of: named.kind, from: named.from, source: named.source };
   const owner = appIds.get(address);
   if (!owner) return null;
   const key = owner.project ?? null;
@@ -33,12 +41,16 @@ export function buildLargest({ B, total, feeSink = null, appIds = new Map(), app
     }));
   const sum = (list) => list.reduce((s, r) => s + r.algo, 0);
   const online = rows.filter((r) => r.status === 'Online');
+  const labelled = (kind) => {
+    const list = rows.filter((r) => r.what?.kind === 'label' && r.what.of === kind);
+    return { accounts: list.length, algo: sum(list) };
+  };
   return {
     asOf: B.at,
     round: B.round,
     min: B.min / 1e6,
     total: total ? total / 1e6 : null,
-    summary: { accounts: rows.length, held: sum(rows), top10: sum(rows.slice(0, 10)), top100: sum(rows.slice(0, 100)), online: online.length, onlineAlgo: sum(online), eligible: rows.filter((r) => r.eligible).length, rekeyed: rows.filter((r) => r.rekeyed).length },
+    summary: { accounts: rows.length, held: sum(rows), top10: sum(rows.slice(0, 10)), top100: sum(rows.slice(0, 100)), online: online.length, onlineAlgo: sum(online), eligible: rows.filter((r) => r.eligible).length, rekeyed: rows.filter((r) => r.rekeyed).length, exchanges: labelled('exchange'), foundation: labelled('foundation') },
     rows,
   };
 }
@@ -47,7 +59,7 @@ export function buildAccountPages({ stake, tokens, apps, appIds = new Map(), lar
   const pages = new Map();
   const get = (address, name) => {
     let a = pages.get(address);
-    if (!a) pages.set(address, (a = { address, name: null, proposer: null, balance: null, app: null, holdings: [], roles: [], projects: [] }));
+    if (!a) pages.set(address, (a = { address, name: null, label: labelOf(address), proposer: null, balance: null, app: null, holdings: [], roles: [], projects: [] }));
     if (name && !a.name) a.name = name;
     return a;
   };
