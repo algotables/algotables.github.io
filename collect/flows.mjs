@@ -121,38 +121,71 @@ export function flowWho({ feeSink, appIds, apps, retiPools, named, reserves = {}
 
 export const GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
 
-// One kind of move's tables: windows of 24 hours to 90 days, the last day's moves, the largest of the week,
-// each labelled account's sent and received over 30 days (moves between accounts with the same label left
-// out), the totals between groups, and each day's totals. Amounts are in whole ALGO or USDC.
+// Windows of an hour to 90 days, as on Tokens and Apps.
+const SPANS = { '1h': 3600, '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '60d': 60 * DAY, '90d': 90 * DAY };
+// The accounts each window lists: the most that moved, by what they sent and received together.
+const ACCOUNTS_SHOWN = 250;
+
+// One kind of move's tables, for each window: the accounts that sent and received the most in large moves, the
+// largest and latest moves, each labelled account's sent and received (moves between accounts with the same
+// label left out) and the totals between groups. Then each day's totals. Amounts are in whole ALGO or USDC.
 function buildMoves(store, asset, { nowSec, who, names, floor }) {
   const moves = store.moves.map(([round, time, from, to, base]) => ({ round, time, from, to, amount: base / UNIT }));
-  const since = (days) => moves.filter((m) => m.time > nowSec - days * DAY);
   const tag = (m) => ({ ...m, fromWho: who(m.from), toWho: who(m.to), fromName: names[m.from]?.name ?? null, toName: names[m.to]?.name ?? null });
-  const window = (days) => {
-    const list = since(days);
-    const largest = list.reduce((top, m) => (!top || m.amount > top.amount ? m : top), null);
-    return { moves: list.length, amount: list.reduce((t, m) => t + m.amount, 0), big: list.filter((m) => m.amount >= asset.page).length, largest: largest ? tag(largest) : null };
-  };
-  const last30 = since(30).map(tag);
-  const labels = new Map();
-  for (const m of last30) {
-    const same = m.fromWho.label && m.toWho.label && m.fromWho.name === m.toWho.name;
-    for (const [side, w] of [['sent', m.fromWho], ['received', m.toWho]]) {
-      if (!w.label || same) continue;
-      const e = labels.get(w.name) ?? { name: w.name, group: w.group, sent: 0, received: 0, moves: 0 };
-      e[side] += m.amount;
+  const groupsOf = (list) => {
+    const labels = new Map();
+    const pairs = new Map();
+    for (const m of list) {
+      const same = m.fromWho.label && m.toWho.label && m.fromWho.name === m.toWho.name;
+      for (const [side, w] of [['sent', m.fromWho], ['received', m.toWho]]) {
+        if (!w.label || same) continue;
+        const e = labels.get(w.name) ?? { name: w.name, group: w.group, sent: 0, received: 0, moves: 0 };
+        e[side] += m.amount;
+        e.moves++;
+        labels.set(w.name, e);
+      }
+      const key = `${m.fromWho.group}>${m.toWho.group}`;
+      const e = pairs.get(key) ?? { from: m.fromWho.group, to: m.toWho.group, amount: 0, moves: 0 };
+      e.amount += m.amount;
       e.moves++;
-      labels.set(w.name, e);
+      pairs.set(key, e);
     }
-  }
-  const pairs = new Map();
-  for (const m of last30) {
-    const key = `${m.fromWho.group}>${m.toWho.group}`;
-    const e = pairs.get(key) ?? { from: m.fromWho.group, to: m.toWho.group, amount: 0, moves: 0 };
-    e.amount += m.amount;
-    e.moves++;
-    pairs.set(key, e);
-  }
+    return {
+      labelled: [...labels.values()].sort((a, b) => b.sent + b.received - (a.sent + a.received)),
+      pairs: [...pairs.values()].sort((a, b) => b.amount - a.amount),
+    };
+  };
+  const accountsOf = (list) => {
+    const byAddress = new Map();
+    for (const m of list) {
+      for (const [address, side, count] of [[m.from, 'sent', 'out'], [m.to, 'received', 'in']]) {
+        const e = byAddress.get(address) ?? { address, sent: 0, received: 0, out: 0, in: 0 };
+        e[side] += m.amount;
+        e[count]++;
+        byAddress.set(address, e);
+      }
+    }
+    return [...byAddress.values()]
+      .sort((a, b) => b.sent + b.received - (a.sent + a.received))
+      .slice(0, ACCOUNTS_SHOWN)
+      .sort((a, b) => b.sent - a.sent || b.received - a.received)
+      .map((e, i) => ({ ...e, rank: i + 1, net: e.received - e.sent, who: who(e.address), name: names[e.address]?.name ?? null }));
+  };
+  const windows = Object.fromEntries(Object.entries(SPANS).map(([w, span]) => {
+    const list = moves.filter((m) => m.time > nowSec - span).map(tag);
+    const largest = list.reduce((top, m) => (!top || m.amount > top.amount ? m : top), null);
+    return [w, {
+      moves: list.length,
+      amount: list.reduce((t, m) => t + m.amount, 0),
+      big: list.filter((m) => m.amount >= asset.page).length,
+      largest,
+      accountCount: new Set(list.flatMap((m) => [m.from, m.to])).size,
+      accounts: accountsOf(list),
+      top: [...list].sort((a, b) => b.amount - a.amount).slice(0, 50),
+      latest: [...list].sort((a, b) => b.round - a.round).slice(0, 100),
+      ...groupsOf(list),
+    }];
+  }));
   const days = new Map();
   for (const m of moves) {
     const day = new Date(m.time * 1000).toISOString().slice(0, 10);
@@ -172,11 +205,7 @@ function buildMoves(store, asset, { nowSec, who, names, floor }) {
     days: FLOW_DAYS,
     complete: store.back != null && floor != null && store.back <= floor,
     from: store.moves[0] ? store.moves[0][1] : null,
-    windows: { '24h': window(1), '7d': window(7), '30d': window(30), '90d': window(90) },
-    recent: since(1).sort((a, b) => b.round - a.round).slice(0, 200).map(tag),
-    largest: since(7).sort((a, b) => b.amount - a.amount).slice(0, 50).map(tag),
-    labelled: [...labels.values()].sort((a, b) => b.sent + b.received - (a.sent + a.received)),
-    pairs: [...pairs.values()].sort((a, b) => b.amount - a.amount),
+    windows,
     daily: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)).map((d) => (d.day === today ? { ...d, partial: true } : d)),
     // Accounts in a move of `page` or more get a page; every page lists the account's moves.
     pageAccounts: [...new Set(moves.filter((m) => m.amount >= asset.page).flatMap((m) => [m.from, m.to]))],

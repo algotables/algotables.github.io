@@ -589,7 +589,8 @@ ${table('ways-unmeasured', [
 // Flows: every payment of 100,000 ALGO or more, and every transfer of 100,000 USDC or more, over 90 days,
 // with each side named where a label or the chain says whose it is. ALGO is at flows/, USDC at flows/usdc/.
 const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
-const FLOW_PATH = { ALGO: 'flows/index.html', USDC: 'flows/usdc/index.html' };
+const flowPath = (unit, w = '24h') => `flows/${unit === 'USDC' ? 'usdc/' : ''}${w === '24h' ? '' : `${w}/`}index.html`;
+const FLOW_PATH = { ALGO: flowPath('ALGO'), USDC: flowPath('USDC') };
 const plural = (n, noun) => `${noun}${n === 1 ? '' : 's'}`;
 function flowSide(m, side, root) {
   const address = m[side];
@@ -622,17 +623,34 @@ function flowsChart(f) {
   });
 }
 // The two kinds side by side, as the window switcher on Tokens and Apps does it.
-const flowSwitcher = (unit, root) => `<nav class="windows" aria-label="Asset">${['ALGO', 'USDC'].map((u) => `<a href="${root}${FLOW_PATH[u]}"${u === unit ? ' aria-current="page"' : ''}>${u}</a>`).join('')}</nav>`;
-function flowsPage({ f, meta }) {
+const flowSwitcher = (unit, root, w = '24h') => `<nav class="windows" aria-label="Asset">${['ALGO', 'USDC'].map((u) => `<a href="${root}${flowPath(u, w)}"${u === unit ? ' aria-current="page"' : ''}>${u}</a>`).join('')}</nav>`;
+// What the Flows pages cover, for their lede and description: both kinds of move, whichever one is shown.
+const FLOWS_WHAT = 'Every payment of 100,000 ALGO or more and every transfer of 100,000 USDC or more, read from the chain, including the ones apps make and accounts closed out to another';
+
+function flowsPage({ f, w, meta }) {
   const usdc = f.unit === 'USDC';
-  const depth = usdc ? 2 : 1;
+  const depth = (usdc ? 2 : 1) + (w === '24h' ? 0 : 1);
   const r = '../'.repeat(depth);
-  const w = f.windows;
-  const top = w['24h'].largest;
+  const W = f.windows[w];
   const Noun = f.noun[0].toUpperCase() + f.noun.slice(1);
-  const finding = w['24h'].moves
-    ? `In the last 24 hours, ${n0(w['24h'].moves)} ${plural(w['24h'].moves, f.noun)} of ${compact(f.min)} ${f.unit} or more moved ${compact(w['24h'].amount)} ${f.unit}. The largest, ${compact(top.amount)} ${f.unit}, went from ${esc(top.fromName ?? flowsWhoName(top.fromWho) ?? short(top.from))} to ${esc(top.toName ?? flowsWhoName(top.toWho) ?? short(top.to))}.`
-    : `No ${f.noun} of ${compact(f.min)} ${f.unit} or more in the last 24 hours.`;
+  const phrase = WINDOW_PHRASE[w];
+  const Phrase = phrase[0].toUpperCase() + phrase.slice(1);
+  const label = WINDOW_LABEL[w].toLowerCase();
+  const nameOf = (address, who, nfd) => esc(nfd ?? flowsWhoName(who) ?? short(address));
+  const lead = W.accounts[0];
+  const top = W.largest;
+  const finding = W.moves
+    ? `${Phrase}, ${n0(W.moves)} ${plural(W.moves, f.noun)} of ${compact(f.min)} ${f.unit} or more moved ${compact(W.amount)} ${f.unit} between ${n0(W.accountCount)} accounts. ${nameOf(lead.address, lead.who, lead.name)} sent the most, ${compact(lead.sent)} ${f.unit} in ${n0(lead.out)} ${plural(lead.out, f.noun)}; the largest, ${compact(top.amount)} ${f.unit}, went from ${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}.`
+    : `No ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}.`;
+  const switcher = `<nav class="windows" aria-label="Time window">${WINDOWS.map((x) => `<a href="${r}${flowPath(f.unit, x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
+  const accountColumns = [
+    { key: 'rank', label: '#', num: true, fmt: n0, phone: false },
+    { key: 'address', label: 'Account', html: (a) => flowSide({ acct: a.address, acctWho: a.who, acctName: a.name }, 'acct', r) },
+    { key: 'sent', label: `Sent (${f.unit})`, num: true, fmt: n0 },
+    { key: 'received', label: `Received (${f.unit})`, num: true, fmt: n0 },
+    { key: 'net', label: 'Net', num: true, fmt: (v) => `${v > 0 ? '+' : ''}${n0(v)}`, phone: false },
+    { key: 'count', label: `${Noun}s`, num: true, value: (a) => a.out + a.in, fmt: n0, phone: false },
+  ];
   const labelColumns = [
     { key: 'name', label: 'Labelled as', html: (x) => `<a href="${r}accounts/?filter=${encodeURIComponent(x.name)}">${esc(x.name)}</a><span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Foundation'}</span>` },
     { key: 'sent', label: `Sent (${f.unit})`, num: true, fmt: n0 },
@@ -650,40 +668,44 @@ function flowsPage({ f, meta }) {
     { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },
     { key: 'amount', label: f.unit, num: true, fmt: n0 },
   ];
-  const what = usdc
-    ? `Every transfer of ${compact(f.min)} USDC or more, read from the chain, including transfers apps make and accounts closed out to another. USDC leaving its reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token's own settings.`
-    : `Every payment of ${compact(f.min)} ALGO or more, read from the chain, including payments apps make and accounts closed out to another.`;
+  const reserve = usdc ? ' USDC leaving its reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token\'s own settings.' : '';
   const file = usdc ? 'flows-usdc' : 'flows';
+  const none = (text) => `<p class="muted">${text}</p>`;
   const body = `
 <h1>Flows</h1>
 <p class="finding">${finding}</p>
-<p class="lede">${what} Exchanges and the Algorand Foundation are named from <a href="${r}methodology/index.html">cited labels</a>, staking contracts and apps from the chain, and other accounts by their own NFD where they have one. An exchange moving ${f.unit} between its own accounts shows up here too, so a ${f.noun} to or from one isn't necessarily a trade.</p>
-${flowSwitcher(f.unit, r)}
+<p class="lede">${FLOWS_WHAT}. This page shows ${usdc ? 'USDC' : 'ALGO'}.${reserve} Exchanges and the Algorand Foundation are named from <a href="${r}methodology/index.html">cited labels</a>, staking contracts and apps from the chain, and other accounts by their own NFD where they have one. An exchange moving ${f.unit} between its own accounts shows up here too, so a ${f.noun} to or from an exchange isn't necessarily a customer's.</p>
+${flowSwitcher(f.unit, r, w)}
+${switcher}
 ${f.complete ? '' : `<p class="notice">History is still filling in: ${f.noun}s here go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far, and reach back ${f.days} days as it fills.</p>`}
 <div class="tiles">
-${tile(`${Noun}s, last 24 hours`, n0(w['24h'].moves), `${compact(w['24h'].amount)} ${f.unit}`)}
-${tile(`${Noun}s, last 7 days`, n0(w['7d'].moves), `${compact(w['7d'].amount)} ${f.unit}, ${n0(w['7d'].big)} over ${compact(f.page)}`)}
-${tile(`${Noun}s, last 30 days`, n0(w['30d'].moves), `${compact(w['30d'].amount)} ${f.unit}`)}
+${tile(`${Noun}s, ${label}`, n0(W.moves), `${compact(W.amount)} ${f.unit}${W.big ? `, ${n0(W.big)} over ${compact(f.page)}` : ''}`)}
+${tile(`Accounts, ${label}`, n0(W.accountCount), 'sending or receiving')}
+${top ? tile(`Largest, ${label}`, `${compact(top.amount)} ${f.unit}`, `${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}`) : ''}
 </div>
 ${flowsChart(f)}
-<h2>Last 24 hours</h2>
-${f.recent.length ? table('flows-recent', flowColumns(r, f), f.recent, { sortable: false }) : '<p class="muted">None.</p>'}
-<h2>Largest, last 7 days</h2>
-${f.largest.length ? table('flows-largest', flowColumns(r, f), f.largest, { sorted: { key: 'amount', dir: 'descending' } }) : '<p class="muted">None.</p>'}
-<h2>Labelled accounts, last 30 days</h2>
-${f.labelled.length ? table('flows-labelled', labelColumns, f.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : `<p class="muted">No ${f.noun} to or from a labelled account.</p>`}
+<h2>Who sent the most, ${label}</h2>
+${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
+<input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
+${table('flows-accounts', accountColumns, W.accounts, { sorted: { key: 'sent', dir: 'descending' }, star: (a) => `a:${a.address}` })}
+<p class="downloads">Every account in a ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}, by what it sent in them${W.accountCount > W.accounts.length ? `: the ${n0(W.accounts.length)} that moved the most, of ${n0(W.accountCount)}` : ''}. Smaller ${f.noun}s aren't counted.</p>` : none('None.')}
+<h2>Largest, ${label}</h2>
+${W.top.length ? table('flows-largest', flowColumns(r, f), W.top, { sorted: { key: 'amount', dir: 'descending' } }) : none('None.')}
+<h2>Latest, ${label}</h2>
+${W.latest.length ? table('flows-recent', flowColumns(r, f), W.latest, { sortable: false }) : none('None.')}
+<h2>Labelled accounts, ${label}</h2>
+${W.labelled.length ? table('flows-labelled', labelColumns, W.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : none(`No ${f.noun} to or from a labelled account.`)}
 <p class="downloads">${Noun}s between accounts with the same label, such as one Kraken account to another, are left out. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</p>
-<h2>Between groups, last 30 days</h2>
-${f.pairs.length ? table('flows-groups', pairColumns, f.pairs, { sortable: false }) : '<p class="muted">None.</p>'}
+<h2>Between groups, ${label}</h2>
+${W.pairs.length ? table('flows-groups', pairColumns, W.pairs, { sortable: false }) : none('None.')}
 <details class="more"><summary>Day by day</summary>
 ${table('flows-days', dayColumns, [...f.daily].reverse(), { sortable: false })}
 </details>
 <p class="downloads">Download: <a href="${r}data/${file}.csv">CSV</a> (every ${f.noun} of the last ${f.days} days) · <a href="${r}data/${file}.json">JSON</a></p>`;
-  const description = usdc
-    ? 'Every Algorand transfer of 100,000 USDC or more over the last 90 days, with exchanges, the USDC reserve, staking contracts and apps named.'
-    : 'Every Algorand payment of 100,000 ALGO or more over the last 90 days, with exchanges, the Foundation, staking contracts and apps named.';
-  return page({ title: `Flows${usdc ? ', USDC' : ''} · ALGO Tables`, description, depth, active: 'Flows', body, meta });
+  const description = `${FLOWS_WHAT}, ${phrase}: who sent the most, the largest and latest, with exchanges, the Foundation${usdc ? ', the USDC reserve' : ''}, staking contracts and apps named.`;
+  return page({ title: `Flows, ${usdc ? 'USDC, ' : ''}${WINDOW_SHORT[w]} · ALGO Tables`, description, depth, active: 'Flows', body, meta });
 }
+
 const flowsWhoName = (w) => (w?.name ? `${w.name}${w.note ? ` (${w.note})` : ''}` : null);
 // What an account sent and received in large moves, for its page.
 const flowFinding = (label, f, t) =>
@@ -692,9 +714,9 @@ function flowsPendingPage({ meta, unit = 'ALGO' }) {
   const usdc = unit === 'USDC';
   const body = `
 <h1>Flows</h1>
-<p class="lede">Every ${usdc ? 'transfer of 100,000 USDC' : 'payment of 100,000 ALGO'} or more over the last 90 days. The first ${usdc ? 'transfers' : 'payments'} come in with the next collector run.</p>
+<p class="lede">${FLOWS_WHAT}, over the last 90 days. The first ${usdc ? 'transfers' : 'payments'} come in with the next collector run.</p>
 ${flowSwitcher(unit, usdc ? '../../' : '../')}`;
-  return page({ title: `Flows${usdc ? ', USDC' : ''} · ALGO Tables`, description: `Every Algorand ${usdc ? 'transfer of 100,000 USDC' : 'payment of 100,000 ALGO'} or more over the last 90 days.`, depth: usdc ? 2 : 1, active: 'Flows', body, meta });
+  return page({ title: `Flows${usdc ? ', USDC' : ''} · ALGO Tables`, description: `${FLOWS_WHAT}, over the last 90 days.`, depth: usdc ? 2 : 1, active: 'Flows', body, meta });
 }
 
 // An account's own page: its blocks against what its stake predicts, its pay, and its keys.
@@ -1481,6 +1503,8 @@ function methodologyPage({ meta }) {
 <li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
 <li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
 <li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
+<li><strong>Windows</strong> run from the last hour to the last 90 days, as on Tokens and Apps; each section of a Flows page covers its window, except the chart and the day-by-day table, which show all 90 days.</li>
+<li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. The 250 accounts that moved the most are listed.</li>
 <li><strong>Labelled accounts</strong> leave out moves between two accounts with the same label. Labels cover only the largest accounts, so a move from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
 <li>Accounts in a move of 1M ALGO or 1M USDC or more get a page, and every account page lists its large payments and USDC transfers.</li>
 </ul>
@@ -1572,8 +1596,12 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     for (const v of reti.rows) await writeOut(`${dir}/stake/reti/${v.id}/index.html`, validatorPage({ v, reti, meta }));
   }
   if (ways) await writeOut(`${dir}/stake/ways/index.html`, waysPage({ ways, meta }));
-  await writeOut(`${dir}/flows/index.html`, flows ? flowsPage({ f: flows.algo, meta }) : flowsPendingPage({ meta }));
-  await writeOut(`${dir}/flows/usdc/index.html`, flows?.usdc ? flowsPage({ f: flows.usdc, meta }) : flowsPendingPage({ meta, unit: 'USDC' }));
+  for (const w of WINDOWS) {
+    if (flows) await writeOut(`${dir}/${flowPath('ALGO', w)}`, flowsPage({ f: flows.algo, w, meta }));
+    if (flows?.usdc) await writeOut(`${dir}/${flowPath('USDC', w)}`, flowsPage({ f: flows.usdc, w, meta }));
+  }
+  if (!flows) await writeOut(`${dir}/flows/index.html`, flowsPendingPage({ meta }));
+  if (!flows?.usdc) await writeOut(`${dir}/flows/usdc/index.html`, flowsPendingPage({ meta, unit: 'USDC' }));
   for (const a of accounts) {
     await writeOut(`${dir}/account/${a.address}/index.html`, accountPage({ a, apps, meta }));
     const { proposer, ...known } = a;
@@ -1643,9 +1671,14 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/data/app-projects.csv`, projectsCSV(apps));
   }
   for (const f of [flows?.algo, flows?.usdc].filter(Boolean)) {
-    const { movesOf, totalsOf, pageAccounts, csvRows, ...tables } = f;
+    const { movesOf, totalsOf, pageAccounts, csvRows, windows, ...tables } = f;
     const file = f.unit === 'USDC' ? 'flows-usdc' : 'flows';
-    await writeOut(`${dir}/data/${file}.json`, { generatedAt: meta.generatedAt, ...tables });
+    const lean = Object.fromEntries(Object.entries(windows).map(([w, W]) => [w, {
+      moves: W.moves, amount: W.amount, big: W.big, accountCount: W.accountCount,
+      accounts: W.accounts.map((a) => ({ rank: a.rank, address: a.address, name: a.name ?? a.who.name ?? null, group: a.who.group, sent: a.sent, received: a.received, net: a.net, sentCount: a.out, receivedCount: a.in })),
+      labelled: W.labelled, pairs: W.pairs,
+    }]));
+    await writeOut(`${dir}/data/${file}.json`, { generatedAt: meta.generatedAt, ...tables, windows: lean });
     await writeOut(`${dir}/data/${file}.csv`, toCSV(csvRows, ['time', 'round', f.unit.toLowerCase(), 'from', 'from_group', 'from_name', 'to', 'to_group', 'to_name']));
   }
   if (ways) {
