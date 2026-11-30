@@ -8,7 +8,8 @@ import { WINDOWS, DAYS, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivit
 export { WINDOWS };
 export const TOKEN_DAYS = DAYS;
 const WEEK = 7 * 86_400;
-export const PAGE_TOP = 100; // a token in the top 100 of any window gets a page
+export const PAGE_TOP = 500; // every token on the leaderboards (the top 500 of any window) gets a page
+export const HOLDER_PAGES_TOP = 100; // and one in the top 100 of any window gives its largest holders a page too
 const ZERO = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY5HFKQ';
 // The ARC-54 burn app (1257620981): whatever it holds is burned for good.
 export const BURN = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY';
@@ -210,7 +211,7 @@ export function verifyTokens(T, before, chainDays) {
 // The leaderboards: for each window, every token's transfers and active wallets, busiest first.
 // 1h and 24h run up to the newest block collected; the others are whole UTC days up to yesterday.
 // Plus a page for each token in the top `pageTop` of any window: every window, and day by day.
-export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP } = {}) {
+export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop = HOLDER_PAGES_TOP } = {}) {
   if (T.last == null) return null;
   const yesterday = addDays(today, -1);
   const out = { asOf: T.last, windows: {} };
@@ -244,6 +245,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP } = {}) {
     .sort((a, b) => b['transfers_24h'] - a['transfers_24h'] || b['transfers_30d'] - a['transfers_30d'] || a.id - b.id);
 
   const pageIds = [...new Set(WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, pageTop).map((r) => String(r.id))))];
+  const holderIds = new Set(WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, holderTop).map((r) => String(r.id))));
   const series = daysBack(yesterday, TOKEN_DAYS).reverse();
   const walletsSince = (id, day) => {
     const from = dayStartBucket(day);
@@ -267,6 +269,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP } = {}) {
       id: Number(id),
       name: T.meta[id]?.n ?? null,
       unit: T.meta[id]?.u ?? null,
+      holderPages: holderIds.has(id),
       windows: Object.fromEntries(
         WINDOWS.map((w) => {
           const r = ranked[w].get(id);

@@ -1,11 +1,11 @@
 // Offline smoke test: synthetic blocks through the real build, verify and render code.
 // Usage: node collect/test.mjs   (writes to a temp dir, needs no network)
 import { readFile, readdir, rm, stat } from 'node:fs/promises';
-import { buildLargest, useLabels } from './accounts.mjs';
+import { buildLargest, useLabels, buildAccountPages } from './accounts.mjs';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
-import { renderSite, table, barChart } from './render.mjs';
+import { renderSite, table, barChart, accountHref } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
@@ -136,6 +136,15 @@ assert(row('7d', 100).transfers === 3 && row('7d', 100).wallets === 3 && tokens.
 assert(!tokens.windows['7d'].coverage.complete && tokens.windows['24h'].coverage.complete, 'coverage flags');
 const tokenPageData = (id) => tokens.pages.find((p) => p.id === id);
 assert(JSON.stringify(tokens.pages.map((p) => p.id).sort()) === JSON.stringify([100, 200]), 'pages for tokens on the leaderboards, not NFTs');
+// Every token on the leaderboards gets a page; only those near the top give their holders pages as well.
+{
+  const narrow = buildTokens(T, today, { holderTop: 1 });
+  const flags = Object.fromEntries(narrow.pages.map((p) => [p.id, p.holderPages]));
+  assert(narrow.pages.length === 2 && Object.values(flags).filter(Boolean).length === 1 && tokens.pages.every((p) => p.holderPages), `holder pages for the top tokens only: ${JSON.stringify(flags)}`);
+  const tok = (id, holderPages, holder) => ({ id, name: `T${id}`, unit: null, holderPages, info: { decimals: 0, circulating: 100, holders: [{ address: holder, amount: 10, name: null }], creator: holder, names: {} } });
+  const made = new Map(buildAccountPages({ stake: { pages: [{ address: 'KEPT', name: null }] }, tokens: { pages: [tok(1, true, 'TOP'), tok(2, false, 'LOW'), tok(3, false, 'KEPT')] } }).map((a) => [a.address, a]));
+  assert(made.has('TOP') && !made.has('LOW') && made.get('KEPT').holdings[0]?.id === 3 && made.get('KEPT').roles[0]?.roles.join() === 'creator', 'a token outside the top adds to pages its holders already have, without making new ones');
+}
 const daily100 = tokenPageData(100).daily;
 assert(daily100.length === 91 && daily100.at(-1).partial && daily100.at(-1).transfers === 2 && daily100.at(-1).wallets === 4, `today is partial: ${JSON.stringify(daily100.at(-1))}`);
 assert(JSON.stringify(daily100.at(-2)) === JSON.stringify({ day: yesterday, transfers: 2, wallets: 4 }) && daily100.at(-3).transfers === 1 && daily100[0].transfers === null, 'whole days, and gaps where nothing was collected');
@@ -335,6 +344,8 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   assert(got.join() === 'S>R:200000,CLAWED>R:300000,S>C:150000', `USDC transfers read from transactions: ${got}`);
 }
 await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows });
+// An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
+assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);

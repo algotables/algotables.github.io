@@ -3,7 +3,7 @@ import { cp } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
-import { WINDOWS, PAGE_TOP } from './tokens.mjs';
+import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
@@ -66,9 +66,10 @@ const short = (address) => `${address.slice(0, 5)}…${address.slice(-4)}`;
 const monthLabel = (key) => `${MONTHS[Number(key.slice(5, 7)) - 1]} '${key.slice(2, 4)}`;
 const utc = (sec) => new Date(sec * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 // Long NFD names may break after a dot, so a narrow window can still fit the whole table.
-// An account links to its page here; every account the site lists has one. Anything else goes to Lora.
+// An account links to its page here if it has one: validators, large holders, top token holders and accounts
+// in a move of 1M or more. Any other, like a smaller account on Flows, opens the live lookup.
 let ACCOUNT_PAGES = new Set();
-const accountHref = (address, root) => (ACCOUNT_PAGES.has(address) ? `${root}account/${address}/index.html` : lora.account(address));
+export const accountHref = (address, root) => (ACCOUNT_PAGES.has(address) ? `${root}account/${address}/index.html` : `${root}lookup/index.html?address=${address}`);
 // The commit the pages were built from. Each page carries it, and data/version.json names the one being
 // served now, so an open page can tell a new version has gone live (app.js).
 let BUILD = null;
@@ -1094,7 +1095,7 @@ function lookupPage({ meta, online = null, blockTime = null }) {
 <div id="lookup" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../"${ok(online) ? ` data-online="${online}"` : ''}${ok(blockTime) ? ` data-block-time="${blockTime}"` : ''}>
 <h1 id="lookup-title">Look up an address or NFD</h1>
 <p class="subhead muted" id="lookup-sub">Live from the chain</p>
-<div id="lookup-out"><p class="lede">ALGO Tables keeps a page for every account its tables list. For any other address, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, its last block and keys if it runs a node, and the tokens it holds that have pages here. Type an address or an NFD name (like algotables.algo) into the search box.</p></div>
+<div id="lookup-out"><p class="lede">For an address without a page here, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, its last block and keys if it runs a node, and the tokens it holds that have pages here. Type an address or an NFD name (like algotables.algo) into the search box.</p></div>
 </div>`;
   return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, node status and tokens, live from the chain.", depth: 1, body, meta });
 }
@@ -1155,7 +1156,7 @@ function tokensPage({ tokens, w, meta }) {
   const body = `
 <h1>Tokens</h1>
 ${top ? `<p class="finding">${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.</p>` : ''}
-<p class="lede">Algorand tokens ranked by how often they moved. A transfer is any asset transfer of a non-zero amount, including the ones apps make, such as DEX swaps. Active wallets are the addresses that sent or received the token. Tokens in the top ${PAGE_TOP} of any window have their own page, with activity day by day and their largest holders.</p>
+<p class="lede">Algorand tokens ranked by how often they moved. A transfer is any asset transfer of a non-zero amount, including the ones apps make, such as DEX swaps. Active wallets are the addresses that sent or received the token. Every token listed here has its own page, with activity day by day and its largest holders.</p>
 ${switcher}
 ${tokenCoverage(tokens, w, meta)}
 <div class="tiles">
@@ -1190,7 +1191,7 @@ const mostActive = (rank) => (rank === 1 ? 'most' : `${ordinal(rank)} most`);
 const units = (base, decimals) => (ok(base) ? base / 10 ** (decimals ?? 0) : null);
 const sig4 = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 });
 const amount = (v) => (!ok(v) ? '—' : Math.abs(v) >= 1000 ? n0(v) : sig4.format(v));
-const sharePct = (v) => pct(v, v >= 0.01 ? 1 : 2);
+const sharePct = (v) => (v > 0 && v < 0.00005 ? '<0.01%' : pct(v, v >= 0.01 ? 1 : 2)); // never a misleading 0.00%
 
 function holdersSection(p) {
   const i = p.info;
@@ -1536,7 +1537,7 @@ function methodologyPage({ meta }) {
 <li><strong>Account pages</strong> exist for every account in the table: its blocks and pay each day for 90 days, and its status, stake, last heartbeat and participation key as algod reports them, re-read every 6 hours. Its last block is the later of algod's and the newest one it proposed in the block headers, so it's never more than a run old. Rounds are turned into times at the average block time of the last 30 days, so the date a key expires is an estimate.</li>
 <li><strong>Paid a year</strong> on an account's page is what a window paid it, divided by its stake now and scaled from the window's rounds to a year's, as on Stake. The average beside it is what staking paid any account taking rewards over the last 30 days.</li>
 <li><strong>No block or heartbeat:</strong> an account's page warns when its node has gone so long without either that a working node with its stake would do so less than 0.1% of the time. With <em>s</em> its share of online stake, the chance of no block in <em>r</em> rounds is (1 − <em>s</em>)<sup><em>r</em></sup>. The protocol counts a heartbeat like a block when it judges an account absent, and sets one just ahead when an account goes online, so a node that just came online isn't flagged.</li>
-<li>Every other account the site lists has a page too: the 10 largest holders of each token with a page, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Balances and full histories are on Lora.</li>
+<li>Other accounts have a page too: those in a move of 1M or more on Flows, the 10 largest holders of each token in the top ${HOLDER_PAGES_TOP} of any window, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Any other account opens the live lookup. Balances and full histories are on Lora.</li>
 </ul>
 <h2>Flows</h2>
 <ul>
@@ -1574,7 +1575,7 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Token pages</h2>
 <ul>
-<li>Every token in the top ${PAGE_TOP} of any window has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
+<li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
 <li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>
 <li><strong>Settings</strong> are the asset's on-chain parameters. The manager can change the other addresses; a freeze address can freeze any account's balance; a clawback address can move the token out of any account. When an address is empty, nobody can do that, ever.</li>
@@ -1596,7 +1597,7 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Search</h2>
 <ul>
-<li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, which your browser asks Nodely's public API for directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
+<li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, and so does a link to an account without a page, such as a smaller one on Flows. Your browser asks Nodely's public API for it directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
 <li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps and Flows adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app or validator, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
 <li><strong>Long tables</strong> show their first 100 rows, in whatever order they're sorted, with a button under them for the rest. Every row is on the page, so a table's find box, sorting and the watchlist reach all of them; the button remembers your choice per table.</li>
 </ul>

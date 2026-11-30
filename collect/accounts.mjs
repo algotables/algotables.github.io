@@ -71,22 +71,25 @@ export function buildAccountPages({ stake, tokens, apps, appIds = new Map(), lar
     get(r.address, r.name).balance = { rank: r.rank, algo: r.algo, share: r.share, status: r.status, eligible: r.eligible, rekeyed: r.rekeyed, protocol: r.what?.kind === 'protocol' ? r.what.label : null, asOf: largest.asOf };
   }
 
-  for (const t of tokens?.pages ?? []) {
+  // A token's largest holders and settings addresses. A token in the top 100 of any window gives them a page;
+  // any other token only adds to pages they already have, and they open the live lookup otherwise.
+  const addToken = (t, open) => {
     const i = t.info;
-    if (!i || i.deleted) continue;
+    if (!i || i.deleted) return;
     const token = { id: t.id, name: t.name ?? null, unit: t.unit ?? null };
     i.holders.forEach((h, k) => {
-      get(h.address, h.name).holdings.push({ ...token, amount: h.amount / 10 ** (i.decimals ?? 0), share: i.circulating > 0 ? h.amount / i.circulating : null, rank: k + 1 });
+      open(h.address, h.name)?.holdings.push({ ...token, amount: h.amount / 10 ** (i.decimals ?? 0), share: i.circulating > 0 ? h.amount / i.circulating : null, rank: k + 1 });
     });
     for (const role of ROLES) {
       const address = i[role];
-      if (!address) continue;
-      const a = get(address, i.names?.[address]);
+      const a = address && open(address, i.names?.[address]);
+      if (!a) continue;
       const held = a.roles.find((r) => r.id === t.id);
       if (held) held.roles.push(role);
       else a.roles.push({ ...token, roles: [role] });
     }
-  }
+  };
+  for (const t of tokens?.pages ?? []) if (t.holderPages !== false) addToken(t, get);
 
   if (apps) {
     const table = new Map((apps.projectTable ?? []).map((r) => [r.key, r]));
@@ -102,6 +105,8 @@ export function buildAccountPages({ stake, tokens, apps, appIds = new Map(), lar
       if (!a.projects.some((x) => x.key === key)) a.projects.push(project(key));
     }
   }
+
+  for (const t of tokens?.pages ?? []) if (t.holderPages === false) addToken(t, (address) => pages.get(address));
 
   // Pools, vaults and escrows hold tokens in their app's own account.
   for (const a of pages.values()) {
