@@ -274,6 +274,36 @@ if (lookup) {
     if (!name) title.className = 'addr-title';
     sub.textContent = `Live from the chain at round ${Number(account.round).toLocaleString('en-US')}`;
     const online = account.status === 'Online';
+    // A node's record. Rounds read as times at the site's recent block time, passed on by the page.
+    const round = Number(account.round);
+    const blockTime = Number(lookup.dataset.blockTime) || 0;
+    const onlineStake = Number(lookup.dataset.online) || 0;
+    const stake = account.amount / 1e6;
+    const count = (v) => Number(v).toLocaleString('en-US');
+    const span = (sec) => {
+      const h = sec / 3600;
+      if (h < 1) {
+        const m = Math.max(1, Math.round(h * 60));
+        return `${m} ${m === 1 ? 'minute' : 'minutes'}`;
+      }
+      const t = h < 10 ? Math.round(h * 10) / 10 : Math.round(h);
+      if (h < 48) return `${t} ${t === 1 ? 'hour' : 'hours'}`;
+      return `${Math.round(h / 24)} days`;
+    };
+    const ago = (r) => (blockTime ? `, about ${span((round - r) * blockTime)} ago` : '');
+    const lastBlock = account['last-proposed'] ?? 0;
+    const lastBeat = account['last-heartbeat'] ?? 0;
+    const keyLast = account.participation?.['vote-last-valid'] ?? 0;
+    const eligible = Boolean(account['incentive-eligible']);
+    // A block pays its proposer only while the proposer holds 30,000 to 70 million ALGO.
+    const outside = eligible ? (stake < 30_000 ? 'under 30,000' : stake > 70_000_000 ? 'over 70 million' : null) : null;
+    const share = online && onlineStake ? stake / onlineStake : 0;
+    const node = online || lastBlock || keyLast;
+    // The chance a working node with its stake goes this long without a block: (1 - share)^rounds. The protocol
+    // counts a heartbeat like a block when it judges an account absent, and going online sets one just ahead.
+    const seen = Math.max(lastBlock, lastBeat);
+    const chance = share && seen && round > seen ? Math.exp((round - seen) * Math.log1p(-share)) : 1;
+    const odds = chance < 0.0001 ? 'less than 0.01%' : `only ${(chance * 100).toFixed(chance >= 0.001 ? 1 : 2)}%`;
     const tokens = new Map((index?.tokens ?? []).map(([id, n, unit, decimals]) => [id, { n, unit, decimals }]));
     const held = holdings.filter((h) => h.amount > 0);
     const known = held.filter((h) => tokens.has(h['asset-id']));
@@ -282,17 +312,27 @@ if (lookup) {
     const facts = [
       row('Address', el('span', { className: 'addr full', textContent: address })),
       row('Status', online ? 'Online: its ALGO counts toward consensus' : account.status === 'Offline' ? 'Offline' : "Not taking part in consensus"),
+      ...(node ? [
+        row('Takes rewards', eligible
+          ? (outside ? `Yes, but it holds ${outside} ALGO, so its blocks earn nothing: a block pays only while its proposer holds 30,000 to 70 million ALGO` : 'Yes: its blocks earn the proposer payout')
+          : 'No: its blocks earn no payout. An account opts in by paying a 2 ALGO fee when it registers its keys'),
+        row('Last block', lastBlock ? `Round ${count(lastBlock)}${ago(lastBlock)}` : 'None on record'),
+        row('Last heartbeat', !lastBeat ? 'None on record' : lastBeat > round ? `Round ${count(lastBeat)}, set just ahead when it went online or added stake` : `Round ${count(lastBeat)}${ago(lastBeat)}`),
+        row('Participation key', !keyLast ? 'None registered' : keyLast <= round ? `Expired at round ${count(keyLast)}${online ? ": it can't propose until it registers a new key" : ''}` : `Valid until round ${count(keyLast)}${blockTime ? `, about ${new Date(Date.now() + (keyLast - round) * blockTime * 1000).toISOString().slice(0, 10)}` : ''}`),
+      ] : []),
       row('Minimum balance', `${algo(account['min-balance'] ?? 0)} ALGO`),
       ...(account['auth-addr'] ? [row('Signed for by', el('a', { href: `${root}lookup/?address=${account['auth-addr']}`, textContent: shortAddress(account['auth-addr']) }), ' (rekeyed)')] : []),
       row('Apps', `opted into ${Number(account['total-apps-opted-in'] ?? 0).toLocaleString('en-US')}, created ${Number(account['total-created-apps'] ?? 0).toLocaleString('en-US')}`),
       row('Tokens created', Number(account['total-created-assets'] ?? 0).toLocaleString('en-US')),
     ];
     const parts = [
+      ...(chance < 0.01 ? [el('p', { className: 'finding', textContent: `No block or heartbeat in ${blockTime ? span((round - seen) * blockTime) : `${count(round - seen)} rounds`}: at its stake, a working node goes that long without one ${odds} of the time. Its node may be down.` })] : []),
       el('p', { className: 'finding', textContent: `${name ?? shortAddress(address)} holds ${algo(account.amount)} ALGO${online ? `, online${account['incentive-eligible'] ? ' and taking rewards' : ''}` : ''}.` }),
       el('p', { className: 'links' }, 'Its full history is on ', el('a', { href: `${LORA}/account/${address}`, textContent: 'Lora' }), '.'),
       el('div', { className: 'tiles' },
         tile('ALGO', algo(account.amount)),
         tile('Status', online ? 'Online' : account.status === 'Offline' ? 'Offline' : 'Not participating', online ? (account['incentive-eligible'] ? 'takes rewards' : 'takes no rewards') : ''),
+        ...(online ? [tile('Last block', lastBlock ? (blockTime ? `${span((round - lastBlock) * blockTime)} ago` : `Round ${count(lastBlock)}`) : 'None yet', share && blockTime ? `one expected about every ${span(blockTime / share).replace(/^1 /, '')}` : '')] : []),
         tile('Tokens held', held.length.toLocaleString('en-US'), `opted into ${Number(account['total-assets-opted-in'] ?? holdings.length).toLocaleString('en-US')}`)),
       el('h2', { textContent: 'The account now' }),
       el('div', { className: 'card' }, el('table', { className: 'facts' }, el('tbody', {}, ...facts))),

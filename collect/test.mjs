@@ -3,7 +3,7 @@
 import { readFile, readdir, rm, stat } from 'node:fs/promises';
 import { buildLargest, useLabels } from './accounts.mjs';
 import { tmpdir } from 'node:os';
-import { emptyChain, addBlock, thinSamples, proposersSince } from './chain.mjs';
+import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { renderSite } from './render.mjs';
 import { verify } from './verify.mjs';
@@ -30,7 +30,9 @@ for (let d = 0; d <= 120; d++) {
   const dayStart = Date.parse(`${addDays(startDay, d)}T00:00:00Z`) / 1000;
   const perDay = d === 120 ? 100 : 300;
   for (let k = 0; k < perDay; k++) {
-    const p = proposers[(round * 7) % proposers.length];
+    // proposers[38] goes quiet for the last two days, like a node that's down.
+    const pick = proposers[(round * 7) % proposers.length];
+    const p = d >= 119 && pick === proposers[38] ? proposers[39] : pick;
     const eligible = !p.startsWith('ADDR0');
     const fees = 40_000;
     const bonus = 8_000_000;
@@ -70,6 +72,22 @@ assert(Math.abs(sb.headline.feeShare30 - (40_000 * 300 * 30) / 1e6 / sb.headline
 assert(sb.headline.neededFeePerTxn > sb.headline.feePerTxn, 'needed fee is above the actual fee');
 assert(stake.rows.length === 40 && proposersSince(S, addDays(today, -89)).length === 40, 'every proposer is in the stake table');
 assert(stake.rows.find((r) => r.address === proposers[3]).suspensions90 > 0, 'suspensions are counted');
+// Last block: the newer of algod's, read every 6 hours, and the block headers'.
+const pageOf = (st, a) => st.pages.find((x) => x.address === a);
+assert(S.last[proposers[30]] > S.fwd - 300 && pageOf(stake, proposers[30]).lastProposed === S.last[proposers[30]], 'the last block comes from the headers when algod is behind');
+S.last.GONE = 1;
+pruneTracking(S, addDays(today, -90));
+assert(!('GONE' in S.last) && S.last[proposers[30]], 'last blocks are kept only for proposers in the window');
+// Quiet nodes: two days without a block is unlikely at proposers[38]'s stake; a node that just went online isn't quiet.
+const quiet = pageOf(stake, proposers[38]).quiet;
+assert(quiet?.chance < 0.01 && quiet.rounds >= 380 && quiet.seconds > 0 && pageOf(stake, proposers[30]).quiet.chance > 0.01, `a node quiet for two days is flagged: ${JSON.stringify(quiet)}`);
+const woke = buildStake({ S, accounts: { ...accounts, [proposers[38]]: { ...accounts[proposers[38]], lastHeartbeat: S.fwd + 320 } }, names, samples, nowSec, blockTime: sb.headline.blockTime });
+assert(pageOf(woke, proposers[38]).quiet === null, 'a node that just went online is not quiet');
+// Pay as a yearly rate: what the window paid over the stake, scaled to a year's rounds; none for accounts not taking rewards.
+const rates = stakingRates(stake, sb.headline.blockTime);
+const p20 = pageOf(stake, proposers[20]);
+assert(Math.abs(p20.windows['30d'].yearly - (p20.windows['30d'].payout / p20.stake) * (rates.yearRounds / stake.summary.rounds30)) < 1e-12 && pageOf(stake, proposers[2]).windows['30d'].yearly === null, 'account pages give pay as a yearly rate');
+assert(stake.summary.yearly === rates.base && p20.averageYearly === rates.base && Math.abs(p20.every - (sb.headline.blockTime * 2_028_000_000) / p20.stake) < 1e-6, 'the average rate and the expected time between blocks');
 assert(sb.checks.filter((c) => c.from < startDay).every((c) => c.ours === null), 'periods before the data are not compared');
 assert(sb.checks.some((c) => c.ours !== null), 'covered periods are compared');
 
@@ -301,6 +319,10 @@ assert(stakeHtml.includes('test&lt;script&gt;.<wbr>algo'), 'escaped name is show
 const accountHtml = await readFile(`${dir}/site/account/${proposers[1]}/index.html`, 'utf8');
 assert(accountHtml.includes('<h1>test&lt;script&gt;.<wbr>algo</h1>') && !accountHtml.includes('<script>.algo') && accountHtml.includes(`href="https://lora.algokit.io/mainnet/account/${proposers[1]}"`), 'account pages escape the name and link out');
 assert(stakeHtml.includes(`href="../account/${proposers[1]}/"`) && stake.pages.length === stake.rows.length, 'every account on the Stake table has a page');
+const quietHtml = await readFile(`${dir}/site/account/${proposers[38]}/index.html`, 'utf8');
+const p20Html = await readFile(`${dir}/site/account/${proposers[20]}/index.html`, 'utf8');
+assert(quietHtml.includes('<p class="finding">No block or heartbeat in ') && quietHtml.includes('Its node may be down.</p>') && !p20Html.includes('may be down'), 'a quiet node gets a warning');
+assert(p20Html.includes('a year on its stake, against ') && p20Html.includes('one expected about every') && p20Html.includes('>Paid a year</th>') && accountHtml.includes('opts in by paying a 2 ALGO fee'), 'account pages show the yearly rate, the expected gap and how to take rewards');
 const accountJson = JSON.parse(await readFile(`${dir}/site/data/account/${proposers[3]}.json`, 'utf8'));
 const stakeJson = JSON.parse(await readFile(`${dir}/site/data/stake.json`, 'utf8'));
 assert(!('pages' in stakeJson) && accountJson.daily.day.length === accountJson.windows['90d'].days && accountJson.daily.suspensions.reduce((a, b) => a + b, 0) === accountJson.windows['90d'].suspensions && accountJson.windows['90d'].suspensions > 0, 'account data downloads, suspensions included');

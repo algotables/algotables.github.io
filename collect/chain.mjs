@@ -7,7 +7,7 @@ export const FLOOR_ROUND = 46_500_000;
 export const TRACK_DAYS = 91;
 
 export function emptyChain() {
-  return { version: 1, fwd: null, back: null, floor: FLOOR_ROUND, feeSink: null, flow: 0, days: {}, prop: {}, absent: {}, topups: [] };
+  return { version: 1, fwd: null, back: null, floor: FLOOR_ROUND, feeSink: null, flow: 0, days: {}, prop: {}, last: {}, absent: {}, topups: [] };
 }
 
 // Adds one block header to the state. Returns the block's net effect on the FeeSink (fees in, payout out).
@@ -39,6 +39,9 @@ export function addBlock(S, b, trackFrom) {
       const entry = (P[b.proposer] ??= [0, 0]);
       entry[0] += 1;
       entry[1] += pay;
+      // Each proposer's newest block: fresher than algod's account check, which runs every 6 hours.
+      S.last ??= {};
+      if (b.round > (S.last[b.proposer] ?? 0)) S.last[b.proposer] = b.round;
     }
     for (const address of absent) {
       const A = (S.absent[day] ??= {});
@@ -101,6 +104,10 @@ export async function ingestBackfill(S, trackFrom, reserveMs) {
 export function pruneTracking(S, trackFrom) {
   for (const key of ['prop', 'absent']) {
     for (const day of Object.keys(S[key])) if (day < trackFrom) delete S[key][day];
+  }
+  if (S.last) {
+    const kept = new Set(proposersSince(S, trackFrom));
+    for (const address of Object.keys(S.last)) if (!kept.has(address)) delete S.last[address];
   }
 }
 
