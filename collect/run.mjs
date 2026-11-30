@@ -36,6 +36,10 @@ async function step(name, fn) {
 }
 
 const S = (await readState(`${STATE}/chain.json.gz`, null)) ?? emptyChain();
+// When the headers began keeping each proposer's newest block: an account algod last read before then may have
+// proposed since without the headers having seen it.
+S.last ??= {};
+S.lastSince ??= nowSec;
 const before = { fwd: S.fwd, back: S.back, days: Object.keys(S.days).length };
 const samples = await readState(`${STATE}/samples.json.gz`, []);
 const accounts = await readState(`${STATE}/accounts.json.gz`, {});

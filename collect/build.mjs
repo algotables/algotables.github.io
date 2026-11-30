@@ -235,7 +235,10 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
     // The protocol counts a heartbeat like a block when it judges an account absent, so the gap runs from the
     // later of the two. Going online sets the heartbeat a little ahead, so a node that just came online isn't quiet.
     const seen = Math.max(r.lastProposed ?? 0, acct?.lastHeartbeat ?? 0);
-    const quiet = micro && online && r.status === 'Online' && seen && S.fwd > seen
+    // An account the headers haven't seen propose, and algod last read before they began keeping last blocks,
+    // may have proposed since: its gap isn't known yet.
+    const known = S.last?.[r.address] != null || (acct?.at ?? 0) >= (S.lastSince ?? 0);
+    const quiet = known && micro && online && r.status === 'Online' && seen && S.fwd > seen
       ? { rounds: S.fwd - seen, seconds: blockTime ? (S.fwd - seen) * blockTime : null, chance: Math.exp((S.fwd - seen) * Math.log1p(-micro / online)) }
       : null;
     const windows = Object.fromEntries(Object.entries(spans).map(([w, [W, t]]) => {

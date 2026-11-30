@@ -879,10 +879,11 @@ function accountPage({ a, apps, meta }) {
   return a.proposer ? proposerPage(a, apps, meta) : trackedPage(a, apps, meta);
 }
 
-// A node quiet for longer than a working one with its stake would be 99 times in 100.
+// A node quiet for longer than a working one with its stake would be 999 times in 1,000. With about 1,400
+// online accounts, a looser line would flag a dozen working nodes at any moment by chance alone.
 function quietFinding(p) {
   const q = p.quiet;
-  if (!q || q.chance >= 0.01) return '';
+  if (!q || q.chance >= 0.001) return '';
   const odds = q.chance < 0.0001 ? 'less than 0.01%' : `only ${share(q.chance)}`;
   return `<p class="finding">No block or heartbeat in ${q.seconds ? spanText(q.seconds) : `${n0(q.rounds)} rounds`}: at its stake, a working node goes that long without one ${odds} of the time. Its node may be down.</p>\n`;
 }
@@ -1458,7 +1459,7 @@ function methodologyPage({ meta }) {
 <li><strong>Suspensions</strong> count the times the account appeared in a block's list of suspended accounts: those absent too long for their stake, or that missed a heartbeat challenge.</li>
 <li><strong>Account pages</strong> exist for every account in the table: its blocks and pay each day for 90 days, and its status, stake, last heartbeat and participation key as algod reports them, re-read every 6 hours. Its last block is the later of algod's and the newest one it proposed in the block headers, so it's never more than a run old. Rounds are turned into times at the average block time of the last 30 days, so the date a key expires is an estimate.</li>
 <li><strong>Paid a year</strong> on an account's page is what a window paid it, divided by its stake now and scaled from the window's rounds to a year's, as on Stake. The average beside it is what staking paid any account taking rewards over the last 30 days.</li>
-<li><strong>No block or heartbeat:</strong> an account's page warns when its node has gone so long without either that a working node with its stake would do so less than 1% of the time. With <em>s</em> its share of online stake, the chance of no block in <em>r</em> rounds is (1 − <em>s</em>)<sup><em>r</em></sup>. The protocol counts a heartbeat like a block when it judges an account absent, and sets one just ahead when an account goes online, so a node that just came online isn't flagged.</li>
+<li><strong>No block or heartbeat:</strong> an account's page warns when its node has gone so long without either that a working node with its stake would do so less than 0.1% of the time. With <em>s</em> its share of online stake, the chance of no block in <em>r</em> rounds is (1 − <em>s</em>)<sup><em>r</em></sup>. The protocol counts a heartbeat like a block when it judges an account absent, and sets one just ahead when an account goes online, so a node that just came online isn't flagged.</li>
 <li>Every other account the site lists has a page too: the 10 largest holders of each token with a page, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Balances and full histories are on Lora.</li>
 </ul>
 <h2>Flows</h2>
