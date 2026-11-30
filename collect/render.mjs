@@ -719,7 +719,7 @@ ${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n:
 ${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
 <input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
 ${table('flows-accounts', accountColumns, W.accounts, { sorted: { key: 'sent', dir: 'descending' }, star: (a) => `a:${a.address}` })}
-<p class="downloads">Every account in a ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}, by what it sent in them${W.accountCount > W.accounts.length ? `: the ${n0(W.accounts.length)} that moved the most, of ${n0(W.accountCount)}` : ''}. Smaller ${f.noun}s aren't counted.</p>` : none('None.')}
+<p class="downloads">All ${n0(W.accountCount)} ${W.accountCount === 1 ? 'account' : 'accounts'} in a ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}, by what each sent in them. Find any of them by address, NFD or label and star it to watch it here and on the other tables. Smaller ${f.noun}s aren't counted.</p>` : none('None.')}
 <h2>Largest, ${label}</h2>
 ${W.top.length ? table('flows-largest', flowColumns(r, f), W.top, { sorted: { key: 'amount', dir: 'descending' } }) : none('None.')}
 <h2>Latest, ${label}</h2>
@@ -1524,7 +1524,7 @@ function methodologyPage({ meta }) {
 <li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
 <li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
 <li><strong>Windows</strong> run from the last hour to the last 90 days, as on Tokens and Apps; each section of a Flows page covers its window, except the day-by-day table, which shows all 90 days. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
-<li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. The 250 accounts that moved the most are listed.</li>
+<li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. Every such account is listed, so the find box reaches all of them.</li>
 <li><strong>Labelled accounts</strong> leave out moves between two accounts with the same label. Labels cover only the largest accounts, so a move from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
 <li>Accounts in a move of 1M ALGO or 1M USDC or more get a page, and every account page lists its large payments and USDC transfers.</li>
 </ul>
@@ -1695,7 +1695,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     const file = f.unit === 'USDC' ? 'flows-usdc' : 'flows';
     const lean = Object.fromEntries(Object.entries(windows).map(([w, W]) => [w, {
       moves: W.moves, amount: W.amount, big: W.big, accountCount: W.accountCount,
-      accounts: W.accounts.map((a) => ({ rank: a.rank, address: a.address, name: a.name ?? a.who.name ?? null, group: a.who.group, sent: a.sent, received: a.received, net: a.net, sentCount: a.out, receivedCount: a.in })),
+      accounts: W.accounts.slice(0, 500).map((a) => ({ rank: a.rank, address: a.address, name: a.name ?? a.who.name ?? null, group: a.who.group, sent: a.sent, received: a.received, net: a.net, sentCount: a.out, receivedCount: a.in })),
       labelled: W.labelled, pairs: W.pairs,
     }]));
     await writeOut(`${dir}/data/${file}.json`, { generatedAt: meta.generatedAt, ...tables, windows: lean });

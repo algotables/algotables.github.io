@@ -123,8 +123,6 @@ export const GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation'
 
 // Windows of an hour to 90 days, as on Tokens and Apps.
 const SPANS = { '1h': 3600, '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '60d': 60 * DAY, '90d': 90 * DAY };
-// The accounts each window lists: the most that moved, by what they sent and received together.
-const ACCOUNTS_SHOWN = 250;
 
 // One kind of move's tables, for each window: the accounts that sent and received the most in large moves, the
 // largest and latest moves, each labelled account's sent and received (moves between accounts with the same
@@ -166,8 +164,6 @@ function buildMoves(store, asset, { nowSec, who, names, floor }) {
       }
     }
     return [...byAddress.values()]
-      .sort((a, b) => b.sent + b.received - (a.sent + a.received))
-      .slice(0, ACCOUNTS_SHOWN)
       .sort((a, b) => b.sent - a.sent || b.received - a.received)
       .map((e, i) => ({ ...e, rank: i + 1, net: e.received - e.sent, who: who(e.address), name: names[e.address]?.name ?? null }));
   };
