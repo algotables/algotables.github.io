@@ -343,7 +343,7 @@ function securityPage({ sb, meta }) {
     { key: 'change', label: 'Change from previous', num: true, fmt: (v) => (ok(v) ? (v > 0 ? '+' : '') + n0(v) : '—') },
     { key: 'usdInvestments', label: 'Investments (USD)', num: true, fmt: (v) => (ok(v) ? usd(v) : '—') },
     { key: 'source', label: 'Source', html: (r) => `<a href="${esc(r.source)}">report</a>${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ''}` },
-  ], sb.holdings);
+  ], [...sb.holdings].reverse(), { sorted: { key: 'date', dir: 'descending' } });
   // Newest first: by the day a period ends, then the later start (the shorter period) first.
   const byEnd = (r) => `${r.to}|${r.from}`;
   const checks = table('checks', [
