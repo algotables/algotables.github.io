@@ -54,6 +54,12 @@ for (const input of document.querySelectorAll('input[data-filter]')) {
       row.hidden = query !== '' && !haystack.includes(query);
     }
   });
+  // A link can arrive filtered, such as an exchange's accounts from Flows: ?filter=Kraken
+  const preset = new URLSearchParams(location.search).get('filter');
+  if (preset) {
+    input.value = preset;
+    input.dispatchEvent(new Event('input'));
+  }
 }
 
 // Search: everything with a page here, from data/search.json (loaded the first time the box is used).
@@ -217,7 +223,7 @@ if (lookup) {
   (async () => {
     // An NFD name is looked up on NFDomains, then its account is looked up like any address.
     if (nfd && !address) {
-      if (!NFD.test(nfd)) return say("That isn't an NFD name: it should end in .algo, like algotables.algo.");
+      if (!NFD.test(nfd)) return say("That isn't an NFD name: NFDs are lowercase letters and digits ending in .algo, like algotables.algo.");
       if (box) box.querySelector('input').value = nfd;
       say(`Looking up ${nfd}…`);
       let to = null;
