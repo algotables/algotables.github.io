@@ -437,11 +437,23 @@ const showStars = () => {
     const on = table.classList.contains('watching');
     button.setAttribute('aria-pressed', String(on));
     button.replaceChildren(`★ Watchlist${n ? ` ${n}` : ''}${on ? ' · show all' : ''}`);
-    // An empty watchlist says how to fill it, instead of an empty table.
+    // Under the starred rows: how to star something when nothing here is, and how many starred ones of this
+    // table's kind it doesn't have, such as a whale with no large moves in this window.
+    const kind = table.querySelector('button.star')?.dataset.w.split(':')[0];
+    const here = new Set([...table.querySelectorAll('button.star')].map((s) => s.dataset.w));
+    const missing = kind ? [...watched].filter((k) => k.startsWith(`${kind}:`) && !here.has(k)).length : 0;
+    const noun = { a: 'account', t: 'token', p: 'project', x: 'app', v: 'validator' }[kind] ?? 'item';
+    const text = !on ? null
+      : !n && !missing ? 'Nothing starred in this table yet. Press ☆ beside a name to add it, then this button shows only your starred rows.'
+      : !missing ? null
+      : n ? `${missing} more starred ${noun}${missing === 1 ? " isn't" : "s aren't"} in this table.`
+      : missing === 1 ? `Your starred ${noun} isn't in this table.`
+      : `None of your ${missing} starred ${noun}s are in this table.`;
     let note = table.closest('.card').nextElementSibling;
     if (!note?.classList.contains('watch-empty')) note = null;
-    if (on && !n && !note) table.closest('.card').after(Object.assign(document.createElement('p'), { className: 'watch-empty muted', textContent: 'Nothing starred in this table yet. Press ☆ beside a name to add it, then this button shows only your starred rows.' }));
-    if ((!on || n) && note) note.remove();
+    if (text && !note) table.closest('.card').after((note = Object.assign(document.createElement('p'), { className: 'watch-empty muted' })));
+    if (text) note.textContent = text;
+    else note?.remove();
   }
 };
 for (const button of filters) {
