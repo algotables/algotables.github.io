@@ -326,7 +326,7 @@ if (lookup) {
       row('Tokens created', Number(account['total-created-assets'] ?? 0).toLocaleString('en-US')),
     ];
     const parts = [
-      ...(chance < 0.01 ? [el('p', { className: 'finding', textContent: `No block or heartbeat in ${blockTime ? span((round - seen) * blockTime) : `${count(round - seen)} rounds`}: at its stake, a working node goes that long without one ${odds} of the time. Its node may be down.` })] : []),
+      ...(chance < 0.001 ? [el('p', { className: 'finding', textContent: `No block or heartbeat in ${blockTime ? span((round - seen) * blockTime) : `${count(round - seen)} rounds`}: at its stake, a working node goes that long without one ${odds} of the time. Its node may be down.` })] : []),
       el('p', { className: 'finding', textContent: `${name ?? shortAddress(address)} holds ${algo(account.amount)} ALGO${online ? `, online${account['incentive-eligible'] ? ' and taking rewards' : ''}` : ''}.` }),
       el('p', { className: 'links' }, 'Its full history is on ', el('a', { href: `${LORA}/account/${address}`, textContent: 'Lora' }), '.'),
       el('div', { className: 'tiles' },

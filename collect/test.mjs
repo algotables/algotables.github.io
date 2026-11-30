@@ -80,9 +80,12 @@ pruneTracking(S, addDays(today, -90));
 assert(!('GONE' in S.last) && S.last[proposers[30]], 'last blocks are kept only for proposers in the window');
 // Quiet nodes: two days without a block is unlikely at proposers[38]'s stake; a node that just went online isn't quiet.
 const quiet = pageOf(stake, proposers[38]).quiet;
-assert(quiet?.chance < 0.01 && quiet.rounds >= 380 && quiet.seconds > 0 && pageOf(stake, proposers[30]).quiet.chance > 0.01, `a node quiet for two days is flagged: ${JSON.stringify(quiet)}`);
+assert(quiet?.chance < 0.001 && quiet.rounds >= 380 && quiet.seconds > 0 && pageOf(stake, proposers[30]).quiet.chance > 0.01, `a node quiet for two days is flagged: ${JSON.stringify(quiet)}`);
 const woke = buildStake({ S, accounts: { ...accounts, [proposers[38]]: { ...accounts[proposers[38]], lastHeartbeat: S.fwd + 320 } }, names, samples, nowSec, blockTime: sb.headline.blockTime });
 assert(pageOf(woke, proposers[38]).quiet === null, 'a node that just went online is not quiet');
+// Not yet known: the headers haven't seen it propose, and algod last read it before they began keeping last blocks.
+const unsure = buildStake({ S: { ...S, last: { ...S.last, [proposers[38]]: undefined }, lastSince: nowSec + 1 }, accounts, names, samples, nowSec, blockTime: sb.headline.blockTime });
+assert(pageOf(unsure, proposers[38]).quiet === null && pageOf(unsure, proposers[30]).quiet !== null, 'a gap is only judged once the last block is known');
 // Pay as a yearly rate: what the window paid over the stake, scaled to a year's rounds; none for accounts not taking rewards.
 const rates = stakingRates(stake, sb.headline.blockTime);
 const p20 = pageOf(stake, proposers[20]);
