@@ -5,7 +5,7 @@ import { buildLargest, useLabels } from './accounts.mjs';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
-import { renderSite, table, barChart } from './render.mjs';
+import { renderSite, table, barChart, accountHref } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
@@ -335,6 +335,8 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   assert(got.join() === 'S>R:200000,CLAWED>R:300000,S>C:150000', `USDC transfers read from transactions: ${got}`);
 }
 await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows });
+// An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
+assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);

@@ -415,7 +415,7 @@ if (lookup) {
         el('p', { className: 'downloads', textContent: `${held.length - known.length ? `It holds ${(held.length - known.length).toLocaleString('en-US')} other ${held.length - known.length === 1 ? 'token' : 'tokens'} too, listed on Lora. ` : ''}Amounts as of round ${Number(account.round).toLocaleString('en-US')}.` }),
       );
     }
-    parts.push(el('p', { className: 'downloads', textContent: "ALGO Tables keeps a page for every account its tables list. This address isn't one of them, so your browser asked the chain for it directly, through Nodely's public API." }));
+    parts.push(el('p', { className: 'downloads', textContent: "This address doesn't have a page here, so your browser asked the chain for it directly, through Nodely's public API." }));
     out.replaceChildren(...parts);
   })();
 }

@@ -66,9 +66,10 @@ const short = (address) => `${address.slice(0, 5)}…${address.slice(-4)}`;
 const monthLabel = (key) => `${MONTHS[Number(key.slice(5, 7)) - 1]} '${key.slice(2, 4)}`;
 const utc = (sec) => new Date(sec * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 // Long NFD names may break after a dot, so a narrow window can still fit the whole table.
-// An account links to its page here; every account the site lists has one. Anything else goes to Lora.
+// An account links to its page here if it has one: validators, large holders, top token holders and accounts
+// in a move of 1M or more. Any other, like a smaller account on Flows, opens the live lookup.
 let ACCOUNT_PAGES = new Set();
-const accountHref = (address, root) => (ACCOUNT_PAGES.has(address) ? `${root}account/${address}/index.html` : lora.account(address));
+export const accountHref = (address, root) => (ACCOUNT_PAGES.has(address) ? `${root}account/${address}/index.html` : `${root}lookup/index.html?address=${address}`);
 // The commit the pages were built from. Each page carries it, and data/version.json names the one being
 // served now, so an open page can tell a new version has gone live (app.js).
 let BUILD = null;
@@ -1094,7 +1095,7 @@ function lookupPage({ meta, online = null, blockTime = null }) {
 <div id="lookup" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../"${ok(online) ? ` data-online="${online}"` : ''}${ok(blockTime) ? ` data-block-time="${blockTime}"` : ''}>
 <h1 id="lookup-title">Look up an address or NFD</h1>
 <p class="subhead muted" id="lookup-sub">Live from the chain</p>
-<div id="lookup-out"><p class="lede">ALGO Tables keeps a page for every account its tables list. For any other address, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, its last block and keys if it runs a node, and the tokens it holds that have pages here. Type an address or an NFD name (like algotables.algo) into the search box.</p></div>
+<div id="lookup-out"><p class="lede">For an address without a page here, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, its last block and keys if it runs a node, and the tokens it holds that have pages here. Type an address or an NFD name (like algotables.algo) into the search box.</p></div>
 </div>`;
   return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, node status and tokens, live from the chain.", depth: 1, body, meta });
 }
@@ -1596,7 +1597,7 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Search</h2>
 <ul>
-<li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, which your browser asks Nodely's public API for directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
+<li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, and so does a link to an account without a page, such as a smaller one on Flows. Your browser asks Nodely's public API for it directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
 <li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps and Flows adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app or validator, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
 <li><strong>Long tables</strong> show their first 100 rows, in whatever order they're sorted, with a button under them for the rest. Every row is on the page, so a table's find box, sorting and the watchlist reach all of them; the button remembers your choice per table.</li>
 </ul>
