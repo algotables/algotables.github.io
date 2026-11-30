@@ -152,7 +152,10 @@ const tile = (label, value, note = '') =>
 // The name column (the first, or the one after the rank) stays in view while the rest scrolls sideways.
 // Phones show only the columns not marked phone: false, with a button above the table for the rest.
 // A table given star (row -> "a:ADDRESS", "t:ID"…) gets a star beside each name and a watchlist button.
-function table(id, columns, rows, { rowKey, sorted, sortable = true, star } = {}) {
+// A long one shows its first 100 rows, with a button under it for the rest; sorting, its find box and the
+// watchlist still reach every row, so the hidden ones are never out of reach.
+const LONG = 150;
+export function table(id, columns, rows, { rowKey, sorted, sortable = true, star } = {}) {
   const pin = columns[0]?.label === '#' ? 1 : 0;
   const cls = (c, i, cell) => {
     const list = [c.num ? 'num' : '', i === pin ? 'pin' : '', c.phone === false ? 'wide' : '', cell && c.wrap ? 'long' : ''].filter(Boolean);
@@ -181,7 +184,10 @@ function table(id, columns, rows, { rowKey, sorted, sortable = true, star } = {}
     .join('\n');
   const more = columns.some((c) => c.phone === false) ? `<button type="button" class="all-cols" aria-pressed="false" data-n="${columns.length}">All ${columns.length} columns</button>` : '';
   const watch = star ? `<button type="button" class="watch-filter" data-for="${id}" aria-pressed="false">★ Watchlist</button>` : '';
-  return `${watch}${more}<div class="card"><table id="${id}"${sortable ? ' class="sortable"' : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>`;
+  const long = rows.length > LONG;
+  const classes = [sortable ? 'sortable' : '', long ? 'collapsed' : ''].filter(Boolean).join(' ');
+  const all = long ? `<button type="button" class="show-all" data-for="${id}" data-n="${n0(rows.length)}" aria-expanded="false">Show all ${n0(rows.length)}</button>` : '';
+  return `${watch}${more}<div class="card"><table id="${id}"${classes ? ` class="${classes}"` : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>${all}`;
 }
 
 function niceStep(raw) {
@@ -192,7 +198,7 @@ function niceStep(raw) {
 
 // One series, so no legend: the title names it. Thin columns, rounded data end, square at the baseline.
 // Partial periods are lighter, a period without a value leaves a gap, and the newest whole one can be labelled.
-function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = true }) {
+export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = true }) {
   const W = 720;
   const H = 260;
   const L = 56;
@@ -213,27 +219,41 @@ function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = true })
     .map((v) => `<line class="${v === 0 ? 'axis' : 'grid'}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${compact(v)}</text>`)
     .join('');
   const lastFull = [...rows].reverse().find((r) => !r.partial && ok(value(r)));
+  // The last whole column's value, drawn after every column so none covers it, and raised above the tallest
+  // column under its width, so in a crowded chart it doesn't sit on its neighbours. It stays inside the plot,
+  // and when it had to rise, a thin line runs down to its column.
+  let valueLabel = '';
+  if (labelLast && lastFull) {
+    const i = rows.indexOf(lastFull);
+    const text = compact(value(lastFull));
+    const half = (text.length * 7.4) / 2 + 3;
+    const own = L + band * i + band / 2;
+    const cx = Math.min(Math.max(own, L + half), W - R - half);
+    const under = rows.filter((r, k) => ok(value(r)) && Math.abs(L + band * k + band / 2 - cx) <= half + band / 2).map(value);
+    const yLabel = Math.max(14, y(Math.max(...under)) - 8);
+    const yColumn = y(value(lastFull));
+    const leader = yColumn - yLabel > 16 ? `<line class="leader" x1="${own.toFixed(1)}" x2="${own.toFixed(1)}" y1="${(yLabel + 4).toFixed(1)}" y2="${(yColumn - 3).toFixed(1)}"/>` : '';
+    valueLabel = `${leader}<text class="label" x="${cx.toFixed(1)}" y="${yLabel.toFixed(1)}" text-anchor="middle">${text}</text>`;
+  }
   const bars = rows
     .map((r, i) => {
       const v = value(r);
       const cx = L + band * i + band / 2;
       const x = cx - barW / 2;
       let column = '';
-      let valueLabel = '';
       if (ok(v) && v > 0) {
         const yTop = y(v);
         const height = T + plotH - yTop;
         const rr = Math.min(4, height, barW / 2);
         const f = (v) => Number(v.toFixed(1));
         column = `<path d="M${f(x)},${T + plotH}v${f(-(height - rr))}q0,${f(-rr)} ${f(rr)},${f(-rr)}h${f(barW - 2 * rr)}q${f(rr)},0 ${f(rr)},${f(rr)}v${f(height - rr)}z"/>`;
-        if (labelLast && r === lastFull) valueLabel = `<text class="label" x="${cx.toFixed(1)}" y="${(yTop - 8).toFixed(1)}" text-anchor="middle">${compact(v)}</text>`;
       }
       const label = xLabel(r, i);
       const xText = label ? `<text class="tick" x="${cx.toFixed(1)}" y="${H - B + 20}" text-anchor="middle">${esc(label)}</text>` : '';
-      return `<g class="bar${r.partial ? ' partial' : ''}"><title>${esc(tip(r))}</title><path class="hit" d="M${(L + band * i).toFixed(1)},${T}h${band.toFixed(1)}v${plotH}h-${band.toFixed(1)}z"/>${column}</g>${valueLabel}${xText}`;
+      return `<g class="bar${r.partial ? ' partial' : ''}"><title>${esc(tip(r))}</title><path class="hit" d="M${(L + band * i).toFixed(1)},${T}h${band.toFixed(1)}v${plotH}h-${band.toFixed(1)}z"/>${column}</g>${xText}`;
     })
     .join('');
-  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${bars}</svg><figcaption>${caption}</figcaption></figure>`;
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${bars}${valueLabel}</svg><figcaption>${caption}</figcaption></figure>`;
 }
 
 function monthlyChart(monthly) {
@@ -1577,7 +1597,8 @@ function methodologyPage({ meta }) {
 <h2>Search</h2>
 <ul>
 <li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, which your browser asks Nodely's public API for directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
-<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens and Apps adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app or validator, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
+<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps and Flows adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app or validator, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
+<li><strong>Long tables</strong> show their first 100 rows, in whatever order they're sorted, with a button under them for the rest. Every row is on the page, so a table's find box, sorting and the watchlist reach all of them; the button remembers your choice per table.</li>
 </ul>
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
