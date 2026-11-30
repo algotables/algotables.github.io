@@ -159,7 +159,10 @@ function table(id, columns, rows, { rowKey, sorted, sortable = true } = {}) {
         .map((c) => {
           const value = c.value ? c.value(row) : row[c.key];
           const shown = c.html ? c.html(row) : esc(c.fmt ? c.fmt(value, row) : value ?? '—');
-          const sortValue = c.num && sortable ? ` data-v="${ok(value) ? value : ''}"` : '';
+          // What a click on the header sorts by: the number itself, or a column's own key when its text
+          // doesn't sort the way it reads (months by name, periods, times shown without the year).
+          const key = !sortable ? undefined : c.sort ? c.sort(row) : c.num ? (ok(value) ? value : '') : undefined;
+          const sortValue = key === undefined ? '' : ` data-v="${esc(String(key))}"`;
           return `<td${c.num ? ' class="num"' : ''}${sortValue}>${shown}</td>`;
         })
         .join('');
@@ -316,7 +319,7 @@ ${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
 function securityPage({ sb, meta }) {
   const h = sb.headline;
   const monthlyColumns = [
-    { key: 'month', label: 'Month', fmt: (v, r) => `${monthLabel(v)}${r.partial ? ' (partial)' : ''}` },
+    { key: 'month', label: 'Month', fmt: (v, r) => `${monthLabel(v)}${r.partial ? ' (partial)' : ''}`, sort: (r) => r.month },
     { key: 'blocks', label: 'Blocks', num: true, fmt: n0 },
     { key: 'paidShare', label: 'Blocks that paid', num: true, fmt: (v) => pct(v) },
     { key: 'payout', label: 'Paid to validators (ALGO)', num: true, fmt: n0 },
@@ -341,13 +344,15 @@ function securityPage({ sb, meta }) {
     { key: 'usdInvestments', label: 'Investments (USD)', num: true, fmt: (v) => (ok(v) ? usd(v) : '—') },
     { key: 'source', label: 'Source', html: (r) => `<a href="${esc(r.source)}">report</a>${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ''}` },
   ], sb.holdings);
+  // Newest first: by the day a period ends, then the later start (the shorter period) first.
+  const byEnd = (r) => `${r.to}|${r.from}`;
   const checks = table('checks', [
-    { key: 'label', label: 'Period' },
+    { key: 'label', label: 'Period', sort: byEnd },
     { key: 'algo', label: 'Published (ALGO)', num: true, fmt: n0 },
     { key: 'ours', label: 'ALGO Tables (ALGO)', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not covered yet') },
     { key: 'diff', label: 'Difference', num: true, fmt: (v) => (ok(v) ? `${v > 0 ? '+' : ''}${(v * 100).toFixed(2)}%` : '—') },
     { key: 'source', label: 'Published by', html: (r) => `<a href="${esc(r.source)}">${esc(r.by)}</a>` },
-  ], sb.checks);
+  ], [...sb.checks].sort((a, b) => byEnd(b).localeCompare(byEnd(a))), { sorted: { key: 'label', dir: 'descending' } });
   const body = `
 <h1>Security Budget</h1>
 ${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days validators were paid ${compact(h.payout30)} ALGO, and fees covered ${pct(h.feeShare30, 2)} of it.</p>` : ''}
@@ -363,7 +368,7 @@ ${tile('Blocks that paid out', pct(h.paidShare30), 'the rest were proposed by ac
 </div>
 ${monthlyChart(sb.monthly)}
 <h2>Month by month</h2>
-${table('monthly', monthlyColumns, [...sb.monthly].reverse())}
+${table('monthly', monthlyColumns, [...sb.monthly].reverse(), { sorted: { key: 'month', dir: 'descending' } })}
 <p class="downloads">Download: <a href="../data/security-budget-monthly.csv">monthly CSV</a> · <a href="../data/security-budget-daily.csv">daily CSV</a> · <a href="../data/security-budget.json">JSON</a></p>
 <h2>Top-ups into the FeeSink</h2>
 <p>A top-up is FeeSink balance growth that fees and payouts don't explain, measured between two updates. Amounts under 100,000 ALGO are ignored.</p>
@@ -584,7 +589,7 @@ function flowSide(m, side, root) {
 const whenFmt = (sec) => utc(sec).slice(5, 16).replace('-', '/');
 function flowColumns(root, f) {
   return [
-    { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v) },
+    { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v), sort: (m) => m.time },
     { key: 'amount', label: f.unit, num: true, fmt: n0 },
     { key: 'from', label: 'From', html: (m) => flowSide(m, 'from', root) },
     { key: 'to', label: 'To', html: (m) => flowSide(m, 'to', root) },
@@ -615,7 +620,7 @@ function flowsPage({ f, meta }) {
     ? `In the last 24 hours, ${n0(w['24h'].moves)} ${plural(w['24h'].moves, f.noun)} of ${compact(f.min)} ${f.unit} or more moved ${compact(w['24h'].amount)} ${f.unit}. The largest, ${compact(top.amount)} ${f.unit}, went from ${esc(top.fromName ?? flowsWhoName(top.fromWho) ?? short(top.from))} to ${esc(top.toName ?? flowsWhoName(top.toWho) ?? short(top.to))}.`
     : `No ${f.noun} of ${compact(f.min)} ${f.unit} or more in the last 24 hours.`;
   const labelColumns = [
-    { key: 'name', label: 'Labelled as', html: (x) => `${esc(x.name)}<span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Foundation'}</span>` },
+    { key: 'name', label: 'Labelled as', html: (x) => `<a href="${r}accounts/?filter=${encodeURIComponent(x.name)}">${esc(x.name)}</a><span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Foundation'}</span>` },
     { key: 'sent', label: `Sent (${f.unit})`, num: true, fmt: n0 },
     { key: 'received', label: `Received (${f.unit})`, num: true, fmt: n0 },
     { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },

@@ -59,7 +59,10 @@ const samples = thinSamples([
 ], nowSec);
 const accounts = Object.fromEntries(proposers.map((a, i) => [a, { at: nowSec, amount: (30_000 + i * 1_000_000) * 1e6, status: i === 7 ? 'Offline' : 'Online', eligible: !a.startsWith('ADDR0'), lastProposed: S.fwd - i * 10 }]));
 const names = { [proposers[1]]: { at: nowSec, name: 'test<script>.algo' } };
+// The registry's published periods age out of the 120 days of test data as the calendar moves on, so the
+// checks also get one period inside it, which our data always covers.
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
+foundation.reported.push({ label: 'Test month', from: addDays(today, -40), to: addDays(today, -11), algo: 1_000_000, by: 'Test', source: 'https://example.com/' });
 const sb = buildSecurityBudget({ S, samples, price: { usd: 0.08, at: nowSec }, foundation, nowSec });
 const stake = buildStake({ S, accounts, names, samples, nowSec, blockTime: sb.headline.blockTime });
 assert(sb.monthly.length >= 4, 'monthly rows');
