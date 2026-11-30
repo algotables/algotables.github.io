@@ -135,6 +135,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address or NFD" autocomplete="off" spellcheck="false">
 <ul class="results" hidden></ul>
 </div>
+<a class="watch-link" href="${r}watchlist/index.html"${active === 'Watchlist' ? ' aria-current="page"' : ''}>★ Watchlist</a>
 ${stale}${body}
 </main>
 <footer class="wrap foot">
@@ -1009,6 +1010,18 @@ function accountsPendingPage({ meta }) {
 }
 
 // Any address, looked up live in the visitor's browser: the tables only keep pages for accounts they list.
+// The watchlist: the page is a shell, filled in by app.js from what this browser has watched. Like the lookup,
+// it passes on online stake and the block time so a watched node's rounds read as times.
+function watchlistPage({ meta, online = null, blockTime = null }) {
+  const body = `
+<h1>Watchlist</h1>
+<p class="lede">The accounts, tokens and projects you watch, kept in this browser only. Accounts are read live from the chain each time this page opens, so a node that's gone quiet, a key about to expire or a suspension shows up here first. Watch something with the ☆ Watch button under its name.</p>
+<div id="watchlist" data-algod="https://mainnet-api.4160.nodely.dev"${ok(online) ? ` data-online="${online}"` : ''}${ok(blockTime) ? ` data-block-time="${blockTime}"` : ''}>
+<p class="muted">Loading your watchlist…</p>
+</div>`;
+  return page({ title: 'Watchlist · ALGO Tables', description: 'Your watched Algorand accounts, tokens and projects, with nodes checked live for gaps in their blocks, expiring keys and suspensions.', depth: 1, active: 'Watchlist', body, meta });
+}
+
 // The page passes on online stake and the recent block time, so a node's rounds can be read as times.
 function lookupPage({ meta, online = null, blockTime = null }) {
   const body = `
@@ -1527,6 +1540,7 @@ function methodologyPage({ meta }) {
 <h2>Search</h2>
 <ul>
 <li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, which your browser asks Nodely's public API for directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
+<li>The <strong>watchlist</strong> is kept in your browser, not on any server, so it's per device and private to it. Its page reads each watched account live from Nodely's public API when it opens, and again every 5 minutes while it's open, and flags a node gone quiet (the same 0.1% test as account pages), a participation key expiring within 14 days or already expired, an account offline with its keys still registered (how the protocol leaves a suspended account), and an account taking rewards whose balance is outside 30,000 to 70 million ALGO. Tokens and projects come from this site's own tables.</li>
 </ul>
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
@@ -1601,6 +1615,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   }
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta }));
   await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
+  await writeOut(`${dir}/watchlist/index.html`, watchlistPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
   // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
   // projects, and the apps listed on project pages.
   const appEntries = new Map();
