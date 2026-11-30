@@ -76,7 +76,7 @@ td.long { white-space: normal; }
   td:not(.num) { white-space: normal; }
   td .sub { white-space: normal; }
   .card:not(.all) td a, .card:not(.all) td .sub { overflow-wrap: anywhere; }
-  .all-cols { display: inline-block; margin: -4px 0 16px; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
+  .all-cols { display: inline-block; margin: 8px 0 -4px; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
   .all-cols:hover { color: var(--ink); }
 }
 table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.85rem; }

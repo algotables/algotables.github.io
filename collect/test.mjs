@@ -323,7 +323,7 @@ const accountHtml = await readFile(`${dir}/site/account/${proposers[1]}/index.ht
 assert(accountHtml.includes('<h1>test&lt;script&gt;.<wbr>algo</h1>') && !accountHtml.includes('<script>.algo') && accountHtml.includes(`href="https://lora.algokit.io/mainnet/account/${proposers[1]}"`), 'account pages escape the name and link out');
 assert(stakeHtml.includes(`href="../account/${proposers[1]}/"`) && stake.pages.length === stake.rows.length, 'every account on the Stake table has a page');
 // Phones: the name column (after the rank) is pinned, and a table with columns phones skip gets a button for them.
-assert(stakeHtml.includes('<th scope="col" class="pin">Account</th>') && stakeHtml.includes('<th scope="col" class="num wide" data-type="num">#</th>') && stakeHtml.includes('<button type="button" class="all-cols" aria-pressed="false" data-n="13">All 13 columns</button>'), 'Stake pins the account column and keeps its minor columns off phones');
+assert(stakeHtml.includes('<th scope="col" class="pin">Account</th>') && stakeHtml.includes('<th scope="col" class="num wide" data-type="num">#</th>') && stakeHtml.includes('<button type="button" class="all-cols" aria-pressed="false" data-n="13">All 13 columns</button><div class="card"><table id="stake-table"'), 'Stake pins the account column and keeps its minor columns off phones');
 const quietHtml = await readFile(`${dir}/site/account/${proposers[38]}/index.html`, 'utf8');
 const p20Html = await readFile(`${dir}/site/account/${proposers[20]}/index.html`, 'utf8');
 assert(quietHtml.includes('<p class="finding">No block or heartbeat in ') && quietHtml.includes('Its node may be down.</p>') && !p20Html.includes('may be down'), 'a quiet node gets a warning');

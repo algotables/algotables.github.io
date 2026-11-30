@@ -150,7 +150,7 @@ const tile = (label, value, note = '') =>
   `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${value}</div>${note ? `<div class="note">${note}</div>` : ''}</div>`;
 
 // The name column (the first, or the one after the rank) stays in view while the rest scrolls sideways.
-// Phones show only the columns not marked phone: false, with a button under the table for the rest.
+// Phones show only the columns not marked phone: false, with a button above the table for the rest.
 function table(id, columns, rows, { rowKey, sorted, sortable = true } = {}) {
   const pin = columns[0]?.label === '#' ? 1 : 0;
   const cls = (c, i, cell) => {
@@ -178,7 +178,7 @@ function table(id, columns, rows, { rowKey, sorted, sortable = true } = {}) {
     })
     .join('\n');
   const more = columns.some((c) => c.phone === false) ? `<button type="button" class="all-cols" aria-pressed="false" data-n="${columns.length}">All ${columns.length} columns</button>` : '';
-  return `<div class="card"><table id="${id}"${sortable ? ' class="sortable"' : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>${more}`;
+  return `${more}<div class="card"><table id="${id}"${sortable ? ' class="sortable"' : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>`;
 }
 
 function niceStep(raw) {

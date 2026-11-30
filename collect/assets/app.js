@@ -43,16 +43,40 @@ fit();
 addEventListener('resize', fit);
 addEventListener('toggle', fit, true); // a table inside <details> has no width until it opens
 
-// Phones show each table's key columns; the button under a table shows the rest, which then scroll under
-// its name column.
+// Phones show each table's key columns; the button above a table shows the rest, which then scroll under
+// its name column. The choice is kept per table in this browser, so Stake opens the way it was left.
+const store = {
+  get: (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set: (key, value) => {
+    try {
+      if (value == null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch {}
+  },
+};
 for (const button of document.querySelectorAll('.all-cols')) {
-  button.addEventListener('click', () => {
-    const all = button.previousElementSibling.classList.toggle('all');
+  const card = button.nextElementSibling;
+  const key = `columns:${card.querySelector('table').id}`;
+  const show = (all) => {
+    card.classList.toggle('all', all);
     button.setAttribute('aria-pressed', String(all));
     button.textContent = all ? 'Fewer columns' : `All ${button.dataset.n} columns`;
+  };
+  if (store.get(key) === 'all') show(true);
+  button.addEventListener('click', () => {
+    const all = !card.classList.contains('all');
+    show(all);
+    store.set(key, all ? 'all' : null);
     fit();
   });
 }
+fit();
 
 for (const input of document.querySelectorAll('input[data-filter]')) {
   const table = document.getElementById(input.dataset.filter);
