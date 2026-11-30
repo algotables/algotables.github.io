@@ -68,16 +68,18 @@ h2 a { color: inherit; }
 .card:not(.fits) .pin { box-shadow: inset -1px 0 0 var(--rule); }
 td.long { white-space: normal; }
 /* Phones: each table's key columns, and a button under it for the rest. */
-/* The watchlist: a Watch button under a page's heading, a count on the nav link, and a remove button per row. */
-.watch { margin: 0 0 12px; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
-.watch:hover { color: var(--ink); }
-.watch[aria-pressed="true"] { color: var(--ink); border-color: var(--series-1); }
-.watch-link { position: absolute; top: 62px; right: 20px; font-size: 0.85rem; color: var(--ink-2); text-decoration: none; }
-.watch-link:hover, .watch-link[aria-current="page"] { color: var(--ink); }
-@media (max-width: 720px) { .watch-link { position: static; display: block; margin: 8px 0 0; text-align: right; } }
-.watch-link .count { margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--series-1); color: #fff; font-size: 0.72rem; font-weight: 600; }
-.unwatch { padding: 2px 8px; font: inherit; color: var(--ink-2); background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
-.unwatch:hover { color: var(--ink); border-color: var(--rule); }
+/* Watchlists: a star beside each name, a button above the table that shows only starred rows, and the
+   warning on a quiet node. */
+button.star { margin: 0 6px 0 0; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; vertical-align: -1px; }
+button.star::before { content: "☆"; }
+button.star[aria-pressed="true"]::before { content: "★"; color: #e8a400; }
+button.star:hover { color: var(--ink); }
+table.watching tbody tr:not(.starred) { display: none; }
+.watch-filter { display: inline-block; margin: 8px 8px -4px 0; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
+.watch-filter:hover { color: var(--ink); }
+.watch-filter[aria-pressed="true"] { color: var(--ink); border-color: #e8a400; }
+.watch-empty { margin: -4px 0 16px; }
+.warn { color: #c2410c; cursor: help; }
 .all-cols { display: none; }
 @media (max-width: 640px) {
   .card:not(.all) .wide { display: none; }

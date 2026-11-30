@@ -135,7 +135,6 @@ function page({ title, description, depth, active, body, meta, root }) {
 <input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address or NFD" autocomplete="off" spellcheck="false">
 <ul class="results" hidden></ul>
 </div>
-<a class="watch-link" href="${r}watchlist/index.html"${active === 'Watchlist' ? ' aria-current="page"' : ''}>★ Watchlist</a>
 ${stale}${body}
 </main>
 <footer class="wrap foot">
@@ -152,7 +151,8 @@ const tile = (label, value, note = '') =>
 
 // The name column (the first, or the one after the rank) stays in view while the rest scrolls sideways.
 // Phones show only the columns not marked phone: false, with a button above the table for the rest.
-function table(id, columns, rows, { rowKey, sorted, sortable = true } = {}) {
+// A table given star (row -> "a:ADDRESS", "t:ID"…) gets a star beside each name and a watchlist button.
+function table(id, columns, rows, { rowKey, sorted, sortable = true, star } = {}) {
   const pin = columns[0]?.label === '#' ? 1 : 0;
   const cls = (c, i, cell) => {
     const list = [c.num ? 'num' : '', i === pin ? 'pin' : '', c.phone === false ? 'wide' : '', cell && c.wrap ? 'long' : ''].filter(Boolean);
@@ -171,7 +171,8 @@ function table(id, columns, rows, { rowKey, sorted, sortable = true } = {}) {
           // doesn't sort the way it reads (months by name, periods, times shown without the year).
           const key = !sortable ? undefined : c.sort ? c.sort(row) : c.num ? (ok(value) ? value : '') : undefined;
           const sortValue = key === undefined ? '' : ` data-v="${esc(String(key))}"`;
-          return `<td${cls(c, i, true)}${sortValue}>${shown}</td>`;
+          const starred = star && i === pin ? `<button class="star" aria-label="Star" data-w="${esc(star(row))}"></button>` : '';
+          return `<td${cls(c, i, true)}${sortValue}>${starred}${shown}</td>`;
         })
         .join('');
       const key = rowKey ? ` data-k="${esc(rowKey(row))}"` : '';
@@ -179,7 +180,8 @@ function table(id, columns, rows, { rowKey, sorted, sortable = true } = {}) {
     })
     .join('\n');
   const more = columns.some((c) => c.phone === false) ? `<button type="button" class="all-cols" aria-pressed="false" data-n="${columns.length}">All ${columns.length} columns</button>` : '';
-  return `${more}<div class="card"><table id="${id}"${sortable ? ' class="sortable"' : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>`;
+  const watch = star ? `<button type="button" class="watch-filter" data-for="${id}" aria-pressed="false">★ Watchlist</button>` : '';
+  return `${watch}${more}<div class="card"><table id="${id}"${sortable ? ' class="sortable"' : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>`;
 }
 
 function niceStep(raw) {
@@ -393,6 +395,9 @@ ${checks}`;
 
 function stakePage({ stake, reti, meta }) {
   const s = stake.summary;
+  // Nodes quiet for longer than a working one with their stake would be 999 times in 1,000, as on their pages.
+  const quiet = new Set(stake.pages.filter((p) => p.quiet?.chance < 0.001).map((p) => p.address));
+  const sinceFmt = (v) => (ok(v) ? (v < 10 ? `${v.toFixed(1)} h` : v < 48 ? `${n0(v)} h` : `${n0(v / 24)} d`) : '—');
   const columns = [
     { key: 'rank', label: '#', num: true, value: (r) => r.rank, fmt: n0, phone: false },
     { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, '../') },
@@ -405,7 +410,7 @@ function stakePage({ stake, reti, meta }) {
     { key: 'ratio30', label: 'Actual ÷ expected', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—'), phone: false },
     { key: 'blocks90', label: 'Blocks, 90 days', num: true, fmt: n0, phone: false },
     { key: 'payout30', label: 'ALGO paid, 30 days', num: true, fmt: n0 },
-    { key: 'hoursSinceProposal', label: 'Since last block', num: true, fmt: (v) => (ok(v) ? (v < 10 ? `${v.toFixed(1)} h` : v < 48 ? `${n0(v)} h` : `${n0(v / 24)} d`) : '—') },
+    { key: 'hoursSinceProposal', label: 'Since last block', num: true, html: (r) => `${sinceFmt(r.hoursSinceProposal)}${quiet.has(r.address) ? ' <span class="warn" title="No block or heartbeat for longer than a working node with this stake goes 999 times in 1,000: its node may be down">⚠</span>' : ''}` },
     { key: 'suspensions90', label: 'Suspended, 90 days', num: true, fmt: n0, phone: false },
   ];
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
@@ -424,7 +429,7 @@ ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspen
 <p class="links">Not running a node? <a href="ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>
 <label class="search-label" for="stake-search">Find an account</label>
 <input id="stake-search" class="search" type="search" placeholder="Address or NFD name" data-filter="stake-table" autocomplete="off">
-${table('stake-table', columns, rows, { sorted: { key: 'stake', dir: 'descending' } })}
+${table('stake-table', columns, rows, { sorted: { key: 'stake', dir: 'descending' }, star: (r) => `a:${r.address}` })}
 <p class="downloads">Download: <a href="../data/stake.csv">CSV</a> · <a href="../data/stake.json">JSON</a></p>`;
   return page({ title: 'Stake · ALGO Tables', description: 'Every Algorand account that proposed a block in the last 90 days, with blocks against stake.', depth: 1, active: 'Stake', body, meta });
 }
@@ -469,7 +474,7 @@ ${tile(`Staking paid, last ${b.days} days`, ok(b.yearly) ? `${yearlyFmt(b.yearly
 </div>
 <label class="search-label" for="reti-search">Find a validator</label>
 <input id="reti-search" class="search" type="search" placeholder="Name or number" data-filter="reti-table" autocomplete="off">
-${table('reti-table', columns, reti.rows, { sorted: { key: 'staked', dir: 'descending' } })}
+${table('reti-table', columns, reti.rows, { sorted: { key: 'staked', dir: 'descending' }, star: (v) => `v:${v.id}` })}
 <p class="downloads">From Réti's registry contract (app <a href="${lora.app(reti.registry)}">${reti.registry}</a>), read daily${reti.asOf ? `, last at ${utc(reti.asOf)}` : ''}; blocks and pay from the Stake table. Validators are named by the NFD they chose to describe themselves, or else by number. Stake with any of them on <a href="${RETI_SITE}">Réti</a>.</p>
 <p class="downloads">Download: <a href="${r}data/reti.csv">CSV</a> · <a href="${r}data/reti.json">JSON</a></p>`;
   return page({ title: 'Réti validators · Stake · ALGO Tables', description: "Every Réti staking validator on Algorand: what's staked, commission, and what its pools paid stakers over the last 30 days.", depth: 2, active: 'Stake', body, meta });
@@ -997,7 +1002,7 @@ ${tile('Online, of their ALGO', pct(s.onlineAlgo / s.held), `${n0(s.online)} acc
 </div>
 <label class="search-label" for="accounts-search">Find an account</label>
 <input id="accounts-search" class="search" type="search" placeholder="Address, NFD name or label" data-filter="accounts-table" autocomplete="off">
-${table('accounts-table', accountColumns(L, '../'), L.rows, { sorted: { key: 'algo', dir: 'descending' } })}
+${table('accounts-table', accountColumns(L, '../'), L.rows, { sorted: { key: 'algo', dir: 'descending' }, star: (r) => `a:${r.address}` })}
 <p class="downloads">Shares are of the ${compact(L.total)} ALGO in all accounts. Balances as of ${utc(L.asOf)}. Download: <a href="../data/accounts.csv">CSV</a> · <a href="../data/accounts.json">JSON</a></p>`;
   return page({ title: 'Accounts · ALGO Tables', description: 'Every Algorand account holding over 1 million ALGO, how much of all ALGO it holds, and whether it is online.', depth: 1, active: 'Accounts', body, meta });
 }
@@ -1010,18 +1015,6 @@ function accountsPendingPage({ meta }) {
 }
 
 // Any address, looked up live in the visitor's browser: the tables only keep pages for accounts they list.
-// The watchlist: the page is a shell, filled in by app.js from what this browser has watched. Like the lookup,
-// it passes on online stake and the block time so a watched node's rounds read as times.
-function watchlistPage({ meta, online = null, blockTime = null }) {
-  const body = `
-<h1>Watchlist</h1>
-<p class="lede">The accounts, tokens and projects you watch, kept in this browser only. Accounts are read live from the chain each time this page opens, so a node that's gone quiet, a key about to expire or a suspension shows up here first. Watch something with the ☆ Watch button under its name.</p>
-<div id="watchlist" data-algod="https://mainnet-api.4160.nodely.dev"${ok(online) ? ` data-online="${online}"` : ''}${ok(blockTime) ? ` data-block-time="${blockTime}"` : ''}>
-<p class="muted">Loading your watchlist…</p>
-</div>`;
-  return page({ title: 'Watchlist · ALGO Tables', description: 'Your watched Algorand accounts, tokens and projects, with nodes checked live for gaps in their blocks, expiring keys and suspensions.', depth: 1, active: 'Watchlist', body, meta });
-}
-
 // The page passes on online stake and the recent block time, so a node's rounds can be read as times.
 function lookupPage({ meta, online = null, blockTime = null }) {
   const body = `
@@ -1098,7 +1091,7 @@ ${tile('Assets that moved', n0(W.tokens), 'NFTs included')}
 </div>
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
-${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' } })}
+${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
 <p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} assets that moved. ` : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
 }
@@ -1340,12 +1333,12 @@ ${w === '24h' ? appCallsChart(apps.daily) : ''}
 <h2>By project</h2>
 <label class="search-label" for="project-search">Find a project</label>
 <input id="project-search" class="search" type="search" placeholder="Name or address" data-filter="project-table" autocomplete="off">
-${table('project-table', projectColumns(apps, w, r), W.projectRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' } })}
+${table('project-table', projectColumns(apps, w, r), W.projectRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' }, star: (p) => `p:${p.key}` })}
 <p class="downloads">${W.projects > 250 ? `The top 250 of ${n0(W.projects)} projects. ` : ''}<a href="${r}data/app-projects.csv">CSV</a> · <a href="${r}data/apps.json">JSON</a></p>
 <h2>By app</h2>
 <label class="search-label" for="app-search">Find an app</label>
 <input id="app-search" class="search" type="search" placeholder="Name or app ID" data-filter="app-table" autocomplete="off">
-${table('app-table', appColumns(apps, w, r), W.appRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' } })}
+${table('app-table', appColumns(apps, w, r), W.appRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' }, star: (a) => `x:${a.id}` })}
 <p class="downloads">${W.apps > 250 ? `The top 250 of ${n0(W.apps)} apps. ` : ''}<a href="${r}data/apps.csv">CSV</a> · <a href="${r}data/apps.json">JSON</a>. Names come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a>, each with a source; add one by pull request.</p>`;
   return page({ title: `Apps, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The Algorand apps and projects used by the most wallets ${WINDOW_PHRASE[w]}.`, depth, active: 'Apps', body, meta });
 }
@@ -1540,7 +1533,7 @@ function methodologyPage({ meta }) {
 <h2>Search</h2>
 <ul>
 <li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, which your browser asks Nodely's public API for directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
-<li>The <strong>watchlist</strong> is kept in your browser, not on any server, so it's per device and private to it. Its page reads each watched account live from Nodely's public API when it opens, and again every 5 minutes while it's open, and flags a node gone quiet (the same 0.1% test as account pages), a participation key expiring within 14 days or already expired, an account offline with its keys still registered (how the protocol leaves a suspended account), and an account taking rewards whose balance is outside 30,000 to 70 million ALGO. Tokens and projects come from this site's own tables.</li>
+<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens and Apps adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app or validator, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
 </ul>
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
@@ -1615,7 +1608,6 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   }
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta }));
   await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
-  await writeOut(`${dir}/watchlist/index.html`, watchlistPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
   // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
   // projects, and the apps listed on project pages.
   const appEntries = new Map();
