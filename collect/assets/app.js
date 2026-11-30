@@ -80,6 +80,27 @@ const bindColumns = (button) => {
   });
 };
 for (const button of document.querySelectorAll('.all-cols')) bindColumns(button);
+
+// A long table shows its first 100 rows; the button under it shows the rest, and the choice is kept per table.
+// Sorting still orders every row, so the first 100 are always the top of the current order.
+for (const button of document.querySelectorAll('.show-all')) {
+  const table = document.getElementById(button.dataset.for);
+  if (!table) continue;
+  const key = `rows:${table.id}`;
+  const show = (all) => {
+    table.classList.toggle('collapsed', !all);
+    button.setAttribute('aria-expanded', String(all));
+    button.textContent = all ? 'Show the first 100' : `Show all ${button.dataset.n}`;
+  };
+  if (store.get(key) === 'all') show(true);
+  button.addEventListener('click', () => {
+    const all = table.classList.contains('collapsed');
+    show(all);
+    store.set(key, all ? 'all' : null);
+    fit();
+    if (!all) button.scrollIntoView({ block: 'nearest' }); // back to the end of the first 100, not far below it
+  });
+}
 fit();
 
 for (const input of document.querySelectorAll('input[data-filter]')) {
@@ -92,6 +113,8 @@ for (const input of document.querySelectorAll('input[data-filter]')) {
       const haystack = `${link ? link.getAttribute('href') : ''} ${row.textContent}`.toLowerCase();
       row.hidden = query !== '' && !haystack.includes(query);
     }
+    table.classList.toggle('searching', query !== ''); // a search looks past a long table's first 100 rows
+    fit();
   });
   // A link can arrive filtered, such as an exchange's accounts from Flows: ?filter=Kraken
   const preset = new URLSearchParams(location.search).get('filter');

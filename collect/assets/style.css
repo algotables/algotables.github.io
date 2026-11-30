@@ -80,6 +80,12 @@ table.watching tbody tr:not(.starred) { display: none; }
 .watch-filter[aria-pressed="true"] { color: var(--ink); border-color: #e8a400; }
 .watch-empty { margin: -4px 0 16px; }
 .warn { color: #c2410c; cursor: help; }
+/* Long tables: the first 100 rows, and a button under the table for the rest. A search or the watchlist
+   reaches every row, so the button steps aside while either is on. */
+table.collapsed:not(.watching):not(.searching) tbody tr:nth-child(n+101) { display: none; }
+.show-all { display: block; margin: -4px 0 16px; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
+.show-all:hover { color: var(--ink); }
+.card:has(table.watching) + .show-all, .card:has(table.watching) + .watch-empty + .show-all, .card:has(table.searching) + .show-all { display: none; }
 .all-cols { display: none; }
 @media (max-width: 640px) {
   .card:not(.all) .wide { display: none; }
@@ -138,7 +144,8 @@ details.more summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
 .chart .grid { stroke: var(--rule); stroke-width: 1; }
 .chart .axis { stroke: var(--axis); stroke-width: 1; }
 .chart .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
-.chart .label { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.chart .label { fill: var(--ink); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.chart .leader { stroke: var(--ink-2); stroke-width: 1; pointer-events: none; }
 .chart .bar path { fill: var(--series-1); }
 .chart .bar.partial path { fill: var(--series-1-soft); }
 .chart .bar path.hit { fill: transparent; }

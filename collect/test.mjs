@@ -5,7 +5,7 @@ import { buildLargest, useLabels } from './accounts.mjs';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
-import { renderSite } from './render.mjs';
+import { renderSite, table, barChart } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
@@ -219,6 +219,26 @@ assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) 
   AM.days[yesterday] = {}; // as if neither made the day's 1,000 most used
   pruneApps(AM, today);
   assert(AM.meta[7001]?.d === yesterday && !AM.meta[7002], `makers kept and dropped: ${JSON.stringify(AM.meta)}`);
+}
+
+// A long table shows its first 100 rows with a button for the rest, every row still on the page; a short one has no button.
+{
+  const columns = [{ key: 'a', label: 'A', num: true }];
+  const rowsOf = (n) => Array.from({ length: n }, (_, i) => ({ a: i }));
+  const long = table('long', columns, rowsOf(1501));
+  const short = table('short', columns, rowsOf(150));
+  assert(long.includes('<table id="long" class="sortable collapsed">') && long.endsWith('</table></div><button type="button" class="show-all" data-for="long" data-n="1,501" aria-expanded="false">Show all 1,501</button>') && (long.match(/<tr>/g) ?? []).length === 1502, 'a long table collapses, with every row kept');
+  assert(short.includes('<table id="short" class="sortable">') && !short.includes('show-all') && !table('fixed', columns, rowsOf(151), { sortable: false }).includes('<table id="fixed" class="sortable'), 'a short table shows every row');
+}
+// The newest whole column's value is drawn after every column, above the tallest one under it, and inside the plot.
+{
+  const rows = [...Array.from({ length: 88 }, () => ({ v: 1e6 })), { v: 30e6 }, { v: 21.16e6 }, { v: 5e6, partial: true }];
+  const svg = barChart({ rows, value: (r) => r.v, xLabel: () => '', tip: () => '', aria: 'a', caption: 'c' });
+  const label = svg.match(/<text class="label" x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([^<]+)<\/text><\/svg>/);
+  assert(label && label[3] === '21.16M' && Number(label[2]) <= 24 - 8 && Number(label[1]) + (6 * 7.4) / 2 <= 720 - 16 && /<line class="leader" [^>]+\/><text class="label"/.test(svg), `the chart's value label clears its neighbours, with a line to its column: ${label?.[0]}`);
+  const svgLone = barChart({ rows: [{ v: 3 }, { v: 9 }, { v: 1 }, { v: 2 }], value: (r) => r.v, xLabel: () => '', tip: () => '', aria: 'a', caption: 'c' });
+  const lone = svgLone.match(/<text class="label" x="[\d.]+" y="([\d.]+)"/);
+  assert(lone && Number(lone[1]) === 224 - 40 - 8 && !svgLone.includes('leader'), `with room, the label sits just over its own column: ${lone?.[0]}`);
 }
 
 const dir = `${tmpdir()}/algotables-test`;
