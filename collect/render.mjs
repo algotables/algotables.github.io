@@ -149,28 +149,36 @@ ${stale}${body}
 const tile = (label, value, note = '') =>
   `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${value}</div>${note ? `<div class="note">${note}</div>` : ''}</div>`;
 
+// The name column (the first, or the one after the rank) stays in view while the rest scrolls sideways.
+// Phones show only the columns not marked phone: false, with a button under the table for the rest.
 function table(id, columns, rows, { rowKey, sorted, sortable = true } = {}) {
+  const pin = columns[0]?.label === '#' ? 1 : 0;
+  const cls = (c, i, cell) => {
+    const list = [c.num ? 'num' : '', i === pin ? 'pin' : '', c.phone === false ? 'wide' : '', cell && c.wrap ? 'long' : ''].filter(Boolean);
+    return list.length ? ` class="${list.join(' ')}"` : '';
+  };
   const head = columns
-    .map((c) => `<th scope="col"${c.num ? ' class="num" data-type="num"' : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${esc(c.label)}</th>`)
+    .map((c, i) => `<th scope="col"${cls(c, i, false)}${c.num ? ' data-type="num"' : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${esc(c.label)}</th>`)
     .join('');
   const body = rows
     .map((row) => {
       const cells = columns
-        .map((c) => {
+        .map((c, i) => {
           const value = c.value ? c.value(row) : row[c.key];
           const shown = c.html ? c.html(row) : esc(c.fmt ? c.fmt(value, row) : value ?? '—');
           // What a click on the header sorts by: the number itself, or a column's own key when its text
           // doesn't sort the way it reads (months by name, periods, times shown without the year).
           const key = !sortable ? undefined : c.sort ? c.sort(row) : c.num ? (ok(value) ? value : '') : undefined;
           const sortValue = key === undefined ? '' : ` data-v="${esc(String(key))}"`;
-          return `<td${c.num ? ' class="num"' : ''}${sortValue}>${shown}</td>`;
+          return `<td${cls(c, i, true)}${sortValue}>${shown}</td>`;
         })
         .join('');
       const key = rowKey ? ` data-k="${esc(rowKey(row))}"` : '';
       return `<tr${row.partial ? ' class="partial"' : ''}${key}>${cells}</tr>`;
     })
     .join('\n');
-  return `<div class="card"><table id="${id}"${sortable ? ' class="sortable"' : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>`;
+  const more = columns.some((c) => c.phone === false) ? `<button type="button" class="all-cols" aria-pressed="false" data-n="${columns.length}">All ${columns.length} columns</button>` : '';
+  return `<div class="card"><table id="${id}"${sortable ? ' class="sortable"' : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>${more}`;
 }
 
 function niceStep(raw) {
@@ -320,15 +328,15 @@ function securityPage({ sb, meta }) {
   const h = sb.headline;
   const monthlyColumns = [
     { key: 'month', label: 'Month', fmt: (v, r) => `${monthLabel(v)}${r.partial ? ' (partial)' : ''}`, sort: (r) => r.month },
-    { key: 'blocks', label: 'Blocks', num: true, fmt: n0 },
-    { key: 'paidShare', label: 'Blocks that paid', num: true, fmt: (v) => pct(v) },
+    { key: 'blocks', label: 'Blocks', num: true, fmt: n0, phone: false },
+    { key: 'paidShare', label: 'Blocks that paid', num: true, fmt: (v) => pct(v), phone: false },
     { key: 'payout', label: 'Paid to validators (ALGO)', num: true, fmt: n0 },
     { key: 'fees', label: 'Fees (ALGO)', num: true, fmt: n0 },
     { key: 'feeShare', label: 'Fees ÷ payouts', num: true, fmt: (v) => pct(v, 2) },
-    { key: 'txns', label: 'Transactions', num: true, fmt: n0 },
-    { key: 'feePerTxn', label: 'Fee per txn (ALGO)', num: true, fmt: n4 },
-    { key: 'neededFeePerTxn', label: 'Fee per txn to replace the bonus', num: true, fmt: n4 },
-    { key: 'bonusEnd', label: 'Bonus at month end', num: true, fmt: n2 },
+    { key: 'txns', label: 'Transactions', num: true, fmt: n0, phone: false },
+    { key: 'feePerTxn', label: 'Fee per txn (ALGO)', num: true, fmt: n4, phone: false },
+    { key: 'neededFeePerTxn', label: 'Fee per txn to replace the bonus', num: true, fmt: n4, phone: false },
+    { key: 'bonusEnd', label: 'Bonus at month end', num: true, fmt: n2, phone: false },
   ];
   const topups = sb.topups.length
     ? table('topups', [
@@ -341,17 +349,17 @@ function securityPage({ sb, meta }) {
     { key: 'date', label: 'Quarter end' },
     { key: 'algo', label: 'Foundation ALGO', num: true, fmt: n0 },
     { key: 'change', label: 'Change from previous', num: true, fmt: (v) => (ok(v) ? (v > 0 ? '+' : '') + n0(v) : '—') },
-    { key: 'usdInvestments', label: 'Investments (USD)', num: true, fmt: (v) => (ok(v) ? usd(v) : '—') },
-    { key: 'source', label: 'Source', html: (r) => `<a href="${esc(r.source)}">report</a>${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ''}` },
+    { key: 'usdInvestments', label: 'Investments (USD)', num: true, fmt: (v) => (ok(v) ? usd(v) : '—'), phone: false },
+    { key: 'source', label: 'Source', html: (r) => `<a href="${esc(r.source)}">report</a>${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ''}`, phone: false, wrap: true },
   ], [...sb.holdings].reverse(), { sorted: { key: 'date', dir: 'descending' } });
   // Newest first: by the day a period ends, then the later start (the shorter period) first.
   const byEnd = (r) => `${r.to}|${r.from}`;
   const checks = table('checks', [
-    { key: 'label', label: 'Period', sort: byEnd },
+    { key: 'label', label: 'Period', sort: byEnd, wrap: true },
     { key: 'algo', label: 'Published (ALGO)', num: true, fmt: n0 },
-    { key: 'ours', label: 'ALGO Tables (ALGO)', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not covered yet') },
+    { key: 'ours', label: 'ALGO Tables (ALGO)', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not covered yet'), phone: false },
     { key: 'diff', label: 'Difference', num: true, fmt: (v) => (ok(v) ? `${v > 0 ? '+' : ''}${(v * 100).toFixed(2)}%` : '—') },
-    { key: 'source', label: 'Published by', html: (r) => `<a href="${esc(r.source)}">${esc(r.by)}</a>` },
+    { key: 'source', label: 'Published by', html: (r) => `<a href="${esc(r.source)}">${esc(r.by)}</a>`, phone: false, wrap: true },
   ], [...sb.checks].sort((a, b) => byEnd(b).localeCompare(byEnd(a))), { sorted: { key: 'label', dir: 'descending' } });
   const body = `
 <h1>Security Budget</h1>
@@ -385,19 +393,19 @@ ${checks}`;
 function stakePage({ stake, reti, meta }) {
   const s = stake.summary;
   const columns = [
-    { key: 'rank', label: '#', num: true, value: (r) => r.rank, fmt: n0 },
+    { key: 'rank', label: '#', num: true, value: (r) => r.rank, fmt: n0, phone: false },
     { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, '../') },
     { key: 'stake', label: 'Stake (ALGO)', num: true, fmt: n0 },
-    { key: 'status', label: 'Status', fmt: (v) => v ?? 'checking' },
-    { key: 'eligible', label: 'Takes rewards', fmt: (v) => (v == null ? '—' : v ? 'yes' : 'no') },
-    { key: 'blocks7', label: 'Blocks, 7 days', num: true, fmt: n0 },
-    { key: 'blocks30', label: 'Blocks, 30 days', num: true, fmt: n0 },
-    { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—') },
-    { key: 'ratio30', label: 'Actual ÷ expected', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—') },
-    { key: 'blocks90', label: 'Blocks, 90 days', num: true, fmt: n0 },
+    { key: 'status', label: 'Status', fmt: (v) => v ?? 'checking', phone: false },
+    { key: 'eligible', label: 'Takes rewards', fmt: (v) => (v == null ? '—' : v ? 'yes' : 'no'), phone: false },
+    { key: 'blocks7', label: 'Blocks, 7 days', num: true, fmt: n0, phone: false },
+    { key: 'blocks30', label: 'Blocks, 30 days', num: true, fmt: n0, phone: false },
+    { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—'), phone: false },
+    { key: 'ratio30', label: 'Actual ÷ expected', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—'), phone: false },
+    { key: 'blocks90', label: 'Blocks, 90 days', num: true, fmt: n0, phone: false },
     { key: 'payout30', label: 'ALGO paid, 30 days', num: true, fmt: n0 },
     { key: 'hoursSinceProposal', label: 'Since last block', num: true, fmt: (v) => (ok(v) ? (v < 10 ? `${v.toFixed(1)} h` : v < 48 ? `${n0(v)} h` : `${n0(v / 24)} d`) : '—') },
-    { key: 'suspensions90', label: 'Suspended, 90 days', num: true, fmt: n0 },
+    { key: 'suspensions90', label: 'Suspended, 90 days', num: true, fmt: n0, phone: false },
   ];
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
   const body = `
@@ -436,16 +444,16 @@ function retiPage({ reti, meta }) {
   const s = reti.summary;
   const b = reti.base;
   const columns = [
-    { key: 'rank', label: '#', num: true, fmt: n0 },
+    { key: 'rank', label: '#', num: true, fmt: n0, phone: false },
     { key: 'name', label: 'Validator', html: (v) => `<a class="name" href="${v.id}/index.html">${esc(v.name).replaceAll('.', '.<wbr>')}</a>${v.nameFrom ? `<span class="muted sub">Réti ${v.id}</span>` : ''}` },
     { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0 },
-    { key: 'stakers', label: 'Stakers', num: true, fmt: n0 },
-    { key: 'poolsHolding', label: 'Pools', num: true, fmt: n0 },
-    { key: 'commission', label: 'Commission', num: true, fmt: commissionFmt },
-    { key: 'ratio30', label: 'Blocks ÷ expected, 30 days', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—') },
+    { key: 'stakers', label: 'Stakers', num: true, fmt: n0, phone: false },
+    { key: 'poolsHolding', label: 'Pools', num: true, fmt: n0, phone: false },
+    { key: 'commission', label: 'Commission', num: true, fmt: commissionFmt, phone: false },
+    { key: 'ratio30', label: 'Blocks ÷ expected, 30 days', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—'), phone: false },
     { key: 'net', label: 'Paid stakers, a year', num: true, fmt: yearlyFmt },
-    { key: 'minEntry', label: 'Minimum stake (ALGO)', num: true, fmt: n0 },
-    { key: 'notes', label: 'Notes', value: (v) => retiNotes(v).join(', ') },
+    { key: 'minEntry', label: 'Minimum stake (ALGO)', num: true, fmt: n0, phone: false },
+    { key: 'notes', label: 'Notes', value: (v) => retiNotes(v).join(', '), phone: false },
   ];
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">Stake</a></p>
@@ -477,12 +485,12 @@ function validatorPage({ v, reti, meta }) {
   const finding = `${esc(v.name)}'s ${n === 1 ? 'pool holds' : `${n0(n)} pools hold`} ${n0(v.staked)} ALGO for ${n0(v.stakers)} ${v.stakers === 1 ? 'staker' : 'stakers'}. In the last ${b.days} days ${n === 1 ? 'it' : 'they'} proposed ${n0(v.blocks30)} ${v.blocks30 === 1 ? 'block' : 'blocks'}${ok(v.ratio30) ? `, ${v.ratio30.toFixed(2)} times the ${expectedFmt(v.expected30)} ${n === 1 ? 'its' : 'their'} stake predicts,` : ''}${paid}`;
   const poolColumns = [
     { key: 'pool', label: 'Pool', html: (p) => `<a class="addr name" href="${accountHref(p.address, r)}">Pool ${p.pool}</a><span class="addr muted sub">${short(p.address)}</span>` },
-    { key: 'stakers', label: 'Stakers', num: true, fmt: n0 },
+    { key: 'stakers', label: 'Stakers', num: true, fmt: n0, phone: false },
     { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0 },
-    { key: 'status', label: 'Status', fmt: (x) => x ?? '—' },
-    { key: 'eligible', label: 'Takes rewards', fmt: (x) => (x == null ? '—' : x ? 'yes' : 'no') },
+    { key: 'status', label: 'Status', fmt: (x) => x ?? '—', phone: false },
+    { key: 'eligible', label: 'Takes rewards', fmt: (x) => (x == null ? '—' : x ? 'yes' : 'no'), phone: false },
     { key: 'blocks30', label: 'Blocks, 30 days', num: true, fmt: n0 },
-    { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: expectedFmt },
+    { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: expectedFmt, phone: false },
     { key: 'payout30', label: 'ALGO paid, 30 days', num: true, fmt: n0 },
   ];
   const hours = ok(v.epochHours) ? (v.epochHours < 1.5 ? `about ${n0(v.epochHours * 60)} minutes` : v.epochHours < 36 ? `about ${n0(v.epochHours)} hours` : `about ${n0(v.epochHours / 24)} days`) : null;
@@ -543,11 +551,11 @@ function waysPage({ ways, meta }) {
   const columns = [
     { key: 'name', label: 'Way to stake', html: (w) => `${w.page ? `<a class="name" href="${w.page.replace('reti/', '../reti/')}">${esc(w.name)}</a>` : w.url ? `<a class="name" href="${esc(w.url)}">${esc(w.name)}</a>` : `<span class="name">${esc(w.name)}</span>`}<span class="muted sub">${esc([w.provider && w.provider !== w.name.replace(/ pools$/, '') ? w.provider : null, w.kind].filter(Boolean).join(' · '))}</span>` },
     { key: 'net', label: 'Paid a year, after fees', num: true, html: (w) => withNote(ok(w.net) ? yearlyFmt(w.net) : '—', w.netNote ?? (w.key === 'node' ? 'before running costs' : null)) },
-    { key: 'staked', label: 'Staked (ALGO)', num: true, html: (w) => (w.staked ? withNote(n0(w.staked), `${share(w.share)} of online stake`) : '—') },
-    { key: 'fee', label: 'Fee', html: (w) => withNote(w.fee, w.feeNote) },
-    { key: 'custody', label: 'Who holds your ALGO', html: (w) => withNote(w.custody, w.custodyNote) },
-    { key: 'minimum', label: 'Minimum', html: (w) => withNote(w.minimum, w.minimumNote) },
-    { key: 'exit', label: 'Getting out' },
+    { key: 'staked', label: 'Staked (ALGO)', num: true, html: (w) => (w.staked ? withNote(n0(w.staked), `${share(w.share)} of online stake`) : '—'), phone: false },
+    { key: 'fee', label: 'Fee', html: (w) => withNote(w.fee, w.feeNote), phone: false },
+    { key: 'custody', label: 'Who holds your ALGO', html: (w) => withNote(w.custody, w.custodyNote), phone: false },
+    { key: 'minimum', label: 'Minimum', html: (w) => withNote(w.minimum, w.minimumNote), wrap: true },
+    { key: 'exit', label: 'Getting out', phone: false },
   ];
   const v = by.valar;
   const body = `
@@ -565,8 +573,8 @@ ${table('ways-table', columns, ways.rows, { sortable: false })}
 <h2>Not measured here</h2>
 ${table('ways-unmeasured', [
     { key: 'name', label: 'Provider', html: (x) => `<a class="name" href="${esc(x.url)}">${esc(x.name)}</a><span class="muted sub">${esc(x.kind)}</span>` },
-    { key: 'custody', label: 'Who holds your ALGO' },
-    { key: 'why', label: 'Why not' },
+    { key: 'custody', label: 'Who holds your ALGO', wrap: true },
+    { key: 'why', label: 'Why not', wrap: true },
   ], NOT_MEASURED, { sortable: false })}
 <p class="downloads">Download: <a href="${r}data/staking.csv">CSV</a> · <a href="${r}data/staking.json">JSON</a></p>`;
   return page({ title: 'Ways to stake · Stake · ALGO Tables', description: 'Every way to stake ALGO, with who holds your ALGO, the minimum, the fee and what each paid over the last 30 days.', depth: 2, active: 'Stake', body, meta });
@@ -591,8 +599,8 @@ function flowColumns(root, f) {
   return [
     { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v), sort: (m) => m.time },
     { key: 'amount', label: f.unit, num: true, fmt: n0 },
-    { key: 'from', label: 'From', html: (m) => flowSide(m, 'from', root) },
-    { key: 'to', label: 'To', html: (m) => flowSide(m, 'to', root) },
+    { key: 'from', label: 'From', html: (m) => flowSide(m, 'from', root), wrap: true },
+    { key: 'to', label: 'To', html: (m) => flowSide(m, 'to', root), wrap: true },
   ];
 }
 function flowsChart(f) {
@@ -623,13 +631,13 @@ function flowsPage({ f, meta }) {
     { key: 'name', label: 'Labelled as', html: (x) => `<a href="${r}accounts/?filter=${encodeURIComponent(x.name)}">${esc(x.name)}</a><span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Foundation'}</span>` },
     { key: 'sent', label: `Sent (${f.unit})`, num: true, fmt: n0 },
     { key: 'received', label: `Received (${f.unit})`, num: true, fmt: n0 },
-    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },
+    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0, phone: false },
   ];
   const pairColumns = [
     { key: 'from', label: 'From', fmt: (v) => FLOW_GROUPS[v] },
     { key: 'to', label: 'To', fmt: (v) => FLOW_GROUPS[v] },
     { key: 'amount', label: f.unit, num: true, fmt: n0 },
-    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },
+    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0, phone: false },
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
@@ -787,7 +795,7 @@ function accountSections(a, apps, r) {
       { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v) },
       { key: 'way', label: '', value: (m) => (m.from === a.address ? 'Sent' : 'Received') },
       { key: 'amount', label: f.unit, num: true, fmt: n0 },
-      { key: 'other', label: 'To or from', html: (m) => flowSide(m, m.from === a.address ? 'to' : 'from', r) },
+      { key: 'other', label: 'To or from', html: (m) => flowSide(m, m.from === a.address ? 'to' : 'from', r), wrap: true },
     ];
     out.push(`<h2>${title}</h2>
 ${table(id, columns, list, { sortable: false })}
@@ -901,7 +909,7 @@ function proposerPage(a, apps, meta) {
   const windowColumns = [
     { key: 'label', label: 'Window' },
     { key: 'blocks', label: 'Blocks', num: true, fmt: n0 },
-    { key: 'expected', label: 'Expected', num: true, fmt: expectedFmt },
+    { key: 'expected', label: 'Expected', num: true, fmt: expectedFmt, phone: false },
     { key: 'ratio', label: 'Actual ÷ expected', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—') },
     { key: 'payout', label: 'ALGO paid', num: true, fmt: n0 },
     { key: 'yearly', label: 'Paid a year', num: true, fmt: (v) => (ok(v) ? yearlyFmt(v) : '—') },
@@ -964,10 +972,10 @@ function accountColumns(largest, root) {
     { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, root) },
     { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
-    { key: 'share', label: 'Share of all ALGO', num: true, fmt: share },
+    { key: 'share', label: 'Share of all ALGO', num: true, fmt: share, phone: false },
     { key: 'status', label: 'Status', fmt: (v) => STATUS[v] ?? v ?? '—' },
-    { key: 'eligible', label: 'Takes rewards', fmt: (v, r) => (r.status === 'Online' ? (v ? 'yes' : 'no') : '—') },
-    { key: 'what', label: 'What it is', html: (r) => whatLink(r.what, root) },
+    { key: 'eligible', label: 'Takes rewards', fmt: (v, r) => (r.status === 'Online' ? (v ? 'yes' : 'no') : '—'), phone: false },
+    { key: 'what', label: 'What it is', html: (r) => whatLink(r.what, root), phone: false },
   ];
 }
 
@@ -1040,7 +1048,7 @@ function tokenColumns(w, link) {
     { key: 'name', label: 'Token', html: link },
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) },
-    { key: 'share', label: 'Share of all transfers', num: true, fmt: share },
+    { key: 'share', label: 'Share of all transfers', num: true, fmt: share, phone: false },
   ];
 }
 
@@ -1181,7 +1189,7 @@ function tokenPage({ p, tokens, meta }) {
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: 'Active wallets', num: true, fmt: (v, row) => (isRolling(row.w) ? n0(v) : `${walletFmt(row.w)(v)} a day`) },
     { key: 'rank', label: 'Rank', num: true, fmt: (v) => (ok(v) ? ordinal(v) : '—') },
-    { key: 'share', label: 'Share', num: true, fmt: share },
+    { key: 'share', label: 'Share', num: true, fmt: share, phone: false },
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
@@ -1244,7 +1252,7 @@ function appLink(apps, row, root) {
   return `<a class="tok" href="${lora.app(row.id)}">${esc(name ?? `App ${row.id}`)}</a><span class="muted sub">${name ? `${project} · ${row.id}` : `by ${project}`}</span>`;
 }
 const walletColumn = (w) => ({ key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) });
-const callShare = { key: 'share', label: 'Share of calls', num: true, fmt: share };
+const callShare = { key: 'share', label: 'Share of calls', num: true, fmt: share, phone: false };
 const projectColumns = (apps, w, root) => [
   { key: 'rank', label: '#', num: true, fmt: n0 },
   { key: 'key', label: 'Project', html: (row) => projectLink(apps, row, w, root) },

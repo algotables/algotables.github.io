@@ -59,7 +59,26 @@ h2 a { color: inherit; }
 .tile .note { color: var(--ink-2); font-size: 0.8rem; margin-top: 2px; }
 .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow-x: auto; margin: 12px 0; }
 .card.fits { overflow: clip; }
-.card.fits thead th { position: sticky; top: 0; z-index: 1; }
+.card.fits thead th { position: sticky; top: 0; z-index: 2; }
+/* A table wider than its card scrolls inside it, both ways, with its header row and name column held in place. */
+.card:not(.fits) { max-height: 80vh; overflow: auto; }
+.card:not(.fits) thead th { position: sticky; top: 0; z-index: 2; }
+.pin { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.card thead th.pin, .card:not(.fits) thead th.pin { z-index: 3; }
+.card:not(.fits) .pin { box-shadow: inset -1px 0 0 var(--rule); }
+td.long { white-space: normal; }
+/* Phones: each table's key columns, and a button under it for the rest. */
+.all-cols { display: none; }
+@media (max-width: 640px) {
+  .card:not(.all) .wide { display: none; }
+  /* Text can wrap on a phone, so names, times and notes don't push numbers off the screen; a name too
+     long for the column (alexanderthegreat.algo) breaks inside the word. */
+  td:not(.num) { white-space: normal; }
+  td .sub { white-space: normal; }
+  .card:not(.all) td a, .card:not(.all) td .sub { overflow-wrap: anywhere; }
+  .all-cols { display: inline-block; margin: -4px 0 16px; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
+  .all-cols:hover { color: var(--ink); }
+}
 table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.85rem; }
 th, td { padding: 7px 8px; border-bottom: 1px solid var(--rule); text-align: left; }
 th:first-child, td:first-child { padding-left: 12px; }
@@ -134,6 +153,9 @@ main.wrap { position: relative; }
 .update-toast .refresh { margin-top: 10px; padding: 6px 12px; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--surface); background: var(--ink); border: 0; border-radius: 8px; cursor: pointer; }
 .update-toast .close { padding: 0 2px; font: inherit; font-size: 1.25rem; line-height: 1; color: var(--ink-2); background: none; border: 0; cursor: pointer; }
 @media (max-width: 480px) { .update-toast { left: 12px; right: 12px; bottom: 12px; max-width: none; } }
-#ways-table td, #ways-unmeasured td { white-space: normal; min-width: 7.5rem; }
-#ways-table td:first-child { min-width: 9rem; }
-#ways-table td.num { min-width: 6.5rem; }
+#ways-table td, #ways-unmeasured td { white-space: normal; }
+@media (min-width: 641px) {
+  #ways-table td, #ways-unmeasured td { min-width: 7.5rem; }
+  #ways-table td:first-child { min-width: 9rem; }
+  #ways-table td.num { min-width: 6.5rem; }
+}

@@ -43,6 +43,17 @@ fit();
 addEventListener('resize', fit);
 addEventListener('toggle', fit, true); // a table inside <details> has no width until it opens
 
+// Phones show each table's key columns; the button under a table shows the rest, which then scroll under
+// its name column.
+for (const button of document.querySelectorAll('.all-cols')) {
+  button.addEventListener('click', () => {
+    const all = button.previousElementSibling.classList.toggle('all');
+    button.setAttribute('aria-pressed', String(all));
+    button.textContent = all ? 'Fewer columns' : `All ${button.dataset.n} columns`;
+    fit();
+  });
+}
+
 for (const input of document.querySelectorAll('input[data-filter]')) {
   const table = document.getElementById(input.dataset.filter);
   if (!table) continue;
