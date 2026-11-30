@@ -685,14 +685,21 @@ ${flowSwitcher(unit, usdc ? '../../' : '../')}`;
 
 // An account's own page: its blocks against what its stake predicts, its pay, and its keys.
 const expectedFmt = (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—');
-function agoText(sec, now) {
-  const h = (now - sec) / 3600;
+function spanText(sec) {
+  const h = sec / 3600;
   const m = n0(Math.max(1, h * 60));
-  if (h < 1) return `${m} ${m === '1' ? 'minute' : 'minutes'} ago`;
+  if (h < 1) return `${m} ${m === '1' ? 'minute' : 'minutes'}`;
   const t = h < 10 ? n1(h) : n0(h);
-  if (h < 48) return `${t} ${t === '1' ? 'hour' : 'hours'} ago`;
-  return `${n0(h / 24)} days ago`;
+  if (h < 48) return `${t} ${t === '1' ? 'hour' : 'hours'}`;
+  return `${n0(h / 24)} days`;
 }
+function agoText(sec, now) {
+  return `${spanText(now - sec)} ago`;
+}
+// A block pays its proposer only while the proposer holds 30,000 to 70 million ALGO.
+const PAY_MIN = 30_000;
+const PAY_MAX = 70_000_000;
+const outsidePay = (stake) => (stake < PAY_MIN ? 'under 30,000' : stake > PAY_MAX ? 'over 70 million' : null);
 const aboutDay = (sec) => utc(sec).slice(0, 10);
 const nthLargest = (rank) => (rank === 1 ? 'the largest' : `the ${ordinal(rank)} largest`);
 
@@ -715,10 +722,11 @@ function accountFacts(p, meta) {
   const blockLink = (round) => `<a href="${lora.block(round)}">${n0(round)}</a>`;
   const expired = p.keyLast && p.keyLast <= meta.round;
   const suspended = p.daily.filter((d) => d.suspensions > 0);
+  const outside = p.eligible && p.stake > 0 ? outsidePay(p.stake) : null;
   const rows = [
     ['Address', `<span class="addr full">${p.address}</span>`],
     ['Status', p.status ? esc(p.status) : none('not checked yet'), p.status === 'Online' ? 'its stake counts toward consensus, so it can propose blocks' : p.status === 'Offline' ? 'it no longer takes part in consensus' : null],
-    ['Takes rewards', p.eligible == null ? '—' : p.eligible ? 'yes' : 'no', p.eligible === true ? 'its blocks earn the proposer payout' : p.eligible === false ? 'its blocks earn no payout' : null],
+    ['Takes rewards', p.eligible == null ? '—' : p.eligible ? (outside ? `yes, but it holds ${outside} ALGO` : 'yes') : 'no', p.eligible === true ? (outside ? 'a block pays only while its proposer holds 30,000 to 70 million ALGO, so its blocks earn nothing for now' : 'its blocks earn the proposer payout') : p.eligible === false ? 'its blocks earn no payout; an account opts in by paying a 2 ALGO fee when it registers its keys' : null],
     ['Stake', p.stake > 0 ? `${n0(p.stake)} ALGO` : p.stake === 0 ? none('none online') : none('not checked yet'), p.share ? `${share(p.share)} of online stake, ${nthLargest(p.rank)}` : null],
     ['Last block', p.lastProposed ? `round ${blockLink(p.lastProposed)}${when(p.lastProposedAt)}` : none('none on record')],
     ['Last heartbeat', p.lastHeartbeat ? `round ${blockLink(p.lastHeartbeat)}${when(p.lastHeartbeatAt)}` : none('none on record'), p.lastHeartbeat ? 'a transaction that signals its node is working, sent when the network challenges it' : null],
@@ -871,13 +879,22 @@ function accountPage({ a, apps, meta }) {
   return a.proposer ? proposerPage(a, apps, meta) : trackedPage(a, apps, meta);
 }
 
+// A node quiet for longer than a working one with its stake would be 99 times in 100.
+function quietFinding(p) {
+  const q = p.quiet;
+  if (!q || q.chance >= 0.01) return '';
+  const odds = q.chance < 0.0001 ? 'less than 0.01%' : `only ${share(q.chance)}`;
+  return `<p class="finding">No block or heartbeat in ${q.seconds ? spanText(q.seconds) : `${n0(q.rounds)} rounds`}: at its stake, a working node goes that long without one ${odds} of the time. Its node may be down.</p>\n`;
+}
+
 function proposerPage(a, apps, meta) {
   const p = a.proposer;
   const r = '../../';
   const staker = stakerOf(p.address);
   const label = a.name ?? a.label?.label ?? (staker ? stakerTitle(staker) : short(p.address));
   const w30 = p.windows['30d'];
-  const pay = w30.payout > 0 ? `, and was paid ${n0(w30.payout)} ALGO` : p.eligible === false ? `. It doesn't take rewards, so it was paid nothing` : ', and was paid nothing';
+  const rate = ok(w30.yearly) && w30.payout > 0 ? `: ${yearlyFmt(w30.yearly)} a year on its stake${ok(p.averageYearly) ? `, against ${yearlyFmt(p.averageYearly)} for the average account taking rewards` : ''}` : '';
+  const pay = w30.payout > 0 ? `, and was paid ${n0(w30.payout)} ALGO${rate}` : p.eligible === false ? `. It doesn't take rewards, so it was paid nothing` : ', and was paid nothing';
   const finding = w30.blocks > 0
     ? `<p class="finding">${esc(label)} proposed ${n0(w30.blocks)} ${w30.blocks === 1 ? 'block' : 'blocks'} in the last ${w30.days} days${ok(w30.ratio) ? `, ${w30.ratio.toFixed(2)} times the ${expectedFmt(w30.expected)} its stake predicts` : ''}${pay}.</p>`
     : `<p class="finding">${esc(label)} hasn't proposed a block in the last ${w30.days} days${p.lastProposedAt ? `; its last was ${agoText(p.lastProposedAt, meta.now)}` : ''}.</p>`;
@@ -887,6 +904,7 @@ function proposerPage(a, apps, meta) {
     { key: 'expected', label: 'Expected', num: true, fmt: expectedFmt },
     { key: 'ratio', label: 'Actual ÷ expected', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—') },
     { key: 'payout', label: 'ALGO paid', num: true, fmt: n0 },
+    { key: 'yearly', label: 'Paid a year', num: true, fmt: (v) => (ok(v) ? yearlyFmt(v) : '—') },
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
@@ -900,14 +918,14 @@ function proposerPage(a, apps, meta) {
 <p class="crumbs"><a href="${r}stake/index.html">All accounts</a></p>
 <h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
 <p class="subhead muted">${a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${esc(a.label.from)} · ` : ''}${staker ? `${esc(staker.note)} · ` : ''}Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
-${finding}
+${quietFinding(p)}${finding}
 <p class="lede">This account's record as a block proposer: blocks against what its share of online stake predicts, what it was paid, and whether it was suspended. "Expected" uses its stake now, so a balance that changed recently looks lucky or unlucky.</p>
 <p class="links">Its transactions and holdings are on <a href="${lora.account(p.address)}">Lora</a>.</p>
 <div class="tiles">
 ${tile('Stake', p.stake > 0 ? `${compact(p.stake)} ALGO` : p.stake === 0 ? 'Offline' : '—', p.share ? `${share(p.share)} of online stake` : p.stake === 0 ? 'no stake online now' : 'not checked yet')}
 ${tile(`Blocks, last ${w30.days} days`, n0(w30.blocks), ok(w30.expected) ? `${expectedFmt(w30.expected)} expected` : '')}
-${tile(`ALGO paid, last ${w30.days} days`, n0(w30.payout), p.eligible === false ? 'takes no rewards' : '')}
-${tile('Last block', p.lastProposedAt ? agoText(p.lastProposedAt, meta.now) : '—', p.lastProposed ? `round ${n0(p.lastProposed)}` : '')}
+${tile(`ALGO paid, last ${w30.days} days`, n0(w30.payout), p.eligible === false ? 'takes no rewards' : ok(w30.yearly) ? `${yearlyFmt(w30.yearly)} a year on its stake` : '')}
+${tile('Last block', p.lastProposedAt ? agoText(p.lastProposedAt, meta.now) : '—', [p.lastProposed ? `round ${n0(p.lastProposed)}` : '', ok(p.every) ? `one expected about every ${spanText(p.every).replace(/^1 /, '')}` : ''].filter(Boolean).join('; '))}
 </div>
 ${accountChart(p.daily)}
 <h2>By window</h2>
@@ -982,14 +1000,15 @@ function accountsPendingPage({ meta }) {
 }
 
 // Any address, looked up live in the visitor's browser: the tables only keep pages for accounts they list.
-function lookupPage({ meta }) {
+// The page passes on online stake and the recent block time, so a node's rounds can be read as times.
+function lookupPage({ meta, online = null, blockTime = null }) {
   const body = `
-<div id="lookup" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../">
+<div id="lookup" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../"${ok(online) ? ` data-online="${online}"` : ''}${ok(blockTime) ? ` data-block-time="${blockTime}"` : ''}>
 <h1 id="lookup-title">Look up an address or NFD</h1>
 <p class="subhead muted" id="lookup-sub">Live from the chain</p>
-<div id="lookup-out"><p class="lede">ALGO Tables keeps a page for every account its tables list. For any other address, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, and the tokens it holds that have pages here. Type an address or an NFD name (like algotables.algo) into the search box.</p></div>
+<div id="lookup-out"><p class="lede">ALGO Tables keeps a page for every account its tables list. For any other address, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, its last block and keys if it runs a node, and the tokens it holds that have pages here. Type an address or an NFD name (like algotables.algo) into the search box.</p></div>
 </div>`;
-  return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, status and tokens, live from the chain.", depth: 1, body, meta });
+  return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, node status and tokens, live from the chain.", depth: 1, body, meta });
 }
 
 const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d' };
@@ -1433,11 +1452,13 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Stake</h2>
 <ul>
-<li><strong>Expected blocks</strong> are the blocks in the window times the account's current online stake divided by total online stake. The protocol expects an account to propose once every <em>n</em> rounds, where <em>n</em> is total online stake divided by its own, and suspends it after 20<em>n</em> rounds without a block.</li>
+<li><strong>Expected blocks</strong> are the blocks in the window times the account's current online stake divided by total online stake. The protocol expects an account to propose once every <em>n</em> rounds, where <em>n</em> is total online stake divided by its own, and suspends it after 20<em>n</em> rounds without a block or heartbeat.</li>
 <li>Stake is the account's balance now, not over the whole window, so accounts whose balance changed recently will look lucky or unlucky.</li>
-<li><strong>Takes rewards</strong> is the account's incentive eligibility. Accounts that don't take rewards include the Foundation's.</li>
+<li><strong>Takes rewards</strong> is the account's incentive eligibility: an account opts in by paying a 2 ALGO fee when it registers its keys, and loses it if it's suspended. Even then, a block pays only while its proposer holds 30,000 to 70 million ALGO.</li>
 <li><strong>Suspensions</strong> count the times the account appeared in a block's list of suspended accounts: those absent too long for their stake, or that missed a heartbeat challenge.</li>
-<li><strong>Account pages</strong> exist for every account in the table: its blocks and pay each day for 90 days, and its status, stake, last block, last heartbeat and participation key as algod reports them, re-read every 6 hours. Rounds are turned into times at the average block time of the last 30 days, so the date a key expires is an estimate.</li>
+<li><strong>Account pages</strong> exist for every account in the table: its blocks and pay each day for 90 days, and its status, stake, last heartbeat and participation key as algod reports them, re-read every 6 hours. Its last block is the later of algod's and the newest one it proposed in the block headers, so it's never more than a run old. Rounds are turned into times at the average block time of the last 30 days, so the date a key expires is an estimate.</li>
+<li><strong>Paid a year</strong> on an account's page is what a window paid it, divided by its stake now and scaled from the window's rounds to a year's, as on Stake. The average beside it is what staking paid any account taking rewards over the last 30 days.</li>
+<li><strong>No block or heartbeat:</strong> an account's page warns when its node has gone so long without either that a working node with its stake would do so less than 1% of the time. With <em>s</em> its share of online stake, the chance of no block in <em>r</em> rounds is (1 − <em>s</em>)<sup><em>r</em></sup>. The protocol counts a heartbeat like a block when it judges an account absent, and sets one just ahead when an account goes online, so a node that just came online isn't flagged.</li>
 <li>Every other account the site lists has a page too: the 10 largest holders of each token with a page, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Balances and full histories are on Lora.</li>
 </ul>
 <h2>Flows</h2>
@@ -1496,7 +1517,7 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Search</h2>
 <ul>
-<li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, which your browser asks Nodely's public API for directly: its balance, status and tokens, as of that moment. Any other number links to Lora as an asset or an app.</li>
+<li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, which your browser asks Nodely's public API for directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
 </ul>
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
@@ -1570,7 +1591,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/apps/index.html`, appsPendingPage({ meta }));
   }
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta }));
-  await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta }));
+  await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
   // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
   // projects, and the apps listed on project pages.
   const appEntries = new Map();

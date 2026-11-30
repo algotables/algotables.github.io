@@ -1,5 +1,6 @@
 // Turns collected state into the published tables.
 import { ALGO, utcDay, addDays } from './lib.mjs';
+import { stakingRates } from './staking.mjs';
 
 const JAN_2028_END = Date.parse('2028-01-31T23:59:59Z') / 1000; // rewards are committed "through January 2028"
 const BONUS_DECAY = 0.99; // the bonus drops 1% every million blocks
@@ -171,7 +172,8 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
     const stake = acct ? (acct.status === 'Online' ? acct.amount : 0) : null;
     const expected30 = stake && online ? (blocks30 * stake) / online : null;
     const b30 = t30.get(address)?.[0] ?? 0;
-    const lastProposed = acct?.lastProposed ?? null;
+    // algod's last-proposed is from its account check every 6 hours; the block headers are at most a run old.
+    const lastProposed = Math.max(acct?.lastProposed ?? 0, S.last?.[address] ?? 0) || null;
     return {
       address,
       name: names[address]?.name ?? null,
@@ -202,6 +204,26 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
   }
   const paid30 = W30.days.reduce((total, day) => total + S.days[day].paid, 0);
 
+  const summary = {
+    windowDays: { d7: W7.days.length, d30: W30.days.length, d90: W90.days.length },
+    onlineStake: online != null ? online / ALGO : null,
+    knownOnlineStake: onlineStakes.reduce((a, b) => a + b, 0) / ALGO,
+    proposers90: rows.length,
+    proposers30: rows.filter((r) => r.blocks30 > 0).length,
+    eligibleOnline: rows.filter((r) => r.stake > 0 && r.eligible).length,
+    online: rows.filter((r) => r.stake > 0).length,
+    thirdCount,
+    unpaidShare30: blocks30 ? 1 - paid30 / blocks30 : null,
+    rounds30: blocks30,
+    paidBlocks30: paid30,
+    payout30: W30.days.reduce((total, day) => total + S.days[day].payout, 0) / ALGO,
+    suspensions90: [...suspensions.values()].reduce((a, b) => a + b, 0),
+    accountsRefreshed: rows.filter((r) => r.status != null).length,
+  };
+  // What an account taking rewards earned on average over the 30 days, as a yearly rate.
+  const { yearRounds, base } = stakingRates({ summary }, blockTime);
+  summary.yearly = base;
+
   // A page for every account in the table: its days, its windows, and what algod says about it now.
   // Rounds become times at the recent average block time, so future rounds (key expiry) are estimates.
   const roundTime = (round) => (round && blockTime ? Math.round(S.lastTime + (round - S.fwd) * blockTime) : null);
@@ -209,15 +231,25 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
   const pages = rows.map((r, i) => {
     const acct = accounts[r.address];
     const micro = r.stake > 0 ? r.stake * ALGO : null;
+    // How long its node has been quiet, and the chance a working node with its stake would be: (1 - share)^rounds.
+    // The protocol counts a heartbeat like a block when it judges an account absent, so the gap runs from the
+    // later of the two. Going online sets the heartbeat a little ahead, so a node that just came online isn't quiet.
+    const seen = Math.max(r.lastProposed ?? 0, acct?.lastHeartbeat ?? 0);
+    const quiet = micro && online && r.status === 'Online' && seen && S.fwd > seen
+      ? { rounds: S.fwd - seen, seconds: blockTime ? (S.fwd - seen) * blockTime : null, chance: Math.exp((S.fwd - seen) * Math.log1p(-micro / online)) }
+      : null;
     const windows = Object.fromEntries(Object.entries(spans).map(([w, [W, t]]) => {
       const expected = micro && online ? (W.rounds * micro) / online : null;
       const blocks = t.get(r.address)?.[0] ?? 0;
+      const payout = (t.get(r.address)?.[1] ?? 0) / ALGO;
       return [w, {
         days: W.days.length,
         blocks,
         expected,
         ratio: expected != null && expected >= 5 ? blocks / expected : null,
-        payout: (t.get(r.address)?.[1] ?? 0) / ALGO,
+        payout,
+        // Pay as a yearly rate on its stake now, scaled from the window's rounds to a year's, as on Stake.
+        yearly: r.eligible !== false && micro && yearRounds && W.rounds ? (payout / r.stake) * (yearRounds / W.rounds) : null,
         suspensions: W.days.reduce((n, day) => n + (S.absent[day]?.[r.address] ?? 0), 0),
       }];
     }));
@@ -236,6 +268,10 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
       lastHeartbeatAt: roundTime(acct?.lastHeartbeat),
       keyLast: acct?.voteLast || null,
       keyLastAt: roundTime(acct?.voteLast),
+      // Its stake predicts a block every online ÷ stake rounds.
+      every: micro && online && blockTime ? (blockTime * online) / micro : null,
+      quiet,
+      averageYearly: summary.yearly,
       windows,
       daily: W90.days.map((day) => {
         const [blocks, pay] = S.prop[day]?.[r.address] ?? [0, 0];
@@ -243,25 +279,5 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
       }),
     };
   });
-  return {
-    summary: {
-      windowDays: { d7: W7.days.length, d30: W30.days.length, d90: W90.days.length },
-      onlineStake: online != null ? online / ALGO : null,
-      knownOnlineStake: onlineStakes.reduce((a, b) => a + b, 0) / ALGO,
-      proposers90: rows.length,
-      proposers30: rows.filter((r) => r.blocks30 > 0).length,
-      eligibleOnline: rows.filter((r) => r.stake > 0 && r.eligible).length,
-      online: rows.filter((r) => r.stake > 0).length,
-      thirdCount,
-      unpaidShare30: blocks30 ? 1 - paid30 / blocks30 : null,
-      rounds30: blocks30,
-      paidBlocks30: paid30,
-      payout30: W30.days.reduce((total, day) => total + S.days[day].payout, 0) / ALGO,
-      suspensions90: [...suspensions.values()].reduce((a, b) => a + b, 0),
-      accountsRefreshed: rows.filter((r) => r.status != null).length,
-    },
-    rows,
-    round: S.fwd,
-    pages,
-  };
+  return { summary, rows, round: S.fwd, pages };
 }
