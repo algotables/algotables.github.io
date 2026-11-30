@@ -127,6 +127,17 @@ export function checkDays(T, before, chainDays, fail) {
   }
 }
 
+// Uses in each 5-minute bucket of the last day, oldest first, ending with the newest block collected: the window
+// charts draw the last hour from these, and the last 24 hours by the hour.
+export function recentSeries(T) {
+  if (T.last == null) return [];
+  const last = Math.floor(T.last / BUCKET);
+  return Array.from({ length: 288 }, (_, i) => {
+    const items = T.buckets[last - 287 + i];
+    return { t: (last - 287 + i) * BUCKET, n: items ? Object.values(items).reduce((sum, n) => sum + n, 0) : 0 };
+  });
+}
+
 // For each window, every item's uses and wallets. 1h and 24h run up to the newest block collected;
 // the others are whole UTC days up to yesterday, with wallets as a daily average (a day an item
 // wasn't used counts as zero).

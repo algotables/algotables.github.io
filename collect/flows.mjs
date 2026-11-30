@@ -195,6 +195,21 @@ function buildMoves(store, asset, { nowSec, who, names, floor }) {
     days.set(day, e);
   }
   const today = new Date(nowSec * 1000).toISOString().slice(0, 10);
+  // Each 5-minute bucket of the last day, for the window charts of the last hour and the last 24 hours.
+  const lastBucket = Math.floor(nowSec / 300);
+  const buckets = new Map();
+  for (const m of moves) {
+    const b = Math.floor(m.time / 300);
+    if (b <= lastBucket - 288) continue;
+    const e = buckets.get(b) ?? { amount: 0, moves: 0 };
+    e.amount += m.amount;
+    e.moves++;
+    buckets.set(b, e);
+  }
+  const recent = Array.from({ length: 288 }, (_, i) => {
+    const b = lastBucket - 287 + i;
+    return { t: b * 300, n: buckets.get(b)?.amount ?? 0, moves: buckets.get(b)?.moves ?? 0 };
+  });
   return {
     unit: asset.unit,
     noun: asset.noun,
@@ -207,6 +222,7 @@ function buildMoves(store, asset, { nowSec, who, names, floor }) {
     from: store.moves[0] ? store.moves[0][1] : null,
     windows,
     daily: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)).map((d) => (d.day === today ? { ...d, partial: true } : d)),
+    recent,
     // Accounts in a move of `page` or more get a page; every page lists the account's moves.
     pageAccounts: [...new Set(moves.filter((m) => m.amount >= asset.page).flatMap((m) => [m.from, m.to]))],
     movesOf: (address) => moves.filter((m) => m.from === address || m.to === address).sort((a, b) => b.round - a.round).slice(0, 25).map(tag),

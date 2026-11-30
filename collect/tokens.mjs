@@ -3,7 +3,7 @@
 // their settings and largest holders, refreshed weekly.
 import { IDX, ALGOD, getJSON, spent, addDays } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
-import { WINDOWS, DAYS, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals } from './activity.mjs';
+import { WINDOWS, DAYS, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
 
 export { WINDOWS };
 export const TOKEN_DAYS = DAYS;
@@ -227,6 +227,9 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP } = {}) {
     ranked[w] = new Map(rows.map((r) => [String(r.id), r]));
     out.windows[w] = { coverage, total, tokens: rows.length, rows: rows.slice(0, top) };
   }
+  // Transfers in each 5-minute bucket of the last day and each whole day of the last 90, for the window charts.
+  out.recent = recentSeries(T);
+  out.daily = daysBack(yesterday, 90).reverse().filter((d) => T.days[d]).map((d) => ({ day: d, transfers: Object.values(T.days[d]).reduce((sum, [n]) => sum + n, 0) }));
   // Every window side by side for each token on any leaderboard (zero where it didn't move).
   const ids = [...new Set(WINDOWS.flatMap((w) => out.windows[w].rows.map((r) => String(r.id))))];
   out.table = ids

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { IDX, getJSON, spent, addDays, utcDay } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
-import { WINDOWS, DAYS, BUCKET, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals } from './activity.mjs';
+import { WINDOWS, DAYS, BUCKET, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
 
 export const START_DAYS = Number(process.env.APP_START_DAYS || 7); // the first run reaches back this many days
 const KEEP = 1000; // apps and projects kept per day, most wallets first; day totals keep everything
@@ -393,6 +393,7 @@ export function buildApps(A, today, { top = 500 } = {}) {
     ...side((w) => ({ calls: full[w].apps.counts[id] ?? 0, wallets: full[w].apps.wallets[id] ?? 0 })),
   }));
   out.daily = daysBack(yesterday, 90).reverse().filter((d) => A.totals[d]).map((d) => ({ day: d, calls: A.totals[d][0], apps: A.totals[d][1], projects: A.totals[d][2] }));
+  out.recent = recentSeries(A);
 
   // Project pages: every project in the top PAGE_TOP of any window, and every named one.
   const pageKeys = new Set();

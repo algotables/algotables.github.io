@@ -610,17 +610,48 @@ function flowColumns(root, f) {
     { key: 'to', label: 'To', html: (m) => flowSide(m, 'to', root), wrap: true },
   ];
 }
-function flowsChart(f) {
-  if (f.daily.length < 2) return '';
-  return barChart({
-    rows: f.daily,
-    value: (r) => r.amount,
-    xLabel: (r, i) => (r.day.endsWith('-01') || (f.daily.length <= 31 && i % 7 === 0) ? dayLabel(r.day) : ''),
-    tip: (r) => `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${compact(r.amount)} ${f.unit} in ${n0(r.moves)} ${plural(r.moves, f.noun)}`,
-    aria: `${f.unit} moved in large ${f.noun}s each day`,
-    labelLast: false,
-    caption: `${f.unit} moved each UTC day in ${f.noun}s of ${n0(f.min)} ${f.unit} or more. The lighter column is today so far; hover a column for its ${f.noun}s.`,
-  });
+// The chart above a windowed table covers its window: a column every 5 minutes for the last hour, every hour for
+// the last 24 hours, and every UTC day for the longer windows. `recent` is the last day's 5-minute buckets
+// ({ t, n }) and `daily` each day's total ({ day, n }). Tokens and Apps count whole days, up to yesterday, and
+// leave out days not collected; Flows runs to now, so its last day is today so far, and a day without a large
+// move is a zero.
+function windowChart({ w, recent, daily, meta, toNow = false, aria, tip, what }) {
+  const hhmm = (t) => utc(t).slice(11, 16);
+  const isoDay = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
+  let rows;
+  let xLabel;
+  let span;
+  if (w === '1h' || w === '24h') {
+    if (!recent?.length) return '';
+    const size = w === '1h' ? 300 : 3600;
+    const bins = new Map();
+    for (const r of recent) {
+      const t = Math.floor(r.t / size) * size;
+      const e = bins.get(t) ?? { t, n: 0, moves: 0 };
+      e.n += r.n;
+      e.moves += r.moves ?? 0;
+      bins.set(t, e);
+    }
+    rows = [...bins.values()].slice(w === '1h' ? -12 : -24).map((r, i, list) => ({ ...r, partial: i === list.length - 1, label: `${hhmm(r.t)} to ${hhmm(r.t + size)} UTC` }));
+    xLabel = w === '1h' ? (r, i) => (i % 3 === 0 ? hhmm(r.t) : '') : (r) => (new Date(r.t * 1000).getUTCHours() % 6 === 0 ? hhmm(r.t) : '');
+    span = w === '1h' ? 'every 5 minutes over the last hour' : 'each hour over the last 24 hours';
+  } else {
+    const n = Number(w.slice(0, -1));
+    const end = toNow ? isoDay(meta.now) : isoDay(meta.now - 86_400);
+    const byDay = new Map(daily.map((d) => [d.day, d]));
+    rows = Array.from({ length: n }, (_, k) => {
+      const day = isoDay(Date.parse(`${end}T00:00:00Z`) / 1000 - (n - 1 - k) * 86_400);
+      const d = byDay.get(day);
+      return { day, n: d ? d.n : toNow ? 0 : null, moves: d?.moves ?? 0, partial: toNow && day === end, label: dayLabel(day) };
+    });
+    if (rows.filter((r) => ok(r.n)).length < 2) return '';
+    xLabel = (r, i) => (n <= 7 ? dayLabel(r.day) : n <= 31 ? (i % 7 === 0 ? dayLabel(r.day) : '') : r.day.endsWith('-01') || (n <= 60 && r.day.endsWith('-15')) ? dayLabel(r.day) : '');
+    span = `each UTC day over the last ${n} days`;
+  }
+  // Nothing to draw: the finding above already says there was nothing in the window.
+  if (!rows.some((r) => r.n > 0)) return '';
+  const lighter = rows.at(-1)?.partial ? `; the lighter column is ${w === '1h' || w === '24h' ? 'still filling in' : 'today so far'}` : '';
+  return barChart({ rows, value: (r) => r.n, xLabel, tip: (r) => `${r.label}${r.partial ? ' so far' : ''}: ${tip(r)}`, aria, caption: `${what} ${span}${lighter}. Hover a column for its numbers.` });
 }
 // The two kinds side by side, as the window switcher on Tokens and Apps does it.
 const flowSwitcher = (unit, root, w = '24h') => `<nav class="windows" aria-label="Asset">${['ALGO', 'USDC'].map((u) => `<a href="${root}${flowPath(u, w)}"${u === unit ? ' aria-current="page"' : ''}>${u}</a>`).join('')}</nav>`;
@@ -683,7 +714,7 @@ ${tile(`${Noun}s, ${label}`, n0(W.moves), `${compact(W.amount)} ${f.unit}${W.big
 ${tile(`Accounts, ${label}`, n0(W.accountCount), 'sending or receiving')}
 ${top ? tile(`Largest, ${label}`, `${compact(top.amount)} ${f.unit}`, `${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}`) : ''}
 </div>
-${flowsChart(f)}
+${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), meta, toNow: true, aria: `${f.unit} moved in large ${f.noun}s, ${label}`, tip: (r) => `${compact(r.n)} ${f.unit} in ${n0(r.moves)} ${plural(r.moves, f.noun)}`, what: `${f.unit} moved in ${f.noun}s of ${n0(f.min)} ${f.unit} or more,` })}
 <h2>Who sent the most, ${label}</h2>
 ${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
 <input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
@@ -1111,6 +1142,7 @@ ${tokenCoverage(tokens, w, meta)}
 ${tile(`Transfers ${phrase}`, n0(W.total))}
 ${tile('Assets that moved', n0(W.tokens), 'NFTs included')}
 </div>
+${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
@@ -1309,18 +1341,6 @@ function appsCoverage(apps, w, meta) {
 }
 
 // Total app calls each day, from the day totals.
-function appCallsChart(daily) {
-  if (daily.length < 2) return '';
-  return barChart({
-    rows: daily,
-    value: (r) => r.calls,
-    xLabel: (r, i) => (r.day.endsWith('-01') || (daily.length <= 31 && i % 7 === 0) ? dayLabel(r.day) : ''),
-    tip: (r) => `${dayLabel(r.day)}: ${n0(r.calls)} app calls to ${n0(r.apps)} apps in ${n0(r.projects)} projects`,
-    aria: 'App calls each day',
-    caption: 'App calls each UTC day collected so far, up to the last 90. Hover a column for the number of apps and projects called that day.',
-  });
-}
-
 function appsPage({ apps, w, meta }) {
   const depth = w === '24h' ? 1 : 2;
   const r = '../'.repeat(depth);
@@ -1351,7 +1371,7 @@ ${tile(`App calls ${phrase}`, n0(W.total))}
 ${tile('Projects used', n0(W.projects))}
 ${appsTile}
 </div>
-${w === '24h' ? appCallsChart(apps.daily) : ''}
+${windowChart({ w, recent: apps.recent, daily: apps.daily.map((d) => ({ day: d.day, n: d.calls, apps: d.apps })), meta, aria: `App calls, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} app calls${r.apps ? ` to ${n0(r.apps)} apps` : ''}`, what: 'App calls' })}
 <h2>By project</h2>
 <label class="search-label" for="project-search">Find a project</label>
 <input id="project-search" class="search" type="search" placeholder="Name or address" data-filter="project-table" autocomplete="off">
@@ -1503,7 +1523,7 @@ function methodologyPage({ meta }) {
 <li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
 <li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
 <li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
-<li><strong>Windows</strong> run from the last hour to the last 90 days, as on Tokens and Apps; each section of a Flows page covers its window, except the chart and the day-by-day table, which show all 90 days.</li>
+<li><strong>Windows</strong> run from the last hour to the last 90 days, as on Tokens and Apps; each section of a Flows page covers its window, except the day-by-day table, which shows all 90 days. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
 <li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. The 250 accounts that moved the most are listed.</li>
 <li><strong>Labelled accounts</strong> leave out moves between two accounts with the same label. Labels cover only the largest accounts, so a move from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
 <li>Accounts in a move of 1M ALGO or 1M USDC or more get a page, and every account page lists its large payments and USDC transfers.</li>
