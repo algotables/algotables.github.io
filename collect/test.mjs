@@ -1,7 +1,7 @@
 // Offline smoke test: synthetic blocks through the real build, verify and render code.
 // Usage: node collect/test.mjs   (writes to a temp dir, needs no network)
 import { readFile, readdir, rm, stat } from 'node:fs/promises';
-import { buildLargest, useLabels } from './accounts.mjs';
+import { buildLargest, useLabels, buildAccountPages } from './accounts.mjs';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
@@ -136,6 +136,15 @@ assert(row('7d', 100).transfers === 3 && row('7d', 100).wallets === 3 && tokens.
 assert(!tokens.windows['7d'].coverage.complete && tokens.windows['24h'].coverage.complete, 'coverage flags');
 const tokenPageData = (id) => tokens.pages.find((p) => p.id === id);
 assert(JSON.stringify(tokens.pages.map((p) => p.id).sort()) === JSON.stringify([100, 200]), 'pages for tokens on the leaderboards, not NFTs');
+// Every token on the leaderboards gets a page; only those near the top give their holders pages as well.
+{
+  const narrow = buildTokens(T, today, { holderTop: 1 });
+  const flags = Object.fromEntries(narrow.pages.map((p) => [p.id, p.holderPages]));
+  assert(narrow.pages.length === 2 && Object.values(flags).filter(Boolean).length === 1 && tokens.pages.every((p) => p.holderPages), `holder pages for the top tokens only: ${JSON.stringify(flags)}`);
+  const tok = (id, holderPages, holder) => ({ id, name: `T${id}`, unit: null, holderPages, info: { decimals: 0, circulating: 100, holders: [{ address: holder, amount: 10, name: null }], creator: holder, names: {} } });
+  const made = new Map(buildAccountPages({ stake: { pages: [{ address: 'KEPT', name: null }] }, tokens: { pages: [tok(1, true, 'TOP'), tok(2, false, 'LOW'), tok(3, false, 'KEPT')] } }).map((a) => [a.address, a]));
+  assert(made.has('TOP') && !made.has('LOW') && made.get('KEPT').holdings[0]?.id === 3 && made.get('KEPT').roles[0]?.roles.join() === 'creator', 'a token outside the top adds to pages its holders already have, without making new ones');
+}
 const daily100 = tokenPageData(100).daily;
 assert(daily100.length === 91 && daily100.at(-1).partial && daily100.at(-1).transfers === 2 && daily100.at(-1).wallets === 4, `today is partial: ${JSON.stringify(daily100.at(-1))}`);
 assert(JSON.stringify(daily100.at(-2)) === JSON.stringify({ day: yesterday, transfers: 2, wallets: 4 }) && daily100.at(-3).transfers === 1 && daily100[0].transfers === null, 'whole days, and gaps where nothing was collected');
