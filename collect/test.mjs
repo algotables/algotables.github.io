@@ -239,6 +239,8 @@ assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) 
   assert(long.includes('<table id="long" class="sortable collapsed">') && long.endsWith('</table></div><button type="button" class="show-all" data-for="long" data-n="1,501" aria-expanded="false">Show all 1,501</button>') && (long.match(/<tr>/g) ?? []).length === 1502, 'a long table collapses, with every row kept');
   assert(short.includes('<table id="short" class="sortable">') && !short.includes('show-all') && !table('fixed', columns, rowsOf(151), { sortable: false }).includes('<table id="fixed" class="sortable'), 'a short table shows every row');
 }
+// A sortable table's headers carry their column keys, for links that open it sorted (?sort=table.column.desc).
+assert(table('k', [{ key: 'net', label: 'Net', num: true }], [{ net: 1 }]).includes(' data-key="net">Net</th>') && !table('k', [{ key: 'net', label: 'Net' }], [{ net: 1 }], { sortable: false }).includes('data-key'), 'sortable headers carry their column keys');
 // The newest whole column's value is drawn after every column, above the tallest one under it, and inside the plot.
 {
   const rows = [...Array.from({ length: 88 }, () => ({ v: 1e6 })), { v: 30e6 }, { v: 21.16e6 }, { v: 5e6, partial: true }];
@@ -357,7 +359,7 @@ const accountHtml = await readFile(`${dir}/site/account/${proposers[1]}/index.ht
 assert(accountHtml.includes('<h1>test&lt;script&gt;.<wbr>algo</h1>') && !accountHtml.includes('<script>.algo') && accountHtml.includes(`href="https://lora.algokit.io/mainnet/account/${proposers[1]}"`), 'account pages escape the name and link out');
 assert(stakeHtml.includes(`href="../account/${proposers[1]}/"`) && stake.pages.length === stake.rows.length, 'every account on the Stake table has a page');
 // Phones: the name column (after the rank) is pinned, and a table with columns phones skip gets a button for them.
-assert(stakeHtml.includes('<th scope="col" class="pin">Account</th>') && stakeHtml.includes('<th scope="col" class="num wide" data-type="num">#</th>') && stakeHtml.includes('<button type="button" class="all-cols" aria-pressed="false" data-n="13">All 13 columns</button><div class="card"><table id="stake-table"'), 'Stake pins the account column and keeps its minor columns off phones');
+assert(stakeHtml.includes('<th scope="col" class="pin" data-key="address">Account</th>') && stakeHtml.includes('<th scope="col" class="num wide" data-type="num" data-key="rank">#</th>') && stakeHtml.includes('<button type="button" class="all-cols" aria-pressed="false" data-n="13">All 13 columns</button><div class="card"><table id="stake-table"'), 'Stake pins the account column and keeps its minor columns off phones');
 const quietHtml = await readFile(`${dir}/site/account/${proposers[38]}/index.html`, 'utf8');
 const p20Html = await readFile(`${dir}/site/account/${proposers[20]}/index.html`, 'utf8');
 assert(quietHtml.includes('<p class="finding">No block or heartbeat in ') && quietHtml.includes('Its node may be down.</p>') && !p20Html.includes('may be down'), 'a quiet node gets a warning');

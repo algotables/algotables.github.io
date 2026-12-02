@@ -1,27 +1,48 @@
 // Click or press Enter on a column header to sort; type in a filter box to narrow a table.
+// The address bar keeps the sort, as ?sort=table.column.desc, so a copied link opens the table sorted the same
+// way, and the time-window links carry it to the other windows.
+function sortTable(table, th, direction) {
+  const headers = [...table.tHead.rows[0].cells];
+  const index = headers.indexOf(th);
+  headers.forEach((h) => h.setAttribute('aria-sort', 'none'));
+  th.setAttribute('aria-sort', direction);
+  const numeric = th.dataset.type === 'num';
+  const key = (row) => {
+    const cell = row.cells[index];
+    const raw = cell.dataset.v ?? cell.textContent.trim();
+    if (!numeric) return raw.toLowerCase();
+    return raw === '' ? -Infinity : Number(raw);
+  };
+  const sign = direction === 'ascending' ? 1 : -1;
+  const rows = [...table.tBodies[0].rows].sort((a, b) => {
+    const x = key(a);
+    const y = key(b);
+    return (x < y ? -1 : x > y ? 1 : 0) * sign;
+  });
+  table.tBodies[0].append(...rows);
+}
+function carrySort() {
+  const sort = new URLSearchParams(location.search).get('sort');
+  for (const a of document.querySelectorAll('nav.windows a')) {
+    const url = new URL(a.href);
+    if (sort) url.searchParams.set('sort', sort);
+    else url.searchParams.delete('sort');
+    a.href = url.pathname + url.search;
+  }
+}
 for (const table of document.querySelectorAll('table.sortable')) {
   const headers = [...table.tHead.rows[0].cells];
-  headers.forEach((th, index) => {
+  headers.forEach((th) => {
     th.tabIndex = 0;
     if (!th.hasAttribute('aria-sort')) th.setAttribute('aria-sort', 'none');
     const sort = () => {
       const direction = th.getAttribute('aria-sort') === 'descending' ? 'ascending' : 'descending';
-      headers.forEach((h) => h.setAttribute('aria-sort', 'none'));
-      th.setAttribute('aria-sort', direction);
-      const numeric = th.dataset.type === 'num';
-      const key = (row) => {
-        const cell = row.cells[index];
-        const raw = cell.dataset.v ?? cell.textContent.trim();
-        if (!numeric) return raw.toLowerCase();
-        return raw === '' ? -Infinity : Number(raw);
-      };
-      const sign = direction === 'ascending' ? 1 : -1;
-      const rows = [...table.tBodies[0].rows].sort((a, b) => {
-        const x = key(a);
-        const y = key(b);
-        return (x < y ? -1 : x > y ? 1 : 0) * sign;
-      });
-      table.tBodies[0].append(...rows);
+      sortTable(table, th, direction);
+      if (!table.id || !th.dataset.key) return;
+      const url = new URL(location.href);
+      url.searchParams.set('sort', `${table.id}.${th.dataset.key}.${direction === 'ascending' ? 'asc' : 'desc'}`);
+      history.replaceState(history.state, '', url);
+      carrySort();
     };
     th.addEventListener('click', sort);
     th.addEventListener('keydown', (event) => {
@@ -549,5 +570,27 @@ showStars();
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) check();
     });
+  }
+}
+
+// A link with ?sort=table.column.desc opens that table sorted, with its heading and find box at the top of the screen.
+{
+  const [id, key, dir] = (new URLSearchParams(location.search).get('sort') ?? '').split('.');
+  const table = id ? document.getElementById(id) : null;
+  const th = table?.matches('table.sortable') ? [...table.tHead.rows[0].cells].find((h) => h.dataset.key === key) : null;
+  if (th) {
+    sortTable(table, th, dir === 'asc' ? 'ascending' : 'descending');
+    carrySort();
+    // Sorted by a column phones hide: show every column for this visit, without saving it as a choice.
+    const more = table.closest('.card')?.previousElementSibling;
+    if (getComputedStyle(th).display === 'none' && more?.matches('.all-cols')) {
+      more.nextElementSibling.classList.add('all');
+      more.setAttribute('aria-pressed', 'true');
+      more.textContent = 'Fewer columns';
+      fit();
+    }
+    let top = table.closest('.card') ?? table;
+    while (top.previousElementSibling?.matches('h2, h3, label, input, button')) top = top.previousElementSibling;
+    top.scrollIntoView({ block: 'start' });
   }
 }
