@@ -10,6 +10,7 @@
   --series-1-soft: #84b9f3;
   --link: #1b64be;
   --notice: #fff4dc;
+  --row-hover: #f3f5f8;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -26,6 +27,7 @@
     --series-1-soft: #1757ac;
     --link: #6aabf1;
     --notice: #2b2416;
+    --row-hover: #25282d;
   }
 }
 * { box-sizing: border-box; }
@@ -115,6 +117,11 @@ th[aria-sort="ascending"]::after { content: "\00a0▲"; }
 th[aria-sort="descending"]::after { content: "\00a0▼"; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.partial td { color: var(--ink-2); font-style: italic; }
+/* The row under the pointer is tinted, its pinned cell too, so a long row is easy to follow across. Only where
+   there's a pointer: on a phone a tap would leave a row lit. */
+@media (hover: hover) {
+  .card tbody tr:hover > * { background: var(--row-hover); }
+}
 .addr { font-family: var(--mono); font-size: 0.8rem; }
 .addr.name { white-space: normal; }
 .addr.full { word-break: break-all; white-space: normal; }
