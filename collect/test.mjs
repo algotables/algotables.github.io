@@ -316,9 +316,9 @@ assert(way.valar.delegators === 2 && way.valar.nodeRunners === 1 && Math.abs(way
 assert(Math.abs(way.reti.net - v1.net) < 1e-12 && ways.rows.slice(1).every((w, k, list) => k === 0 || (list[k - 1].staked ?? 0) >= (w.staked ?? 0)), 'Réti joins the ways at its median; ways are ordered by stake');
 // Tardly stakes in one Réti pool: its own row, measured from that pool, and left out of the staked total.
 {
-  const withTardly = buildStaking({ St, stake: { ...stake, rows: [...stake.rows, { ...stake.rows.find((r) => r.stake > 0), address: TARDLY_POOL }] }, reti, appIds: new Map(), price: { usd: 0.25 }, blockTime: sb.headline.blockTime });
+  const withTardly = buildStaking({ St: { ...St, tardly: { at: nowSec, algo: 4_000, depositors: 7 } }, stake: { ...stake, rows: [...stake.rows, { ...stake.rows.find((r) => r.stake > 0), address: TARDLY_POOL }] }, reti, appIds: new Map(), price: { usd: 0.25 }, blockTime: sb.headline.blockTime });
   const t = withTardly.rows.find((r) => r.key === 'tardly');
-  assert(!ways.rows.some((r) => r.key === 'tardly') && t && t.within === 'reti' && t.staked > 0 && t.minimum === '100 ALGO' && t.feeRate === 0.3 && Math.abs(t.net - t.gross * 0.7) < 1e-12 && withTardly.summary.staked === withTardly.rows.filter((r) => r.staked > 0 && !r.within).reduce((a, r) => a + r.staked, 0), `Tardly joins the ways without adding to the staked total: ${JSON.stringify(t)}`);
+  assert(!ways.rows.some((r) => r.key === 'tardly') && t && t.within === 'reti' && t.staked === 4_000 && t.delegators === 7 && t.minimum === '100 ALGO' && t.feeRate === 0.3 && Math.abs(t.net - t.gross * 0.7) < 1e-12 && withTardly.summary.staked === withTardly.rows.filter((r) => r.staked > 0 && !r.within).reduce((a, r) => a + r.staked, 0), `Tardly joins the ways without adding to the staked total: ${JSON.stringify(t)}`);
 }
 // Flows: large payments with each side named; payments between accounts with the same label left out.
 const OTHER = `OTHER${'Z'.repeat(53)}`;

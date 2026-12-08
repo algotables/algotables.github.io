@@ -19,7 +19,7 @@ export const TARDLY_FEE = 0.3;
 const DAY = 86_400;
 const WEEK = 7 * DAY;
 
-export const emptyStaking = () => ({ xalgo: null, talgo: null, dual: { checked: 0, apps: {} }, valar: { checked: 0, ads: {}, dels: {} } });
+export const emptyStaking = () => ({ xalgo: null, talgo: null, tardly: null, dual: { checked: 0, apps: {} }, valar: { checked: 0, ads: {}, dels: {} } });
 
 const globalState = (j) =>
   Object.fromEntries((j?.params?.['global-state'] ?? []).map(({ key, value }) => [Buffer.from(key, 'base64').toString('latin1'), value.type === 2 ? value.uint : Buffer.from(value.bytes, 'base64')]));
@@ -51,6 +51,12 @@ export async function refreshStaking(St, nowSec, reserveMs) {
     const g = await readApp(TALGO_APP);
     // A percentage of rewards, and up to five accounts the app brings online.
     St.talgo = { at: nowSec, fee: Number(g.protocol_fee ?? 0) / 100, accounts: [0, 1, 2, 3, 4].map((i) => addressOf(g[`account_${i}`])).filter(Boolean) };
+  }
+  // What Tardly's depositors have in: the pool has other stakers too (people staking in it directly), so the
+  // pool's total isn't Tardly's. The contract keeps its own count.
+  if (!St.tardly || nowSec - St.tardly.at >= 3600) {
+    const g = await readApp(TARDLY_APP);
+    St.tardly = { at: nowSec, algo: Number(g.algoInRaffle ?? 0) / 1e6, depositors: Number(g.numInRaffle ?? 0) };
   }
   if (nowSec - St.dual.checked >= DAY && !spent(reserveMs)) {
     const ids = await createdApps(MYTH_DEPLOYER);
@@ -177,9 +183,13 @@ export function buildStaking({ St, stake, reti, appIds, price, blockTime }) {
     const feeRate = m.staked && feesYear != null ? feesYear / m.staked : null;
     out.push({ key: 'valar', name: 'Valar', provider: 'Valar', url: 'https://stake.valar.solutions', kind: 'Peer-to-peer staking', custody: 'You', custodyNote: 'a node runner registers your keys', minimum: '30,000 ALGO', exit: 'End the contract any time', fee: feeRate != null ? `${(feeRate * 100).toFixed(2)}% of stake a year` : 'Set by each node runner', feeNote: 'the average node runner fee, in ALGO or USDC', feeYear: feesYear, feeRate, ...m, net: m.gross != null && feeRate != null ? m.gross - feeRate : null, delegators: dels.length, delegatorsStaking: counted.length, nodeRunners: owners.size });
   }
-  if (rows.get(TARDLY_POOL)?.stake > 0) {
-    const m = measure([TARDLY_POOL]);
-    out.push({ key: 'tardly', name: 'Tardly', provider: 'Algotardio', url: 'https://algotard.io/tardly', kind: 'No-loss lottery', custody: "Tardly's contract", custodyNote: 'staked in a Réti pool', minimum: '100 ALGO', exit: 'Withdraw any time', fee: `${feeText(TARDLY_FEE)} of rewards`, feeRate: TARDLY_FEE, feeNote: 'commission, buyback and node', ...m, net: m.gross != null ? m.gross * (1 - TARDLY_FEE) : null, netNote: 'on average: one depositor wins each epoch', within: 'reti' });
+  const pool = rows.get(TARDLY_POOL);
+  if (pool?.stake > 0 && St?.tardly?.algo > 0) {
+    // The pool is shared: Tardly's part of it is what its contract says is in the raffle, and earns that part of the pool's blocks and pay.
+    const part = Math.min(1, St.tardly.algo / pool.stake);
+    const whole = measure([TARDLY_POOL]);
+    const m = { ...whole, staked: whole.staked * part, blocks30: whole.blocks30 * part, expected30: whole.expected30 * part, payout30: whole.payout30 * part };
+    out.push({ key: 'tardly', name: 'Tardly', provider: 'Algotardio', url: 'https://algotard.io/tardly', kind: 'No-loss lottery', custody: "Tardly's contract", custodyNote: `${St.tardly.depositors} depositors, staked in a Réti pool`, delegators: St.tardly.depositors, minimum: '100 ALGO', exit: 'Withdraw any time', fee: `${feeText(TARDLY_FEE)} of rewards`, feeRate: TARDLY_FEE, feeNote: 'commission, buyback and node', ...m, net: m.gross != null ? m.gross * (1 - TARDLY_FEE) : null, netNote: 'on average: one depositor wins each epoch', within: 'reti' });
   }
   const [node, ...rest] = out;
   out.splice(0, out.length, node, ...rest.sort((a, b) => (b.staked ?? 0) - (a.staked ?? 0)));
