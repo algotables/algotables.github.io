@@ -10,7 +10,7 @@ import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
-import { buildStaking, stakingRates, USDC } from './staking.mjs';
+import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS } from './flows.mjs';
 import { utcDay, addDays } from './lib.mjs';
 
@@ -314,6 +314,12 @@ const valarFees = (1000 * yearRounds) / 1e6 + (1000 * yearRounds) / 1e6 / 0.25;
 assert(ways.rows[0].key === 'node' && ways.rows[0].net === reti.base.yearly && way.xalgo.accounts === 2 && Math.abs(way.xalgo.net - way.xalgo.gross * 0.9) < 1e-12 && way.talgo.accounts === 1 && Math.abs(way.talgo.net - way.talgo.gross * 0.92) < 1e-12 && way.dualstake.staked === 0 && way.dualstake.fee === '6.5% to 7% of rewards' && way.dualstake.feeNote === 'by contract' && way.pact.accounts === 1 && way.pact.net === null, `ways measured: ${JSON.stringify(ways.rows.map((w) => [w.key, w.accounts, w.staked, w.gross, w.net]))}`);
 assert(way.valar.delegators === 2 && way.valar.nodeRunners === 1 && Math.abs(way.valar.feeYear - valarFees) < 1e-6 && Math.abs(way.valar.net - (way.valar.gross - valarFees / way.valar.staked)) < 1e-12 && !ways.named[proposers[13]] && ways.named[proposers[10]].note === 'Folks Finance proposer 1', `Valar measured, its delegators unnamed: ${JSON.stringify(way.valar)}`);
 assert(Math.abs(way.reti.net - v1.net) < 1e-12 && ways.rows.slice(1).every((w, k, list) => k === 0 || (list[k - 1].staked ?? 0) >= (w.staked ?? 0)), 'Réti joins the ways at its median; ways are ordered by stake');
+// Tardly stakes in one Réti pool: its own row, measured from that pool, and left out of the staked total.
+{
+  const withTardly = buildStaking({ St, stake: { ...stake, rows: [...stake.rows, { ...stake.rows.find((r) => r.stake > 0), address: TARDLY_POOL }] }, reti, appIds: new Map(), price: { usd: 0.25 }, blockTime: sb.headline.blockTime });
+  const t = withTardly.rows.find((r) => r.key === 'tardly');
+  assert(!ways.rows.some((r) => r.key === 'tardly') && t && t.within === 'reti' && t.staked > 0 && t.minimum === '100 ALGO' && t.feeRate === 0.3 && Math.abs(t.net - t.gross * 0.7) < 1e-12 && withTardly.summary.staked === withTardly.rows.filter((r) => r.staked > 0 && !r.within).reduce((a, r) => a + r.staked, 0), `Tardly joins the ways without adding to the staked total: ${JSON.stringify(t)}`);
+}
 // Flows: large payments with each side named; payments between accounts with the same label left out.
 const OTHER = `OTHER${'Z'.repeat(53)}`;
 const EX2 = `EXTWO${'Q'.repeat(53)}`;
