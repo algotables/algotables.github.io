@@ -869,7 +869,7 @@ function accountSections(a, apps, r) {
         ? `<a href="${accountHref(x.project, r)}">${esc(x.projectName ?? short(x.project))}</a>`
         : x.projectName ? esc(x.projectName) : '';
     const reti = pool
-      ? ` It is pool ${pool.pool} of <a href="${retiHref(pool.validator, r)}">${esc(pool.name)}</a>, a Réti validator that keeps ${commissionFmt(pool.commission)} of what its pools are paid. Stakers' ALGO sits in this account, which goes online to propose blocks for them.${a.address === TARDLY_POOL ? ` <a href="https://algotard.io/tardly">Tardly</a>, Algotardio's no-loss lottery (app <a href="${lora.app(TARDLY_APP)}">${TARDLY_APP}</a>), stakes its depositors' ALGO here.` : ''}`
+      ? ` It is pool ${pool.pool} of <a href="${retiHref(pool.validator, r)}">${esc(pool.name)}</a>, a Réti validator that keeps ${commissionFmt(pool.commission)} of what its pools are paid. Stakers' ALGO sits in this account, which goes online to propose blocks for them.${a.address === TARDLY_POOL ? ` <a href="https://algotard.io/tardly">Tardly</a>, Algotardio's no-loss lottery (app <a href="${lora.app(TARDLY_APP)}">${TARDLY_APP}</a>), stakes its depositors' ALGO here, alongside other people staking in the pool directly.` : ''}`
       : staker
         ? ` It is ${esc(staker.about)}. <a href="${r}stake/ways/index.html">All the ways to stake</a>`
         : ' An app keeps its own ALGO and tokens in its account, such as a pool\'s reserves.';
