@@ -625,10 +625,11 @@ function flowSide(m, side, root) {
   if (!shown) return `<a class="addr" href="${accountHref(address, root)}">${short(address)}</a>`;
   return `<a class="addr name" href="${accountHref(address, root)}"${w.label ? ` title="Label from ${esc(labelOf(address)?.source ?? '')}"` : ''}>${esc(shown).replaceAll('.', '.<wbr>')}</a><span class="addr muted sub">${esc(note.join(' · '))}</span>`;
 }
-const whenFmt = (sec) => utc(sec).slice(5, 16).replace('-', '/');
-function flowColumns(root, f) {
+const whenFmt = (sec, year) => (year ? utc(sec).slice(0, 16).replaceAll('-', '/') : utc(sec).slice(5, 16).replace('-', '/'));
+const YEAR_WINDOWS = new Set(['1y', '2y', '3y', '5y', 'all']);
+function flowColumns(root, f, year) {
   return [
-    { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v), sort: (m) => m.time },
+    { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v, year), sort: (m) => m.time },
     { key: 'amount', label: f.unit, num: true, fmt: n0 },
     { key: 'from', label: 'From', html: (m) => flowSide(m, 'from', root), wrap: true },
     { key: 'to', label: 'To', html: (m) => flowSide(m, 'to', root), wrap: true },
@@ -754,9 +755,9 @@ ${W.accounts.length ? `<label class="search-label" for="flows-account-search">Fi
 ${table('flows-accounts', accountColumns, W.accounts, { sorted: { key: 'sent', dir: 'descending' }, star: (a) => `a:${a.address}` })}
 <p class="downloads">${W.accounts.length < W.accountCount ? `The ${n0(W.accounts.length)} that sent the most of ${n0(W.accountCount)} accounts` : `All ${n0(W.accountCount)} ${W.accountCount === 1 ? 'account' : 'accounts'}`} in a ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}, by what each sent in them. Find any of them by address, NFD or label and star it to watch it here and on the other tables. Smaller ${f.noun}s aren't counted.</p>` : none('None.')}
 <h2>Largest, ${label}</h2>
-${W.top.length ? table('flows-largest', flowColumns(r, f), W.top, { sorted: { key: 'amount', dir: 'descending' } }) : none('None.')}
+${W.top.length ? table('flows-largest', flowColumns(r, f, YEAR_WINDOWS.has(w)), W.top, { sorted: { key: 'amount', dir: 'descending' } }) : none('None.')}
 <h2>Latest, ${label}</h2>
-${W.latest.length ? table('flows-recent', flowColumns(r, f), W.latest, { sortable: false }) : none('None.')}
+${W.latest.length ? table('flows-recent', flowColumns(r, f, YEAR_WINDOWS.has(w)), W.latest, { sortable: false }) : none('None.')}
 <h2>Labelled accounts, ${label}</h2>
 ${W.partial ? none('Only kept for the last year.') : W.labelled.length ? table('flows-labelled', labelColumns, W.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : none(`No ${f.noun} to or from a labelled account.`)}
 <p class="downloads">${Noun}s between accounts with the same label, such as one Kraken account to another, are left out. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</p>

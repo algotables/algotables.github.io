@@ -515,6 +515,8 @@ assert(stakeHtml.includes(`>Algorand Foundation</a><span class="addr muted sub">
 // Search: every page has the box, and the index lists everything with a page.
 for (const w of ['2y', '3y', '5y', 'all']) assert(await readFile(`${dir}/site/flows/${w}/index.html`, 'utf8').then((h) => h.includes('Only kept for the last year.') && h.includes('class="windows"') && h.includes('Who sent the most')), `a Flows page exists for ${w}`);
 assert(await readFile(`${dir}/site/flows/1y/index.html`, 'utf8').then((h) => h.includes('Who sent the most, last year') && h.includes('aria-current="page">1y</a>')), 'a Flows page exists for 1y');
+assert(await readFile(`${dir}/site/flows/all/index.html`, "utf8").then((h) => /\d{4}\/\d\d\/\d\d \d\d:\d\d/.test(h)), "long Flows windows show the year");
+assert(await readFile(`${dir}/site/flows/7d/index.html`, "utf8").then((h) => !/\d{4}\/\d\d\/\d\d \d\d:\d\d/.test(h)), "short Flows windows leave the year out");
 const searchIndex = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'utf8'));
 assert(searchIndex.accounts.some(([a, n]) => a === proposers[1] && n === 'test<script>.algo') && searchIndex.accounts.some(([a, n]) => a === proposers[2] && n === 'Algorand Foundation') && searchIndex.accounts.some(([a]) => a === WHALE) && searchIndex.accounts.length === new Set(searchIndex.accounts.map(([a]) => a)).size, 'the search index lists every account page once');
 assert(JSON.stringify(searchIndex.tokens.find(([id]) => id === 100)) === JSON.stringify([100, 'Test <b>Coin</b>', 'TST', 2]) && searchIndex.projects.some(([slug]) => slug === 'test-dex') && searchIndex.apps.some(([id, , slug]) => id === 600 && slug === 'test-dex'), `the search index lists tokens, projects and apps: ${JSON.stringify(searchIndex.tokens)}`);
