@@ -186,7 +186,7 @@ function closeWith(A, day, counts, walletsOf) {
     p.apps++;
     for (const w of wallets) p.wallets.add(w);
   }
-  // Makers are kept for every app used in the last 90 days, so the backfill doesn't look them up again.
+  // Makers are kept for every app used in the last year, so the backfill doesn't look them up again.
   for (const id of Object.keys(counts)) if (A.meta[id] && !(A.meta[id].d >= day)) A.meta[id].d = day;
   const rows = Object.entries(P).map(([key, p]) => [key, [p.calls, p.wallets.size, p.apps]]);
   A.totals[day] = [rows.reduce((s, [, r]) => s + r[0], 0), appRows.length, rows.length];
@@ -289,11 +289,11 @@ export async function refreshAppNames(A, keys, nowSec, maxBatches, reserveMs) {
   return `${due.length} checked, ${Object.values(A.names).filter((n) => n.name).length} named`;
 }
 
-// Old days go; makers and names are kept only for apps used in the last 90 days and their projects.
+// Old days go; makers and names are kept only for apps used in the last year and their projects.
 // A deleted app's maker goes once the days it was called on are closed, unless a day's list still has it.
 export function pruneApps(A, today) {
   pruneDays(A, today);
-  const oldest = addDays(today, -90);
+  const oldest = addDays(today, -DAYS);
   for (const map of [A.projectDays, A.totals]) for (const day of Object.keys(map)) if (day < oldest) delete map[day];
   const used = new Set([...Object.keys(A.curCount), ...Object.keys(A.seen), ...Object.keys(A.part?.count ?? {}), ...Object.values(A.days).flatMap((d) => Object.keys(d))]);
   for (const [id, m] of Object.entries(A.meta)) if (m.d >= oldest && !m.x) used.add(id);
@@ -392,7 +392,7 @@ export function buildApps(A, today, { top = 500 } = {}) {
     project: projectOf(id),
     ...side((w) => ({ calls: full[w].apps.counts[id] ?? 0, wallets: full[w].apps.wallets[id] ?? 0 })),
   }));
-  out.daily = daysBack(yesterday, 90).reverse().filter((d) => A.totals[d]).map((d) => ({ day: d, calls: A.totals[d][0], apps: A.totals[d][1], projects: A.totals[d][2] }));
+  out.daily = daysBack(yesterday, DAYS).reverse().filter((d) => A.totals[d]).map((d) => ({ day: d, calls: A.totals[d][0], apps: A.totals[d][1], projects: A.totals[d][2] }));
   out.recent = recentSeries(A);
 
   // Project pages: every project in the top PAGE_TOP of any window, and every named one.

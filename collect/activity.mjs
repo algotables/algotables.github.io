@@ -1,10 +1,10 @@
 // Activity per item (a token, an app) from one kind of transaction: how often each was used, and by
-// how many wallets, in 5-minute buckets for about a day and per UTC day for 90 days. Tokens and Apps
+// how many wallets, in 5-minute buckets for about a day and per UTC day for a year. Tokens and Apps
 // both run on this; each supplies how to find its items in a transaction.
 import { IDX, getJSON, budget, spent, utcDay, addDays } from './lib.mjs';
 
-export const WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d'];
-export const DAYS = 90; // whole days kept one by one
+export const WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d', '1y'];
+export const DAYS = 365; // whole days kept one by one
 export const BUCKET = 300; // seconds per bucket
 const KEEP = 300; // buckets kept: a little over 24 hours
 export const CHUNK = 1000; // rounds per query; every page of a query is fetched before any of it is applied
@@ -181,5 +181,6 @@ export function windowTotals(T, today) {
     '30d': daily(daysBack(yesterday, 30)),
     '60d': daily(daysBack(yesterday, 60)),
     '90d': daily(daysBack(yesterday, 90)),
+    '1y': daily(daysBack(yesterday, 365)),
   };
 }

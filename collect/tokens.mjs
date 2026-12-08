@@ -1,5 +1,5 @@
 // Asset transfers -> per-token activity (see activity.mjs): transfers and active wallets per token,
-// for about a day in 5-minute buckets and per UTC day for 90 days. The busiest tokens also get a page:
+// for about a day in 5-minute buckets and per UTC day for a year. The busiest tokens also get a page:
 // their settings and largest holders, refreshed weekly.
 import { IDX, ALGOD, getJSON, spent, addDays } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
@@ -109,7 +109,7 @@ export async function refreshTokenMeta(T, ids, nowSec, maxRequests, reserveMs) {
     T.meta[id] = { n: p.name ?? null, u: p['unit-name'] ?? null, t: p.total ?? null, gone: Boolean(json?.asset?.deleted), at: nowSec };
     fetched++;
   }
-  // Forget tokens that have dropped out of the last 90 days.
+  // Forget tokens that have dropped out of the last year.
   const active = new Set(Object.values(T.days).flatMap((d) => Object.keys(d)));
   for (const id of Object.keys(T.meta)) if (!active.has(id) && !T.curCount[id]) delete T.meta[id];
   return `${fetched} fetched, ${Object.keys(T.meta).length} known`;
@@ -230,7 +230,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
   }
   // Transfers in each 5-minute bucket of the last day and each whole day of the last 90, for the window charts.
   out.recent = recentSeries(T);
-  out.daily = daysBack(yesterday, 90).reverse().filter((d) => T.days[d]).map((d) => ({ day: d, transfers: Object.values(T.days[d]).reduce((sum, [n]) => sum + n, 0) }));
+  out.daily = daysBack(yesterday, DAYS).reverse().filter((d) => T.days[d]).map((d) => ({ day: d, transfers: Object.values(T.days[d]).reduce((sum, [n]) => sum + n, 0) }));
   // Every window side by side for each token on any leaderboard (zero where it didn't move).
   const ids = [...new Set(WINDOWS.flatMap((w) => out.windows[w].rows.map((r) => String(r.id))))];
   out.table = ids
@@ -246,7 +246,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
 
   const pageIds = [...new Set(WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, pageTop).map((r) => String(r.id))))];
   const holderIds = new Set(WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, holderTop).map((r) => String(r.id))));
-  const series = daysBack(yesterday, TOKEN_DAYS).reverse();
+  const series = daysBack(yesterday, 90).reverse(); // a token's own page charts its last 90 days
   const walletsSince = (id, day) => {
     const from = dayStartBucket(day);
     let k = 0;
