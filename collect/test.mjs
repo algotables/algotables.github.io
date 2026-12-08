@@ -328,6 +328,9 @@ const FL = { fwd: S.fwd, back: 100, floor: 100, names: { [OTHER]: { at: nowSec, 
   [S.fwd - 40, nowSec - 2 * 86_400, RESERVE, WHALE, 2_000_000e6],
   [S.fwd - 15, nowSec - 900, OTHER, EX2, 150_000e6],
 ] } };
+// A move from 200 days ago: in the 1y window only; not on account pages, in the CSV or earning an account a page.
+const OLD = `OLDOLD${'K'.repeat(52)}`;
+FL.moves.unshift([S.fwd - 5_000, nowSec - 200 * 86_400, OLD, EX2, 5_000_000e6]);
 const flows = buildFlows({ F: FL, nowSec, who: flowWho({ feeSink: S.feeSink, appIds: appAccounts(AP), apps, retiPools: retiPools(R), named: ways.named, reserves: { [RESERVE]: 'USDC reserve' } }) });
 const fa = flows.algo;
 const exLabel = fa.windows['30d'].labelled.find((x) => x.name === 'Ex<change>');
@@ -336,6 +339,7 @@ assert(fa.complete && fa.windows['24h'].moves === 2 && fa.windows['24h'].amount 
 const acc24 = fa.windows['24h'].accounts;
 assert(acc24.map((a) => a.address).join() === [WHALE, proposers[2], OTHER].join() && acc24[0].sent === 2_500_000 && acc24[0].received === 300_000 && acc24[0].net === -2_200_000 && acc24[0].out === 1 && acc24[0].in === 1 && acc24[2].sent === 0 && acc24[2].rank === 3 && fa.windows['1h'].moves === 2 && fa.windows['90d'].accountCount === 5 && fa.windows['90d'].pairs.length > 0, `accounts by what they sent: ${JSON.stringify(acc24.map((a) => [a.address.slice(0, 6), a.sent, a.received]))}`);
 assert(fa.windows['30d'].pairs.find((x) => x.from === 'other' && x.to === 'staking').amount === 150_000 && flows.pageAccounts.includes(OTHER) && !flows.pageAccounts.includes(proposers[10]) && fa.csvRows.length === 4 && fa.csvRows[3].to_name === 'other<i>.algo', 'flows group totals, pages for big movers and downloads');
+assert(fa.windows['1y'].moves === 5 && fa.windows['90d'].moves === 4 && fa.windows['1y'].accounts.some((a) => a.address === OLD) && !fa.windows['90d'].accounts.some((a) => a.address === OLD) && !flows.pageAccounts.includes(OLD) && fa.movesOf(OLD).length === 0 && fa.csvRows.length === 4 && !fa.completeYear, `the 1y window keeps old moves that account pages, the CSV and page-making ignore: ${fa.windows['1y'].moves}`);
 // USDC: its own cursors (history not complete yet here), the reserve named from the token's settings.
 const fu = flows.usdc;
 assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.windows['7d'].amount === 2_150_000 && fu.windows['30d'].pairs.find((x) => x.from === 'issuer' && x.to === 'exchange').amount === 2_000_000 && flows.pageAccounts.includes(RESERVE) && fu.csvRows[0].usdc === 2_000_000, `USDC flows: ${JSON.stringify(fu.windows['30d'].pairs)}`);
@@ -500,4 +504,5 @@ assert(!windowTable(projectHtml).includes('<a ') && !windowTable(token100).inclu
 const promos = JSON.parse(await readFile(new URL('../registry/promos.json', import.meta.url), 'utf8')).promos.filter((p) => p.show && p.url.startsWith('https://'));
 assert((tokensHtml.match(/class="promo"/g) ?? []).length === promos.length, 'header shows exactly the promos switched on');
 assert(/href="\.\.\/assets\/style\.css\?v=[0-9a-f]{10}"/.test(tokensHtml) && /assets\/app\.js\?v=[0-9a-f]{10}/.test(tokensHtml), 'asset URLs carry a content hash');
+assert(await readFile(`${dir}/site/flows/1y/index.html`, 'utf8').then((h) => h.includes('Who sent the most, last year') && h.includes('aria-current="page">1y</a>')), 'a Flows page exists for 1y');
 console.log('all checks passed; output in', dir);

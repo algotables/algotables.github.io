@@ -7,7 +7,8 @@ import { labelOf, REWARDS_POOL } from './accounts.mjs';
 import { USDC } from './staking.mjs';
 
 const DAY = 86_400;
-export const FLOW_DAYS = 90;
+export const FLOW_DAYS = 90; // what account pages and the CSV cover
+export const FLOW_KEEP_DAYS = 365; // what's collected, for the 1y window
 const STEP = 31_000; // rounds a request: about a day
 const UNIT = 1e6; // base units in one ALGO, and in one USDC
 
@@ -75,9 +76,27 @@ async function refreshMoves(store, asset, tip, floorRound, nowSec, reserveMs) {
     added += got.length;
     store.back = from;
   }
-  const cutoff = nowSec - FLOW_DAYS * DAY;
+  const cutoff = nowSec - FLOW_KEEP_DAYS * DAY;
   store.moves = store.moves.filter((m) => m[1] >= cutoff).sort((a, b) => a[0] - b[0] || b[4] - a[4]);
   return added;
+}
+
+// The round a year back, found by looking at block times: the chain's own days table only goes back 90 days.
+// Block times drift over the years, so it's searched, then kept for a week (a week's error is a few rounds).
+async function yearFloor(F, tip, nowSec) {
+  if (F.floorKeep && nowSec - F.floorKeepAt < 7 * DAY) return F.floorKeep;
+  const target = nowSec - FLOW_KEEP_DAYS * DAY;
+  const timeOf = async (round) => (await getJSON(`${IDX}/v2/blocks/${round}?header-only=true`)).timestamp;
+  let lo = Math.max(1, tip - 16_000_000);
+  let hi = tip - 5_000_000;
+  while (hi - lo > 50) {
+    const mid = Math.floor((lo + hi) / 2);
+    if ((await timeOf(mid)) < target) lo = mid;
+    else hi = mid;
+  }
+  F.floorKeep = lo;
+  F.floorKeepAt = nowSec;
+  return lo;
 }
 
 // Both kinds of move, then NFD names for the accounts in moves of the last 7 days and in every move big
@@ -86,8 +105,10 @@ export async function refreshFlows(F, tip, floorRound, nowSec, reserveMs) {
   if (tip == null) return 'no chain tip';
   F.usdc ??= { fwd: null, back: null, moves: [] };
   if (floorRound != null) F.floor = floorRound;
-  const added = await refreshMoves(F, FLOW_ASSETS.algo, tip, floorRound, nowSec, reserveMs);
-  const addedUsdc = await refreshMoves(F.usdc, FLOW_ASSETS.usdc, tip, floorRound, nowSec, reserveMs);
+  // History goes back a year; F.floor, 90 days back, says when the shorter windows are whole.
+  const keep = floorRound != null ? await yearFloor(F, tip, nowSec) : null;
+  const added = await refreshMoves(F, FLOW_ASSETS.algo, tip, keep, nowSec, reserveMs);
+  const addedUsdc = await refreshMoves(F.usdc, FLOW_ASSETS.usdc, tip, keep, nowSec, reserveMs);
   const recent = nowSec - 7 * DAY;
   const wanted = new Set();
   for (const [store, asset] of [[F, FLOW_ASSETS.algo], [F.usdc, FLOW_ASSETS.usdc]]) {
@@ -121,14 +142,16 @@ export function flowWho({ feeSink, appIds, apps, retiPools, named, reserves = {}
 
 export const GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
 
-// Windows of an hour to 90 days, as on Tokens and Apps.
-const SPANS = { '1h': 3600, '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '60d': 60 * DAY, '90d': 90 * DAY };
+// Windows of an hour to 90 days, as on Tokens and Apps, and a year.
+const SPANS = { '1h': 3600, '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '60d': 60 * DAY, '90d': 90 * DAY, '1y': 365 * DAY };
 
 // One kind of move's tables, for each window: the accounts that sent and received the most in large moves, the
 // largest and latest moves, each labelled account's sent and received (moves between accounts with the same
 // label left out) and the totals between groups. Then each day's totals. Amounts are in whole ALGO or USDC.
-function buildMoves(store, asset, { nowSec, who, names, floor }) {
+function buildMoves(store, asset, { nowSec, who, names, floor, floorKeep }) {
   const moves = store.moves.map(([round, time, from, to, base]) => ({ round, time, from, to, amount: base / UNIT }));
+  // Account pages, the CSV and the account totals cover 90 days; only the 1y window reaches back a year.
+  const recentMoves = moves.filter((m) => m.time > nowSec - FLOW_DAYS * DAY);
   const tag = (m) => ({ ...m, fromWho: who(m.from), toWho: who(m.to), fromName: names[m.from]?.name ?? null, toName: names[m.to]?.name ?? null });
   const groupsOf = (list) => {
     const labels = new Map();
@@ -176,7 +199,7 @@ function buildMoves(store, asset, { nowSec, who, names, floor }) {
       big: list.filter((m) => m.amount >= asset.page).length,
       largest,
       accountCount: new Set(list.flatMap((m) => [m.from, m.to])).size,
-      accounts: accountsOf(list),
+      accounts: accountsOf(list).slice(0, 3000),
       top: [...list].sort((a, b) => b.amount - a.amount).slice(0, 50),
       latest: [...list].sort((a, b) => b.round - a.round).slice(0, 100),
       ...groupsOf(list),
@@ -215,22 +238,24 @@ function buildMoves(store, asset, { nowSec, who, names, floor }) {
     round: store.fwd,
     days: FLOW_DAYS,
     complete: store.back != null && floor != null && store.back <= floor,
+    completeYear: store.back != null && floorKeep != null && store.back <= floorKeep,
+    keepDays: FLOW_KEEP_DAYS,
     from: store.moves[0] ? store.moves[0][1] : null,
     windows,
     daily: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)).map((d) => (d.day === today ? { ...d, partial: true } : d)),
     recent,
     // Accounts in a move of `page` or more get a page; every page lists the account's moves.
-    pageAccounts: [...new Set(moves.filter((m) => m.amount >= asset.page).flatMap((m) => [m.from, m.to]))],
-    movesOf: (address) => moves.filter((m) => m.from === address || m.to === address).sort((a, b) => b.round - a.round).slice(0, 25).map(tag),
-    totalsOf: (address) => moves.reduce((t, m) => (m.from === address ? { ...t, sent: t.sent + m.amount, moves: t.moves + 1 } : m.to === address ? { ...t, received: t.received + m.amount, moves: t.moves + 1 } : t), { sent: 0, received: 0, moves: 0 }),
-    csvRows: moves.map(tag).map((m) => ({ time: new Date(m.time * 1000).toISOString(), round: m.round, [asset.key]: m.amount, from: m.from, from_group: m.fromWho.group, from_name: m.fromName ?? m.fromWho.name ?? '', to: m.to, to_group: m.toWho.group, to_name: m.toName ?? m.toWho.name ?? '' })),
+    pageAccounts: [...new Set(recentMoves.filter((m) => m.amount >= asset.page).flatMap((m) => [m.from, m.to]))],
+    movesOf: (address) => recentMoves.filter((m) => m.from === address || m.to === address).sort((a, b) => b.round - a.round).slice(0, 25).map(tag),
+    totalsOf: (address) => recentMoves.reduce((t, m) => (m.from === address ? { ...t, sent: t.sent + m.amount, moves: t.moves + 1 } : m.to === address ? { ...t, received: t.received + m.amount, moves: t.moves + 1 } : t), { sent: 0, received: 0, moves: 0 }),
+    csvRows: recentMoves.map(tag).map((m) => ({ time: new Date(m.time * 1000).toISOString(), round: m.round, [asset.key]: m.amount, from: m.from, from_group: m.fromWho.group, from_name: m.fromName ?? m.fromWho.name ?? '', to: m.to, to_group: m.toWho.group, to_name: m.toName ?? m.toWho.name ?? '' })),
   };
 }
 
 // Both kinds, with the accounts that get a page from either.
 export function buildFlows({ F, nowSec, who }) {
   if (!F?.moves?.length && F?.fwd == null) return null;
-  const ctx = { nowSec, who, names: F.names, floor: F.floor };
+  const ctx = { nowSec, who, names: F.names, floor: F.floor, floorKeep: F.floorKeep };
   const algo = buildMoves(F, FLOW_ASSETS.algo, ctx);
   const usdc = F.usdc?.fwd != null ? buildMoves(F.usdc, FLOW_ASSETS.usdc, ctx) : null;
   return { algo, usdc, names: F.names, pageAccounts: [...new Set([...algo.pageAccounts, ...(usdc?.pageAccounts ?? [])])] };

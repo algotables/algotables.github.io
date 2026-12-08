@@ -610,6 +610,8 @@ ${table('ways-unmeasured', [
 // Flows: every payment of 100,000 ALGO or more, and every transfer of 100,000 USDC or more, over 90 days,
 // with each side named where a label or the chain says whose it is. ALGO is at flows/, USDC at flows/usdc/.
 const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
+// Flows reach back a year, past the 90 days of Tokens and Apps.
+const FLOW_WINDOWS = [...WINDOWS, '1y'];
 const flowPath = (unit, w = '24h') => `flows/${unit === 'USDC' ? 'usdc/' : ''}${w === '24h' ? '' : `${w}/`}index.html`;
 const FLOW_PATH = { ALGO: flowPath('ALGO'), USDC: flowPath('USDC') };
 const plural = (n, noun) => `${noun}${n === 1 ? '' : 's'}`;
@@ -657,7 +659,7 @@ function windowChart({ w, recent, daily, meta, toNow = false, aria, tip, what })
     xLabel = w === '1h' ? (r, i) => (i % 3 === 0 ? hhmm(r.t) : '') : (r) => (new Date(r.t * 1000).getUTCHours() % 6 === 0 ? hhmm(r.t) : '');
     span = w === '1h' ? 'every 5 minutes over the last hour' : 'each hour over the last 24 hours';
   } else {
-    const n = Number(w.slice(0, -1));
+    const n = w === '1y' ? 365 : Number(w.slice(0, -1));
     const end = toNow ? isoDay(meta.now) : isoDay(meta.now - 86_400);
     const byDay = new Map(daily.map((d) => [d.day, d]));
     rows = Array.from({ length: n }, (_, k) => {
@@ -694,7 +696,7 @@ function flowsPage({ f, w, meta }) {
   const finding = W.moves
     ? `${Phrase}, ${n0(W.moves)} ${plural(W.moves, f.noun)} of ${compact(f.min)} ${f.unit} or more moved ${compact(W.amount)} ${f.unit} between ${n0(W.accountCount)} accounts. ${nameOf(lead.address, lead.who, lead.name)} sent the most, ${compact(lead.sent)} ${f.unit} in ${n0(lead.out)} ${plural(lead.out, f.noun)}; the largest, ${compact(top.amount)} ${f.unit}, went from ${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}.`
     : `No ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}.`;
-  const switcher = `<nav class="windows" aria-label="Time window">${WINDOWS.map((x) => `<a href="${r}${flowPath(f.unit, x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
+  const switcher = `<nav class="windows" aria-label="Time window">${FLOW_WINDOWS.map((x) => `<a href="${r}${flowPath(f.unit, x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
   const accountColumns = [
     { key: 'rank', label: '#', num: true, fmt: n0, phone: false },
     { key: 'address', label: 'Account', html: (a) => flowSide({ acct: a.address, acctWho: a.who, acctName: a.name }, 'acct', r) },
@@ -729,7 +731,7 @@ function flowsPage({ f, w, meta }) {
 <p class="lede">${FLOWS_WHAT}. This page shows ${usdc ? 'USDC' : 'ALGO'}.${reserve} Exchanges and the Algorand Foundation are named from <a href="${r}methodology/index.html">cited labels</a>, staking contracts and apps from the chain, and other accounts by their own NFD where they have one. An exchange moving ${f.unit} between its own accounts shows up here too, so a ${f.noun} to or from an exchange isn't necessarily a customer's.</p>
 ${flowSwitcher(f.unit, r, w)}
 ${switcher}
-${f.complete ? '' : `<p class="notice">History is still filling in: ${f.noun}s here go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far, and reach back ${f.days} days as it fills.</p>`}
+${(w === '1y' ? f.completeYear : f.complete) ? '' : `<p class="notice">History is still filling in: ${f.noun}s here go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far, and reach back ${w === '1y' ? f.keepDays : f.days} days as it fills.</p>`}
 <div class="tiles">
 ${tile(`${Noun}s, ${label}`, n0(W.moves), `${compact(W.amount)} ${f.unit}${W.big ? `, ${n0(W.big)} over ${compact(f.page)}` : ''}`)}
 ${tile(`Accounts, ${label}`, n0(W.accountCount), 'sending or receiving')}
@@ -740,7 +742,7 @@ ${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n:
 ${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
 <input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
 ${table('flows-accounts', accountColumns, W.accounts, { sorted: { key: 'sent', dir: 'descending' }, star: (a) => `a:${a.address}` })}
-<p class="downloads">All ${n0(W.accountCount)} ${W.accountCount === 1 ? 'account' : 'accounts'} in a ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}, by what each sent in them. Find any of them by address, NFD or label and star it to watch it here and on the other tables. Smaller ${f.noun}s aren't counted.</p>` : none('None.')}
+<p class="downloads">${W.accounts.length < W.accountCount ? `The ${n0(W.accounts.length)} that sent the most of ${n0(W.accountCount)} accounts` : `All ${n0(W.accountCount)} ${W.accountCount === 1 ? 'account' : 'accounts'}`} in a ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}, by what each sent in them. Find any of them by address, NFD or label and star it to watch it here and on the other tables. Smaller ${f.noun}s aren't counted.</p>` : none('None.')}
 <h2>Largest, ${label}</h2>
 ${W.top.length ? table('flows-largest', flowColumns(r, f), W.top, { sorted: { key: 'amount', dir: 'descending' } }) : none('None.')}
 <h2>Latest, ${label}</h2>
@@ -753,7 +755,7 @@ ${W.pairs.length ? table('flows-groups', pairColumns, W.pairs, { sortable: false
 <details class="more"><summary>Day by day</summary>
 ${table('flows-days', dayColumns, [...f.daily].reverse(), { sortable: false })}
 </details>
-<p class="downloads">Download: <a href="${r}data/${file}.csv">CSV</a> (every ${f.noun} of the last ${f.days} days) · <a href="${r}data/${file}.json">JSON</a></p>`;
+<p class="downloads">Download: <a href="${r}data/${file}.csv">CSV</a> (every ${f.noun} of the last ${f.days} days, whichever window this is) · <a href="${r}data/${file}.json">JSON</a></p>`;
   const description = `${FLOWS_WHAT}, ${phrase}: who sent the most, the largest and latest, with exchanges, the Foundation${usdc ? ', the USDC reserve' : ''}, staking contracts and apps named.`;
   return page({ title: `Flows, ${usdc ? 'USDC, ' : ''}${WINDOW_SHORT[w]} · ALGO Tables`, description, depth, active: 'Flows', body, meta });
 }
@@ -1100,8 +1102,8 @@ function lookupPage({ meta, online = null, blockTime = null }) {
   return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, node status and tokens, live from the chain.", depth: 1, body, meta });
 }
 
-const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d' };
-const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days' };
+const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d', '1y': '1y' };
+const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days', '1y': 'over the last year' };
 // How a window reads in a sentence. A rolling window still catching up names the time it runs to;
 // a daily window not yet full says how many days it covers.
 function phraseFor(board, w, meta) {
@@ -1181,7 +1183,7 @@ function tokensPendingPage({ meta }) {
 // One row per token on any leaderboard, every window side by side.
 const tokensCSV = (tokens) => toCSV(tokens.table, ['id', 'name', 'unit', ...WINDOWS.flatMap((w) => [`transfers_${w}`, `wallets_${w}`])]);
 
-const WINDOW_LABEL = { '1h': 'Last hour', '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days', '60d': 'Last 60 days', '90d': 'Last 90 days' };
+const WINDOW_LABEL = { '1h': 'Last hour', '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days', '60d': 'Last 60 days', '90d': 'Last 90 days', '1y': 'Last year' };
 const ordinal = (n) => {
   const suffix = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
@@ -1544,7 +1546,7 @@ function methodologyPage({ meta }) {
 <li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
 <li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
 <li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
-<li><strong>Windows</strong> run from the last hour to the last 90 days, as on Tokens and Apps; each section of a Flows page covers its window, except the day-by-day table, which shows all 90 days. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
+<li><strong>Windows</strong> run from the last hour to the last 90 days, as on Tokens and Apps, and Flows adds a year (1y); each section of a Flows page covers its window, except the day-by-day table, which shows every day collected. Account pages and the CSV cover the last 90 days. The 1y page lists the 3,000 accounts that sent the most. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
 <li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. Every such account is listed, so the find box reaches all of them.</li>
 <li><strong>Labelled accounts</strong> leave out moves between two accounts with the same label. Labels cover only the largest accounts, so a move from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
 <li>Accounts in a move of 1M ALGO or 1M USDC or more get a page, and every account page lists its large payments and USDC transfers.</li>
@@ -1639,7 +1641,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     for (const v of reti.rows) await writeOut(`${dir}/stake/reti/${v.id}/index.html`, validatorPage({ v, reti, meta }));
   }
   if (ways) await writeOut(`${dir}/stake/ways/index.html`, waysPage({ ways, meta }));
-  for (const w of WINDOWS) {
+  for (const w of FLOW_WINDOWS) {
     if (flows) await writeOut(`${dir}/${flowPath('ALGO', w)}`, flowsPage({ f: flows.algo, w, meta }));
     if (flows?.usdc) await writeOut(`${dir}/${flowPath('USDC', w)}`, flowsPage({ f: flows.usdc, w, meta }));
   }
