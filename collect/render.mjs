@@ -612,7 +612,7 @@ ${table('ways-unmeasured', [
 // with each side named where a label or the chain says whose it is. ALGO is at flows/, USDC at flows/usdc/.
 const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
 // Flows reach back a year, past the 90 days of Tokens and Apps.
-const FLOW_WINDOWS = [...WINDOWS, '1y', '2y', '3y', '5y', 'all'];
+const FLOW_WINDOWS = [...WINDOWS, '2y', '3y', '5y', 'all'];
 const flowPath = (unit, w = '24h') => `flows/${unit === 'USDC' ? 'usdc/' : ''}${w === '24h' ? '' : `${w}/`}index.html`;
 const FLOW_PATH = { ALGO: flowPath('ALGO'), USDC: flowPath('USDC') };
 const plural = (n, noun) => `${noun}${n === 1 ? '' : 's'}`;
@@ -1458,12 +1458,12 @@ function projectPage({ p, apps, meta }) {
   const w30 = p.windows['30d'];
   const c30 = apps.windows['30d'].coverage;
   const days30 = c30.complete ? 'last 30 days' : `${n0(c30.days)} ${c30.days === 1 ? 'day' : 'days'} so far`;
-  const c90 = apps.windows['90d'].coverage;
+  const c90 = apps.windows['1y'].coverage;
   const filling = c90.complete
     ? ''
     : c90.days === 0
       ? '<p class="downloads">No whole day of app calls has been collected yet, so the longer windows start with the first one.</p>'
-      : `<p class="downloads">App calls have been collected for ${n0(c90.days)} ${c90.days === 1 ? 'day' : 'days'} so far, since ${esc(c90.from)}, so the longer windows cover those days only.</p>`;
+      : `<p class="downloads">App calls have been collected for ${n0(c90.days)} ${c90.days === 1 ? 'day' : 'days'} so far, since ${esc(c90.from)}, so the longer windows cover those days only; the collector is working back to a year.</p>`;
   const none = (row) => !isRolling(row.w) && apps.windows[row.w].coverage.days === 0;
   const windowColumns = [
     { key: 'w', label: 'Window', fmt: (v) => WINDOW_LABEL[v] },
@@ -1569,7 +1569,7 @@ function methodologyPage({ meta }) {
 <li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
 <li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
 <li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
-<li><strong>Windows</strong> run from the last hour to the last 90 days, as on Tokens and Apps, and Flows adds a year (1y); each section of a Flows page covers its window, except the day-by-day table, which shows every day collected. Account pages and the CSV cover the last 90 days. The 1y page lists the 3,000 accounts that sent the most. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
+<li><strong>Windows</strong> run from the last hour to the last year, as on Tokens and Apps, and Flows adds 2, 3 and 5 years and All; each section of a Flows page covers its window, except the day-by-day table, which shows every day collected. Account pages and the CSV cover the last 90 days. The 1y page lists the 3,000 accounts that sent the most. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
 <li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. Every such account is listed, so the find box reaches all of them.</li>
 <li><strong>Labelled accounts</strong> leave out moves between two accounts with the same label. Labels cover only the largest accounts, so a move from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
 <li>Accounts in a move of 1M ALGO or 1M USDC or more get a page, and every account page lists its large payments and USDC transfers.</li>
@@ -1595,7 +1595,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Transfers</strong> count asset transfers that move a non-zero amount, including the ones apps make on someone's behalf (inner transactions), such as DEX swaps. Opt-ins and other zero-amount transfers don't count. ALGO itself isn't an asset, so it isn't listed.</li>
 <li><strong>Active wallets</strong> are the distinct addresses that sent or received a token. For the last hour and 24 hours they're counted directly. For longer windows, each day's count is averaged over the days in the window, and a day when the token didn't move counts as zero.</li>
-<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days are whole UTC days up to yesterday.</li>
+<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days and a year are whole UTC days up to yesterday.</li>
 <li>One-of-one NFTs (a total supply of 1) are left out. Names and unit names are whatever each asset's creator set on-chain and aren't verified, so check the asset ID before trusting a name.</li>
 </ul>
 <h2>Token pages</h2>
@@ -1612,7 +1612,7 @@ function methodologyPage({ meta }) {
 <li><strong>Projects</strong> group every app one account deployed, directly or through apps it made, such as a factory that creates a pool or market for each pair. When a team's published app IDs show it deploys from several accounts, those accounts count as one project. Otherwise a project is a deploying account, not a company.</li>
 <li><strong>Names</strong> come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a> that maps published app IDs to projects, each entry with the source it came from, or else from the deployer's NFD. Anyone can add one by pull request. Days collected before an entry joined a deployer to a project count for the project too; on those days, a wallet that used apps from both of its accounts counts twice.</li>
 <li><strong>Project pages</strong> exist for every project in the top ${APP_PAGE_TOP} of any window and every named project. They count wallets per day for the whole project, and list its most used apps; per-app numbers for longer windows cover each day's 1,000 most used apps.</li>
-<li><strong>Collection</strong> reads new blocks every run, and fills in the rest of the last 90 days oldest first. A day collected late counts the same calls and wallets it would have on the day. App calls take 500 to 900 MB a day from Nodely's indexer.</li>
+<li><strong>Collection</strong> reads new blocks every run, and fills in the rest of the last year oldest first. A day collected late counts the same calls and wallets it would have on the day. App calls take 500 to 900 MB a day from Nodely's indexer.</li>
 </ul>
 <h2>Accounts</h2>
 <ul>

@@ -191,7 +191,7 @@ assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) 
   closeAppPart(same, part);
   for (const key of ['days', 'projectDays', 'totals']) assert(JSON.stringify(same[key][yesterday]) === JSON.stringify(AP[key][yesterday]), `a backfilled day's ${key} match forward collection: ${JSON.stringify(same[key][yesterday])}`);
   const AB = structuredClone(AP);
-  assert(appDaysMissing(AB, today) === 83, `the days before forward collection began are missing: ${appDaysMissing(AB, today)}`);
+  assert(appDaysMissing(AB, today) === 358, `the days before forward collection began are missing: ${appDaysMissing(AB, today)}`);
   const older = addDays(AB.start, -1);
   const back = { day: older, count: {}, wallets: {} };
   for (const root of [appl(at(older, '09:00'), pad('OLD'), 600), appl(at(older, '09:30'), pad('OLD'), 4242)]) addToAppPart(back, root);
@@ -201,7 +201,7 @@ assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) 
   AB.meta[4343] = { c: D2 };
   pruneApps(AB, today);
   verifyApps(AB, { fwd: AP.fwd }, S.days);
-  assert(appDaysMissing(AB, today) === 82 && AB.meta[4343]?.c === D2, 'a finished day counts, and makers of apps in the day still being collected are kept');
+  assert(appDaysMissing(AB, today) === 357 && AB.meta[4343]?.c === D2, 'a finished day counts, and makers of apps in the day still being collected are kept');
   const built = buildApps(AB, today);
   const dex = built.projectPages.find((p) => p.key === 'name:Test <DEX>');
   assert(built.from === older && built.windows['30d'].coverage.days === 2 && built.windows['30d'].coverage.from === older, `windows reach back to the backfilled day: ${JSON.stringify(built.windows['30d'].coverage)}`);
