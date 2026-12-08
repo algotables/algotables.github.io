@@ -185,3 +185,15 @@ main.wrap { position: relative; }
   #ways-table td:first-child { min-width: 9rem; }
   #ways-table td.num { min-width: 6.5rem; }
 }
+
+table.short:not(.open) tbody tr:nth-child(n+11) { display: none; }
+.burn-note { margin: 8px 0 12px; color: var(--ink-2); font-size: 0.9rem; }
+
+.updatebar { border-bottom: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); font-size: 0.8rem; }
+.updatebar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-top: 6px; padding-bottom: 6px; }
+.updatebar .clock { font-variant-numeric: tabular-nums; }
+.updatebar button { font: inherit; font-size: 0.78rem; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 1px 10px; cursor: pointer; }
+.updatebar button:hover { color: var(--ink); }
+.updatebar .refresh { margin-left: 6px; }
+.updatebar .auto { margin-left: auto; }
+.updatebar [hidden] { display: none; }

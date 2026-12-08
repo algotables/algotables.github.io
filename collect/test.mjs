@@ -475,7 +475,7 @@ assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('<a class="br
 }
 // Every page carries the commit it was built from, and data/version.json names it, for the update notice.
 const build = process.env.GITHUB_SHA.slice(0, 12);
-assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes(`<body data-build="${build}" data-root="">`) && stakeHtmlReti.includes(`<body data-build="${build}" data-root="../">`) && v1Html.includes(`data-root="../../../"`), 'pages carry their build and their way to the site root');
+assert(new RegExp(`<body data-build="${build}" data-generated="[^"]+" data-root="">`).test(await readFile(`${dir}/site/index.html`, 'utf8')) && new RegExp(`<body data-build="${build}" data-generated="[^"]+" data-root="../">`).test(stakeHtmlReti) && v1Html.includes(`data-root="../../../"`), 'pages carry their build and their way to the site root');
 assert(JSON.parse(await readFile(`${dir}/site/data/version.json`, 'utf8')).build === build && (await readFile(`${dir}/site/assets/app.js`, 'utf8')).includes('A new version of ALGO Tables is ready.'), 'the version file and the update notice');
 assert(accountsHtml.includes('<span class="muted sub">app <a href="https://lora.algokit.io/mainnet/application/600">600</a>'), "an app's account links its project and the app itself");
 const accountsCsv = await readFile(`${dir}/site/data/accounts.csv`, 'utf8');
@@ -500,4 +500,9 @@ assert(!windowTable(projectHtml).includes('<a ') && !windowTable(token100).inclu
 const promos = JSON.parse(await readFile(new URL('../registry/promos.json', import.meta.url), 'utf8')).promos.filter((p) => p.show && p.url.startsWith('https://'));
 assert((tokensHtml.match(/class="promo"/g) ?? []).length === promos.length, 'header shows exactly the promos switched on');
 assert(/href="\.\.\/assets\/style\.css\?v=[0-9a-f]{10}"/.test(tokensHtml) && /assets\/app\.js\?v=[0-9a-f]{10}/.test(tokensHtml), 'asset URLs carry a content hash');
+// Every kind of account page has the same live panel: a validator's, a large holder's, and the lookup's.
+assert(whaleHtml.includes(`id="lookup" data-address="${WHALE}"`) && !whaleHtml.includes('data-proposer'), 'a tracked account page carries the live panel');
+assert(labelledHtml.includes(`id="lookup" data-address="${proposers[2]}"`) && labelledHtml.includes('data-proposer="1"') && labelledHtml.includes('<h2>As a block proposer</h2>') && !labelledHtml.includes('<h2>The account now</h2>'), "a validator's page has the live panel before its proposer record, and no second 'account now'");
+assert(/data-generated="\d{4}-/.test(tokensHtml), 'pages say when their data was made, for the countdown');
+assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as sponsored');
 console.log('all checks passed; output in', dir);

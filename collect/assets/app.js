@@ -301,8 +301,56 @@ if (lookup) {
   const algo = (micro) => (micro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const say = (text) => out.replaceChildren(el('p', { className: 'muted', textContent: text }));
   const params = new URLSearchParams(location.search);
-  const address = (params.get('address') ?? '').trim().toUpperCase();
-  const nfd = (params.get('nfd') ?? '').trim().toLowerCase();
+  // An account page names its own address; the lookup page reads one from the link.
+  const fixed = lookup.dataset.address || null;
+  const address = fixed ?? (params.get('address') ?? '').trim().toUpperCase();
+  const nfd = fixed ? '' : (params.get('nfd') ?? '').trim().toLowerCase();
+  // Payments of 100,000 ALGO or more and transfers of 100,000 USDC or more in the last 90 days, from the indexer:
+  // what Flows counts, for an address that has no page of its own.
+  const USDC = 31566704;
+  const KINDS = [
+    { unit: 'ALGO', noun: 'payment', query: 'tx-type=pay', part: (t) => t['payment-transaction'] },
+    { unit: 'USDC', noun: 'transfer', query: `tx-type=axfer&asset-id=${USDC}`, part: (t) => t['asset-transfer-transaction'] },
+  ];
+  const fillMoves = async (box, index) => {
+    const names = new Map((index?.accounts ?? []).map(([a, n]) => [a, n]));
+    const since = new Date(Date.now() - 90 * 864e5).toISOString();
+    for (const kind of KINDS) {
+      let list = [];
+      try {
+        const res = await fetch(`${lookup.dataset.indexer}/v2/accounts/${address}/transactions?${kind.query}&currency-greater-than=99999999999&after-time=${since}&limit=1000`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        list = ((await res.json()).transactions ?? [])
+          .map((t) => ({ time: t['round-time'], round: t['confirmed-round'], from: kind.part(t)?.sender || t.sender, to: kind.part(t)?.receiver, amount: kind.part(t)?.amount ?? 0 }))
+          .filter((m) => m.to && m.amount >= 100_000 * 1e6)
+          .sort((a, b) => b.round - a.round);
+      } catch {
+        box.append(el('h2', { textContent: kind.unit === 'ALGO' ? 'Large payments' : 'Large USDC transfers' }), el('p', { className: 'muted', textContent: "Couldn't load these from Nodely's indexer just now." }));
+        continue;
+      }
+      if (!list.length && kind.unit !== 'ALGO') continue;
+      const heading = el('h2', { textContent: kind.unit === 'ALGO' ? 'Large payments' : 'Large USDC transfers' });
+      if (!list.length) {
+        box.append(heading, el('p', { className: 'muted', textContent: 'No payments of 100,000 ALGO or more in the last 90 days.' }));
+        continue;
+      }
+      const shown = list.slice(0, 25);
+      const rows = shown.map((m) => {
+        const other = m.from === address ? m.to : m.from;
+        const href = names.has(other) ? `${root}account/${other}/` : `${root}lookup/?address=${other}`;
+        return el('tr', {},
+          el('td', { textContent: new Date(m.time * 1000).toISOString().slice(5, 16).replace('-', '/').replace('T', ' ') }),
+          el('td', { textContent: m.from === address ? 'Sent' : 'Received' }),
+          el('td', { className: 'num', textContent: Math.round(m.amount / 1e6).toLocaleString('en-US') }),
+          el('td', { className: 'long' }, el('a', { className: names.get(other) ? 'addr name' : 'addr', href, textContent: names.get(other) ?? shortAddress(other) })));
+      });
+      box.append(
+        heading,
+        el('div', { className: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'When (UTC)' }), el('th', { scope: 'col' }), el('th', { scope: 'col', className: 'num', textContent: kind.unit }), el('th', { scope: 'col', textContent: 'To or from' }))), el('tbody', {}, ...rows))),
+        el('p', { className: 'downloads' }, `${kind.noun[0].toUpperCase()}${kind.noun.slice(1)}s of 100,000 ${kind.unit} or more in the last 90 days${list.length > 25 ? ', the 25 most recent' : ''}. `, el('a', { href: `${root}${kind.unit === 'ALGO' ? 'flows' : 'flows/usdc'}/`, textContent: `All large ${kind.unit === 'ALGO' ? 'payments' : 'USDC transfers'}` })),
+      );
+    }
+  };
   (async () => {
     // An NFD name is looked up on NFDomains, then its account is looked up like any address.
     if (nfd && !address) {
@@ -327,7 +375,7 @@ if (lookup) {
     if (!ADDRESS.test(address)) return say("That isn't an Algorand address: it should be 58 letters and digits.");
     if (box) box.querySelector('input').value = address;
     const index = await loadIndex();
-    if (index?.accounts.some(([a]) => a === address)) {
+    if (!fixed && index?.accounts.some(([a]) => a === address)) {
       location.replace(`${root}account/${address}/`);
       return;
     }
@@ -347,15 +395,16 @@ if (lookup) {
       if (res.ok) holdings = (await res.json()).assets ?? [];
     } catch {}
     let name = null;
-    try {
-      const res = await fetch(`https://api.nf.domains/nfd/lookup?address=${address}&view=tiny`);
-      if (res.ok) name = (await res.json())?.[address]?.name ?? null;
-    } catch {}
-
-    document.title = `${name ?? shortAddress(address)} · ALGO Tables`;
-    title.textContent = name ?? shortAddress(address);
-    if (!name) title.className = 'addr-title';
-    sub.textContent = `Live from the chain at round ${Number(account.round).toLocaleString('en-US')}`;
+    if (!fixed) {
+      try {
+        const res = await fetch(`https://api.nf.domains/nfd/lookup?address=${address}&view=tiny`);
+        if (res.ok) name = (await res.json())?.[address]?.name ?? null;
+      } catch {}
+      document.title = `${name ?? shortAddress(address)} · ALGO Tables`;
+      title.textContent = name ?? shortAddress(address);
+      if (!name) title.className = 'addr-title';
+      sub.textContent = `Live from the chain at round ${Number(account.round).toLocaleString('en-US')}`;
+    }
     const online = account.status === 'Online';
     // A node's record. Rounds read as times at the site's recent block time, passed on by the page.
     const round = Number(account.round);
@@ -409,17 +458,21 @@ if (lookup) {
       row('Tokens created', Number(account['total-created-assets'] ?? 0).toLocaleString('en-US')),
     ];
     const parts = [
-      ...(chance < 0.001 ? [el('p', { className: 'finding', textContent: `No block or heartbeat in ${blockTime ? span((round - seen) * blockTime) : `${count(round - seen)} rounds`}: at its stake, a working node goes that long without one ${odds} of the time. Its node may be down.` })] : []),
-      el('p', { className: 'finding', textContent: `${name ?? shortAddress(address)} holds ${algo(account.amount)} ALGO${online ? `, online${account['incentive-eligible'] ? ' and taking rewards' : ''}` : ''}.` }),
-      el('p', { className: 'links' }, 'Its full history is on ', el('a', { href: `${LORA}/account/${address}`, textContent: 'Lora' }), '.'),
+      ...(chance < 0.001 && !lookup.dataset.proposer ? [el('p', { className: 'finding', textContent: `No block or heartbeat in ${blockTime ? span((round - seen) * blockTime) : `${count(round - seen)} rounds`}: at its stake, a working node goes that long without one ${odds} of the time. Its node may be down.` })] : []),
+      ...(fixed ? [] : [
+        el('p', { className: 'finding', textContent: `${name ?? shortAddress(address)} holds ${algo(account.amount)} ALGO${online ? `, online${account['incentive-eligible'] ? ' and taking rewards' : ''}` : ''}.` }),
+        el('p', { className: 'links' }, 'Its full history is on ', el('a', { href: `${LORA}/account/${address}`, textContent: 'Lora' }), '.'),
+      ]),
       el('div', { className: 'tiles' },
         tile('ALGO', algo(account.amount)),
         tile('Status', online ? 'Online' : account.status === 'Offline' ? 'Offline' : 'Not participating', online ? (account['incentive-eligible'] ? 'takes rewards' : 'takes no rewards') : ''),
-        ...(online ? [tile('Last block', lastBlock ? (blockTime ? `${span((round - lastBlock) * blockTime)} ago` : `Round ${count(lastBlock)}`) : 'None yet', share && blockTime ? `one expected about every ${span(blockTime / share).replace(/^1 /, '')}` : '')] : []),
+        ...(online && !lookup.dataset.proposer ? [tile('Last block', lastBlock ? (blockTime ? `${span((round - lastBlock) * blockTime)} ago` : `Round ${count(lastBlock)}`) : 'None yet', share && blockTime ? `one expected about every ${span(blockTime / share).replace(/^1 /, '')}` : '')] : []),
         tile('Tokens held', held.length.toLocaleString('en-US'), `opted into ${Number(account['total-assets-opted-in'] ?? holdings.length).toLocaleString('en-US')}`)),
       el('h2', { textContent: 'The account now' }),
       el('div', { className: 'card' }, el('table', { className: 'facts' }, el('tbody', {}, ...facts))),
     ];
+    // Large payments: an account page lists the ones it collected; any other address is asked of the indexer.
+    const moves = fixed ? null : el('div');
     if (known.length) {
       known.sort((a, b) => b.amount / 10 ** (tokens.get(b['asset-id']).decimals ?? 0) - a.amount / 10 ** (tokens.get(a['asset-id']).decimals ?? 0));
       const rows = known.map((h) => {
@@ -432,12 +485,19 @@ if (lookup) {
       });
       parts.push(
         el('h2', { textContent: 'Tokens with pages here' }),
-        el('div', { className: 'card' }, el('table', { id: 'lookup-tokens' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }))), el('tbody', {}, ...rows))),
+        el('div', { className: 'card' }, el('table', { id: 'lookup-tokens', className: rows.length > 10 ? 'short' : '' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }))), el('tbody', {}, ...rows))),
+        ...(rows.length > 10 ? [el('button', { type: 'button', className: 'show-all', textContent: `Show all ${rows.length}`, onclick: (e) => {
+          const t = document.getElementById('lookup-tokens');
+          const open = t.classList.toggle('open');
+          e.target.textContent = open ? 'Show fewer' : `Show all ${rows.length}`;
+        } })] : []),
         el('p', { className: 'downloads', textContent: `${held.length - known.length ? `It holds ${(held.length - known.length).toLocaleString('en-US')} other ${held.length - known.length === 1 ? 'token' : 'tokens'} too, listed on Lora. ` : ''}Amounts as of round ${Number(account.round).toLocaleString('en-US')}.` }),
       );
     }
-    parts.push(el('p', { className: 'downloads', textContent: "This address doesn't have a page here, so your browser asked the chain for it directly, through Nodely's public API." }));
+    if (moves) parts.push(moves);
+    parts.push(el('p', { className: 'downloads', textContent: fixed ? `Balance, status and tokens are live: your browser asked the chain at round ${Number(account.round).toLocaleString('en-US')}, through Nodely's public API.` : "This address doesn't have a page here, so your browser asked the chain for it directly, through Nodely's public API." }));
     out.replaceChildren(...parts);
+    if (moves) fillMoves(moves, index);
   })();
 }
 
@@ -569,6 +629,84 @@ showStars();
     timer = setInterval(check, 5 * 60_000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) check();
+    });
+  }
+}
+
+// The data refreshes about every 15 minutes. A slim bar at the top counts down to the next refresh, and when
+// new data lands the page reloads itself (the sort in the address and the watchlist survive), unless the
+// person is typing, or switched Auto-update off, in which case it offers a button. The page says when its data
+// was made (data-generated); data/version.json says when the newest was.
+{
+  const generated = Date.parse(document.body.dataset.generated ?? '');
+  const base = document.body.dataset.root ?? '';
+  const header = document.querySelector('header.top');
+  if (generated && header) {
+    const EVERY = 15 * 60_000;
+    const el = (tag, props = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    };
+    let auto = store.get('autoupdate') !== 'off';
+    let fresh = false;
+    const clock = el('span', { className: 'clock' });
+    const status = el('span', { className: 'status' });
+    const toggle = el('button', { type: 'button', className: 'auto', onclick: () => {
+      auto = !auto;
+      store.set('autoupdate', auto ? null : 'off');
+      draw();
+      if (auto && fresh) go();
+    } });
+    const reload = el('button', { type: 'button', className: 'refresh', textContent: 'Refresh now', hidden: true, onclick: () => location.reload() });
+    const bar = el('div', { className: 'updatebar' }, el('div', { className: 'wrap' }, status, clock, reload, toggle));
+    bar.setAttribute('aria-label', 'Data refresh');
+    header.before(bar);
+    const two = (n) => String(n).padStart(2, '0');
+    const ago = (ms) => {
+      const m = Math.floor(ms / 60_000);
+      return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`;
+    };
+    const draw = () => {
+      const left = generated + EVERY - Date.now();
+      status.textContent = `Data from ${ago(Date.now() - generated)}.`;
+      clock.textContent = fresh ? ' New data is ready.' : left > 0 ? ` Next update in ${Math.floor(left / 60_000)}:${two(Math.floor((left % 60_000) / 1000))}.` : ' Waiting for the next update…';
+      toggle.textContent = auto ? 'Auto-update: on' : 'Auto-update: off';
+      toggle.setAttribute('aria-pressed', String(auto));
+      reload.hidden = !fresh || auto;
+    };
+    // Reload now, or a moment later if the person is typing in a box.
+    const go = () => {
+      if (!auto) return;
+      const a = document.activeElement;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.value) return setTimeout(go, 5_000);
+      location.reload();
+    };
+    let polling = false;
+    const poll = async () => {
+      if (fresh || polling || document.hidden) return;
+      polling = true;
+      try {
+        const res = await fetch(`${base}data/version.json?t=${Date.now()}`, { cache: 'no-store' });
+        const latest = res.ok ? Date.parse((await res.json()).generatedAt ?? '') : 0;
+        if (latest > generated) {
+          fresh = true;
+          draw();
+          go();
+        }
+      } catch {
+        // offline or mid-deploy: the next poll tries again
+      }
+      polling = false;
+    };
+    draw();
+    setInterval(draw, 1000);
+    // From a minute before the expected refresh, look every 20 seconds until it lands.
+    setInterval(() => {
+      if (generated + EVERY - Date.now() < 60_000) poll();
+    }, 20_000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && generated + EVERY - Date.now() < 60_000) poll();
     });
   }
 }
