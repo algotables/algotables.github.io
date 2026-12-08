@@ -11,7 +11,7 @@ import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildToken
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
-import { buildFlows, flowWho, FLOW_ASSETS } from './flows.mjs';
+import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays } from './lib.mjs';
 
 const assert = (cond, message) => {
@@ -337,6 +337,11 @@ const FL = { fwd: S.fwd, back: 100, floor: 100, names: { [OTHER]: { at: nowSec, 
 // A move from 200 days ago: in the 1y window only; not on account pages, in the CSV or earning an account a page.
 const OLD = `OLDOLD${'K'.repeat(52)}`;
 FL.moves.unshift([S.fwd - 5_000, nowSec - 200 * 86_400, OLD, EX2, 5_000_000e6]);
+// The monthly archive: moves older than the year, folded in by month. 2y, 3y, 5y and All add them to the year's moves.
+const [A1, A2, A3, A4] = ['AARC', 'CARC', 'EARC', 'GARC'].map((x) => `${x}${'W'.repeat(54)}`);
+const [B1, B2, B3, B4] = ['BARC', 'DARC', 'FARC', 'HARC'].map((x) => `${x}${'W'.repeat(54)}`);
+FL.archive = { back: 1, from: null, months: {} };
+for (const [days, from, to, amount] of [[500, A1, B1, 1_000_000], [1000, A2, B2, 2_000_000], [1500, A3, B3, 3_000_000], [2300, A4, B4, 4_000_000]]) foldMove(FL.archive, [1, nowSec - days * 86_400, from, to, amount * 1e6], FLOW_ASSETS.algo);
 const flows = buildFlows({ F: FL, nowSec, who: flowWho({ feeSink: S.feeSink, appIds: appAccounts(AP), apps, retiPools: retiPools(R), named: ways.named, reserves: { [RESERVE]: 'USDC reserve' } }) });
 const fa = flows.algo;
 const exLabel = fa.windows['30d'].labelled.find((x) => x.name === 'Ex<change>');
@@ -346,6 +351,20 @@ const acc24 = fa.windows['24h'].accounts;
 assert(acc24.map((a) => a.address).join() === [WHALE, proposers[2], OTHER].join() && acc24[0].sent === 2_500_000 && acc24[0].received === 300_000 && acc24[0].net === -2_200_000 && acc24[0].out === 1 && acc24[0].in === 1 && acc24[2].sent === 0 && acc24[2].rank === 3 && fa.windows['1h'].moves === 2 && fa.windows['90d'].accountCount === 5 && fa.windows['90d'].pairs.length > 0, `accounts by what they sent: ${JSON.stringify(acc24.map((a) => [a.address.slice(0, 6), a.sent, a.received]))}`);
 assert(fa.windows['30d'].pairs.find((x) => x.from === 'other' && x.to === 'staking').amount === 150_000 && flows.pageAccounts.includes(OTHER) && !flows.pageAccounts.includes(proposers[10]) && fa.csvRows.length === 4 && fa.csvRows[3].to_name === 'other<i>.algo', 'flows group totals, pages for big movers and downloads');
 assert(fa.windows['1y'].moves === 5 && fa.windows['90d'].moves === 4 && fa.windows['1y'].accounts.some((a) => a.address === OLD) && !fa.windows['90d'].accounts.some((a) => a.address === OLD) && !flows.pageAccounts.includes(OLD) && fa.movesOf(OLD).length === 0 && fa.csvRows.length === 4 && !fa.completeYear, `the 1y window keeps old moves that account pages, the CSV and page-making ignore: ${fa.windows['1y'].moves}`);
+{
+  const w = fa.windows;
+  assert([w['1y'].moves, w['2y'].moves, w['3y'].moves, w['5y'].moves, w.all.moves].join() === '5,6,7,8,9' && w.all.accounts.some((a) => a.address === A4) && !w['5y'].accounts.some((a) => a.address === A4) && w['3y'].accounts.some((a) => a.address === A2) && !w['2y'].accounts.some((a) => a.address === A2) && w.all.largest.amount === 5_000_000 && w.all.top.some((m) => m.amount === 4_000_000) && w.all.partial && w.all.monthly.length >= 5 && w.all.monthly.reduce((t, r) => t + r.moves, 0) === 9 && w.all.amount === w['1y'].amount + 10_000_000 && w.all.latest.length === 5, `long windows: ${JSON.stringify([w['1y'].moves, w.all.accounts.some((a) => a.address === A4), !w['5y'].accounts.some((a) => a.address === A4), w['3y'].accounts.some((a) => a.address === A2), !w['2y'].accounts.some((a) => a.address === A2), w.all.largest.amount, w.all.monthly.length, w.all.monthly.reduce((t, r) => t + r.moves, 0), w.all.amount, w['1y'].amount, w.all.latest.length])}`);
+  // A month that grows past 3,000 accounts keeps its 1,500 busiest, and its totals stay whole.
+  const big = { months: {} };
+  for (let i = 0; i < 3_500; i++) foldMove(big, [i, 1_700_000_000, `X${i}`, 'SINK', (i + 1) * 1e6], FLOW_ASSETS.algo);
+  const M = Object.values(big.months)[0];
+  const kept = Object.values(M.acc).reduce((t, e) => t + e[0], 0) + M.o[0];
+  assert(Object.keys(M.acc).length <= 3_000 && M.n === 3_500 && Math.abs(kept - M.amount) < 1e-6 && M.top.length <= 40 && M.acc.SINK[3] === 3_500, 'an overgrown archive month is trimmed without losing totals');
+  // Moves leaving the year go into the archive once; the others stay.
+  const store = { archive: { months: {} }, moves: [[5, nowSec - 400 * 86_400, 'P', 'Q', 200_000e6], [6, nowSec - 10, 'P', 'Q', 300_000e6]] };
+  pruneMoves(store, FLOW_ASSETS.algo, nowSec - 365 * 86_400);
+  assert(store.moves.length === 1 && store.moves[0][0] === 6 && Object.values(store.archive.months).reduce((t, m) => t + m.n, 0) === 1, 'a move past the year is folded into the archive, not kept');
+}
 // USDC: its own cursors (history not complete yet here), the reserve named from the token's settings.
 const fu = flows.usdc;
 assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.windows['7d'].amount === 2_150_000 && fu.windows['30d'].pairs.find((x) => x.from === 'issuer' && x.to === 'exchange').amount === 2_000_000 && flows.pageAccounts.includes(RESERVE) && fu.csvRows[0].usdc === 2_000_000, `USDC flows: ${JSON.stringify(fu.windows['30d'].pairs)}`);
@@ -494,6 +513,7 @@ assert(/Testsource labels this account as Ex&lt;change&gt;(&#39;|')s, an exchang
 const labelledHtml = await readFile(`${dir}/site/account/${proposers[2]}/index.html`, 'utf8');
 assert(stakeHtml.includes(`>Algorand Foundation</a><span class="addr muted sub">${proposers[2].slice(0, 5)}`) && labelledHtml.includes('<h1>Algorand Foundation</h1>') && labelledHtml.includes('Foundation account, labelled by Testsource'), 'a labelled proposer shows its label on Stake and its page');
 // Search: every page has the box, and the index lists everything with a page.
+for (const w of ['2y', '3y', '5y', 'all']) assert(await readFile(`${dir}/site/flows/${w}/index.html`, 'utf8').then((h) => h.includes('Only kept for the last year.') && h.includes('class="windows"') && h.includes('Who sent the most')), `a Flows page exists for ${w}`);
 assert(await readFile(`${dir}/site/flows/1y/index.html`, 'utf8').then((h) => h.includes('Who sent the most, last year') && h.includes('aria-current="page">1y</a>')), 'a Flows page exists for 1y');
 const searchIndex = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'utf8'));
 assert(searchIndex.accounts.some(([a, n]) => a === proposers[1] && n === 'test<script>.algo') && searchIndex.accounts.some(([a, n]) => a === proposers[2] && n === 'Algorand Foundation') && searchIndex.accounts.some(([a]) => a === WHALE) && searchIndex.accounts.length === new Set(searchIndex.accounts.map(([a]) => a)).size, 'the search index lists every account page once');

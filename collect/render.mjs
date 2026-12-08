@@ -612,7 +612,7 @@ ${table('ways-unmeasured', [
 // with each side named where a label or the chain says whose it is. ALGO is at flows/, USDC at flows/usdc/.
 const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
 // Flows reach back a year, past the 90 days of Tokens and Apps.
-const FLOW_WINDOWS = [...WINDOWS, '1y'];
+const FLOW_WINDOWS = [...WINDOWS, '1y', '2y', '3y', '5y', 'all'];
 const flowPath = (unit, w = '24h') => `flows/${unit === 'USDC' ? 'usdc/' : ''}${w === '24h' ? '' : `${w}/`}index.html`;
 const FLOW_PATH = { ALGO: flowPath('ALGO'), USDC: flowPath('USDC') };
 const plural = (n, noun) => `${noun}${n === 1 ? '' : 's'}`;
@@ -639,7 +639,7 @@ function flowColumns(root, f) {
 // ({ t, n }) and `daily` each day's total ({ day, n }). Tokens and Apps count whole days, up to yesterday, and
 // leave out days not collected; Flows runs to now, so its last day is today so far, and a day without a large
 // move is a zero.
-function windowChart({ w, recent, daily, meta, toNow = false, aria, tip, what }) {
+function windowChart({ w, recent, daily, monthly, meta, toNow = false, aria, tip, what }) {
   const hhmm = (t) => utc(t).slice(11, 16);
   const isoDay = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
   let rows;
@@ -659,6 +659,13 @@ function windowChart({ w, recent, daily, meta, toNow = false, aria, tip, what })
     rows = [...bins.values()].slice(w === '1h' ? -12 : -24).map((r, i, list) => ({ ...r, partial: i === list.length - 1, label: `${hhmm(r.t)} to ${hhmm(r.t + size)} UTC` }));
     xLabel = w === '1h' ? (r, i) => (i % 3 === 0 ? hhmm(r.t) : '') : (r) => (new Date(r.t * 1000).getUTCHours() % 6 === 0 ? hhmm(r.t) : '');
     span = w === '1h' ? 'every 5 minutes over the last hour' : 'each hour over the last 24 hours';
+  } else if (monthly) {
+    // Years of data: one column a month.
+    if (monthly.length < 2) return '';
+    const last = monthly.at(-1).month;
+    rows = monthly.map((r) => ({ ...r, n: r.n, partial: r.month === last && toNow, label: `${MONTHS[Number(r.month.slice(5)) - 1]} ${r.month.slice(0, 4)}` }));
+    xLabel = (r, i) => (r.month.endsWith('-01') && (monthly.length <= 48 || r.month.slice(5) === '01') ? r.month.slice(0, 4) : '');
+    span = 'each month';
   } else {
     const n = w === '1y' ? 365 : Number(w.slice(0, -1));
     const end = toNow ? isoDay(meta.now) : isoDay(meta.now - 86_400);
@@ -732,13 +739,15 @@ function flowsPage({ f, w, meta }) {
 <p class="lede">${FLOWS_WHAT}. This page shows ${usdc ? 'USDC' : 'ALGO'}.${reserve} Exchanges and the Algorand Foundation are named from <a href="${r}methodology/index.html">cited labels</a>, staking contracts and apps from the chain, and other accounts by their own NFD where they have one. An exchange moving ${f.unit} between its own accounts shows up here too, so a ${f.noun} to or from an exchange isn't necessarily a customer's.</p>
 ${flowSwitcher(f.unit, r, w)}
 ${switcher}
-${(w === '1y' ? f.completeYear : f.complete) ? '' : `<p class="notice">History is still filling in: ${f.noun}s here go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far, and reach back ${w === '1y' ? f.keepDays : f.days} days as it fills.</p>`}
+${W.partial
+  ? `<p class="notice">${f.archiveDone ? '' : f.archiveFrom ? `History is still being added: these totals reach back to ${utc(f.archiveFrom).slice(0, 7)} so far. ` : 'The years before the last one are still being added: for now these totals cover the last year. '}${w === 'all' ? '' : `This window starts on the first day of ${W.first ?? 'the month it falls in'}, so it can reach a few weeks past its name. `}Labelled accounts and group totals need every move, so they're only kept for the last year.</p>`
+  : (w === '1y' ? f.completeYear : f.complete) ? '' : `<p class="notice">History is still filling in: ${f.noun}s here go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far, and reach back ${w === '1y' ? f.keepDays : f.days} days as it fills.</p>`}
 <div class="tiles">
 ${tile(`${Noun}s, ${label}`, n0(W.moves), `${compact(W.amount)} ${f.unit}${W.big ? `, ${n0(W.big)} over ${compact(f.page)}` : ''}`)}
 ${tile(`Accounts, ${label}`, n0(W.accountCount), 'sending or receiving')}
 ${top ? tile(`Largest, ${label}`, `${compact(top.amount)} ${f.unit}`, `${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}`) : ''}
 </div>
-${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), meta, toNow: true, aria: `${f.unit} moved in large ${f.noun}s, ${label}`, tip: (r) => `${compact(r.n)} ${f.unit} in ${n0(r.moves)} ${plural(r.moves, f.noun)}`, what: `${f.unit} moved in ${f.noun}s of ${n0(f.min)} ${f.unit} or more,` })}
+${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), monthly: W.monthly, meta, toNow: true, aria: `${f.unit} moved in large ${f.noun}s, ${label}`, tip: (r) => `${compact(r.n)} ${f.unit} in ${n0(r.moves)} ${plural(r.moves, f.noun)}`, what: `${f.unit} moved in ${f.noun}s of ${n0(f.min)} ${f.unit} or more,` })}
 <h2>Who sent the most, ${label}</h2>
 ${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
 <input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
@@ -749,10 +758,10 @@ ${W.top.length ? table('flows-largest', flowColumns(r, f), W.top, { sorted: { ke
 <h2>Latest, ${label}</h2>
 ${W.latest.length ? table('flows-recent', flowColumns(r, f), W.latest, { sortable: false }) : none('None.')}
 <h2>Labelled accounts, ${label}</h2>
-${W.labelled.length ? table('flows-labelled', labelColumns, W.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : none(`No ${f.noun} to or from a labelled account.`)}
+${W.partial ? none('Only kept for the last year.') : W.labelled.length ? table('flows-labelled', labelColumns, W.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : none(`No ${f.noun} to or from a labelled account.`)}
 <p class="downloads">${Noun}s between accounts with the same label, such as one Kraken account to another, are left out. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</p>
 <h2>Between groups, ${label}</h2>
-${W.pairs.length ? table('flows-groups', pairColumns, W.pairs, { sortable: false }) : none('None.')}
+${W.partial ? none('Only kept for the last year.') : W.pairs.length ? table('flows-groups', pairColumns, W.pairs, { sortable: false }) : none('None.')}
 <details class="more"><summary>Day by day</summary>
 ${table('flows-days', dayColumns, [...f.daily].reverse(), { sortable: false })}
 </details>
@@ -1114,8 +1123,8 @@ function lookupPage({ meta, online = null, blockTime = null }) {
   return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, node status and tokens, live from the chain.", depth: 1, body, meta });
 }
 
-const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d', '1y': '1y' };
-const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days', '1y': 'over the last year' };
+const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d', '1y': '1y', '2y': '2y', '3y': '3y', '5y': '5y', all: 'All' };
+const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days', '1y': 'over the last year', '2y': 'over the last two years', '3y': 'over the last three years', '5y': 'over the last five years', all: 'over all time' };
 // How a window reads in a sentence. A rolling window still catching up names the time it runs to;
 // a daily window not yet full says how many days it covers.
 function phraseFor(board, w, meta) {
@@ -1195,7 +1204,7 @@ function tokensPendingPage({ meta }) {
 // One row per token on any leaderboard, every window side by side.
 const tokensCSV = (tokens) => toCSV(tokens.table, ['id', 'name', 'unit', ...WINDOWS.flatMap((w) => [`transfers_${w}`, `wallets_${w}`])]);
 
-const WINDOW_LABEL = { '1h': 'Last hour', '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days', '60d': 'Last 60 days', '90d': 'Last 90 days', '1y': 'Last year' };
+const WINDOW_LABEL = { '1h': 'Last hour', '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days', '60d': 'Last 60 days', '90d': 'Last 90 days', '1y': 'Last year', '2y': 'Last two years', '3y': 'Last three years', '5y': 'Last five years', all: 'All time' };
 const ordinal = (n) => {
   const suffix = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;

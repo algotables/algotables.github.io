@@ -10,6 +10,8 @@ const DAY = 86_400;
 export const FLOW_DAYS = 90; // what account pages and the CSV cover
 export const FLOW_KEEP_DAYS = 365; // what's collected, for the 1y window
 const STEP = 31_000; // rounds a request: about a day
+const ARCHIVE_STEP = 62_000; // the archive reads two days a request,
+const ARCHIVE_STEPS = 200; // and this many a run for each asset, so ALGO doesn't use the whole run before USDC starts
 const UNIT = 1e6; // base units in one ALGO, and in one USDC
 
 // Each kind of move calls fn(from, to, base units) for each one of at least `min` in a transaction, counting
@@ -55,6 +57,45 @@ async function movesIn(asset, minRound, maxRound) {
   return out;
 }
 
+// Moves older than the year kept one by one are folded into a monthly archive: each month's moves and amount, what each
+// account sent and received in it, and its largest moves. That gives the 2y, 3y, 5y and All windows without keeping
+// every move. A month keeps its 1,500 busiest accounts when it grows past 3,000 (the rest are added to `o`, so
+// month totals stay whole).
+const monthOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 7);
+const MONTH_KEEP = 1_500;
+const MONTH_MAX = 3_000;
+export function foldMove(A, [round, time, from, to, base], asset) {
+  const amount = base / UNIT;
+  const M = (A.months[monthOf(time)] ??= { n: 0, amount: 0, big: 0, k: 0, acc: {}, o: [0, 0, 0, 0], top: [] });
+  M.n++;
+  M.amount += amount;
+  if (amount >= asset.page) M.big++;
+  for (const [address, i, j] of [[from, 0, 2], [to, 1, 3]]) {
+    const e = M.acc[address] ?? (M.k++, (M.acc[address] = [0, 0, 0, 0]));
+    e[i] += amount;
+    e[j]++;
+  }
+  M.top.push([round, time, from, to, base]);
+  if (M.top.length > 40) M.top = M.top.sort((a, b) => b[4] - a[4]).slice(0, 20);
+  if (M.k > MONTH_MAX) {
+    const ranked = Object.entries(M.acc).sort((a, b) => b[1][0] + b[1][1] - (a[1][0] + a[1][1]));
+    M.acc = Object.fromEntries(ranked.slice(0, MONTH_KEEP));
+    for (const [, e] of ranked.slice(MONTH_KEEP)) e.forEach((v, i) => (M.o[i] += v));
+    M.k = MONTH_KEEP;
+  }
+  A.from = Math.min(A.from ?? time, time);
+}
+
+// Moves past the year leave the list and go into the archive, once each.
+export function pruneMoves(store, asset, cutoff) {
+  const kept = [];
+  for (const m of store.moves) {
+    if (m[1] >= cutoff) kept.push(m);
+    else if (store.archive) foldMove(store.archive, m, asset);
+  }
+  store.moves = kept.sort((a, b) => a[0] - b[0] || b[4] - a[4]);
+}
+
 // New rounds each run, then history back to floorRound (90 days), a day of rounds a request.
 async function refreshMoves(store, asset, tip, floorRound, nowSec, reserveMs) {
   if (store.fwd == null) {
@@ -76,8 +117,15 @@ async function refreshMoves(store, asset, tip, floorRound, nowSec, reserveMs) {
     added += got.length;
     store.back = from;
   }
-  const cutoff = nowSec - FLOW_KEEP_DAYS * DAY;
-  store.moves = store.moves.filter((m) => m[1] >= cutoff).sort((a, b) => a[0] - b[0] || b[4] - a[4]);
+  // Once the year is whole, the archive starts below it and walks back to the first block.
+  if (!store.archive && store.back != null && floorRound != null && store.back <= floorRound) store.archive = { back: store.back, from: null, months: {} };
+  const A = store.archive;
+  for (let steps = 0; A && A.back > 1 && steps < ARCHIVE_STEPS && !spent(reserveMs); steps++) {
+    const from = Math.max(1, A.back - ARCHIVE_STEP);
+    for (const m of await movesIn(asset, from, A.back - 1)) foldMove(A, m, asset);
+    A.back = from;
+  }
+  pruneMoves(store, asset, nowSec - FLOW_KEEP_DAYS * DAY);
   return added;
 }
 
@@ -205,6 +253,54 @@ function buildMoves(store, asset, { nowSec, who, names, floor, floorKeep }) {
       ...groupsOf(list),
     }];
   }));
+  // 2y, 3y, 5y and All: the archive's months plus the year of moves kept. A window starts at the first of its month,
+  // so it can reach a few weeks past its name. Per-move tables (labelled accounts, between groups) need every
+  // move, so they're left out.
+  const A = store.archive;
+  const stamp = new Date(nowSec * 1000);
+  const startOf = (years) => (years ? `${stamp.getUTCFullYear() - years}-${String(stamp.getUTCMonth() + 1).padStart(2, '0')}` : '0000-00');
+  const rawAll = moves;
+  for (const [w, years] of Object.entries({ '2y': 2, '3y': 3, '5y': 5, all: 0 })) {
+    const first = startOf(years);
+    const months = Object.entries(A?.months ?? {}).filter(([m]) => m >= first).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const merged = new Map(accountsOf(rawAll).map((e) => [e.address, { address: e.address, sent: e.sent, received: e.received, out: e.out, in: e.in }]));
+    for (const [, M] of months) {
+      for (const [address, [sent, received, out, inn]] of Object.entries(M.acc)) {
+        const e = merged.get(address) ?? { address, sent: 0, received: 0, out: 0, in: 0 };
+        e.sent += sent;
+        e.received += received;
+        e.out += out;
+        e.in += inn;
+        merged.set(address, e);
+      }
+    }
+    const topMoves = [...rawAll.map((m) => ({ ...m })), ...months.flatMap(([, M]) => M.top.map(([round, time, from, to, base]) => ({ round, time, from, to, amount: base / UNIT })))].sort((a, b) => b.amount - a.amount).slice(0, 50).map(tag);
+    const byMonth = new Map(months.map(([m, M]) => [m, { month: m, n: M.amount, moves: M.n }]));
+    for (const m of rawAll) {
+      const key = monthOf(m.time);
+      if (key < first) continue;
+      const e = byMonth.get(key) ?? { month: key, n: 0, moves: 0 };
+      e.n += m.amount;
+      e.moves++;
+      byMonth.set(key, e);
+    }
+    const everyone = [...merged.values()].sort((a, b) => b.sent - a.sent || b.received - a.received);
+    windows[w] = {
+      moves: months.reduce((t, [, M]) => t + M.n, 0) + rawAll.length,
+      amount: months.reduce((t, [, M]) => t + M.amount, 0) + rawAll.reduce((t, m) => t + m.amount, 0),
+      big: months.reduce((t, [, M]) => t + M.big, 0) + rawAll.filter((m) => m.amount >= asset.page).length,
+      largest: topMoves[0] ?? null,
+      accountCount: merged.size,
+      accounts: everyone.slice(0, 3000).map((e, i) => ({ ...e, rank: i + 1, net: e.received - e.sent, who: who(e.address), name: names[e.address]?.name ?? null })),
+      top: topMoves,
+      latest: [...rawAll].sort((a, b) => b.round - a.round).slice(0, 100).map(tag),
+      labelled: [],
+      pairs: [],
+      partial: true,
+      monthly: [...byMonth.values()].sort((a, b) => (a.month < b.month ? -1 : 1)),
+      first: months[0]?.[0] ?? null,
+    };
+  }
   const days = new Map();
   for (const m of moves) {
     const day = new Date(m.time * 1000).toISOString().slice(0, 10);
@@ -239,6 +335,8 @@ function buildMoves(store, asset, { nowSec, who, names, floor, floorKeep }) {
     days: FLOW_DAYS,
     complete: store.back != null && floor != null && store.back <= floor,
     completeYear: store.back != null && floorKeep != null && store.back <= floorKeep,
+    archiveDone: Boolean(A && A.back <= 1),
+    archiveFrom: A?.from ?? null,
     keepDays: FLOW_KEEP_DAYS,
     from: store.moves[0] ? store.moves[0][1] : null,
     windows,
