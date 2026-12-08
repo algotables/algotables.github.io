@@ -7,7 +7,7 @@ import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
-import { XALGO_APP, TALGO_APP, USDC as USDC_ID } from './staking.mjs';
+import { XALGO_APP, TALGO_APP, USDC as USDC_ID, TARDLY_POOL, TARDLY_APP } from './staking.mjs';
 import { FLOW_ASSETS } from './flows.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
@@ -82,6 +82,7 @@ let STAKERS = new Map();
 const retiHref = (id, root) => (RETI_PAGES.has(id) ? `${root}stake/reti/${id}/index.html` : `${RETI_SITE}/validators/${id}`);
 const stakerOf = (address) => {
   const pool = RETI_POOLS.get(address);
+  if (pool && address === TARDLY_POOL) return { name: 'Tardly', note: `no-loss lottery, Réti pool ${pool.pool}`, pool };
   return pool ? { name: pool.name, note: `Réti pool ${pool.pool}`, pool } : STAKERS.get(address) ?? null;
 };
 const stakerTitle = (x) => `${x.name}, ${x.pool ? `pool ${x.pool.pool}` : x.note}`;
@@ -596,7 +597,7 @@ ${tile('Staked through the ways below', `${compact(ways.summary.staked)} ALGO`, 
 ${v ? tile('Valar delegators', n0(v.delegators), `with ${n0(v.nodeRunners)} node runners`) : ''}
 </div>
 ${table('ways-table', columns, ways.rows, { sortable: false })}
-<p class="downloads">Fees and accounts come from each one's own contracts: Réti's registry, Folks Finance's xALGO app (${ways.sources.xalgo}), Tinyman's tALGO app (${ways.sources.talgo}), the dualSTAKE contracts Myth Finance deployed, and Valar's live delegator contracts, found through its platform app (${ways.sources.valar}). Pact's pools are those of its pools holding 30,000 ALGO or more, which take part in consensus; <a href="https://medium.com/@pact.fi/02d71150b136">Pact pays their rewards out through its own program</a>, so what an LP gets depends on that.</p>
+<p class="downloads">Fees and accounts come from each one's own contracts: Réti's registry, Folks Finance's xALGO app (${ways.sources.xalgo}), Tinyman's tALGO app (${ways.sources.talgo}), the dualSTAKE contracts Myth Finance deployed, Valar's live delegator contracts, found through its platform app (${ways.sources.valar}), and Tardly's app (${ways.sources.tardly}), which stakes in one Réti pool: that pool is already in Réti's total, so Tardly is left out of the staked sum above. Pact's pools are those of its pools holding 30,000 ALGO or more, which take part in consensus; <a href="https://medium.com/@pact.fi/02d71150b136">Pact pays their rewards out through its own program</a>, so what an LP gets depends on that.</p>
 <h2>Not measured here</h2>
 ${table('ways-unmeasured', [
     { key: 'name', label: 'Provider', html: (x) => `<a class="name" href="${esc(x.url)}">${esc(x.name)}</a><span class="muted sub">${esc(x.kind)}</span>` },
@@ -862,7 +863,7 @@ function accountSections(a, apps, r) {
         ? `<a href="${accountHref(x.project, r)}">${esc(x.projectName ?? short(x.project))}</a>`
         : x.projectName ? esc(x.projectName) : '';
     const reti = pool
-      ? ` It is pool ${pool.pool} of <a href="${retiHref(pool.validator, r)}">${esc(pool.name)}</a>, a Réti validator that keeps ${commissionFmt(pool.commission)} of what its pools are paid. Stakers' ALGO sits in this account, which goes online to propose blocks for them.`
+      ? ` It is pool ${pool.pool} of <a href="${retiHref(pool.validator, r)}">${esc(pool.name)}</a>, a Réti validator that keeps ${commissionFmt(pool.commission)} of what its pools are paid. Stakers' ALGO sits in this account, which goes online to propose blocks for them.${a.address === TARDLY_POOL ? ` <a href="https://algotard.io/tardly">Tardly</a>, Algotardio's no-loss lottery (app <a href="${lora.app(TARDLY_APP)}">${TARDLY_APP}</a>), stakes its depositors' ALGO here.` : ''}`
       : staker
         ? ` It is ${esc(staker.about)}. <a href="${r}stake/ways/index.html">All the ways to stake</a>`
         : ' An app keeps its own ALGO and tokens in its account, such as a pool\'s reserves.';

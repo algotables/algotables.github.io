@@ -10,6 +10,12 @@ export const TALGO_APP = 2537013674; // Tinyman tALGO (docs.tinyman.org/liquid-s
 export const MYTH_DEPLOYER = 'MYTHMYTHKXT2K5ZVHNTFMNXVKN6QFM4RBUFLHAKNTHQLW3R66CMBALOO7M'; // Myth Finance, mythfinance.algo
 export const VALAR_NOTICEBOARD = 2713948864; // Valar's platform contract (ValarStaking/valar, smart_contracts/noticeboard)
 export const USDC = 31566704;
+// Tardly (Algotardio's no-loss lottery, app 2875198019) puts its depositors' ALGO into one Réti pool, so the pool is
+// already in Réti's total. Its contract keeps 30% of the rewards (5% commission, 15% buyback, 10% node) and a
+// depositor's chance at the rest follows their share; the app's own account holds none of the stake.
+export const TARDLY_POOL = 'KYSQE5UTE7BO3BN4DBI7PFEFGILQFLYNTQ7BN5GU5CUZ57PJQJ6VSWRKV4';
+export const TARDLY_APP = 2875198019;
+export const TARDLY_FEE = 0.3;
 const DAY = 86_400;
 const WEEK = 7 * DAY;
 
@@ -171,15 +177,20 @@ export function buildStaking({ St, stake, reti, appIds, price, blockTime }) {
     const feeRate = m.staked && feesYear != null ? feesYear / m.staked : null;
     out.push({ key: 'valar', name: 'Valar', provider: 'Valar', url: 'https://stake.valar.solutions', kind: 'Peer-to-peer staking', custody: 'You', custodyNote: 'a node runner registers your keys', minimum: '30,000 ALGO', exit: 'End the contract any time', fee: feeRate != null ? `${(feeRate * 100).toFixed(2)}% of stake a year` : 'Set by each node runner', feeNote: 'the average node runner fee, in ALGO or USDC', feeYear: feesYear, feeRate, ...m, net: m.gross != null && feeRate != null ? m.gross - feeRate : null, delegators: dels.length, delegatorsStaking: counted.length, nodeRunners: owners.size });
   }
+  if (rows.get(TARDLY_POOL)?.stake > 0) {
+    const m = measure([TARDLY_POOL]);
+    out.push({ key: 'tardly', name: 'Tardly', provider: 'Algotardio', url: 'https://algotard.io/tardly', kind: 'No-loss lottery', custody: "Tardly's contract", custodyNote: 'staked in a Réti pool', minimum: '100 ALGO', exit: 'Withdraw any time', fee: `${feeText(TARDLY_FEE)} of rewards`, feeRate: TARDLY_FEE, feeNote: 'commission, buyback and node', ...m, net: m.gross != null ? m.gross * (1 - TARDLY_FEE) : null, netNote: 'on average: one depositor wins each epoch', within: 'reti' });
+  }
   const [node, ...rest] = out;
   out.splice(0, out.length, node, ...rest.sort((a, b) => (b.staked ?? 0) - (a.staked ?? 0)));
-  const measured = out.filter((r) => r.staked > 0);
+  // Tardly's pool is one of Réti's, so it's left out of the total.
+  const measured = out.filter((r) => r.staked > 0 && !r.within);
   return {
     asOf: Math.max(St?.xalgo?.at ?? 0, St?.talgo?.at ?? 0, ...Object.values(St?.valar?.dels ?? {}).map((d) => d.at)) || null,
     base: { yearly: base, days },
     summary: { staked: measured.reduce((t, r) => t + r.staked, 0), share: stake.summary.onlineStake ? measured.reduce((t, r) => t + r.staked, 0) / stake.summary.onlineStake : null },
     rows: out.map((r) => ({ ...r, share: r.staked && stake.summary.onlineStake ? r.staked / stake.summary.onlineStake : null })),
     named,
-    sources: { xalgo: XALGO_APP, talgo: TALGO_APP, myth: MYTH_DEPLOYER, valar: VALAR_NOTICEBOARD },
+    sources: { xalgo: XALGO_APP, talgo: TALGO_APP, myth: MYTH_DEPLOYER, valar: VALAR_NOTICEBOARD, tardly: TARDLY_APP },
   };
 }
