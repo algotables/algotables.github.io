@@ -3,7 +3,7 @@ import { cp } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
-import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP } from './tokens.mjs';
+import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
@@ -45,7 +45,7 @@ const PROMOS = JSON.parse(readFileSync(new URL('../registry/promos.json', import
 function promoBar() {
   const shown = PROMOS.promos.filter((p) => p.show && /^https:\/\//.test(p.url ?? ''));
   if (!shown.length) return '';
-  return `<div class="promos"><span class="promo-label">${esc(PROMOS.label)}</span>${shown.map((p) => `<a class="promo" href="${esc(p.url)}"><strong>${esc(p.name)}</strong> ${esc(p.text)}</a>`).join('')}</div>`;
+  return `<div class="promos"><span class="promo-label">${esc(PROMOS.label)}</span>${shown.map((p) => `<a class="promo" href="${esc(p.url)}" rel="noopener sponsored"><strong>${esc(p.name)}</strong> ${esc(p.text)}</a>`).join('')}</div>`;
 }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -129,7 +129,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <script src="${assetUrl(r, 'ga.js')}"></script>
 <script src="${assetUrl(r, 'app.js')}" defer></script>
 </head>
-<body${BUILD ? ` data-build="${BUILD}"` : ''} data-root="${r}">
+<body${BUILD ? ` data-build="${BUILD}"` : ''}${meta.generatedAt ? ` data-generated="${esc(meta.generatedAt)}"` : ''} data-root="${r}">
 <header class="top"><div class="wrap"><a class="brand" href="${r}index.html"${active === 'Home' ? ' aria-current="page"' : ''}>ALGO Tables</a><nav aria-label="Main">${links}</nav>${promoBar()}</div></header>
 <main class="wrap">
 <div class="site-search" role="search" data-root="${r}">
@@ -804,6 +804,14 @@ function accountChart(daily) {
   });
 }
 
+// The part of an account page the browser fills from the chain: balance, status, tokens held and the account's
+// facts, the same on every account page and on the lookup. What this site collected follows it.
+let LIVE = { online: null, blockTime: null };
+let HAS_FLOWS = false;
+const liveBlock = (address, proposer = false) => `<div id="lookup" data-address="${address}" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../../"${proposer ? ' data-proposer="1"' : ''}${ok(LIVE.online) ? ` data-online="${LIVE.online}"` : ''}${ok(LIVE.blockTime) ? ` data-block-time="${LIVE.blockTime}"` : ''}>
+<div id="lookup-out"><p class="muted">Asking the chain…</p></div>
+</div>`;
+
 function accountFacts(p, meta) {
   const none = (text) => `<span class="muted">${text}</span>`;
   const when = (sec) => (sec ? `, about ${agoText(sec, meta.now)}` : '');
@@ -811,19 +819,15 @@ function accountFacts(p, meta) {
   const expired = p.keyLast && p.keyLast <= meta.round;
   const suspended = p.daily.filter((d) => d.suspensions > 0);
   const outside = p.eligible && p.stake > 0 ? outsidePay(p.stake) : null;
+  // Status, keys, last block and heartbeat are read live above; what's left is what only the collector knows.
   const rows = [
-    ['Address', `<span class="addr full">${p.address}</span>`],
-    ['Status', p.status ? esc(p.status) : none('not checked yet'), p.status === 'Online' ? 'its stake counts toward consensus, so it can propose blocks' : p.status === 'Offline' ? 'it no longer takes part in consensus' : null],
     ['Takes rewards', p.eligible == null ? '—' : p.eligible ? (outside ? `yes, but it holds ${outside} ALGO` : 'yes') : 'no', p.eligible === true ? (outside ? 'a block pays only while its proposer holds 30,000 to 70 million ALGO, so its blocks earn nothing for now' : 'its blocks earn the proposer payout') : p.eligible === false ? 'its blocks earn no payout; an account opts in by paying a 2 ALGO fee when it registers its keys' : null],
     ['Stake', p.stake > 0 ? `${n0(p.stake)} ALGO` : p.stake === 0 ? none('none online') : none('not checked yet'), p.share ? `${share(p.share)} of online stake, ${nthLargest(p.rank)}` : null],
-    ['Last block', p.lastProposed ? `round ${blockLink(p.lastProposed)}${when(p.lastProposedAt)}` : none('none on record')],
-    ['Last heartbeat', p.lastHeartbeat ? `round ${blockLink(p.lastHeartbeat)}${when(p.lastHeartbeatAt)}` : none('none on record'), p.lastHeartbeat ? 'a transaction that signals its node is working, sent when the network challenges it' : null],
-    ['Participation key', p.keyLast ? `${expired ? 'expired at' : 'valid until'} round ${n0(p.keyLast)}${p.keyLastAt ? `, ${expired ? '' : 'about '}${aboutDay(p.keyLastAt)}` : ''}` : none('none registered'), expired && p.status === 'Online' ? "it can't propose until it registers a new key" : null],
     ['Suspended, last 90 days', suspended.length ? `${n0(p.windows['90d'].suspensions)} ${p.windows['90d'].suspensions === 1 ? 'time' : 'times'}: ${suspended.map((d) => dayLabel(d.day)).join(', ')}` : 'never', suspended.length ? 'the protocol suspends an account that goes too long without a block for its stake, or misses a heartbeat challenge' : null],
     ['Checked', p.checkedAt ? agoText(p.checkedAt, meta.now) : none('not yet'), 'status, stake and keys are read from algod every 6 hours'],
   ];
   const body = rows.map(([label, value, note]) => `<tr><th scope="row">${esc(label)}</th><td>${value}${note ? `<span class="muted sub">${esc(note)}</span>` : ''}</td></tr>`).join('\n');
-  return `<h2>The account now</h2>
+  return `<h2>Rewards and suspensions</h2>
 <div class="card"><table class="facts"><tbody>
 ${body}
 </tbody></table></div>`;
@@ -870,7 +874,10 @@ function accountSections(a, apps, r) {
 <p>This is the account of app <a href="${lora.app(x.id)}">${x.id}</a>${x.name ? `, ${esc(x.name)}` : ''}${project ? `, part of ${project}` : ''}.${reti}</p>`);
   }
   for (const [list, f, title, id] of [[a.moves, FLOW_ASSETS.algo, 'Large payments', 'account-moves'], [a.usdcMoves, FLOW_ASSETS.usdc, 'Large USDC transfers', 'account-usdc-moves']]) {
-    if (!list?.length) continue;
+    if (!list?.length) {
+      if (f === FLOW_ASSETS.algo && HAS_FLOWS) out.push(`<h2>${title}</h2>\n<p class="muted">No payments of ${n0(f.min)} ALGO or more in the last 90 days.</p>`);
+      continue;
+    }
     const columns = [
       { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v) },
       { key: 'way', label: '', value: (m) => (m.from === a.address ? 'Sent' : 'Received') },
@@ -958,6 +965,7 @@ ${finding ? `<p class="finding">${finding}</p>` : ''}
 <p class="lede">What the tables on this site know about this account.</p>
 <p class="links">Its balance and full history are on <a href="${lora.account(a.address)}">Lora</a>.</p>
 <p class="addr full">${a.address}</p>
+${liveBlock(a.address)}
 ${accountSections(a, apps, r)}
 <p class="downloads">Download this page's data: <a href="${r}data/account/${a.address}.json">JSON</a></p>`;
   return page({ title: `${label} · ALGO Tables`, description: `What ALGO Tables tracks about Algorand account ${short(a.address)}: the apps it deploys, the tokens it holds most of, and token settings that name it.`, depth: 2, body, meta });
@@ -1010,6 +1018,9 @@ function proposerPage(a, apps, meta) {
 ${quietFinding(p)}${finding}
 <p class="lede">This account's record as a block proposer: blocks against what its share of online stake predicts, what it was paid, and whether it was suspended. "Expected" uses its stake now, so a balance that changed recently looks lucky or unlucky.</p>
 <p class="links">Its transactions and holdings are on <a href="${lora.account(p.address)}">Lora</a>.</p>
+<p class="addr full">${p.address}</p>
+${liveBlock(p.address, true)}
+<h2>As a block proposer</h2>
 <div class="tiles">
 ${tile('Stake', p.stake > 0 ? `${compact(p.stake)} ALGO` : p.stake === 0 ? 'Offline' : '—', p.share ? `${share(p.share)} of online stake` : p.stake === 0 ? 'no stake online now' : 'not checked yet')}
 ${tile(`Blocks, last ${w30.days} days`, n0(w30.blocks), ok(w30.expected) ? `${expectedFmt(w30.expected)} expected` : '')}
@@ -1221,6 +1232,7 @@ function holdersSection(p) {
   return `${heading}
 <p>${sentence}</p>
 ${rows.length ? table('holders', columns, rows, { sorted: { key: 'units', dir: 'descending' } }) : ''}
+${i.burned > 0 && i.total > 0 ? `<p class="burn-note">Not counted above: the <a href="${lora.account(BURN)}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's burned for good: ARC-54's burn address can never move what it receives.</p>` : ''}
 <p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Circulating supply is the total minus what the reserve holds and what has been burned, and neither is listed here. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people.</p>`;
 }
 
@@ -1234,7 +1246,7 @@ function factsSection(p) {
     ['Asset ID', String(p.id)],
     ['Total supply', `${amount(units(i.total, i.decimals))}${unit}`],
     ...(i.reserveHolds > 0 || i.burned > 0 ? [['Circulating supply', `${amount(units(i.circulating, i.decimals))}${unit}`, `the total minus what ${i.reserveHolds > 0 && i.burned > 0 ? 'the reserve holds and what has been burned' : i.burned > 0 ? 'has been burned' : 'the reserve holds'}`]] : []),
-    ...(i.burned > 0 ? [['Burned', `${amount(units(i.burned, i.decimals))}${unit}`, 'sent to the ARC-54 burn address, where it can never move again']] : []),
+    ...(i.burned > 0 ? [['Burned', `${amount(units(i.burned, i.decimals))}${unit}`, 'sent to the ARC-54 burn address (Bonfire), where it can never move again']] : []),
     ['Decimals', String(i.decimals)],
     ['Created', ok(i.createdRound) ? `in round <a href="${lora.block(i.createdRound)}">${n0(i.createdRound)}</a>` : '—'],
     ['Creator', i.creator ? who(i.creator) : none('unknown')],
@@ -1627,6 +1639,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     a.usdcFlow = a.usdcMoves.length ? flows.usdc.totalsOf(a.address) : null;
   }
   ACCOUNT_PAGES = new Set(accounts.map((a) => a.address));
+  HAS_FLOWS = Boolean(flows);
+  LIVE = { online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime };
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');

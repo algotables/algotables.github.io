@@ -1,7 +1,23 @@
 {
   "label": "Worth a look",
   "promos": [
-    {"name": "Tardly", "text": "no-loss lottery", "url": "https://algotard.io/tardly", "show": true},
-    {"name": "Eden Pods", "text": "food forest tracker", "url": "https://edenpods.app", "show": true}
+    {
+      "name": "Tardly",
+      "text": "no-loss lottery",
+      "url": "https://algotard.io/tardly",
+      "show": true
+    },
+    {
+      "name": "Buy ALGO",
+      "text": "with Haystack",
+      "url": "https://links.hay.app/invite?ref=y2VlOScUU4YPHlZAI6FQI",
+      "show": true
+    },
+    {
+      "name": "Eden Pods",
+      "text": "food forest tracker",
+      "url": "https://edenpods.app",
+      "show": false
+    }
   ]
 }
