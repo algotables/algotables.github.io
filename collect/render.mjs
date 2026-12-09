@@ -135,7 +135,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <script src="${assetUrl(r, 'app.js')}" defer></script>
 </head>
 <body${BUILD ? ` data-build="${BUILD}"` : ''}${meta.generatedAt ? ` data-generated="${esc(meta.generatedAt)}"` : ''} data-root="${r}">
-<header class="top"><div class="wrap"><a class="brand" href="${r}index.html"${active === 'Home' ? ' aria-current="page"' : ''}>ALGO Tables</a><nav aria-label="Main">${links}</nav>${promoBar()}</div></header>
+<header class="top"><div class="wrap bar"><a class="brand" href="${r}index.html"${active === 'Home' ? ' aria-current="page"' : ''}><img src="${r}assets/favicon.svg" alt="" width="24" height="24">ALGO Tables</a><nav aria-label="Main">${links}</nav></div>${promoBar() ? `<div class="wrap">${promoBar()}</div>` : ''}</header>
 <main class="wrap">
 <div class="site-search" role="search" data-root="${r}">
 <input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address or NFD" autocomplete="off" spellcheck="false">
