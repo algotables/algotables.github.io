@@ -180,6 +180,8 @@ export function buildLiquidations(L, nowSec, price = {}, P = null) {
   const positions = P?.at
     ? {
         asOf: P.at,
+        ladder: P.ladder ?? [],
+        algo: price.usd ?? null,
         apps: Object.entries(P.apps).map(([app, a]) => ({ app: Number(app), lender: LOAN_APPS[app] ?? `app ${app}`, ...a })),
         rows: P.rows.map((r) => ({
           ...r,

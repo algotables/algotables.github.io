@@ -11,6 +11,8 @@ import { IDX, getJSON, spent } from './lib.mjs';
 import { encodeAddress } from './apps.mjs';
 import { LOAN_APPS } from './liquidations.mjs';
 
+// Assets priced off ALGO, which move with it when ALGO's price does: ALGO, xALGO, tALGO and gALGO.
+export const ALGO_LINKED = new Set([0, 1134696561, 2537013734, 793124631]);
 export const POOL_MANAGER = 971350278;
 export const ORACLE = 1040271396;
 const YEAR = 31_536_000;
@@ -66,6 +68,7 @@ export function valueLoan(kv, pools, indexes, prices, now) {
   let eBorrow = 0;
   const colAssets = [];
   const borAssets = [];
+  const fx = { collAlgo: 0, collOther: 0, borAlgo: 0, borOther: 0 }; // effective values, by what moves them
   for (let i = 0; i < SLOTS; i++) {
     const cp = Number(u64(kv.c ?? '', i));
     const cb = u64(kv.cb ?? '', i);
@@ -78,6 +81,7 @@ export function valueLoan(kv, pools, indexes, prices, now) {
       const value = ((Number(cb) * ix.dii * (1 + (ix.dir / 1e16) * (dt / YEAR))) / 1e14) * price / 1e10 / 1e4;
       coll += value;
       eColl += value * pool.cf;
+      fx[ALGO_LINKED.has(pool.asset) ? 'collAlgo' : 'collOther'] += value * pool.cf;
       colAssets.push([pool.asset, value]);
     }
     const bp = Number(u64(kv.b ?? '', i));
@@ -93,13 +97,28 @@ export function valueLoan(kv, pools, indexes, prices, now) {
       const value = ((Number(bb) * index) / last) * price / 1e10 / 1e4;
       borrow += value;
       eBorrow += value * pool.bf;
+      fx[ALGO_LINKED.has(pool.asset) ? 'borAlgo' : 'borOther'] += value * pool.bf;
       borAssets.push([pool.asset, value]);
     }
   }
-  return { coll, borrow, health: eBorrow > 0 ? eColl / eBorrow : null, colAssets, borAssets };
+  return { coll, borrow, health: eBorrow > 0 ? eColl / eBorrow : null, colAssets, borAssets, fx };
 }
 
-export const emptyPositions = () => ({ at: null, apps: {}, rows: [] });
+// How far ALGO's price (and what's priced off it) can fall before this loan can be liquidated, as a fraction, with
+// everything else held flat: 0 for a loan that can be now, null when a fall in ALGO doesn't bring it nearer
+// (it borrows ALGO against ALGO-priced collateral, or has no ALGO-priced collateral).
+export function dropToLiquidation(v) {
+  if (v.health == null) return null;
+  if (v.health < 1) return 0;
+  const { collAlgo, collOther, borAlgo, borOther } = v.fx;
+  const slope = collAlgo - borAlgo;
+  if (slope <= 0) return null;
+  const left = (borOther - collOther) / slope; // the share of ALGO's price that's left when health reaches 1
+  return left > 0.01 && left < 1 ? 1 - left : null;
+}
+
+export const LADDER = [0.05, 0.1, 0.2, 0.3, 0.5];
+export const emptyPositions = () => ({ at: null, apps: {}, rows: [], ladder: [] });
 
 // Every loan of every loan app, valued now: about twenty requests. The loans worth listing (borrowing at
 // least $10, with health under 1.25) are kept, closest to liquidation first.
@@ -109,6 +128,7 @@ export async function refreshPositions(P, nowSec, reserveMs) {
   const indexes = poolIndexes(manager);
   const rows = [];
   const apps = {};
+  const ladder = LADDER.map((drop) => ({ drop, loans: 0, debt: 0 }));
   for (const app of Object.keys(LOAN_APPS)) {
     if (spent(reserveMs)) return `stopped before app ${app}`;
     const pools = loanPools(await globalState(app));
@@ -135,13 +155,16 @@ export async function refreshPositions(P, nowSec, reserveMs) {
         if (v.health < 1) A.below1++;
         if (v.health < 1.05) A.below105++;
         if (v.health < 1.1) A.below11++;
-        if (v.health < SHOW_BELOW) rows.push({ app: Number(app), escrow: a.address, owner: typeof kv.u === 'string' && kv.u.length === 64 ? encodeAddress(Buffer.from(kv.u, 'hex')) : null, collateral: v.coll, borrowed: v.borrow, health: v.health, colAssets: v.colAssets.map(([id]) => id), borAssets: v.borAssets.map(([id]) => id), stable: Number(u64(kv.t ?? '', 0)) > 0 });
+        const drop = dropToLiquidation(v);
+        if (drop != null) for (const step of ladder) if (drop <= step.drop) (step.loans++, (step.debt += v.borrow));
+        if (v.health < SHOW_BELOW || (drop != null && drop < 0.2)) rows.push({ drop, app: Number(app), escrow: a.address, owner: typeof kv.u === 'string' && kv.u.length === 64 ? encodeAddress(Buffer.from(kv.u, 'hex')) : null, collateral: v.coll, borrowed: v.borrow, health: v.health, colAssets: v.colAssets.map(([id]) => id), borAssets: v.borAssets.map(([id]) => id), stable: Number(u64(kv.t ?? '', 0)) > 0 });
       }
       next = (j.accounts ?? []).length === 1000 ? j['next-token'] : null;
     } while (next && !spent(reserveMs));
   }
   P.at = nowSec;
   P.apps = apps;
+  P.ladder = ladder;
   P.rows = rows.sort((a, b) => a.health - b.health).slice(0, KEEP_ROWS);
   return `${Object.values(apps).reduce((s, a) => s + a.loans, 0)} loans valued, ${P.rows.length} listed`;
 }

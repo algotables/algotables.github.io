@@ -13,7 +13,7 @@ import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays } from './lib.mjs';
-import { valueLoan } from './positions.mjs';
+import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
 
 const assert = (cond, message) => {
@@ -426,8 +426,15 @@ const LIQ_CALL = {
   const prices = { 1134696561: 11573477, 0: 9343358 };
   const loan = valueLoan(kv, pools, indexes, prices, 1796800000);
   assert(Math.abs(loan.coll - 148.9) < 0.3 && loan.borrow > 120 && loan.borrow < 125 && loan.health > 1.02 && loan.health < 1.05, `a stable-rate loan is valued: ${JSON.stringify(loan)}`);
+  assert(dropToLiquidation(loan) === null, 'ALGO borrowed against an ALGO-priced token is no nearer liquidation when ALGO falls');
+  {
+    // $100 of ALGO at an 80% factor against $50 of USDC: health 1.6, and liquidatable once ALGO is down 37.5%.
+    const k2 = { c: slots(971368268), cb: slots(100_000_000), b: slots(777), bb: slots(50_000_000), l: slots(1e14), r: slots(0), t: slots(0) };
+    const v2 = valueLoan(k2, { 971368268: { asset: 0, cf: 0.8, bf: 1 }, 777: { asset: 31566704, cf: 0, bf: 1 } }, { 971368268: { dii: 1e14, dir: 0, lu: 0 }, 777: { vbii: 1e14, vbir: 0, lu: 0 } }, { 0: 1e8, 31566704: 1e8 }, 0);
+    assert(Math.abs(v2.health - 1.6) < 0.001 && Math.abs(dropToLiquidation(v2) - 0.375) < 0.001, `the fall to liquidation: ${JSON.stringify([v2.health, dropToLiquidation(v2)])}`);
+  }
   assert(valueLoan(kv, pools, indexes, { 0: 9343358 }, 1796800000) === null, 'a loan with an unpriced asset is skipped');
-  globalThis.__pos = { at: nowSec, apps: { 971389489: { loans: 3, borrowers: 4, unpriced: 1, borrowed: 500, collateral: 700, below1: 1, below105: 2, below11: 3 } }, rows: [{ app: 971389489, escrow: 'ESCROWBBBB', owner: 'OWNERCCCC', collateral: 148.9, borrowed: 122.3, health: loan.health, colAssets: [1134696561], borAssets: [0], stable: true }] };
+  globalThis.__pos = { at: nowSec, apps: { 971389489: { loans: 3, borrowers: 4, unpriced: 1, borrowed: 500, collateral: 700, below1: 1, below105: 2, below11: 3 } }, ladder: [{ drop: 0.1, loans: 2, debt: 300 }, { drop: 0.2, loans: 5, debt: 900 }], rows: [{ drop: 0.12, app: 971389489, escrow: 'ESCROWBBBB', owner: 'OWNERCCCC', collateral: 148.9, borrowed: 122.3, health: loan.health, colAssets: [1134696561], borAssets: [0], stable: true }] };
   globalThis.__liq = buildLiquidations(QL, nowSec, { usd: 0.2 }, globalThis.__pos);
 }
 await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq });
@@ -489,7 +496,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   const liqHtml = await readFile(`${dir}/site/liquidations/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
   assert(/class="tok"[^>]*>Folks X<\/a><span class="muted sub">fX · 2611138444/.test(liqHtml) && /Folks Finance · 971389489/.test(liqHtml), 'liquidations name assets and loan apps as Tokens and Apps do');
-  assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml), 'the loans closest to liquidation are listed');
+  assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml) && /liq-ladder/.test(liqHtml), 'the loans closest to liquidation are listed');
   assert(homeHtml.includes('href="liquidations/"') && homeHtml.includes('akita.community'), 'the home page has a Liquidations section and Akita');
 }
 await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today), meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });

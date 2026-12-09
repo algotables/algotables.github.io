@@ -838,7 +838,14 @@ function liquidationsPage({ q, tokens, apps, meta }) {
   ];
   const pos = q.positions;
   const inline = (list) => list.map((a) => (a.id === 0 ? 'ALGO' : `<a class="tok" href="${pages.has(a.id) ? `${r}token/${a.id}/index.html` : lora.asset(a.id)}">${esc(a.unit || a.name || `ASA ${a.id}`)}</a>`)).join(', ');
+  const dropText = (x) => (x.drop == null ? '<span class="muted">—</span>' : x.drop === 0 ? 'Now' : `−${(x.drop * 100).toFixed(1)}%${pos.algo ? `<span class="muted sub">ALGO at $${(pos.algo * (1 - x.drop)).toFixed(4)}</span>` : ''}`);
+  const ladderColumns = [
+    { key: 'drop', label: 'If ALGO falls', num: true, fmt: (v) => `${(v * 100).toFixed(0)}%${pos.algo ? ` (to $${(pos.algo * (1 - v)).toFixed(4)})` : ''}` },
+    { key: 'loans', label: 'Loans that can be liquidated', num: true, fmt: n0 },
+    { key: 'debt', label: 'Debt they owe', num: true, fmt: (v) => `$${n0(v)}` },
+  ];
   const posColumns = [
+    { key: 'drop', label: 'ALGO fall to liquidation', num: true, html: dropText, value: (x) => x.drop ?? 9, sort: (x) => x.drop ?? 9 },
     { key: 'health', label: 'Health', num: true, html: (x) => `${x.health.toFixed(3)}${x.health < 1 ? '<span class="muted sub">can be liquidated</span>' : ''}`, value: (x) => x.health },
     { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
     { key: 'loan', label: 'Loan', html: (x) => `<a href="${lora.account(x.escrow)}">Open on Lora</a>`, sort: (x) => x.escrow, phone: false },
@@ -858,6 +865,9 @@ function liquidationsPage({ q, tokens, apps, meta }) {
   const closest = pos
     ? `<h2>Closest to liquidation</h2>
 <p class="finding">${n0(posTotals.loans)} loans of $10 or more owe $${compact(posTotals.borrowed)} between them; ${n0(posTotals.b11)} have a health under 1.10 and ${n0(posTotals.b105)} under 1.05. Health is collateral (times each asset's collateral factor) over borrowing (times its borrow factor); a loan under 1 can be liquidated. A loan stuck under 1 for long is usually too small to bother with, or its collateral has too little left to repay what it owes.</p>
+${pos.ladder.length ? `<h2>If ALGO falls</h2>
+<p>Loans that could be liquidated if the price of ALGO, and of tokens priced off it (xALGO, tALGO, gALGO), fell by this much from now, with every other asset held flat. It counts loans already liquidatable, and leaves out loans that don't get nearer, such as ALGO borrowed against xALGO.</p>
+${table('liq-ladder', ladderColumns, pos.ladder, { sorted: { key: 'drop', dir: 'ascending' }, sortable: false })}` : ''}
 ${table('liq-apps', posAppColumns, pos.apps.filter((a) => a.loans), { sorted: { key: 'below105', dir: 'descending' } })}
 ${table('liq-loans', posColumns, pos.rows, { sorted: { key: 'health', dir: 'ascending' } })}
 <p class="muted">The ${n0(pos.rows.length)} loans closest to liquidation, as of ${utc(pos.asOf)}, valued from the chain with the prices Folks Finance's own oracle holds. Loans holding an LP token aren't valued here. Folks Finance has no button for liquidating a loan: liquidators are bots, and its <a href="https://docs.folks.finance/architecture/liquidation">liquidation docs</a> explain how it works. Each loan's escrow account, with its on-chain state, opens on Lora.</p>`
