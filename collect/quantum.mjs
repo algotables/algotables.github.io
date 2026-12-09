@@ -101,5 +101,5 @@ export function buildQuantum(Q, today, nowSec, startRound = null) {
   const accounts = Object.entries(Q.accounts)
     .map(([address, [first, last, tx]]) => ({ address, first, last, transactions: tx }))
     .sort((a, b) => b.transactions - a.transactions || (a.address < b.address ? -1 : 1));
-  return { asOf: nowSec, complete: !startRound || Q.back <= startRound, windows, series, accountsSeen: accounts.length, accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
+  return { asOf: nowSec, complete: !startRound || Q.back <= startRound, windows, series, accountsSeen: accounts.length, transactionsTotal: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
 }

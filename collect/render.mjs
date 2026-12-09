@@ -1088,8 +1088,9 @@ function quantumPage({ qm, meta }) {
 <div class="tiles">
 ${tile('Transactions, last 7 days', n0(w7.transactions), `from ${n0(w7.accounts)} ${plural(w7.accounts, 'account')}`)}
 ${tile('Transactions, last 30 days', n0(w30.transactions), `from ${n0(w30.accounts)} ${plural(w30.accounts, 'account')}`)}
-${tile('Accounts seen', n0(qm.accountsSeen), qm.complete ? 'since August 20, 2026' : 'so far; older days are still being read')}
-${qm.accounts.length ? tile('Busiest accounts', pct(qm.top / Math.max(1, qm.total60), 0), `the ${n0(qm.accounts.length)} busiest, of the transactions`) : ''}
+${tile('Transactions in total', n0(qm.transactionsTotal), qm.complete ? 'since August 20, 2026' : 'so far; older days are still being read')}
+${tile('Accounts seen', n0(qm.accountsSeen), qm.complete ? 'since August 20, 2026' : 'so far')}
+${qm.accounts.length ? tile('Busiest accounts', pct(qm.top / Math.max(1, qm.transactionsTotal), 0), `the ${n0(qm.accounts.length)} busiest accounts' share of all transactions`) : ''}
 </div>
 ${qm.complete ? '' : '<p class="notice">Older days are still being read, so the totals can only rise.</p>'}
 <h2>Each day</h2>
