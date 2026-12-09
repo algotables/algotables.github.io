@@ -60,6 +60,9 @@ nav a[aria-current="page"] { color: var(--ink); font-weight: 600; }
   .top nav a { padding: 7px 8px; font-size: 0.9rem; }
   .promos { padding-bottom: 12px; }
 }
+@media (max-width: 520px) {
+  .top nav { grid-template-columns: repeat(2, 1fr); justify-content: stretch; }
+}
 h1 { font-size: 1.8rem; line-height: 1.2; margin: 32px 0 8px; }
 h2 { font-size: 1.2rem; margin: 40px 0 8px; }
 h2 a { color: inherit; }
@@ -215,3 +218,7 @@ table.short:not(.open) tbody tr:nth-child(n+11) { display: none; }
 .updatebar [hidden] { display: none; }
 
 tr.mark td { background: color-mix(in srgb, var(--series-1) 9%, transparent); font-weight: 600; }
+.subnav { display: flex; gap: 4px; margin: 20px 0 -16px -12px; }
+.subnav a { padding: 5px 12px; border-radius: 999px; color: var(--ink-2); text-decoration: none; font-size: 0.9rem; }
+.subnav a:hover { background: var(--rule); }
+.subnav a[aria-current="page"] { background: var(--surface); color: var(--ink); border: 1px solid var(--rule); font-weight: 600; padding: 4px 11px; }

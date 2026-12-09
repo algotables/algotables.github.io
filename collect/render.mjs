@@ -114,11 +114,10 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['flows/index.html', 'Flows'],
     ['movers/index.html', 'Movers'],
     ['markets/index.html', 'Markets'],
-    ['liquidations/index.html', 'Liquidations'],
     ['lending/index.html', 'Lending'],
     ['methodology/index.html', 'Method'],
   ]
-    .map(([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`)
+    .map(([href, label]) => `<a href="${r}${href}"${label === active || (label === 'Lending' && active === 'Liquidations') ? ' aria-current="page"' : ''}>${label}</a>`)
     .join('');
   const stale = meta.lastTime && meta.now - meta.lastTime > 3 * 3600
     ? `<p class="notice">The newest block here is from ${utc(meta.lastTime)}. Updates are behind; numbers below are the latest that passed checks.</p>`
@@ -415,7 +414,7 @@ ${tile('Open loans', n0(lending.loans), 'borrowing $10 or more')}
 <li><a href="https://defillama.com/chain/algorand">DefiLlama</a> for DeFi TVL and fees</li>
 <li><a href="https://app.nf.domains">NFDomains</a> for .algo names</li>
 <li><a href="https://reti.nodely.io">Réti Pooling</a> for staking with a validator's pool</li>
-<li><a href="https://akita.community/">Akita Community</a> for the Akita community and its ecosystem</li>
+<li><a href="https://akita.community/">Akita Hyperspace</a> for social posts, a wallet, shared-wallet guilds and AI agents in one Algorand app</li>
 <li><a href="https://zerosignal.ai">ZeroSignal</a> for private AI, paid per question and settled on Algorand</li>
 </ul>`;
   return page({ title: 'ALGO Tables: independent Algorand data', description: 'Independent tables built from the Algorand chain: who pays validators, how stake performs, and more.', depth: 0, active: 'Home', body, meta });
@@ -930,6 +929,8 @@ function marketsPendingPage({ meta }) {
   return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change against the largest coins.", depth: 1, active: 'Markets', body: '<h1>Markets</h1>\n<p class="lede">The first comparison comes in with the next collector run.</p>', meta });
 }
 
+// Lending and Liquidations share one tab; this row switches between them.
+const lendingTabs = (current, root) => `<nav class="subnav" aria-label="Folks Finance"><a href="${root}lending/index.html"${current === 'Lending' ? ' aria-current="page"' : ''}>Pools</a><a href="${root}liquidations/index.html"${current === 'Liquidations' ? ' aria-current="page"' : ''}>Liquidations</a></nav>`;
 // Lending on Folks Finance: what each pool holds and charges, and who owes the most.
 function lendingPage({ g, tokens, meta }) {
   const r = '../';
@@ -956,6 +957,7 @@ function lendingPage({ g, tokens, meta }) {
   ];
   const t = g.totals;
   const body = `
+${lendingTabs('Lending', r)}
 <h1>Lending</h1>
 <p class="lede">What Folks Finance's lending pools hold and charge: ${usd(t.deposits)} deposited and ${usd(t.borrowed)} borrowed across ${n0(g.rows.length)} pools, ${pct(t.utilisation, 0)} of deposits in use. Folks Finance is the largest lender on Algorand.</p>
 <div class="tiles">
@@ -1069,6 +1071,7 @@ ${table('liq-loans', posColumns, pos.rows, { sorted: { key: 'health', dir: 'asce
       (recentDays.filter((d) => d.algo != null).length > 1 ? lineChart({ rows: recentDays, value: (d) => d.algo, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ALGO $${d.algo?.toFixed(4) ?? '—'}`, aria: "ALGO's price each day, last 90 days", format: (v) => `$${v.toFixed(2)}`, caption: "ALGO's price on the same days, on its own axis: each day's last reading, or its opening price before collection began." }) : '')
     : '';
   const body = `
+${lendingTabs('Liquidations', r)}
 <h1>Liquidations</h1>
 <p class="lede">${LIQ_WHAT}: the loan, who liquidated it, what they repaid and the collateral they took.</p>
 <p class="finding">${finding}</p>
@@ -1456,8 +1459,8 @@ function lookupPage({ meta, online = null, blockTime = null }) {
   return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, node status and tokens, live from the chain.", depth: 1, body, meta });
 }
 
-const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d', '1y': '1y', '2y': '2y', '3y': '3y', '5y': '5y', all: 'All' };
-const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days', '1y': 'over the last year', '2y': 'over the last two years', '3y': 'over the last three years', '5y': 'over the last five years', all: 'over all time' };
+const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d', '180d': '180d', '1y': '1y', '2y': '2y', '3y': '3y', '5y': '5y', all: 'All' };
+const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days', '180d': 'over the last 180 days', '1y': 'over the last year', '2y': 'over the last two years', '3y': 'over the last three years', '5y': 'over the last five years', all: 'over all time' };
 // How a window reads in a sentence. A rolling window still catching up names the time it runs to;
 // a daily window not yet full says how many days it covers.
 function phraseFor(board, w, meta) {
@@ -1539,7 +1542,7 @@ function tokensPendingPage({ meta }) {
 // One row per token on any leaderboard, every window side by side.
 const tokensCSV = (tokens) => toCSV(tokens.table, ['id', 'name', 'unit', ...WINDOWS.flatMap((w) => [`transfers_${w}`, `wallets_${w}`])]);
 
-const WINDOW_LABEL = { '1h': 'Last hour', '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days', '60d': 'Last 60 days', '90d': 'Last 90 days', '1y': 'Last year', '2y': 'Last two years', '3y': 'Last three years', '5y': 'Last five years', all: 'All time' };
+const WINDOW_LABEL = { '1h': 'Last hour', '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days', '60d': 'Last 60 days', '90d': 'Last 90 days', '180d': 'Last 180 days', '1y': 'Last year', '2y': 'Last two years', '3y': 'Last three years', '5y': 'Last five years', all: 'All time' };
 const ordinal = (n) => {
   const suffix = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
@@ -1950,7 +1953,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Transfers</strong> count asset transfers that move a non-zero amount, including the ones apps make on someone's behalf (inner transactions), such as DEX swaps. Opt-ins and other zero-amount transfers don't count. ALGO itself isn't an asset, so it isn't listed.</li>
 <li><strong>Active wallets</strong> are the distinct addresses that sent or received a token. For the last hour and 24 hours they're counted directly. For longer windows, each day's count is averaged over the days in the window, and a day when the token didn't move counts as zero.</li>
-<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days and a year are whole UTC days up to yesterday. On Tokens and Apps, 2, 3 and 5 years and All add months: days past the year are folded into a month (its 3,000 busiest tokens, and its total), so those windows start on the first of a month, and wallets are a daily average as everywhere else. Apps does the same with its apps and projects: a project's key is the deployer found when the day was folded, and an old app whose deployer isn't known counts as a project of its own.</li>
+<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60, 90 and 180 days and a year are whole UTC days up to yesterday. On Tokens and Apps, 2, 3 and 5 years and All add months: days past the year are folded into a month (its 3,000 busiest tokens, and its total), so those windows start on the first of a month, and wallets are a daily average as everywhere else. Apps does the same with its apps and projects: a project's key is the deployer found when the day was folded, and an old app whose deployer isn't known counts as a project of its own.</li>
 <li>One-of-one NFTs (a total supply of 1) are left out. Names and unit names are whatever each asset's creator set on-chain and aren't verified, so check the asset ID before trusting a name.</li>
 </ul>
 <h2>Token pages</h2>

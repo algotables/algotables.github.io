@@ -8,7 +8,7 @@ const ARCH_MAX = 4_500;
 export const monthOfDay = (day) => day.slice(0, 7);
 const dayBit = (day) => 1 << (Number(day.slice(8, 10)) - 1);
 
-export const NEAR_WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d', '1y']; // every day kept one by one
+export const NEAR_WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d', '180d', '1y']; // every day kept one by one
 export const LONG_WINDOWS = { '2y': 730, '3y': 1095, '5y': 1826, all: Infinity }; // older days folded into months
 export const WINDOWS = [...NEAR_WINDOWS, ...Object.keys(LONG_WINDOWS)];
 export const GENESIS = '2019-06-11'; // the day of Algorand's first block
@@ -219,6 +219,7 @@ export function windowTotals(T, today) {
     '30d': daily(daysBack(yesterday, 30)),
     '60d': daily(daysBack(yesterday, 60)),
     '90d': daily(daysBack(yesterday, 90)),
+    '180d': daily(daysBack(yesterday, 180)),
     '1y': daily(daysBack(yesterday, 365)),
     ...Object.fromEntries(Object.entries(LONG_WINDOWS).map(([w, n]) => [w, longWindow(T, yesterday, n)])),
   };
