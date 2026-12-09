@@ -541,3 +541,43 @@ assert(labelledHtml.includes(`id="lookup" data-address="${proposers[2]}"`) && la
 assert(/data-generated="\d{4}-/.test(tokensHtml), 'pages say when their data was made, for the countdown');
 assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as sponsored');
 console.log('all checks passed; output in', dir);
+
+// Long windows for tokens: days past the year fold into months and the 2y, 3y, 5y and All windows add them to the year's.
+{
+  const { foldDay, isFolded, longWindow, monthlySeries } = await import('./activity.mjs');
+  const { firstRoundOn, tokenArchiveDone, pruneTokenDays } = await import('./tokens.mjs');
+  const TL = emptyTokens();
+  const y = addDays(today, -1);
+  const older = addDays(today, -400);
+  const oldest = addDays(today, -1000);
+  TL.days[y] = { 7: [10, 4] };
+  TL.days[addDays(today, -366)] = { 7: [3, 2], 8: [1, 1] }; // just past the year: leaves the daily map on prune
+  foldDay(TL, older, { 7: [100, 20], 9: [5, 5] });
+  foldDay(TL, older, { 7: [999, 99] }); // a day folds once
+  foldDay(TL, oldest, { 7: [1_000, 40] });
+  assert(isFolded(TL, older) && !isFolded(TL, addDays(older, 1)), 'a folded day is remembered');
+  pruneTokenDays(TL, today);
+  assert(!TL.days[addDays(today, -366)] && isFolded(TL, addDays(today, -366)), 'a day leaving the year folds into its month');
+  const long = longWindow(TL, y, 1826);
+  assert(long.counts[7] === 10 + 3 + 100 + 1_000 && long.counts[9] === 5 && long.counts[8] === 1, `a long window adds the months to the year: ${JSON.stringify(long.counts)}`);
+  assert(long.coverage.days === 1 + 1 + 1 + 1 && !long.coverage.complete, `its coverage counts the days it has: ${JSON.stringify(long.coverage)}`);
+  const two = longWindow(TL, y, 730);
+  assert(two.counts[7] === 10 + 3 + 100 && !('1000' in two.counts) && two.counts[7] < long.counts[7], `2y leaves out months before it: ${JSON.stringify(two.counts)}`);
+  const months = monthlySeries(TL);
+  assert(months.some((m) => m.month === older.slice(0, 7) && m.n >= 105), `the monthly series covers folded months: ${JSON.stringify(months)}`);
+  // A month keeps its busiest items; the rest still count towards its total.
+  const big = emptyTokens();
+  const crowd = Object.fromEntries(Array.from({ length: 5_000 }, (_, i) => [i + 1, [5_000 - i, 1]]));
+  foldDay(big, older, crowd);
+  const kept = Object.keys(big.arch.months[older.slice(0, 7)].c).length;
+  const total = Object.values(big.arch.months[older.slice(0, 7)].c).reduce((s, [n]) => s + n, big.arch.months[older.slice(0, 7)].o[0]);
+  assert(kept === 3_000 && total === 5_000 * 5_001 / 2, `a month keeps 3,000 items and its whole total: ${kept} ${total}`);
+  // The first round of a day, found from block times at 3 seconds a block.
+  const t0 = 1_600_000_000;
+  const timeOf = async (r) => t0 + r * 3;
+  const day = utcDay(t0 + 1_000_000 * 3 + 50_000);
+  const target = Date.parse(`${day}T00:00:00Z`) / 1000;
+  const first = await firstRoundOn(day, Math.ceil((target + 86_400 - t0) / 3), timeOf);
+  assert(t0 + first * 3 >= target && t0 + (first - 1) * 3 < target, `the first round of a day is found: ${first}`);
+  assert(!tokenArchiveDone(TL, today), 'the archive is not done while days are missing');
+}

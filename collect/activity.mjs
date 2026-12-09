@@ -3,7 +3,15 @@
 // both run on this; each supplies how to find its items in a transaction.
 import { IDX, getJSON, budget, spent, utcDay, addDays } from './lib.mjs';
 
-export const WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d', '1y'];
+const ARCH_KEEP = 3_000; // a month keeps its busiest items; the rest add up in `o`
+const ARCH_MAX = 4_500;
+const monthOfDay = (day) => day.slice(0, 7);
+const dayBit = (day) => 1 << (Number(day.slice(8, 10)) - 1);
+
+export const NEAR_WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d', '1y']; // every day kept one by one
+export const LONG_WINDOWS = { '2y': 730, '3y': 1095, '5y': 1826, all: Infinity }; // older days folded into months
+export const WINDOWS = [...NEAR_WINDOWS, ...Object.keys(LONG_WINDOWS)];
+export const GENESIS = '2019-06-11'; // the day of Algorand's first block
 export const DAYS = 365; // whole days kept one by one
 export const BUCKET = 300; // seconds per bucket
 const KEEP = 300; // buckets kept: a little over 24 hours
@@ -106,11 +114,41 @@ export async function collectForward(T, kind, { chainDays, to, startDay, capByte
   return `${roots} transactions, now at round ${T.fwd}`;
 }
 
-// Days older than DAYS leave the daily map.
+// Days older than the year are folded into months: per month, which days are in (a bit each) and each
+// item's uses and wallet-days (wallets summed over the days, so a window can still average them). A month keeps its
+// busiest items once it has more than ARCH_MAX; the rest add up in `o` so the month's total stays whole.
+export const isFolded = (T, day) => Boolean((T.arch?.months[monthOfDay(day)]?.m ?? 0) & dayBit(day));
+export function foldDay(T, day, totals) {
+  const A = (T.arch ??= { months: {} });
+  const M = (A.months[monthOfDay(day)] ??= { m: 0, c: {}, o: [0, 0] });
+  if (M.m & dayBit(day)) return;
+  M.m |= dayBit(day);
+  for (const [id, [n, w]] of Object.entries(totals)) {
+    const e = M.c[id];
+    if (e) {
+      e[0] += n;
+      e[1] += w;
+    } else M.c[id] = [n, w];
+  }
+  const ids = Object.keys(M.c);
+  if (ids.length > ARCH_MAX) {
+    for (const id of ids.sort((a, b) => M.c[b][0] - M.c[a][0] || (a < b ? -1 : 1)).slice(ARCH_KEEP)) {
+      M.o[0] += M.c[id][0];
+      M.o[1] += M.c[id][1];
+      delete M.c[id];
+    }
+  }
+}
+
+// Days older than DAYS leave the daily map, folded into their month.
 export function pruneDays(T, today) {
   const oldest = addDays(today, -DAYS);
-  for (const day of Object.keys(T.days)) if (day < oldest) delete T.days[day];
-  if (T.part && T.part.day < oldest) T.part = null;
+  for (const day of Object.keys(T.days)) {
+    if (day >= oldest) continue;
+    foldDay(T, day, T.days[day]);
+    delete T.days[day];
+  }
+  if (T.part && T.part.day < GENESIS) T.part = null;
 }
 
 // Consistency checks shared by every kind; `fail` throws.
@@ -182,5 +220,51 @@ export function windowTotals(T, today) {
     '60d': daily(daysBack(yesterday, 60)),
     '90d': daily(daysBack(yesterday, 90)),
     '1y': daily(daysBack(yesterday, 365)),
+    ...Object.fromEntries(Object.entries(LONG_WINDOWS).map(([w, n]) => [w, longWindow(T, yesterday, n)])),
   };
+}
+
+// A window longer than the year: the year's days plus the folded months that overlap it. A month can't be
+// cut in the middle, so the window starts on the first of the month its first day falls in.
+export function longWindow(T, yesterday, n) {
+  const yearStart = addDays(yesterday, -(DAYS - 1));
+  const start = n === Infinity ? GENESIS : addDays(yesterday, -(n - 1));
+  const firstMonth = monthOfDay(start);
+  const counts = {};
+  const walletDays = {};
+  const add = (id, c, w) => {
+    counts[id] = (counts[id] ?? 0) + c;
+    walletDays[id] = (walletDays[id] ?? 0) + w;
+  };
+  let have = 0;
+  let from = null;
+  const yearDays = Object.keys(T.days).filter((d) => d >= yearStart && d <= yesterday).sort();
+  for (const [month, M] of Object.entries(T.arch?.months ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (month < firstMonth) continue;
+    const days = M.m.toString(2).split('1').length - 1;
+    if (!days) continue;
+    have += days;
+    from ??= `${month}-01`;
+    for (const [id, [c, w]] of Object.entries(M.c)) add(id, c, w);
+    if (M.o[0]) add('other', M.o[0], M.o[1]);
+  }
+  for (const d of yearDays) {
+    have++;
+    from ??= d;
+    for (const [id, [c, w]] of Object.entries(T.days[d])) add(id, c, w);
+  }
+  const of = Math.round((Date.parse(`${yesterday}T00:00:00Z`) - Date.parse(`${firstMonth}-01T00:00:00Z`)) / 86_400_000) + 1;
+  const extra = counts.other ?? 0; // uses by items below a month's busiest, which only count towards the total
+  delete counts.other;
+  delete walletDays.other;
+  const wallets = Object.fromEntries(Object.entries(walletDays).map(([id, w]) => [id, w / Math.max(1, have)]));
+  return { counts, wallets, coverage: { complete: have >= of, days: have, of, from, to: yearDays.at(-1) ?? null, ranges: [] }, days: yearDays, extra };
+}
+
+// Uses in each month, for the long windows' charts: the folded months and the year's days added up by month.
+export function monthlySeries(T) {
+  const out = {};
+  for (const [month, M] of Object.entries(T.arch?.months ?? {})) out[month] = Object.values(M.c).reduce((sum, [n]) => sum + n, M.o[0]);
+  for (const [day, items] of Object.entries(T.days)) out[monthOfDay(day)] = (out[monthOfDay(day)] ?? 0) + Object.values(items).reduce((sum, [n]) => sum + n, 0);
+  return Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)).map(([month, n]) => ({ month, n }));
 }

@@ -6,7 +6,7 @@ import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays } from './
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
 import { refreshAccounts, refreshNames, refreshPrice, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
-import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing } from './tokens.mjs';
+import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing, tokenArchiveDone } from './tokens.mjs';
 import { emptyApps, appsForward, appsBackfill, appDaysMissing, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
 import { renderSite } from './render.mjs';
 import { buildLargest } from './accounts.mjs';
@@ -212,7 +212,7 @@ const appsMissing = appDaysMissing(A, today);
 const appsBehind = A.fwd == null || A.fwd < S.fwd - 100;
 const more =
   (!meta.historyDone && S.back < (before.back ?? Infinity)) ||
-  (missing > 0 && (missing < tokensBefore.missing || (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part)) ||
+  ((missing > 0 || !tokenArchiveDone(T, today)) && (missing < tokensBefore.missing || (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part)) ||
   (appsBehind && A.fwd !== appsBefore.fwd) ||
   (appsMissing > 0 && (appsMissing < appsBefore.missing || (A.part ? `${A.part.day}:${A.part.next}` : null) !== appsBefore.part || makersFound));
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `more=${more}\n`);

@@ -3,9 +3,9 @@
 // their settings and largest holders, refreshed weekly.
 import { IDX, ALGOD, getJSON, spent, addDays } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
-import { WINDOWS, DAYS, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
+import { WINDOWS, NEAR_WINDOWS, GENESIS, foldDay, isFolded, monthlySeries, DAYS, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
 
-export { WINDOWS };
+export { WINDOWS, NEAR_WINDOWS };
 export const TOKEN_DAYS = DAYS;
 const WEEK = 7 * 86_400;
 export const PAGE_TOP = 500; // every token on the leaderboards (the top 500 of any window) gets a page
@@ -53,8 +53,49 @@ export function addToPart(P, root) {
 }
 export const partTotals = (P) => Object.fromEntries(Object.entries(P.count).map(([id, t]) => [id, [t, Object.keys(P.wallets[id]).length]]));
 
-// Whole days before forward collection began, newest first, back to TOKEN_DAYS days ago.
-// A day can take several runs; its progress is kept in T.part.
+// The first round of a UTC day, found from block times: `timeOf(round)` is the block's timestamp, `before` the first
+// round of the day after it. Interpolates (block times are steady within a day), then bisects, so about eight lookups.
+export async function firstRoundOn(day, before, timeOf) {
+  const target = Date.parse(`${day}T00:00:00Z`) / 1000;
+  let hi = before; // its time is on a later day, so at or after the target
+  let lo = Math.max(1, before - 45_000); // a day is under 45,000 rounds, so this is before the target...
+  let tlo = await timeOf(lo);
+  if (tlo >= target) return lo === 1 ? 1 : firstRoundOn(day, lo, timeOf); // ...unless block times were slower
+  let thi = await timeOf(hi);
+  for (let i = 0; hi - lo > 1; i++) {
+    let mid = Math.floor(lo + ((target - tlo) / Math.max(1, thi - tlo)) * (hi - lo));
+    if (i % 3 === 2) mid = Math.floor((lo + hi) / 2); // every third step bisects, so interpolation can't stall
+    mid = Math.min(hi - 1, Math.max(lo + 1, mid));
+    const t = await timeOf(mid);
+    if (t < target) {
+      lo = mid;
+      tlo = t;
+    } else {
+      hi = mid;
+      thi = t;
+    }
+  }
+  return hi;
+}
+
+// The first and last round of a day older than the header data goes: kept in T.arch.b as the first round of each day.
+async function olderBounds(T, chainDays, day) {
+  const next = addDays(day, 1);
+  const A = (T.arch ??= { months: {} });
+  A.b ??= {};
+  const nextFirst = chainDays[next]?.first ?? A.b[next];
+  if (nextFirst == null) throw new Error(`no round for the start of ${next}`);
+  if (chainDays[day]?.first != null && chainDays[day].last - chainDays[day].first + 1 === chainDays[day].blocks) return [chainDays[day].first, chainDays[day].last];
+  if (A.b[day] == null) {
+    const timeOf = async (round) => (await getJSON(`${IDX}/v2/blocks/${round}?header-only=true`)).timestamp;
+    A.b[day] = await firstRoundOn(day, nextFirst, timeOf);
+  }
+  return [A.b[day], nextFirst - 1];
+}
+
+// Whole days before forward collection began, newest first, back to a year ago. Then the years before that, back
+// to the first block: those days are folded into months as they finish. A day can take several runs; its progress
+// is kept in T.part.
 export async function tokensBackfill(T, chainDays, today, reserveMs) {
   if (T.start == null) return 'waiting for forward collection to start';
   const oldest = addDays(today, -TOKEN_DAYS);
@@ -63,10 +104,18 @@ export async function tokensBackfill(T, chainDays, today, reserveMs) {
     if (!T.part) {
       let day = addDays(T.start, -1);
       while (day >= oldest && T.days[day]) day = addDays(day, -1);
-      if (day < oldest) break;
-      const D = chainDays[day];
-      if (!D || D.last - D.first + 1 !== D.blocks) throw new Error(`no complete header data for ${day}`);
-      T.part = { day, next: D.first, last: D.last, count: {}, wallets: {} };
+      if (day < oldest) {
+        // The year is whole: carry on below it.
+        day = addDays(oldest, -1);
+        while (day >= GENESIS && isFolded(T, day)) day = addDays(day, -1);
+        if (day < GENESIS) break;
+        const [first, last] = await olderBounds(T, chainDays, day);
+        T.part = { day, next: first, last, count: {}, wallets: {} };
+      } else {
+        const D = chainDays[day];
+        if (!D || D.last - D.first + 1 !== D.blocks) throw new Error(`no complete header data for ${day}`);
+        T.part = { day, next: D.first, last: D.last, count: {}, wallets: {} };
+      }
     }
     const P = T.part;
     const end = Math.min(P.last, P.next + CHUNK - 1);
@@ -74,21 +123,28 @@ export async function tokensBackfill(T, chainDays, today, reserveMs) {
     for (const root of batch) addToPart(P, root);
     P.next = end + 1;
     if (P.next > P.last) {
-      T.days[P.day] = partTotals(P);
+      if (P.day < oldest) foldDay(T, P.day, partTotals(P));
+      else T.days[P.day] = partTotals(P);
       T.part = null;
       finished++;
     }
   }
   const pending = T.part ? `, ${T.part.day} in progress` : '';
-  return `${finished} days finished${pending}, ${Object.keys(T.days).length} of ${TOKEN_DAYS} kept`;
+  return `${finished} days finished${pending}, ${Object.keys(T.days).length} of ${TOKEN_DAYS} kept, ${tokenDaysMissing(T, today)} to go in the year`;
 }
 
-// Whole days still to backfill (forward collection covers its start day onward).
+// Whole days still to backfill in the year (forward collection covers its start day onward).
 export function tokenDaysMissing(T, today) {
   if (T.start == null) return TOKEN_DAYS;
   let missing = 0;
   for (let day = addDays(T.start, -1); day >= addDays(today, -TOKEN_DAYS); day = addDays(day, -1)) if (!T.days[day]) missing++;
   return missing;
+}
+
+// True once every day from the first block to a year ago is folded into its month.
+export function tokenArchiveDone(T, today) {
+  for (let day = addDays(today, -TOKEN_DAYS - 1); day >= GENESIS; day = addDays(day, -1)) if (!isFolded(T, day)) return false;
+  return true;
 }
 
 // Days older than TOKEN_DAYS leave the daily map.
@@ -110,7 +166,7 @@ export async function refreshTokenMeta(T, ids, nowSec, maxRequests, reserveMs) {
     fetched++;
   }
   // Forget tokens that have dropped out of the last year.
-  const active = new Set(Object.values(T.days).flatMap((d) => Object.keys(d)));
+  const active = new Set([...Object.values(T.days), ...Object.values(T.arch?.months ?? {}).map((m) => m.c)].flatMap((d) => Object.keys(d)));
   for (const id of Object.keys(T.meta)) if (!active.has(id) && !T.curCount[id]) delete T.meta[id];
   return `${fetched} fetched, ${Object.keys(T.meta).length} known`;
 }
@@ -218,11 +274,11 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
   if (T.last == null) return null;
   const yesterday = addDays(today, -1);
   const out = { asOf: T.last, windows: {} };
-  const raw = Object.fromEntries(Object.entries(windowTotals(T, today)).map(([w, W]) => [w, { transfers: W.counts, wallets: W.wallets, coverage: W.coverage }]));
+  const raw = Object.fromEntries(Object.entries(windowTotals(T, today)).map(([w, W]) => [w, { transfers: W.counts, wallets: W.wallets, coverage: W.coverage, extra: W.extra ?? 0 }]));
   const ranked = {};
   for (const w of WINDOWS) {
     const { transfers, wallets, coverage } = raw[w];
-    const total = Object.values(transfers).reduce((a, b) => a + b, 0);
+    const total = Object.values(transfers).reduce((a, b) => a + b, 0) + raw[w].extra;
     const rows = Object.entries(transfers)
       .filter(([id]) => T.meta[id]?.t !== 1) // one-of-one NFTs aren't tokens
       .map(([id, t]) => ({ id: Number(id), name: T.meta[id]?.n ?? null, unit: T.meta[id]?.u ?? null, transfers: t, wallets: wallets[id] ?? 0, share: total ? t / total : 0 }))
@@ -233,6 +289,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
   }
   // Transfers in each 5-minute bucket of the last day and each whole day of the last 90, for the window charts.
   out.recent = recentSeries(T);
+  out.monthly = monthlySeries(T);
   out.daily = daysBack(yesterday, DAYS).reverse().filter((d) => T.days[d]).map((d) => ({ day: d, transfers: Object.values(T.days[d]).reduce((sum, [n]) => sum + n, 0) }));
   // Every window side by side for each token on any leaderboard (zero where it didn't move).
   const ids = [...new Set(WINDOWS.flatMap((w) => out.windows[w].rows.map((r) => String(r.id))))];
@@ -247,8 +304,8 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
     })
     .sort((a, b) => b['transfers_24h'] - a['transfers_24h'] || b['transfers_30d'] - a['transfers_30d'] || a.id - b.id);
 
-  const pageIds = [...new Set(WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, pageTop).map((r) => String(r.id))))];
-  const holderIds = new Set(WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, holderTop).map((r) => String(r.id))));
+  const pageIds = [...new Set(NEAR_WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, pageTop).map((r) => String(r.id))))];
+  const holderIds = new Set(NEAR_WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, holderTop).map((r) => String(r.id))));
   const series = daysBack(yesterday, 90).reverse(); // a token's own page charts its last 90 days
   const walletsSince = (id, day) => {
     const from = dayStartBucket(day);

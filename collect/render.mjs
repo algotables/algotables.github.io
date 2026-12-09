@@ -3,7 +3,7 @@ import { cp } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
-import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
+import { WINDOWS, NEAR_WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
@@ -320,7 +320,7 @@ ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspen
 </div>
 ${ways ? `<p class="links">Not running a node? <a href="stake/ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="stake/reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>` : ''}
 <h2><a href="tokens/index.html">Tokens</a></h2>
-<p>The most active tokens by transfers, from the last hour to the last 90 days, with a page for each of the busiest: activity day by day, largest holders and settings.</p>
+<p>The most active tokens by transfers, from the last hour to all time, with a page for each of the busiest: activity day by day, largest holders and settings.</p>
 ${tokens ? table('home-tokens', tokenColumns('24h', tokenLinker('', pageSet(tokens))).filter((c) => c.key !== 'share'), tokens.windows['24h'].rows.slice(0, 5), { sorted: { key: 'transfers', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="tokens/index.html">All tokens and windows</a></p>` : '<p class="muted">Collecting the first day of transfers.</p>'}
 <h2><a href="apps/index.html">Apps</a></h2>
 <p>Which apps people actually use, by the wallets that signed for them, grouped into projects.</p>
@@ -612,7 +612,7 @@ ${table('ways-unmeasured', [
 // with each side named where a label or the chain says whose it is. ALGO is at flows/, USDC at flows/usdc/.
 const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
 // Flows reach back a year, past the 90 days of Tokens and Apps.
-const FLOW_WINDOWS = [...WINDOWS, '2y', '3y', '5y', 'all'];
+const FLOW_WINDOWS = WINDOWS;
 const flowPath = (unit, w = '24h') => `flows/${unit === 'USDC' ? 'usdc/' : ''}${w === '24h' ? '' : `${w}/`}index.html`;
 const FLOW_PATH = { ALGO: flowPath('ALGO'), USDC: flowPath('USDC') };
 const plural = (n, noun) => `${noun}${n === 1 ? '' : 's'}`;
@@ -668,6 +668,7 @@ function windowChart({ w, recent, daily, monthly, meta, toNow = false, aria, tip
     xLabel = (r, i) => (r.month.endsWith('-01') && (monthly.length <= 48 || r.month.slice(5) === '01') ? r.month.slice(0, 4) : '');
     span = 'each month';
   } else {
+    if (w !== '1y' && !/^\d+d$/.test(w)) return ''; // years of days: only the monthly chart draws these
     const n = w === '1y' ? 365 : Number(w.slice(0, -1));
     const end = toNow ? isoDay(meta.now) : isoDay(meta.now - 86_400);
     const byDay = new Map(daily.map((d) => [d.day, d]));
@@ -1144,6 +1145,8 @@ const pageSet = (tokens) => new Set((tokens.pages ?? []).map((p) => p.id));
 // The name links to the token's page here when it has one, otherwise to Lora.
 const tokenLinker = (root, pages) => (row) =>
   `<a class="tok" href="${pages.has(row.id) ? `${root}token/${row.id}/index.html` : lora.asset(row.id)}">${esc(tokenName(row))}</a>${row.name || row.unit ? `<span class="muted sub">${row.unit && row.name ? `${esc(row.unit)} · ` : ''}${row.id}</span>` : ''}`;
+// The months of a long window's chart: from the month its data starts. Shorter windows draw days.
+const monthsFor = (w, months, from) => (['2y', '3y', '5y', 'all'].includes(w) && from ? (months ?? []).filter((m) => m.month >= from.slice(0, 7)) : undefined);
 const isRolling = (w) => w === '1h' || w === '24h';
 const walletFmt = (w) => (v) => (isRolling(w) || v >= 10 ? n0(v) : n1(v));
 
@@ -1187,7 +1190,7 @@ ${tokenCoverage(tokens, w, meta)}
 ${tile(`Transfers ${phrase}`, n0(W.total))}
 ${tile('Assets that moved', n0(W.tokens), 'NFTs included')}
 </div>
-${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
+${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), monthly: monthsFor(w, tokens.monthly, W.coverage.from), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
@@ -1392,7 +1395,7 @@ function appsPage({ apps, w, meta }) {
   const r = '../'.repeat(depth);
   const W = apps.windows[w];
   const top = W.projectRows[0];
-  const switcher = `<nav class="windows" aria-label="Time window">${WINDOWS.map((x) => `<a href="${r}${appPath(x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
+  const switcher = `<nav class="windows" aria-label="Time window">${NEAR_WINDOWS.map((x) => `<a href="${r}${appPath(x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
   const phrase = phraseFor(apps, w, meta);
   const walletsText = top ? (isRolling(w) ? `${n0(top.wallets)} wallets` : `about ${walletFmt(w)(top.wallets)} wallets a day`) : '';
   const finding = top ? `<p class="finding">${esc(projectName(apps, top.key))} was used by the most wallets ${phrase}: ${walletsText} signed ${n0(top.calls)} calls to its apps, ${pct(top.share, 1)} of all app calls.</p>` : '';
@@ -1508,7 +1511,7 @@ ${c30.days ? tile(`Wallets a day, ${days30}`, walletFmt('30d')(w30.wallets), w30
 </div>
 ${projectChart(p.daily)}
 <h2>Activity by window</h2>
-${table('windows', windowColumns, WINDOWS.map((w) => ({ w, ...p.windows[w] })), { sortable: false })}
+${table('windows', windowColumns, NEAR_WINDOWS.map((w) => ({ w, ...p.windows[w] })), { sortable: false })}
 ${filling}
 <h2>Apps</h2>
 ${p.apps.length ? table('project-apps', appColumns, p.apps, { sorted: { key: 'wallets_24h', dir: 'descending' } }) : '<p class="muted">No calls in the last 30 days.</p>'}
@@ -1529,8 +1532,8 @@ function appsPendingPage({ meta }) {
   return page({ title: 'Apps · ALGO Tables', description: 'The Algorand apps and projects used by the most wallets.', depth: 1, active: 'Apps', body, meta });
 }
 
-const appsCSV = (apps) => toCSV(apps.appTable.map((r) => ({ ...r, project_name: apps.names[r.project] ?? null })), ['id', 'name', 'project', 'project_name', ...WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
-const projectsCSV = (apps) => toCSV(apps.projectTable, ['key', 'name', ...WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
+const appsCSV = (apps) => toCSV(apps.appTable.map((r) => ({ ...r, project_name: apps.names[r.project] ?? null })), ['id', 'name', 'project', 'project_name', ...NEAR_WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
+const projectsCSV = (apps) => toCSV(apps.projectTable, ['key', 'name', ...NEAR_WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
 
 function methodologyPage({ meta }) {
   const body = `
@@ -1595,7 +1598,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Transfers</strong> count asset transfers that move a non-zero amount, including the ones apps make on someone's behalf (inner transactions), such as DEX swaps. Opt-ins and other zero-amount transfers don't count. ALGO itself isn't an asset, so it isn't listed.</li>
 <li><strong>Active wallets</strong> are the distinct addresses that sent or received a token. For the last hour and 24 hours they're counted directly. For longer windows, each day's count is averaged over the days in the window, and a day when the token didn't move counts as zero.</li>
-<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days and a year are whole UTC days up to yesterday.</li>
+<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days and a year are whole UTC days up to yesterday. On Tokens, 2, 3 and 5 years and All add months: days past the year are folded into a month (its 3,000 busiest tokens, and its total), so those windows start on the first of a month, and wallets are a daily average as everywhere else. Apps has up to a year for now.</li>
 <li>One-of-one NFTs (a total supply of 1) are left out. Names and unit names are whatever each asset's creator set on-chain and aren't verified, so check the asset ID before trusting a name.</li>
 </ul>
 <h2>Token pages</h2>
@@ -1612,7 +1615,7 @@ function methodologyPage({ meta }) {
 <li><strong>Projects</strong> group every app one account deployed, directly or through apps it made, such as a factory that creates a pool or market for each pair. When a team's published app IDs show it deploys from several accounts, those accounts count as one project. Otherwise a project is a deploying account, not a company.</li>
 <li><strong>Names</strong> come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a> that maps published app IDs to projects, each entry with the source it came from, or else from the deployer's NFD. Anyone can add one by pull request. Days collected before an entry joined a deployer to a project count for the project too; on those days, a wallet that used apps from both of its accounts counts twice.</li>
 <li><strong>Project pages</strong> exist for every project in the top ${APP_PAGE_TOP} of any window and every named project. They count wallets per day for the whole project, and list its most used apps; per-app numbers for longer windows cover each day's 1,000 most used apps.</li>
-<li><strong>Collection</strong> reads new blocks every run, and fills in the rest of the last year oldest first. A day collected late counts the same calls and wallets it would have on the day. App calls take 500 to 900 MB a day from Nodely's indexer.</li>
+<li><strong>Collection</strong> reads new blocks every run, and fills in the rest of the last year, newest first, then the years before it back to the first block of June 2019. A day collected late counts the same calls and wallets it would have on the day. App calls take 500 to 900 MB a day from Nodely's indexer.</li>
 </ul>
 <h2>Accounts</h2>
 <ul>
@@ -1696,7 +1699,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/tokens/index.html`, tokensPendingPage({ meta }));
   }
   if (apps) {
-    for (const w of WINDOWS) await writeOut(`${dir}/${appPath(w)}`, appsPage({ apps, w, meta }));
+    for (const w of NEAR_WINDOWS) await writeOut(`${dir}/${appPath(w)}`, appsPage({ apps, w, meta }));
     for (const p of apps.projectPages) {
       await writeOut(`${dir}/project/${p.slug}/index.html`, projectPage({ p, apps, meta }));
       await writeOut(`${dir}/data/project/${p.slug}.json`, { generatedAt: meta.generatedAt, ...p });

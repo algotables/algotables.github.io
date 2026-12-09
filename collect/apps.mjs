@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { IDX, getJSON, spent, addDays, utcDay } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
-import { WINDOWS, DAYS, BUCKET, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
+import { NEAR_WINDOWS as WINDOWS, DAYS, BUCKET, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
 
 export const START_DAYS = Number(process.env.APP_START_DAYS || 7); // the first run reaches back this many days
 const KEEP = 1000; // apps and projects kept per day, most wallets first; day totals keep everything
