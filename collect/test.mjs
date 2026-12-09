@@ -15,6 +15,7 @@ import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.
 import { utcDay, addDays } from './lib.mjs';
 import { movers as pickMovers, buildMovers } from './movers.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
+import { readPool, buildLending } from './lending.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
 
 const assert = (cond, message) => {
@@ -438,7 +439,25 @@ const LIQ_CALL = {
   globalThis.__pos = { at: nowSec, apps: { 971389489: { loans: 3, borrowers: 4, unpriced: 1, borrowed: 500, collateral: 700, below1: 1, below105: 2, below11: 3 } }, ladder: [{ drop: 0.1, loans: 2, debt: 300 }, { drop: 0.2, loans: 5, debt: 900 }], rows: [{ drop: 0.12, app: 971389489, escrow: 'ESCROWBBBB', owner: 'OWNERCCCC', collateral: 148.9, borrowed: 122.3, health: loan.health, colAssets: [1134696561], borAssets: [0], stable: true }] };
   globalThis.__liq = buildLiquidations(QL, nowSec, { usd: 0.2 }, globalThis.__pos);
 }
-await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps) });
+{
+  // The ALGO pool as read live: 119.25M deposited, 69.4M variable and 1.46M stable borrowed.
+  const h = (...n) => n.map((x) => BigInt(x).toString(16).padStart(16, '0')).join('');
+  const state = {
+    '69': h(2000000000000000, 10000000000000, 9000000000000000, 119251357804901, 146713261468892, 116858474865196, 1796802828),
+    '76': h(0, 450000000000000, 5000000000000000, 69448611125135, 297314986514956, 130777029165776),
+    '73': h(0, 0, 0, 0, 0, 0, 0, 0, 1461820550174, 823657493257477),
+    '636f': '70',
+  };
+  const p = readPool(state);
+  assert(p.deposits === 119251357804901 && p.variableBorrows === 69448611125135 && p.stableBorrows === 1461820550174 && Math.abs(p.variableRate - 0.0297314986514956) < 1e-12 && Math.abs(p.depositRate - 0.0146713261468892) < 1e-12 && p.depreciated === false, `readPool: ${JSON.stringify(p)}`);
+  const G = { at: nowSec, pools: { 971368268: { asset: 0, price: 1.2e7, ...p }, 555: { asset: 2611138444, price: null, deposits: 5e6, variableBorrows: 0, stableBorrows: 0, variableRate: 0.01, depositRate: 0, stableRate: 0 } } };
+  const g = buildLending(G, { debt: 1000, top: [{ app: 971388489, escrow: 'E', owner: 'O', borrowed: 250, health: 1.4 }], apps: { 971389489: { loans: 7 } } }, { 2611138444: { u: 'fX', n: 'Folks X', d: 6 } });
+  const algo = g.rows.find((r) => r.id === 0);
+  assert(Math.abs(algo.deposits - 119251357.804901) < 1e-6 && Math.abs(algo.depositsUsd - 119251357.804901 * 0.12) < 1 && Math.abs(algo.utilisation - (69448611125135 + 1461820550174) / 119251357804901) < 1e-9, `lending ALGO row: ${JSON.stringify(algo)}`);
+  assert(g.rows[0].id === 0 && g.rows[1].unit === 'fX' && g.rows[1].depositsUsd == null && g.totals.unpriced === 1 && g.topLoans[0].share === 0.25 && g.loans === 7, 'lending rows rank by value, name assets and leave unpriced pools unvalued');
+  globalThis.__lend = g;
+}
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
@@ -508,6 +527,12 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
 {
   const moversHtml = await readFile(`${dir}/site/movers/index.html`, 'utf8');
   assert(moversHtml.includes('<h1>Movers</h1>'), 'the Movers page renders');
+}
+{
+  const lendHtml = await readFile(`${dir}/site/lending/index.html`, 'utf8');
+  const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
+  assert(lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
+  assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
 }
 {
   const liqHtml = await readFile(`${dir}/site/liquidations/index.html`, 'utf8');

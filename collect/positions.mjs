@@ -25,7 +25,7 @@ const hexOf = (b64) => Buffer.from(b64, 'base64').toString('hex');
 const u64 = (hex, i) => (hex.length >= (i + 1) * 16 ? BigInt(`0x${hex.slice(i * 16, i * 16 + 16)}`) : 0n);
 
 // An app's global state as { key hex: value hex } (uint values as their number).
-async function globalState(app) {
+export async function globalState(app) {
   const j = await getJSON(`${IDX}/v2/applications/${app}`);
   const out = {};
   for (const { key, value } of j.application?.params?.['global-state'] ?? []) out[hexOf(key)] = value.type === 1 ? hexOf(value.bytes) : value.uint;
@@ -118,7 +118,7 @@ export function dropToLiquidation(v) {
 }
 
 export const LADDER = [0.05, 0.1, 0.2, 0.3, 0.5];
-export const emptyPositions = () => ({ at: null, apps: {}, rows: [], ladder: [] });
+export const emptyPositions = () => ({ at: null, apps: {}, rows: [], ladder: [], top: [], debt: 0 });
 
 // Every loan of every loan app, valued now: about twenty requests. The loans worth listing (borrowing at
 // least $10, with health under 1.25) are kept, closest to liquidation first.
@@ -128,6 +128,7 @@ export async function refreshPositions(P, nowSec, reserveMs) {
   const indexes = poolIndexes(manager);
   const rows = [];
   const apps = {};
+  const loans = []; // every loan borrowing $10 or more, for who owes the most
   const ladder = LADDER.map((drop) => ({ drop, loans: 0, debt: 0 }));
   for (const app of Object.keys(LOAN_APPS)) {
     if (spent(reserveMs)) return `stopped before app ${app}`;
@@ -150,6 +151,7 @@ export async function refreshPositions(P, nowSec, reserveMs) {
         }
         if (v.borrow < MIN_BORROW || v.health == null) continue;
         A.loans++;
+        loans.push({ app: Number(app), escrow: a.address, owner: typeof kv.u === 'string' && kv.u.length === 64 ? encodeAddress(Buffer.from(kv.u, 'hex')) : null, borrowed: v.borrow, health: v.health });
         A.borrowed += v.borrow;
         A.collateral += v.coll;
         if (v.health < 1) A.below1++;
@@ -165,6 +167,8 @@ export async function refreshPositions(P, nowSec, reserveMs) {
   P.at = nowSec;
   P.apps = apps;
   P.ladder = ladder;
+  P.debt = loans.reduce((t, l) => t + l.borrowed, 0);
+  P.top = loans.sort((a, b) => b.borrowed - a.borrowed).slice(0, 10);
   P.rows = rows.sort((a, b) => a.health - b.health).slice(0, KEEP_ROWS);
   return `${Object.values(apps).reduce((s, a) => s + a.loans, 0)} loans valued, ${P.rows.length} listed`;
 }

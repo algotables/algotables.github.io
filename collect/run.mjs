@@ -16,6 +16,7 @@ import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flow
 import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, buildLiquidations, liquidationsDone } from './liquidations.mjs';
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { buildMovers } from './movers.mjs';
+import { emptyLending, refreshLending, buildLending } from './lending.mjs';
 import { verify } from './verify.mjs';
 
 const OUT = process.argv[2] || 'out';
@@ -58,6 +59,7 @@ const R = (await readState(`${STATE}/reti.json.gz`, null)) ?? emptyReti();
 const St = (await readState(`${STATE}/staking.json.gz`, null)) ?? emptyStaking();
 const F = (await readState(`${STATE}/flows.json.gz`, null)) ?? emptyFlows();
 const Q = (await readState(`${STATE}/liquidations.json.gz`, null)) ?? emptyLiquidations();
+const Lg = (await readState(`${STATE}/lending.json.gz`, null)) ?? emptyLending();
 const Pn = (await readState(`${STATE}/positions.json.gz`, null)) ?? emptyPositions();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
@@ -83,10 +85,11 @@ await step('reti', () => refreshReti(R, nowSec, 60_000));
 await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
 await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
 await step('loans near liquidation', () => refreshPositions(Pn, nowSec, 60_000));
+await step('lending pools', () => refreshLending(Lg, nowSec, 60_000));
 await step('liquidations', async () => {
   liqBack = Q.back;
   const result = await refreshLiquidations(Q, tip, nowSec, 60_000, Date.now() + 180_000);
-  return `${result}; ${await refreshLiquidationAssets(Q, nowSec, 60, 45_000, Pn.rows.flatMap((r) => [...r.colAssets, ...r.borAssets]))}`;
+  return `${result}; ${await refreshLiquidationAssets(Q, nowSec, 60, 45_000, [...Pn.rows.flatMap((r) => [...r.colAssets, ...r.borAssets]), ...Object.values(Lg.pools).map((p) => p.asset)])}`;
 });
 const board = buildTokens(T, today);
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
@@ -148,6 +151,7 @@ const pools = retiPools(R);
 const usdcReserve = T.pages?.[USDC]?.r;
 const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
+const lending = buildLending(Lg, Pn, Q.names);
 const moversTable = buildMovers(tokens, apps);
 const liquidations = buildLiquidations(Q, nowSec, price, Pn);
 const manifest = {
@@ -208,7 +212,7 @@ const manifest = {
 };
 
 await rm(`${OUT}/site`, { recursive: true, force: true });
-await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations, movers: moversTable });
+await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations, movers: moversTable, lending });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
@@ -219,6 +223,7 @@ await writeOut(`${STATE}/staking.json.gz`, St);
 await writeOut(`${STATE}/flows.json.gz`, F);
 await writeOut(`${STATE}/liquidations.json.gz`, Q);
 await writeOut(`${STATE}/positions.json.gz`, Pn);
+await writeOut(`${STATE}/lending.json.gz`, Lg);
 await writeOut(`${STATE}/price.json`, price);
 await writeOut(`${STATE}/tokens.json.gz`, T);
 await writeOut(`${STATE}/apps.json.gz`, A);

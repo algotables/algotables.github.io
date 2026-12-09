@@ -113,6 +113,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['flows/index.html', 'Flows'],
     ['movers/index.html', 'Movers'],
     ['liquidations/index.html', 'Liquidations'],
+    ['lending/index.html', 'Lending'],
     ['methodology/index.html', 'Method'],
   ]
     .map(([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`)
@@ -298,7 +299,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -353,6 +354,14 @@ ${tile('Last 30 days', n0(liquidations.windows['30d'].count), `${n0(liquidations
 ${tile('Last year', n0(liquidations.windows['1y'].count), `${n0(liquidations.windows['1y'].escrows)} loans`)}
 </div>
 <p class="downloads"><a href="liquidations/index.html">Recent liquidations and totals by asset and loan app</a></p>` : '<p class="muted">Collecting the first liquidations.</p>'}
+<h2><a href="lending/index.html">Lending</a></h2>
+<p>What Folks Finance's pools hold: deposits, borrows and the rates on each asset.</p>
+${lending ? `<div class="tiles">
+${tile('Deposited', usd(lending.totals.deposits), `${n0(lending.rows.length)} pools`)}
+${tile('Borrowed', usd(lending.totals.borrowed), pct(lending.totals.utilisation, 0) + ' of deposits')}
+${tile('Open loans', n0(lending.loans), 'borrowing $10 or more')}
+</div>
+<p class="downloads"><a href="lending/index.html">Every pool, its rates and who owes the most</a></p>` : '<p class="muted">Collecting the first pools.</p>'}
 <h2>Done well elsewhere</h2>
 <ul class="elsewhere">
 <li><a href="https://lora.algokit.io">Lora</a> for accounts, assets, apps and transactions</li>
@@ -830,6 +839,50 @@ ${section('projects', 'Quieter than usual', mv.projects.down, projectLinkCell, '
 }
 function moversPendingPage({ meta }) {
   return page({ title: 'Movers · ALGO Tables', description: 'Algorand tokens and projects busier or quieter than usual.', depth: 1, active: 'Movers', body: '<h1>Movers</h1>\n<p class="lede">Needs a month of token and app history. It appears when the tables have it.</p>', meta });
+}
+
+// Lending on Folks Finance: what each pool holds and charges, and who owes the most.
+function lendingPage({ g, tokens, meta }) {
+  const r = '../';
+  const link = tokenLinker(r, tokens ? pageSet(tokens) : new Set());
+  const assetCell = (x) => (x.id === 0 ? '<span class="name">ALGO</span><span class="muted sub">native asset</span>' : link({ id: x.id, name: x.name, unit: x.unit }));
+  const amt = (v) => (v >= 100 ? n0(v) : v >= 1 ? v.toFixed(2) : v.toPrecision(2));
+  const dollars = (v, x) => (v == null ? '<span class="muted">—</span>' : `$${n0(v)}`);
+  const columns = [
+    { key: 'asset', label: 'Asset', html: assetCell, sort: (x) => x.unit ?? x.name ?? '' },
+    { key: 'deposits', label: 'Deposited', num: true, html: (x) => `${amt(x.deposits)}${x.depositsUsd != null ? `<span class="muted sub">$${n0(x.depositsUsd)}</span>` : ''}`, value: (x) => x.depositsUsd ?? x.deposits },
+    { key: 'borrowed', label: 'Borrowed', num: true, html: (x) => `${amt(x.borrowed)}${x.borrowedUsd != null ? `<span class="muted sub">$${n0(x.borrowedUsd)}</span>` : ''}`, value: (x) => x.borrowedUsd ?? x.borrowed },
+    { key: 'utilisation', label: 'Utilisation', num: true, fmt: (v) => pct(v, 0) },
+    { key: 'borrowRate', label: 'Borrow rate', num: true, fmt: (v) => pct(v, 2) },
+    { key: 'depositRate', label: 'Deposit rate', num: true, fmt: (v) => pct(v, 2) },
+    { key: 'stableRate', label: 'Stable rate', num: true, fmt: (v) => (v == null ? '—' : pct(v, 2)), phone: false },
+  ];
+  const topColumns = [
+    { key: 'share', label: 'Share of debt', num: true, fmt: (v) => pct(v, 1) },
+    { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` },
+    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
+    { key: 'owner', label: 'Owner', html: (x) => `<a href="${accountHref(x.owner ?? x.escrow, r)}">${short(x.owner ?? x.escrow)}</a>`, phone: false },
+    { key: 'loan', label: 'Loan', html: (x) => `<a href="${lora.account(x.escrow)}">Open on Lora</a>`, sort: (x) => x.escrow, phone: false },
+    { key: 'health', label: 'Health', num: true, fmt: (v) => v.toFixed(2) },
+  ];
+  const t = g.totals;
+  const body = `
+<h1>Lending</h1>
+<p class="lede">What Folks Finance's lending pools hold and charge: ${usd(t.deposits)} deposited and ${usd(t.borrowed)} borrowed across ${n0(g.rows.length)} pools, ${pct(t.utilisation, 0)} of deposits in use. Folks Finance is the largest lender on Algorand.</p>
+<div class="tiles">
+${tile('Deposited', usd(t.deposits), `${n0(g.rows.length)} pools`)}
+${tile('Borrowed', usd(t.borrowed), `${pct(t.utilisation, 0)} of deposits`)}
+${tile('Open loans', n0(g.loans), 'borrowing $10 or more')}
+${g.topLoans.length ? tile('Top 10 loans', pct(g.topShare, 0), 'of the debt') : ''}
+</div>
+<h2>Pools</h2>
+${table('lending-pools', columns, g.rows, { sorted: { key: 'borrowed', dir: 'descending' } })}
+${g.topLoans.length ? `<h2>Who owes the most</h2>\n${table('lending-top', topColumns, g.topLoans, { sorted: { key: 'share', dir: 'descending' } })}` : ''}
+<p class="downloads">Rates are yearly. Utilisation is borrowed (variable and stable) over deposited. ${t.unpriced ? `${n0(t.unpriced)} ${plural(t.unpriced, 'pool')} without an oracle price ${t.unpriced === 1 ? 'is' : 'are'} not valued. ` : ''}Download: <a href="${r}data/lending.json">JSON</a></p>`;
+  return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand: deposits, borrows, utilisation and rates for each asset, and who owes the most.", depth: 1, active: 'Lending', body, meta });
+}
+function lendingPendingPage({ meta }) {
+  return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand.", depth: 1, active: 'Lending', body: '<h1>Lending</h1>\n<p class="lede">The first pools come in with the next collector run.</p>', meta });
 }
 
 // Liquidations on Folks Finance: who was liquidated, who liquidated them and what moved.
@@ -1724,6 +1777,11 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Busier or quieter</strong> compares a token's or project's wallets in the last 24 hours with its average day over the last 30 (the same wallet counts the Tokens and Apps tables show for those windows). A rise needs ${MIN_BUSY} wallets and at least double the usual; a fall needs ${MIN_USUAL} wallets on an average day and half or less today. The 24-hour window isn't a whole UTC day, so a token whose traffic is concentrated at certain hours can look busier or quieter than it is. Only the top 500 of each table are covered.</li>
 </ul>
+<h2>Lending</h2>
+<ul>
+<li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
+<li><strong>Who owes the most</strong> comes from the same scan of every open loan as Liquidations: a loan is one escrow account, owned by the address in its state, and a borrower with several loans appears once per loan. Loans holding assets the oracle doesn't price (liquidity tokens) are left out, so a share is of the debt that could be valued.</li>
+</ul>
 <h2>Liquidations</h2>
 <ul>
 <li><strong>What counts:</strong> a call to one of Folks Finance's six loan apps (${Object.keys(LOAN_APPS).join(', ')}) of its <code>liquidate</code> method, found by the method's 4-byte selector (4a5e7f23) in the call's first argument, read from Nodely's indexer a few hundred thousand rounds at a time, newest first, back one year. Other lenders aren't covered: Algofi Lend has wound down and DorkFi is not collected.</li>
@@ -1805,7 +1863,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -1823,7 +1881,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
@@ -1840,6 +1898,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   if (!flows?.usdc) await writeOut(`${dir}/flows/usdc/index.html`, flowsPendingPage({ meta, unit: 'USDC' }));
   await writeOut(`${dir}/movers/index.html`, mv ? moversPage({ mv, tokens, apps, meta }) : moversPendingPage({ meta }));
   if (mv) await writeOut(`${dir}/data/movers.json`, { generatedAt: meta.generatedAt, tokens: mv.tokens, projects: mv.projects });
+  await writeOut(`${dir}/lending/index.html`, lending ? lendingPage({ g: lending, tokens, meta }) : lendingPendingPage({ meta }));
+  if (lending) await writeOut(`${dir}/data/lending.json`, { generatedAt: meta.generatedAt, ...lending });
   await writeOut(`${dir}/liquidations/index.html`, liquidations ? liquidationsPage({ q: liquidations, tokens, apps, meta }) : liquidationsPendingPage({ meta }));
   if (liquidations) {
     await writeOut(`${dir}/data/liquidations.json`, { generatedAt: meta.generatedAt, windows: liquidations.windows, daily: liquidations.daily, rows: liquidations.rows, closestToLiquidation: liquidations.positions });
