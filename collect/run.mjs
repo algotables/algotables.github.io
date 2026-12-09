@@ -17,7 +17,7 @@ import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, build
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { buildMovers } from './movers.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
-import { emptyLending, refreshLending, buildLending } from './lending.mjs';
+import { emptyLending, refreshLending, refreshStables, buildLending } from './lending.mjs';
 import { verify } from './verify.mjs';
 
 const OUT = process.argv[2] || 'out';
@@ -90,6 +90,7 @@ await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DA
 await step('loans near liquidation', () => refreshPositions(Pn, nowSec, 60_000));
 await step('markets', () => refreshMarkets(Mk, nowSec, 60_000));
 await step('lending pools', () => refreshLending(Lg, nowSec, 60_000));
+await step('stablecoins', () => refreshStables(Lg, nowSec, 60_000));
 await step('liquidations', async () => {
   liqBack = Q.back;
   const result = await refreshLiquidations(Q, tip, nowSec, 60_000, Date.now() + 180_000);

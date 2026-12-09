@@ -16,7 +16,7 @@ import { utcDay, addDays } from './lib.mjs';
 import { movers as pickMovers, buildMovers } from './movers.mjs';
 import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
-import { readPool, buildLending } from './lending.mjs';
+import { readPool, buildLending, buildStables } from './lending.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
@@ -484,6 +484,15 @@ const LIQ_CALL = {
   assert(Math.abs(algo.deposits - 119251357.804901) < 1e-6 && Math.abs(algo.depositsUsd - 119251357.804901 * 0.12) < 1 && Math.abs(algo.utilisation - (69448611125135 + 1461820550174) / 119251357804901) < 1e-9, `lending ALGO row: ${JSON.stringify(algo)}`);
   assert(g.rows[0].id === 0 && g.rows[1].unit === 'fX' && g.rows[1].depositsUsd == null && g.totals.unpriced === 1 && g.topLoans[0].share === 0.25 && g.loans === 7, 'lending rows rank by value, name assets and leave unpriced pools unvalued');
   assert(g.history.length === 1 && g.history[0].borrowed > 0 && g.history[0].loans === 7, `lending snapshot: ${JSON.stringify(g.history)}`);
+  {
+    const day = (n) => new Date((nowSec - n * 86_400) * 1000).toISOString().slice(0, 10);
+    const SG = { stables: { at: nowSec, now: { 31566704: 110e6, 312769: 40e6 }, days: { [day(31)]: { 31566704: 100e6 }, [day(8)]: { 31566704: 105e6, 312769: 40e6 }, [day(0)]: { 31566704: 110e6, 312769: 40e6 } } } };
+    const sb = buildStables(SG, [{ id: 31566704, deposits: 11e6 }]);
+    const usdc = sb.coins.find((c) => c.unit === 'USDC');
+    assert(sb.total === 150e6 && Math.abs(usdc.change7d - (110 / 105 - 1)) < 1e-9 && Math.abs(usdc.change30d - 0.1) < 1e-9 && Math.abs(usdc.share - 0.1) < 1e-9 && sb.coins.find((c) => c.unit === 'USDt').inFolks === null && sb.history.length === 3, `stablecoin supply: ${JSON.stringify(sb)}`);
+    assert(buildStables({ stables: { at: null, now: {}, days: {} } }) === null, 'no stablecoin readings, no section');
+    G.stables = SG.stables;
+  }
   for (let i = 1; i <= 4; i++) G.history[new Date((nowSec - i * 86400) * 1000).toISOString().slice(0, 10)] = { deposits: 1e6, borrowed: 4e5 + i * 1e4, loans: 5, debt: 3e5, under105: 1, fall10: 1e4, fall20: 5e4 + i * 1e3 };
   globalThis.__lend = buildLending(G, { debt: 1000, top: [{ app: 971388489, escrow: 'E', owner: 'O', borrowed: 250, health: 1.4 }], apps: { 971389489: { loans: 7 } }, at: nowSec, ladder: [{ drop: 0.1, loans: 1, debt: 100 }, { drop: 0.2, loans: 2, debt: 300 }] }, { 2611138444: { u: 'fX', n: 'Folks X', d: 6 } });
 }
@@ -583,7 +592,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
 {
   const lendHtml = await readFile(`${dir}/site/lending/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(lendHtml.includes('Debt a 20% fall in ALGO would put at risk') && /lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
+  assert(lendHtml.includes('Debt a 20% fall in ALGO would put at risk') && /lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
   assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
 }
 {

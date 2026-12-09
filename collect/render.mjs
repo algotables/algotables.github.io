@@ -450,7 +450,7 @@ export const DATA_FILES = [
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
   { page: 'Movers', href: 'movers/', what: 'Tokens and projects busier or quieter than usual.', files: ['movers.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 1y, in dollars and against BTC.", files: ['markets.json'] },
-  { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans and the daily snapshots.", files: ['lending.json'] },
+  { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans, the daily snapshots and USDC and USDt supply.", files: ['lending.json'] },
   { page: 'Liquidations', href: 'liquidations/', what: 'Every liquidation in the last year, the loans closest to liquidation and the ALGO-fall ladder.', files: ['liquidations.json', 'liquidations.csv', 'loans-at-risk.csv'] },
   { page: 'The site itself', href: 'methodology/', what: "The search index, the build's version, and the data status: whether the last run passed its checks and any problems it listed.", files: ['search.json', 'version.json', 'manifest.json'] },
 ];
@@ -1020,6 +1020,21 @@ ${barChart({ rows: days, value: (d) => d.borrowed, xLabel: mark, tip: (d) => `${
 ${atRisk.length >= 3 ? barChart({ rows: atRisk, value: (d) => d.fall20, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.fall20)} of debt in loans that a 20% fall in ALGO would make liquidatable, ${cash(d.fall10 ?? 0)} for 10%`, aria: 'Debt a 20% fall in ALGO would put at risk', labelLast: true, fmt: cash, caption: 'Debt in loans that could be liquidated if ALGO fell 20% (the ladder on the Liquidations page), one snapshot a day. A higher column is a more fragile day.' }) : ''}
 ${table('lending-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'deposits', label: 'Deposited', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'loans', label: 'Open loans', num: true, fmt: n0, phone: false }, { key: 'under105', label: 'Health under 1.05', num: true, fmt: n0, phone: false }, { key: 'fall10', label: 'At risk if ALGO falls 10%', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`), phone: false }, { key: 'fall20', label: 'At risk if ALGO falls 20%', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`) }], [...g.history].reverse().slice(0, 60), { sorted: { key: 'day', dir: 'descending' } })}`
     : '<h2>Over time</h2>\n<p class="muted">A snapshot is kept each day; charts appear once there are three.</p>';
+  const st = g.stables;
+  const sdays = st?.history.slice(-90) ?? [];
+  const stablesHtml = st?.coins.length
+    ? `<h2>Stablecoins on Algorand</h2>
+${table('lending-stables', [
+      { key: 'unit', label: 'Stablecoin', html: (x) => link({ id: x.id, name: x.name, unit: x.unit }), sort: (x) => x.unit },
+      { key: 'supply', label: 'In circulation', num: true, fmt: (v) => `$${n0(v)}` },
+      { key: 'change7d', label: '7 days', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)) },
+      { key: 'change30d', label: '30 days', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)), phone: false },
+      { key: 'inFolks', label: 'Deposited in Folks Finance', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`), phone: false },
+      { key: 'share', label: 'Share lent out', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)), phone: false },
+    ], st.coins, { sorted: { key: 'supply', dir: 'descending' } })}
+${sdays.length >= 3 ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC and USDt in circulation`, aria: 'Dollar stablecoins in circulation each day', labelLast: true, fmt: cash, caption: 'USDC and USDt in circulation, one reading a day. Stablecoins are worth a dollar each, so no price is needed.' }) : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
+<p class="muted">Circulating is the total minus what the issuer's reserve account holds. Only USDC and USDt are counted; smaller stablecoins aren't.</p>`
+    : '';
   const body = `
 ${lendingTabs('Lending', r)}
 <h1>Lending</h1>
@@ -1030,6 +1045,7 @@ ${tile('Borrowed', usd(t.borrowed), `${pct(t.utilisation, 0)} of deposits`)}
 ${tile('Open loans', n0(g.loans), 'borrowing $10 or more')}
 ${g.topLoans.length ? tile('Top 10 loans', pct(g.topShare, 0), 'of the debt') : ''}
 </div>
+${stablesHtml}
 <h2>Pools</h2>
 ${table('lending-pools', columns, g.rows, { sorted: { key: 'borrowed', dir: 'descending' } })}
 ${historyHtml}
@@ -1981,6 +1997,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
 <li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), the open loans, and the debt in loans that a 10% or 20% fall in ALGO would make liquidatable, as on Liquidations. History starts when this site began keeping it and isn't backfilled.</li>
+<li><strong>Stablecoins</strong> are USDC and USDt only. Each is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
 <li><strong>Who owes the most</strong> comes from the same scan of every open loan as Liquidations: a loan is one escrow account, owned by the address in its state, and a borrower with several loans appears once per loan. Loans holding assets the oracle doesn't price (liquidity tokens) are left out, so a share is of the debt that could be valued.</li>
 </ul>
 <h2>Liquidations</h2>

@@ -4,12 +4,62 @@
 // decimals a year. The assets and prices come from the loan apps and the oracle, as in positions.mjs.
 import { LOAN_APPS } from './liquidations.mjs';
 import { globalState, loanPools, oraclePrices, ORACLE } from './positions.mjs';
-import { spent } from './lib.mjs';
+import { spent, getJSON, IDX } from './lib.mjs';
 
 const u64 = (hex, i) => (typeof hex === 'string' && hex.length >= (i + 1) * 16 ? Number(BigInt(`0x${hex.slice(i * 16, i * 16 + 16)}`)) : 0);
 const KEY = { i: '69', v: '76', s: '73', co: '636f' };
 
-export const emptyLending = () => ({ at: null, pools: {}, history: {} });
+export const emptyLending = () => ({ at: null, pools: {}, history: {}, stables: { at: null, now: {}, days: {} } });
+
+// The two big dollar stablecoins on Algorand. Circulating supply is what the issuer's reserve account
+// doesn't hold (the total, minus the reserve's balance), the way ARC-54 reads it.
+export const STABLES = [{ id: 31566704, unit: 'USDC', name: 'USDC' }, { id: 312769, unit: 'USDt', name: 'Tether USDt' }];
+export const STABLE_DAYS = 400;
+
+export async function refreshStables(G, nowSec, reserveMs) {
+  G.stables ??= { at: null, now: {}, days: {} };
+  const S = G.stables;
+  if (S.at && nowSec - S.at < 50 * 60) return 'fresh';
+  let read = 0;
+  for (const c of STABLES) {
+    if (spent(reserveMs)) return 'stopped early';
+    const json = await getJSON(`${IDX}/v2/assets/${c.id}`, { allow: [404] });
+    const p = json?.asset?.params;
+    if (!p) continue;
+    const held = await getJSON(`${IDX}/v2/accounts/${p.reserve}/assets/${c.id}`, { allow: [404] });
+    const reserve = held?.['asset-holding']?.amount ?? 0;
+    const circ = Math.max(0, Number(BigInt(p.total) - BigInt(reserve))) / 10 ** (p.decimals ?? 6);
+    S.now[c.id] = circ;
+    const day = new Date(nowSec * 1000).toISOString().slice(0, 10);
+    (S.days[day] ??= {})[c.id] = circ;
+    read++;
+  }
+  const keep = Object.keys(S.days).sort().slice(-STABLE_DAYS);
+  for (const d of Object.keys(S.days)) if (!keep.includes(d)) delete S.days[d];
+  if (read) S.at = nowSec;
+  return `${read} read`;
+}
+
+// Supply now, its change over 7 and 30 days (from the daily snapshots) and how much sits in Folks Finance.
+export function buildStables(G, rows = []) {
+  const S = G?.stables;
+  if (!S?.at) return null;
+  const days = Object.keys(S.days).sort();
+  const ago = (n, id) => {
+    const want = new Date((S.at - n * 86_400) * 1000).toISOString().slice(0, 10);
+    const d = days.filter((x) => x <= want && S.days[x][id] != null).pop();
+    return d ? S.days[d][id] : null;
+  };
+  const coins = STABLES.filter((c) => S.now[c.id] != null).map((c) => {
+    const circ = S.now[c.id];
+    const d7 = ago(7, c.id);
+    const d30 = ago(30, c.id);
+    const folks = rows.find((r) => r.id === c.id)?.deposits ?? null;
+    return { id: c.id, unit: c.unit, name: c.name, supply: circ, change7d: d7 ? circ / d7 - 1 : null, change30d: d30 ? circ / d30 - 1 : null, inFolks: folks, share: folks != null && circ > 0 ? folks / circ : null };
+  });
+  const history = days.map((day) => ({ day, total: STABLES.reduce((t, c) => t + (S.days[day][c.id] ?? 0), 0), ...Object.fromEntries(STABLES.map((c) => [c.unit, S.days[day][c.id] ?? null])) })).filter((d) => d.total > 0);
+  return { asOf: S.at, coins, total: coins.reduce((t, c) => t + c.supply, 0), history };
+}
 
 // A pool app's totals from its global state ({ key hex: value hex }).
 export function readPool(state) {
@@ -94,5 +144,6 @@ export function buildLending(G, P, names = {}) {
     topLoans: top,
     topShare: top.reduce((t, l) => t + l.share, 0),
     loans: Object.values(P?.apps ?? {}).reduce((t, a) => t + a.loans, 0),
+    stables: buildStables(G, rows),
   };
 }
