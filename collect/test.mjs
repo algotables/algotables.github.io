@@ -13,6 +13,7 @@ import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays } from './lib.mjs';
+import { valueLoan } from './positions.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
 
 const assert = (cond, message) => {
@@ -414,7 +415,20 @@ const LIQ_CALL = {
   assert(q.windows['24h'].count === 1 && q.windows['30d'].count === 1 && q.windows['90d'].count === 2 && q.windows['1y'].escrows === 2, `windows count: ${JSON.stringify(Object.values(q.windows).map((w) => w.count))}`);
   const algoRow = q.rows.find((x) => x.asset === 0);
   assert(Math.abs(algoRow.usd - 32.313869 * 0.2) < 1e-6 && q.rows.find((x) => x.asset !== 0).usd === 2500 && algoRow.collateralName === 'fX' && algoRow.lender === 'ALGO Efficiency', `rows are valued and named: ${JSON.stringify(q.rows)}`);
-  globalThis.__liq = q;
+
+  // A real loan (ALGO Efficiency, a stable-rate ALGO borrow against an LST): $148.9 of collateral at an 85% factor
+  // against about $122 owed once the stable rate has run since it last changed, so health is just over 1.
+  const u = (n) => BigInt(n).toString(16).padStart(16, '0');
+  const slots = (...v) => v.map(u).join('') + u(0).repeat(15 - v.length);
+  const kv = { c: slots(2611131944), cb: slots(1285690917), b: slots(971368268), bb: slots(1263932626), l: slots(100794680404005), r: slots(849887584437180), t: slots(1783770881) };
+  const pools = { 2611131944: { asset: 1134696561, cf: 0.85, bf: 1 }, 971368268: { asset: 0, cf: 0.85, bf: 1 } };
+  const indexes = { 2611131944: { dii: 100049632038640, dir: 0, vbii: 1e14, vbir: 0, lu: 1796800000 }, 971368268: { dii: 116857864255783, dir: 0, vbii: 130775644010369, vbir: 0, lu: 1796800000 } };
+  const prices = { 1134696561: 11573477, 0: 9343358 };
+  const loan = valueLoan(kv, pools, indexes, prices, 1796800000);
+  assert(Math.abs(loan.coll - 148.9) < 0.3 && loan.borrow > 120 && loan.borrow < 125 && loan.health > 1.02 && loan.health < 1.05, `a stable-rate loan is valued: ${JSON.stringify(loan)}`);
+  assert(valueLoan(kv, pools, indexes, { 0: 9343358 }, 1796800000) === null, 'a loan with an unpriced asset is skipped');
+  globalThis.__pos = { at: nowSec, apps: { 971389489: { loans: 3, borrowers: 4, unpriced: 1, borrowed: 500, collateral: 700, below1: 1, below105: 2, below11: 3 } }, rows: [{ app: 971389489, escrow: 'ESCROWBBBB', owner: 'OWNERCCCC', collateral: 148.9, borrowed: 122.3, health: loan.health, colAssets: [1134696561], borAssets: [0], stable: true }] };
+  globalThis.__liq = buildLiquidations(QL, nowSec, { usd: 0.2 }, globalThis.__pos);
 }
 await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
@@ -475,6 +489,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   const liqHtml = await readFile(`${dir}/site/liquidations/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
   assert(/class="tok"[^>]*>Folks X<\/a><span class="muted sub">fX · 2611138444/.test(liqHtml) && /Folks Finance · 971389489/.test(liqHtml), 'liquidations name assets and loan apps as Tokens and Apps do');
+  assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml), 'the loans closest to liquidation are listed');
   assert(homeHtml.includes('href="liquidations/"') && homeHtml.includes('akita.community'), 'the home page has a Liquidations section and Akita');
 }
 await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today), meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });

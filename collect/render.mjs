@@ -836,12 +836,40 @@ function liquidationsPage({ q, tokens, apps, meta }) {
     { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
     { key: 'count', label: 'Liquidations, 30 days', num: true, fmt: n0 },
   ];
+  const pos = q.positions;
+  const inline = (list) => list.map((a) => (a.id === 0 ? 'ALGO' : `<a class="tok" href="${pages.has(a.id) ? `${r}token/${a.id}/index.html` : lora.asset(a.id)}">${esc(a.unit || a.name || `ASA ${a.id}`)}</a>`)).join(', ');
+  const posColumns = [
+    { key: 'health', label: 'Health', num: true, html: (x) => `${x.health.toFixed(3)}${x.health < 1 ? '<span class="muted sub">can be liquidated</span>' : ''}`, value: (x) => x.health },
+    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
+    { key: 'owner', label: 'Owner', html: (x) => (x.owner ? `<a href="${accountHref(x.owner, r)}">${short(x.owner)}</a>` : `<a href="${accountHref(x.escrow, r)}">${short(x.escrow)}</a>`), phone: false },
+    { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` },
+    { key: 'collateral', label: 'Collateral', num: true, fmt: (v) => `$${n0(v)}`, phone: false },
+    { key: 'borList', label: 'Borrowed assets', html: (x) => inline(x.borList), phone: false },
+    { key: 'colList', label: 'Collateral assets', html: (x) => inline(x.colList), phone: false },
+  ];
+  const posAppColumns = [
+    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
+    { key: 'loans', label: 'Loans over $10', num: true, fmt: n0 },
+    { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}`, phone: false },
+    { key: 'below11', label: 'Under 1.10', num: true, fmt: n0 },
+    { key: 'below105', label: 'Under 1.05', num: true, fmt: n0 },
+    { key: 'below1', label: 'Under 1', num: true, fmt: n0 },
+  ];
+  const posTotals = pos ? pos.apps.reduce((t, a) => ({ loans: t.loans + a.loans, borrowed: t.borrowed + a.borrowed, b105: t.b105 + a.below105, b11: t.b11 + a.below11 }), { loans: 0, borrowed: 0, b105: 0, b11: 0 }) : null;
+  const closest = pos
+    ? `<h2>Closest to liquidation</h2>
+<p class="finding">${n0(posTotals.loans)} loans of $10 or more owe $${compact(posTotals.borrowed)} between them; ${n0(posTotals.b11)} have a health under 1.10 and ${n0(posTotals.b105)} under 1.05. Health is collateral (times each asset's collateral factor) over borrowing (times its borrow factor); a loan under 1 can be liquidated. A loan stuck under 1 for long is usually too small to bother with, or its collateral has too little left to repay what it owes.</p>
+${table('liq-apps', posAppColumns, pos.apps.filter((a) => a.loans), { sorted: { key: 'below105', dir: 'descending' } })}
+${table('liq-loans', posColumns, pos.rows, { sorted: { key: 'health', dir: 'ascending' } })}
+<p class="muted">The ${n0(pos.rows.length)} loans closest to liquidation, as of ${utc(pos.asOf)}, valued from the chain with the prices Folks Finance's own oracle holds. Loans holding an LP token aren't valued here.</p>`
+    : '';
   const dayRows = q.daily.slice(-60).reverse();
   const body = `
 <h1>Liquidations</h1>
 <p class="lede">${LIQ_WHAT}: the loan, who liquidated it, what they repaid and the collateral they took.</p>
 <p class="finding">${finding}</p>
 <div class="tiles">${tile('Last 24 hours', n0(day.count), `${n0(day.escrows)} loans`)}${tile('Last 7 days', n0(w['7d'].count), `${n0(w['7d'].escrows)} loans`)}${tile('Last 30 days', n0(month.count), `${n0(month.escrows)} loans`)}${tile('Last year', n0(year.count), `${n0(year.escrows)} loans`)}</div>
+${closest}
 <h2>Borrowed assets repaid, last 30 days</h2>
 ${table('liq-assets', assetColumns, month.assets, { sorted: { key: 'count', dir: 'descending' } })}
 <p class="muted">Dollar values are for ALGO and USDC only; a + means other assets were repaid too and aren't valued.</p>
@@ -853,7 +881,7 @@ ${table('liq-lenders', lenderColumns, month.lenders, { sorted: { key: 'count', d
 ${table('liq-table', columns, q.rows.slice(0, 500), { sorted: { key: 'time', dir: 'descending' } })}
 <h2>Per day, last 60 days</h2>
 ${table('liq-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'count', label: 'Liquidations', num: true, fmt: n0 }], dayRows, { sorted: { key: 'day', dir: 'descending' } })}
-<p class="downloads">A liquidation is a call to one of Folks Finance's six loan apps (v2) of its <code>liquidate</code> method, read from the chain; the repayment is the transaction just before it in the group and the collateral is the f-token sent to the liquidator. Showing the newest 500 of ${n0(q.rows.length)}. Positions close to liquidation aren't covered yet. Download: <a href="${r}data/liquidations.csv">CSV</a> · <a href="${r}data/liquidations.json">JSON</a></p>`;
+<p class="downloads">A liquidation is a call to one of Folks Finance's six loan apps (v2) of its <code>liquidate</code> method, read from the chain; the repayment is the transaction just before it in the group and the collateral is the f-token sent to the liquidator. Showing the newest 500 of ${n0(q.rows.length)}. Download: <a href="${r}data/liquidations.csv">CSV</a> · <a href="${r}data/liquidations.json">JSON</a>${pos ? ` · <a href="${r}data/loans-at-risk.csv">loans closest to liquidation (CSV)</a>` : ''}</p>`;
   return page({ title: 'Liquidations · ALGO Tables', description: `${LIQ_WHAT}: each liquidated loan, the liquidator, what was repaid and the collateral taken.`, depth: 1, active: 'Liquidations', body, meta });
 }
 function liquidationsPendingPage({ meta }) {
@@ -1759,7 +1787,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   if (!flows?.usdc) await writeOut(`${dir}/flows/usdc/index.html`, flowsPendingPage({ meta, unit: 'USDC' }));
   await writeOut(`${dir}/liquidations/index.html`, liquidations ? liquidationsPage({ q: liquidations, tokens, apps, meta }) : liquidationsPendingPage({ meta }));
   if (liquidations) {
-    await writeOut(`${dir}/data/liquidations.json`, { generatedAt: meta.generatedAt, windows: liquidations.windows, daily: liquidations.daily, rows: liquidations.rows });
+    await writeOut(`${dir}/data/liquidations.json`, { generatedAt: meta.generatedAt, windows: liquidations.windows, daily: liquidations.daily, rows: liquidations.rows, closestToLiquidation: liquidations.positions });
+    if (liquidations.positions) await writeOut(`${dir}/data/loans-at-risk.csv`, toCSV(liquidations.positions.rows.map((x) => ({ ...x, borrowedAssets: x.borList.map((a) => a.unit || a.id).join(' '), collateralAssets: x.colList.map((a) => a.unit || a.id).join(' ') })), ['lender', 'owner', 'escrow', 'health', 'borrowed', 'collateral', 'borrowedAssets', 'collateralAssets', 'stable']));
     await writeOut(`${dir}/data/liquidations.csv`, toCSV(liquidations.rows.map((x) => ({ ...x, time: new Date(x.time * 1000).toISOString() })), ['time', 'round', 'lender', 'escrow', 'liquidator', 'assetName', 'repaid', 'usd', 'collateralName', 'seized', 'fee', 'tx']));
   }
   for (const a of accounts) {

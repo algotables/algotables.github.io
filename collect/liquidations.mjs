@@ -114,13 +114,14 @@ export async function refreshLiquidations(L, tip, nowSec, reserveMs, until = Inf
 export const liquidationsDone = (L, tip) => L.back != null && L.back <= Math.max(1, tip - Math.round((KEEP_DAYS * DAY) / ROUND_SEC));
 
 // Names and decimals of the assets involved (ALGO is 0, 6 decimals), looked up once each.
-export async function refreshLiquidationAssets(L, nowSec, max, reserveMs) {
+export async function refreshLiquidationAssets(L, nowSec, max, reserveMs, extra = []) {
   L.names ??= {};
   const ids = new Set();
   for (const e of L.events) {
     ids.add(e[5]);
     ids.add(e[7]);
   }
+  for (const id of extra) ids.add(id);
   let looked = 0;
   for (const id of ids) {
     if (id === 0 || L.names[id] || spent(reserveMs) || looked >= max) continue;
@@ -135,7 +136,7 @@ export async function refreshLiquidationAssets(L, nowSec, max, reserveMs) {
 const WINDOWS = { '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '90d': 90 * DAY, '1y': 365 * DAY };
 export const LIQ_WINDOWS = Object.keys(WINDOWS);
 
-export function buildLiquidations(L, nowSec, price = {}) {
+export function buildLiquidations(L, nowSec, price = {}, P = null) {
   if (!L || L.fwd == null) return null;
   const nameOf = (id) => (id === 0 ? 'ALGO' : L.names?.[id]?.u ?? L.names?.[id]?.n ?? `asset ${id}`);
   const amountOf = (id, base) => base / 10 ** (id === 0 ? 6 : L.names?.[id]?.d ?? 6);
@@ -175,5 +176,18 @@ export function buildLiquidations(L, nowSec, price = {}) {
   const perDay = {};
   for (const r of rows) perDay[dayOf(r.time)] = (perDay[dayOf(r.time)] ?? 0) + 1;
   const daily = Object.entries(perDay).sort().map(([day, count]) => ({ day, count }));
-  return { asOf: nowSec, rows, windows, daily, from: rows.at(-1)?.time ?? null };
+  // Loans close to liquidation, from positions.mjs: each one with its assets named.
+  const positions = P?.at
+    ? {
+        asOf: P.at,
+        apps: Object.entries(P.apps).map(([app, a]) => ({ app: Number(app), lender: LOAN_APPS[app] ?? `app ${app}`, ...a })),
+        rows: P.rows.map((r) => ({
+          ...r,
+          lender: LOAN_APPS[r.app] ?? `app ${r.app}`,
+          colList: r.colAssets.map((id) => ({ id, name: L.names?.[id]?.n ?? null, unit: id === 0 ? 'ALGO' : L.names?.[id]?.u ?? null })),
+          borList: r.borAssets.map((id) => ({ id, name: L.names?.[id]?.n ?? null, unit: id === 0 ? 'ALGO' : L.names?.[id]?.u ?? null })),
+        })),
+      }
+    : null;
+  return { asOf: nowSec, rows, windows, daily, from: rows.at(-1)?.time ?? null, positions };
 }

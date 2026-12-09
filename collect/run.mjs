@@ -14,6 +14,7 @@ import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
 import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, buildLiquidations, liquidationsDone } from './liquidations.mjs';
+import { emptyPositions, refreshPositions } from './positions.mjs';
 import { verify } from './verify.mjs';
 
 const OUT = process.argv[2] || 'out';
@@ -56,6 +57,7 @@ const R = (await readState(`${STATE}/reti.json.gz`, null)) ?? emptyReti();
 const St = (await readState(`${STATE}/staking.json.gz`, null)) ?? emptyStaking();
 const F = (await readState(`${STATE}/flows.json.gz`, null)) ?? emptyFlows();
 const Q = (await readState(`${STATE}/liquidations.json.gz`, null)) ?? emptyLiquidations();
+const Pn = (await readState(`${STATE}/positions.json.gz`, null)) ?? emptyPositions();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
@@ -79,10 +81,11 @@ await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6,
 await step('reti', () => refreshReti(R, nowSec, 60_000));
 await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
 await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
+await step('loans near liquidation', () => refreshPositions(Pn, nowSec, 60_000));
 await step('liquidations', async () => {
   liqBack = Q.back;
   const result = await refreshLiquidations(Q, tip, nowSec, 60_000, Date.now() + 180_000);
-  return `${result}; ${await refreshLiquidationAssets(Q, nowSec, 60, 45_000)}`;
+  return `${result}; ${await refreshLiquidationAssets(Q, nowSec, 60, 45_000, Pn.rows.flatMap((r) => [...r.colAssets, ...r.borAssets]))}`;
 });
 const board = buildTokens(T, today);
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
@@ -144,7 +147,7 @@ const pools = retiPools(R);
 const usdcReserve = T.pages?.[USDC]?.r;
 const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
-const liquidations = buildLiquidations(Q, nowSec, price);
+const liquidations = buildLiquidations(Q, nowSec, price, Pn);
 const manifest = {
   generatedAt: meta.generatedAt,
   chain: {
@@ -213,6 +216,7 @@ await writeOut(`${STATE}/reti.json.gz`, R);
 await writeOut(`${STATE}/staking.json.gz`, St);
 await writeOut(`${STATE}/flows.json.gz`, F);
 await writeOut(`${STATE}/liquidations.json.gz`, Q);
+await writeOut(`${STATE}/positions.json.gz`, Pn);
 await writeOut(`${STATE}/price.json`, price);
 await writeOut(`${STATE}/tokens.json.gz`, T);
 await writeOut(`${STATE}/apps.json.gz`, A);
