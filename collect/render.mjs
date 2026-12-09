@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
-import { buildAccountPages, labelOf } from './accounts.mjs';
+import { buildAccountPages, labelOf, MIN_CHANGE } from './accounts.mjs';
 import { LOAN_APPS } from './liquidations.mjs';
 import { MIN_BUSY, MIN_USUAL } from './movers.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
@@ -960,6 +960,13 @@ function liquidationsPage({ q, tokens, apps, meta }) {
     { key: 'repaid', label: 'Repaid', num: true, fmt: n0 },
     { key: 'usd', label: 'Value (USD)', num: true, fmt: (v, x) => (x.valued ? `$${n0(v)}` : v ? `$${n0(v)}+` : '—'), phone: false },
   ];
+  const liquidatorColumns = [
+    { key: 'liquidator', label: 'Liquidator', html: (x) => `<a href="${accountHref(x.liquidator, r)}">${short(x.liquidator)}</a>` },
+    { key: 'count', label: 'Liquidations', num: true, fmt: n0 },
+    { key: 'share', label: 'Share', num: true, fmt: (v) => pct(v, 0) },
+    { key: 'escrows', label: 'Loans', num: true, fmt: n0, phone: false },
+    { key: 'usd', label: 'Repaid (USD)', num: true, fmt: (v, x) => (x.valued ? `$${n0(v)}` : v ? `$${n0(v)}+` : '—'), phone: false },
+  ];
   const lenderColumns = [
     { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
     { key: 'count', label: 'Liquidations, 30 days', num: true, fmt: n0 },
@@ -1021,6 +1028,9 @@ ${closest}
 <h2>Borrowed assets repaid, last 30 days</h2>
 ${table('liq-assets', assetColumns, month.assets, { sorted: { key: 'count', dir: 'descending' } })}
 <p class="muted">Dollar values are for ALGO and USDC only; a + means other assets were repaid too and aren't valued.</p>
+${year.top?.length ? `<h2>Who liquidates, last year</h2>
+<p class="muted">${n0(year.liquidators)} ${plural(year.liquidators, 'account')} did them; the top 3 did ${pct(year.topShare, 0)}. Liquidators take the collateral at a discount to the debt they repay, so the repaid amount is what they paid, not what they made.</p>
+${table('liq-liquidators', liquidatorColumns, year.top, { sorted: { key: 'count', dir: 'descending' } })}` : ''}
 <h2>By loan app, last 30 days</h2>
 ${table('liq-lenders', lenderColumns, month.lenders, { sorted: { key: 'count', dir: 'descending' } })}
 <h2>Most recent liquidations</h2>
@@ -1343,6 +1353,22 @@ function accountsPage({ largest, meta }) {
   const L = largest;
   const s = L.summary;
   const of = (v) => (L.total ? pct(v / L.total) : '—');
+  const changeColumns = [
+    { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, '../') },
+    { key: 'change', label: 'Change (ALGO)', num: true, fmt: (v) => `${v > 0 ? '+' : '−'}${n0(Math.abs(v))}` },
+    { key: 'algo', label: 'Now', num: true, fmt: n0 },
+    { key: 'was', label: 'Before', num: true, fmt: n0, phone: false },
+    { key: 'what', label: 'What it is', html: (r) => whatLink(r.what, '../'), phone: false },
+  ];
+  const label = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' };
+  const changesHtml = L.changes
+    ? `<h2>Biggest changes</h2>
+<p class="muted">Balances today against the daily snapshot at least that old, for accounts over ${compact(L.min)} ALGO in both; changes under ${n0(MIN_CHANGE)} ALGO are left out. A move between two of an owner's accounts shows as a rise and a fall.</p>
+${L.changes.map((c) => `<h3>${label[c.window]}</h3>
+${c.up.length ? `<p class="muted">Rose, against ${c.from}</p>\n${table(`ch-${c.window}-up`, changeColumns, c.up, { sorted: { key: 'change', dir: 'descending' } })}` : ''}
+${c.down.length ? `<p class="muted">Fell, against ${c.from}</p>\n${table(`ch-${c.window}-down`, changeColumns, c.down, { sorted: { key: 'change', dir: 'ascending' } })}` : ''}
+${c.crossed ? `<p class="muted">${n0(c.crossed)} ${plural(c.crossed, 'account')} newly over ${compact(L.min)} ALGO since ${c.from}, not ranked.</p>` : ''}`).join('\n')}`
+    : '<h2>Biggest changes</h2>\n<p class="muted">Needs a day of snapshots; the first comparison appears tomorrow.</p>';
   const body = `
 <h1>Accounts</h1>
 <p class="finding">The 10 largest accounts hold ${of(s.top10)} of all ALGO. The ${n0(s.accounts)} accounts with over ${compact(L.min)} hold ${of(s.held)}, and ${pct(s.onlineAlgo / s.held)} of that is online.${s.exchanges.accounts || s.foundation.accounts ? ` Accounts labelled as exchanges hold ${of(s.exchanges.algo)}, and the Algorand Foundation's ${of(s.foundation.algo)}.` : ''}</p>
@@ -1353,6 +1379,8 @@ ${tile('Held by the 100 largest', of(s.top100), `${compact(s.top100)} ALGO`)}
 ${tile(`Accounts over ${compact(L.min)} ALGO`, n0(s.accounts), `${of(s.held)} of all ALGO`)}
 ${tile('Online, of their ALGO', pct(s.onlineAlgo / s.held), `${n0(s.online)} accounts, ${n0(s.eligible)} taking rewards`)}
 </div>
+${changesHtml}
+<h2>All accounts</h2>
 <label class="search-label" for="accounts-search">Find an account</label>
 <input id="accounts-search" class="search" type="search" placeholder="Address, NFD name or label" data-filter="accounts-table" autocomplete="off">
 ${table('accounts-table', accountColumns(L, '../'), L.rows, { sorted: { key: 'algo', dir: 'descending' }, star: (r) => `a:${r.address}` })}
@@ -1889,6 +1917,7 @@ function methodologyPage({ meta }) {
 <h2>Accounts</h2>
 <ul>
 <li><strong>Balances</strong> come from Nodely's indexer: every account holding over 1 million ALGO, listed every 6 hours. Shares are of all ALGO in accounts, from algod's ledger supply.</li>
+<li><strong>Biggest changes</strong> compare today's balances with a snapshot of the same list kept once a day (the last listing of each UTC day, in whole ALGO, 35 days back), so a comparison appears once a snapshot that old exists. Only accounts over the threshold at both times are ranked, so an account that crossed it, or fell below it, isn't, and a balance moving between one owner's accounts shows as both a rise and a fall.</li>
 <li><strong>Online</strong> is the account's participation status, and <strong>takes rewards</strong> its incentive eligibility, as on Stake.</li>
 <li><strong>What it is</strong> comes from the chain where it can: the FeeSink and the rewards pool are protocol accounts, and an app's own account is named by its app and project. Exchanges and the Algorand Foundation can't be named from the chain, so their labels come from <a href="${REPO}/blob/main/registry/labels.json">a file in the repo</a> that cites a source for each, today Haystack's ALGO holders list. The site shows the source wherever it shows a label. ALGO Tables doesn't label private individuals.</li>
 </ul>

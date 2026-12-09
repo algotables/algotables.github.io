@@ -154,7 +154,13 @@ export function buildLiquidations(L, nowSec, price = {}, P = null) {
     const inside = rows.filter((r) => r.time >= nowSec - span);
     const byLender = {};
     const byAsset = {};
+    const byLiquidator = {};
     for (const r of inside) {
+      const b = (byLiquidator[r.liquidator] ??= { liquidator: r.liquidator, count: 0, escrows: new Set(), usd: 0, valued: true });
+      b.count++;
+      b.escrows.add(r.escrow);
+      if (r.usd == null) b.valued = false;
+      else b.usd += r.usd;
       byLender[r.app] = (byLender[r.app] ?? 0) + 1;
       const a = (byAsset[r.assetName] ??= { asset: r.assetName, id: r.asset, unit: r.assetUnit, name: r.assetFull, count: 0, repaid: 0, usd: 0, valued: true });
       a.count++;
@@ -166,6 +172,8 @@ export function buildLiquidations(L, nowSec, price = {}, P = null) {
       count: inside.length,
       escrows: new Set(inside.map((r) => r.escrow)).size,
       liquidators: new Set(inside.map((r) => r.liquidator)).size,
+      top: Object.values(byLiquidator).sort((a, b) => b.count - a.count || b.usd - a.usd).slice(0, 20).map((b) => ({ liquidator: b.liquidator, count: b.count, escrows: b.escrows.size, usd: b.usd, valued: b.valued, share: inside.length ? b.count / inside.length : 0 })),
+      topShare: inside.length ? Object.values(byLiquidator).sort((a, b) => b.count - a.count).slice(0, 3).reduce((t, b) => t + b.count, 0) / inside.length : 0,
       lenders: Object.entries(byLender).map(([app, count]) => ({ app: Number(app), lender: LOAN_APPS[app] ?? `app ${app}`, count })).sort((a, b) => b.count - a.count),
       assets: Object.values(byAsset).sort((a, b) => b.count - a.count),
       usd: inside.reduce((s, r) => s + (r.usd ?? 0), 0),

@@ -275,10 +275,18 @@ const BAL = {
     [appAddress(600), 2_000_000e6, 'NotParticipating', false, null],
   ],
   names: { [WHALE]: { at: nowSec, name: 'whale<b>.algo' } },
+  history: {
+    [new Date((nowSec - 86400) * 1000).toISOString().slice(0, 10)]: { [WHALE]: 8_900_000, SINK: 5_000_000, [proposers[1]]: 3_000_400 },
+    [new Date((nowSec - 8 * 86400) * 1000).toISOString().slice(0, 10)]: { [WHALE]: 9_500_000, SINK: 5_000_000 },
+  },
 };
 useLabels({ [WHALE]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [proposers[2]]: { label: 'Algorand Foundation', kind: 'foundation', from: 'Testsource', source: "Testsource's list" } });
 const largest = buildLargest({ B: BAL, total: 100_000_000e6, feeSink: S.feeSink, appIds: appAccounts(AP), apps });
 assert(largest.rows.map((r) => r.address).join() === [WHALE, 'SINK', proposers[1], appAddress(600)].join() && largest.rows[0].share === 0.09 && largest.rows[1].what.label === 'FeeSink' && largest.rows[3].what.projectSlug === 'test-dex', `largest accounts: ${JSON.stringify(largest.rows.map((r) => [r.rank, r.address.slice(0, 5), r.what]))}`);
+{
+  const c = largest.changes;
+  assert(c.map((w) => w.window).join() === '24h,7d' && c[0].up.length === 1 && c[0].up[0].address === WHALE && c[0].up[0].change === 100_000 && c[0].down.length === 0 && c[0].crossed === 1 && c[1].down[0].change === -500_000 && c[1].crossed === 2, `balance changes: ${JSON.stringify(c.map((w) => [w.window, w.up.length, w.down.length, w.crossed]))}`);
+}
 assert(largest.summary.top10 === 19_000_000 && largest.summary.onlineAlgo === 3_000_000 && largest.summary.rekeyed === 1 && largest.summary.exchanges.algo === 9_000_000 && largest.rows[0].what.kind === 'label', 'largest accounts summary, labels included');
 process.env.GITHUB_SHA ??= '0123456789abcdef0123456789abcdef01234567'; // the commit pages are stamped with
 // Réti: a validator record packed as the registry stores it decodes back; pools are named and measured.
@@ -548,6 +556,11 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
   assert(/class="tok"[^>]*>Folks X<\/a><span class="muted sub">fX · 2611138444/.test(liqHtml) && /Folks Finance · 971389489/.test(liqHtml), 'liquidations name assets and loan apps as Tokens and Apps do');
   assert(/class="line" d="M/.test(liqHtml) && /ALGO&#39;s price on the same days|ALGO's price on the same days/.test(liqHtml), 'liquidations are charted against ALGO price');
+  {
+    const accHtml = await readFile(`${dir}/site/accounts/index.html`, 'utf8');
+    assert(accHtml.includes('Biggest changes') && /ch-24h-up/.test(accHtml) && /ch-7d-down/.test(accHtml), 'the Accounts page lists the biggest balance changes');
+  }
+  assert(/liq-liquidators/.test(liqHtml) && liqHtml.includes('Who liquidates'), 'the liquidators are ranked');
   assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml) && /liq-ladder/.test(liqHtml), 'the loans closest to liquidation are listed');
   assert(homeHtml.includes('href="liquidations/"') && homeHtml.includes('akita.community'), 'the home page has a Liquidations section and Akita');
 }

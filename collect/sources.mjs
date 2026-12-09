@@ -93,6 +93,7 @@ export async function backfillPrices(price) {
 
 // Every account holding over `min` microalgos, from the indexer, every 6 hours: about 500 accounts
 // over 1M ALGO, one request. NFD names for them are kept here too, refreshed weekly.
+export const HISTORY_DAYS = 35;
 export function emptyBalances() {
   return { at: 0, min: null, round: null, rows: [], names: {} };
 }
@@ -111,6 +112,10 @@ export async function refreshBalances(B, nowSec, min, reserveMs) {
     } while (next);
     if (!rows.length) throw new Error('the indexer listed no accounts');
     Object.assign(B, { at: nowSec, min, round, rows });
+    // A snapshot a day (the last of the day), in whole ALGO, for what changed over a day, week and month.
+    B.history ??= {};
+    B.history[new Date(nowSec * 1000).toISOString().slice(0, 10)] = Object.fromEntries(rows.map(([address, amount]) => [address, Math.round(amount / 1e6)]));
+    for (const day of Object.keys(B.history).sort().slice(0, -HISTORY_DAYS)) delete B.history[day];
     note = `${rows.length} accounts over ${min / 1e6} ALGO`;
   }
   const listed = new Set(B.rows.map(([address]) => address));

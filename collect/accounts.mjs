@@ -52,7 +52,35 @@ export function buildLargest({ B, total, feeSink = null, appIds = new Map(), app
     total: total ? total / 1e6 : null,
     summary: { accounts: rows.length, held: sum(rows), top10: sum(rows.slice(0, 10)), top100: sum(rows.slice(0, 100)), online: online.length, onlineAlgo: sum(online), eligible: rows.filter((r) => r.eligible).length, rekeyed: rows.filter((r) => r.rekeyed).length, exchanges: labelled('exchange'), foundation: labelled('foundation') },
     rows,
+    changes: buildChanges(B, rows),
   };
+}
+
+// What changed in the largest accounts over a day, week and month: today's balances against the newest daily
+// snapshot at least that old. Accounts not in that snapshot had crossed the threshold since, so they're counted, not ranked.
+export const CHANGE_WINDOWS = [['24h', 1], ['7d', 7], ['30d', 30]];
+export const MIN_CHANGE = 1000; // ALGO
+export function buildChanges(B, rows, shown = 10) {
+  const days = Object.keys(B?.history ?? {}).sort();
+  if (!B?.at || !days.length) return null;
+  const dayOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
+  const today = dayOf(B.at);
+  const out = [];
+  for (const [window, n] of CHANGE_WINDOWS) {
+    const limit = dayOf(B.at - n * 86400);
+    const from = [...days].reverse().find((d) => d <= limit && d < today);
+    if (!from) continue;
+    const then = B.history[from];
+    const moves = [];
+    let crossed = 0;
+    for (const r of rows) {
+      if (!(r.address in then)) crossed++;
+      else if (Math.abs(r.algo - then[r.address]) >= MIN_CHANGE) moves.push({ ...r, was: then[r.address], change: r.algo - then[r.address] });
+    }
+    const pick = (list) => list.slice(0, shown).map(({ rank, address, name, algo, was, change, what }) => ({ rank, address, name, algo, was, change, what }));
+    out.push({ window, from, crossed, up: pick(moves.filter((m) => m.change > 0).sort((a, b) => b.change - a.change)), down: pick(moves.filter((m) => m.change < 0).sort((a, b) => a.change - b.change)) });
+  }
+  return out.length ? out : null;
 }
 
 export function buildAccountPages({ stake, tokens, apps, appIds = new Map(), largest = null, flows = null }) {
