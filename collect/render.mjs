@@ -918,10 +918,10 @@ function marketsPage({ mk, meta }) {
 <h2>Where ALGO stands</h2>
 ${table('markets-algo', WHERE_COLUMNS, where, { sortable: false })}
 <h2>Price change</h2>
-${table('markets-usd', usdCols, rows, { sorted: { key: 'rank', dir: 'ascending' } })}
+${table('markets-usd', usdCols, rows, { sorted: { key: 'rank', dir: 'ascending' }, star: (x) => `m:${x.id}` })}
 <h2>Against BTC</h2>
 <p class="muted">The same changes measured against Bitcoin's: whether a coin did better or worse than BTC over the window.</p>
-${table('markets-btc', btcCols, rows, { sorted: { key: 'rank', dir: 'ascending' } })}
+${table('markets-btc', btcCols, rows, { sorted: { key: 'rank', dir: 'ascending' }, star: (x) => `m:${x.id}` })}
 <p class="downloads">Prices from <a href="https://www.coingecko.com/">CoinGecko</a>, as of ${utc(mk.asOf)}. Download: <a href="../data/markets.json">JSON</a></p>`;
   return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change over 24 hours, 7 days, 30 days, 90 days, 180 days and a year against the largest coins by market cap.", depth: 1, active: 'Markets', body, meta });
 }
@@ -1982,7 +1982,7 @@ function methodologyPage({ meta }) {
 <h2>Search</h2>
 <ul>
 <li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, and so does a link to an account without a page, such as a smaller one on Flows. Your browser asks Nodely's public API for it directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
-<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps and Flows adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app or validator, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
+<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows and Markets adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
 <li><strong>Sorting</strong> a table by a column puts it in the address, so a copied link opens the table sorted the same way, and the time-window links keep it.</li>
 <li><strong>Long tables</strong> show their first 100 rows, in whatever order they're sorted, with a button under them for the rest. Every row is on the page, so a table's find box, sorting and the watchlist reach all of them; the button remembers your choice per table.</li>
 </ul>

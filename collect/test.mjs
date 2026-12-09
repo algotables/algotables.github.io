@@ -585,7 +585,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   }
   {
     const mkHtml = await readFile(`${dir}/site/markets/index.html`, 'utf8');
-    assert(mkHtml.includes('<h1>Markets</h1>') && /markets-usd/.test(mkHtml) && /markets-btc/.test(mkHtml) && /class="mark"/.test(mkHtml) && mkHtml.includes('coingecko.com') && /2nd of 31/.test(mkHtml) && /href="markets\/"/.test(homeHtml), 'the Markets page, with ALGO marked and its place');
+    assert(mkHtml.includes('<h1>Markets</h1>') && /markets-usd/.test(mkHtml) && /markets-btc/.test(mkHtml) && /class="mark"/.test(mkHtml) && /data-w="m:algorand"/.test(mkHtml) && /data-for="markets-btc"/.test(mkHtml) && mkHtml.includes('coingecko.com') && /2nd of 31/.test(mkHtml) && /href="markets\/"/.test(homeHtml), 'the Markets page, with ALGO marked and its place');
   }
   assert(/liq-liquidators/.test(liqHtml) && liqHtml.includes('Who liquidates'), 'the liquidators are ranked');
   assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml) && /liq-ladder/.test(liqHtml), 'the loans closest to liquidation are listed');
