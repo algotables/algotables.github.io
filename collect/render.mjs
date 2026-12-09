@@ -1588,6 +1588,17 @@ function lookupPage({ meta, online = null, blockTime = null }) {
   return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, node status and tokens, live from the chain.", depth: 1, body, meta });
 }
 
+// Any token, looked up live in the visitor's browser: static pages exist only for the busiest tokens.
+function liveTokenPage({ meta }) {
+  const body = `
+<div id="tokenlive" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../../" data-burn="${BURN}">
+<h1 id="tokenlive-title">Token lookup</h1>
+<p class="subhead muted" id="tokenlive-sub">Live from the chain</p>
+<div id="tokenlive-out"><p class="lede">Open this page with a token's asset ID, like <a href="?id=31566704">31566704</a>. Tokens outside the busiest have no page of their own here, so this one asks the chain directly, through Nodely's public API: the token's settings, its supply, how much is burned and its largest holders.</p></div>
+</div>`;
+  return page({ title: 'Token lookup · ALGO Tables', description: "Any Algorand token's settings, supply, burned amount and holders, live from the chain.", depth: 2, body, meta });
+}
+
 const WINDOW_SHORT = { '1h': '1h', '24h': '24h', '7d': '7d', '30d': '30d', '60d': '60d', '90d': '90d', '180d': '180d', '1y': '1y', '2y': '2y', '3y': '3y', '5y': '5y', all: 'All' };
 const WINDOW_PHRASE = { '1h': 'in the last hour', '24h': 'in the last 24 hours', '7d': 'over the last 7 days', '30d': 'over the last 30 days', '60d': 'over the last 60 days', '90d': 'over the last 90 days', '180d': 'over the last 180 days', '1y': 'over the last year', '2y': 'over the last two years', '3y': 'over the last three years', '5y': 'over the last five years', all: 'over all time' };
 // How a window reads in a sentence. A rolling window still catching up names the time it runs to;
@@ -2225,6 +2236,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/apps/index.html`, appsPendingPage({ meta }));
   }
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta }));
+  await writeOut(`${dir}/token/live/index.html`, liveTokenPage({ meta }));
   await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
   // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
   // projects, and the apps listed on project pages.

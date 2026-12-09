@@ -390,9 +390,17 @@ if (lookup) {
     } catch {
       return say("Couldn't reach Nodely's public API just now. Try again in a minute.");
     }
+    // The indexer hands back 1000 holdings at a time; follow next-token to the end (the burn address has about 9,000).
     try {
-      const res = await fetch(`${lookup.dataset.indexer}/v2/accounts/${address}/assets?limit=1000`);
-      if (res.ok) holdings = (await res.json()).assets ?? [];
+      let next = '';
+      for (let page = 0; page < 40; page++) {
+        const res = await fetch(`${lookup.dataset.indexer}/v2/accounts/${address}/assets?limit=1000${next ? `&next=${next}` : ''}`);
+        if (!res.ok) break;
+        const j = await res.json();
+        holdings.push(...(j.assets ?? []));
+        next = j['next-token'] ?? '';
+        if (!next || !(j.assets ?? []).length) break;
+      }
     } catch {}
     let name = null;
     if (!fixed) {
@@ -497,7 +505,7 @@ if (lookup) {
     // Tokens without a page here: names and decimals are asked of the indexer when the reader asks for them
     // (a few at a time), since an account like the burn address holds nearly a thousand.
     const others = held.filter((h) => !tokens.has(h['asset-id']));
-    if (others.length && others.length <= 3000) {
+    if (others.length && others.length <= 20000) {
       const box = el('div');
       const status = el('p', { className: 'muted' });
       const n = others.length.toLocaleString('en-US');
@@ -524,7 +532,7 @@ if (lookup) {
             status.textContent = `Reading names… ${(++done).toLocaleString('en-US')} of ${n}`;
           }
         };
-        await Promise.all([worker(), worker(), worker(), worker()]);
+        await Promise.all(Array.from({ length: 8 }, worker));
         const rows = others.map((h) => {
           const p = info.get(h['asset-id']);
           const decimals = p?.decimals ?? 0;
@@ -533,7 +541,7 @@ if (lookup) {
         status.textContent = `${n} other ${others.length === 1 ? 'token' : 'tokens'}, largest first. Amounts as of round ${Number(account.round).toLocaleString('en-US')}.`;
         button.remove();
         box.append(el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }))), el('tbody', {}, ...rows.map((r) => el('tr', {},
-          el('td', {}, el('a', { className: 'tok', href: `${LORA}/asset/${r.id}`, textContent: r.name }), el('span', { className: 'muted sub', textContent: `${r.unit && r.unit !== r.name ? `${r.unit} · ` : ''}${r.id}` })),
+          el('td', {}, el('a', { className: 'tok', href: `${root}token/live/?id=${r.id}`, textContent: r.name }), el('span', { className: 'muted sub', textContent: `${r.unit && r.unit !== r.name ? `${r.unit} · ` : ''}${r.id}` })),
           el('td', { className: 'num', textContent: r.amount.toLocaleString('en-US', { maximumFractionDigits: 4 }) })))))));
       } });
       parts.push(el('h2', { textContent: 'Other tokens' }), el('p', { className: 'muted', textContent: 'Tokens without a page on this site. Their names are read from the chain when you ask, a few at a time.' }), button, status, box);
@@ -542,6 +550,129 @@ if (lookup) {
     parts.push(el('p', { className: 'downloads', textContent: fixed ? `Balance, status and tokens are live: your browser asked the chain at round ${Number(account.round).toLocaleString('en-US')}, through Nodely's public API.` : "This address doesn't have a page here, so your browser asked the chain for it directly, through Nodely's public API." }));
     out.replaceChildren(...parts);
     if (moves) fillMoves(moves, index);
+  })();
+}
+
+// A token with no page of its own (the site keeps pages for the busiest only): /token/<id>/ lands on a 404, which
+// sends it to the live page, and the live page asks Nodely for the token itself.
+{
+  const m = location.pathname.match(/^\/token\/(\d+)\/?(?:index\.html)?$/);
+  if (m && document.title.startsWith('Not found')) location.replace(`/token/live/?id=${m[1]}`);
+}
+const live = document.getElementById('tokenlive');
+if (live) {
+  const out = document.getElementById('tokenlive-out');
+  const title = document.getElementById('tokenlive-title');
+  const sub = document.getElementById('tokenlive-sub');
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const say = (text) => out.replaceChildren(el('p', { className: 'muted', textContent: text }));
+  const id = (new URLSearchParams(location.search).get('id') ?? '').trim();
+  (async () => {
+    if (!id) return;
+    if (!/^\d{1,19}$/.test(id)) return say("That isn't an asset ID: it's a number, like 31566704.");
+    const index = await loadIndex();
+    if (index?.tokens.some(([t]) => String(t) === id)) {
+      location.replace(`../${id}/`);
+      return;
+    }
+    say('Asking the chain…');
+    const idx = live.dataset.indexer;
+    let params;
+    try {
+      const res = await fetch(`${idx}/v2/assets/${id}?include-all=true`);
+      if (res.status === 404) return say(`No token has the ID ${id}. Check it for typos.`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const j = await res.json();
+      params = j.asset?.params;
+      if (!params) return say(`No token has the ID ${id}.`);
+      params.deleted = !!j.asset.deleted;
+    } catch {
+      return say("Couldn't reach Nodely's public API just now. Try again in a minute.");
+    }
+    const decimals = params.decimals ?? 0;
+    const scale = 10 ** decimals;
+    const name = params.name || params['unit-name'] || `ASA ${id}`;
+    document.title = `${name} · ALGO Tables`;
+    title.textContent = name;
+    sub.textContent = `${params['unit-name'] ? `${params['unit-name']} · ` : ''}ASA ${id}, live from the chain`;
+    const held = async (address) => {
+      try {
+        const res = await fetch(`${live.dataset.algod}/v2/accounts/${address}/assets/${id}`);
+        if (!res.ok) return 0;
+        return (await res.json())['asset-holding']?.amount ?? 0;
+      } catch {
+        return 0;
+      }
+    };
+    const burn = live.dataset.burn;
+    const [reserveHeld, burned] = await Promise.all([params.reserve ? held(params.reserve) : 0, held(burn)]);
+    const total = params.total;
+    // A reserve holds what hasn't been issued; the circulating supply is what's left once that and the burn address are out.
+    const circulating = Math.max(0, total - (params.reserve && params.reserve !== burn ? reserveHeld : 0) - burned);
+    const fmt = (raw) => (raw / scale).toLocaleString('en-US', { maximumFractionDigits: Math.min(decimals, 4) });
+    const tile = (label, value, note) => el('div', { className: 'tile' }, el('div', { className: 'label', textContent: label }), el('div', { className: 'value', textContent: value }), ...(note ? [el('div', { className: 'note', textContent: note })] : []));
+    const addr = (a) => (a ? el('a', { className: 'addr', href: `${root}lookup/?address=${a}`, textContent: `${a.slice(0, 5)}…${a.slice(-4)}` }) : el('span', { className: 'muted', textContent: 'None' }));
+    const facts = [
+      ['Asset ID', String(id)],
+      ['Decimals', String(decimals)],
+      ['Total created', fmt(total)],
+      ['Creator', addr(params.creator)],
+      ['Reserve', addr(params.reserve)],
+      ['Manager', addr(params.manager)],
+      ['Freeze', addr(params.freeze)],
+      ['Clawback', addr(params.clawback)],
+      ...(params.url ? [['URL', params.url]] : []),
+    ].map(([k, v]) => el('tr', {}, el('th', { scope: 'row', textContent: k }), el('td', {}, typeof v === 'string' ? v : v)));
+    const parts = [
+      ...(params.deleted ? [el('p', { className: 'finding', textContent: 'The creator deleted this token.' })] : []),
+      el('div', { className: 'tiles' },
+        tile('Circulating', fmt(circulating), total ? `${((circulating / total) * 100).toFixed(1)}% of what was created` : ''),
+        tile('Total created', fmt(total)),
+        tile('Burned', fmt(burned), total ? `${((burned / total) * 100).toFixed(2)}% of the supply` : 'sent to the burn address')),
+      el('h2', { textContent: 'The token' }),
+      el('div', { className: 'card' }, el('table', { className: 'facts' }, el('tbody', {}, ...facts))),
+      el('p', { className: 'links' }, 'Its full history is on ', el('a', { href: `https://lora.algokit.io/mainnet/asset/${id}`, textContent: 'Lora' }), '.'),
+    ];
+    out.replaceChildren(...parts);
+    // Largest holders: the indexer can't sort by amount, so read them all when there are few enough.
+    const box = el('div');
+    parts.push(box);
+    out.append(box);
+    box.append(el('p', { className: 'muted', textContent: 'Reading the holders…' }));
+    const balances = [];
+    let next = '';
+    let complete = false;
+    try {
+      for (let page = 0; page < 6; page++) {
+        const res = await fetch(`${idx}/v2/assets/${id}/balances?limit=1000&currency-greater-than=0${next ? `&next=${next}` : ''}`);
+        if (!res.ok) break;
+        const j = await res.json();
+        balances.push(...(j.balances ?? []));
+        next = j['next-token'] ?? '';
+        if (!next) {
+          complete = true;
+          break;
+        }
+      }
+    } catch {}
+    if (!complete) {
+      box.replaceChildren(el('p', { className: 'muted', textContent: balances.length ? `More than ${balances.length.toLocaleString('en-US')} accounts hold it, too many to rank live. Lora has the full list.` : "Couldn't read the holders just now." }));
+      return;
+    }
+    balances.sort((a, b) => b.amount - a.amount);
+    const shown = balances.slice(0, 25);
+    box.replaceChildren(
+      el('h2', { textContent: `Largest holders (${balances.length.toLocaleString('en-US')} hold it)` }),
+      el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Account' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }), el('th', { scope: 'col', className: 'num', textContent: 'Share of created' }))),
+        el('tbody', {}, ...shown.map((b) => el('tr', {},
+          el('td', { className: 'long' }, addr(b.address), ...(b.address === burn ? [el('span', { className: 'muted sub', textContent: 'Burn address (Bonfire)' })] : b.address === params.reserve ? [el('span', { className: 'muted sub', textContent: 'Reserve' })] : [])),
+          el('td', { className: 'num', textContent: fmt(b.amount) }),
+          el('td', { className: 'num', textContent: total ? `${((b.amount / total) * 100).toFixed(2)}%` : '' })))))),
+    );
   })();
 }
 

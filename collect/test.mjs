@@ -741,6 +741,7 @@ const searchIndex = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'u
 assert(searchIndex.accounts.some(([a, n]) => a === proposers[1] && n === 'test<script>.algo') && searchIndex.accounts.some(([a, n]) => a === proposers[2] && n === 'Algorand Foundation') && searchIndex.accounts.some(([a]) => a === WHALE) && searchIndex.accounts.length === new Set(searchIndex.accounts.map(([a]) => a)).size, 'the search index lists every account page once');
 assert(JSON.stringify(searchIndex.tokens.find(([id]) => id === 100)) === JSON.stringify([100, 'Test <b>Coin</b>', 'TST', 2]) && searchIndex.projects.some(([slug]) => slug === 'test-dex') && searchIndex.apps.some(([id, , slug]) => id === 600 && slug === 'test-dex'), `the search index lists tokens, projects and apps: ${JSON.stringify(searchIndex.tokens)}`);
 assert(token100.includes('<div class="site-search" role="search" data-root="../../">') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('data-root=""') && (await readFile(`${dir}/site/lookup/index.html`, 'utf8')).includes('id="lookup"'), 'every page has the search box, and the lookup page exists');
+assert((await readFile(`${dir}/site/token/live/index.html`, 'utf8')).includes('id="tokenlive"'), 'the live token page exists');
 assert(token100.includes('connect-src \'self\' https://mainnet-api.4160.nodely.dev'), 'the CSP lets the lookup reach Nodely');
 // Chain links go to Lora; no page links to other explorers or portfolio trackers.
 const pages = (await readdir(`${dir}/site`, { recursive: true })).filter((f) => f.endsWith('.html'));
