@@ -481,7 +481,9 @@ if (lookup) {
     ];
     // Large payments: an account page lists the ones it collected; any other address is asked of the indexer.
     const moves = fixed ? null : el('div');
-    if (known.length) {
+    const BURNADDR = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY';
+    const isBurn = address === BURNADDR;
+    if (!isBurn && known.length) {
       known.sort((a, b) => b.amount / 10 ** (tokens.get(b['asset-id']).decimals ?? 0) - a.amount / 10 ** (tokens.get(a['asset-id']).decimals ?? 0));
       const rows = known.map((h) => {
         const t = tokens.get(h['asset-id']);
@@ -505,7 +507,7 @@ if (lookup) {
     // Tokens without a page here: names and decimals are asked of the indexer when the reader asks for them
     // (a few at a time), since an account like the burn address holds nearly a thousand.
     const others = held.filter((h) => !tokens.has(h['asset-id']));
-    if (others.length && others.length <= 20000) {
+    if (!isBurn && others.length && others.length <= 20000) {
       const box = el('div');
       const status = el('p', { className: 'muted' });
       const n = others.length.toLocaleString('en-US');
@@ -545,6 +547,44 @@ if (lookup) {
           el('td', { className: 'num', textContent: r.amount.toLocaleString('en-US', { maximumFractionDigits: 4 }) })))))));
       } });
       parts.push(el('h2', { textContent: 'Other tokens' }), el('p', { className: 'muted', textContent: 'Tokens without a page on this site. Their names are read from the chain when you ask, a few at a time.' }), button, status, box);
+    }
+    // The burn address holds thousands of tokens that never leave it, so the collector keeps the list (names and
+    // amounts, refreshed daily) and one table with a filter replaces the two lists other accounts get.
+    if (isBurn) {
+      const box = el('div');
+      const status = el('p', { className: 'muted' });
+      const button = el('button', { type: 'button', className: 'show-all', textContent: `Show all ${held.length.toLocaleString('en-US')} tokens`, onclick: async () => {
+        button.disabled = true;
+        status.textContent = 'Loading the list…';
+        let list;
+        try {
+          const res = await fetch(`${root}data/burn-tokens.json`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          list = await res.json();
+        } catch {
+          button.disabled = false;
+          status.textContent = "The list isn't ready yet. It comes in with the collector's next daily run.";
+          return;
+        }
+        button.remove();
+        const rows = list.rows;
+        const pages = new Set((index?.tokens ?? []).map((t) => t[0]));
+        const input = el('input', { type: 'search', className: 'search', placeholder: 'Filter by name, unit or ID', ariaLabel: 'Filter the tokens' });
+        const body = el('tbody');
+        const LIMIT = 500;
+        const draw = () => {
+          const q = input.value.trim().toLowerCase();
+          const hits = q ? rows.filter((r) => `${r[1]} ${r[2]} ${r[0]}`.toLowerCase().includes(q)) : rows;
+          body.replaceChildren(...hits.slice(0, LIMIT).map((r) => el('tr', {},
+            el('td', {}, el('a', { className: 'tok', href: pages.has(r[0]) ? `${root}token/${r[0]}/` : `${root}token/live/?id=${r[0]}`, textContent: r[1] || r[2] || `ASA ${r[0]}` }), el('span', { className: 'muted sub', textContent: `${r[2] && r[1] && r[2] !== r[1] ? `${r[2]} · ` : ''}${r[0]}` })),
+            el('td', { className: 'num', textContent: r[4].toLocaleString('en-US', { maximumFractionDigits: 4 }) }))));
+          status.textContent = `${hits.length.toLocaleString('en-US')} ${q ? 'matching ' : ''}${hits.length === 1 ? 'token' : 'tokens'}${hits.length > LIMIT ? `, the ${LIMIT} largest shown. Filter to find the rest` : ''}, most burned first. Amounts as of ${new Date(list.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC${list.named < list.count ? `; ${(list.count - list.named).toLocaleString('en-US')} names are still being read` : ''}.`;
+        };
+        input.addEventListener('input', draw);
+        box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount burned' }))), body)));
+        draw();
+      } });
+      parts.push(el('h2', { textContent: 'Tokens burned here' }), el('p', { className: 'muted', textContent: 'Everything sent to this address stays. The list is kept on this site and refreshed daily.' }), button, status, box);
     }
     if (moves) parts.push(moves);
     parts.push(el('p', { className: 'downloads', textContent: fixed ? `Balance, status and tokens are live: your browser asked the chain at round ${Number(account.round).toLocaleString('en-US')}, through Nodely's public API.` : "This address doesn't have a page here, so your browser asked the chain for it directly, through Nodely's public API." }));
@@ -615,7 +655,7 @@ if (live) {
     const circulating = Math.max(0, total - (params.reserve && params.reserve !== burn ? reserveHeld : 0) - burned);
     const fmt = (raw) => (raw / scale).toLocaleString('en-US', { maximumFractionDigits: Math.min(decimals, 4) });
     const tile = (label, value, note) => el('div', { className: 'tile' }, el('div', { className: 'label', textContent: label }), el('div', { className: 'value', textContent: value }), ...(note ? [el('div', { className: 'note', textContent: note })] : []));
-    const addr = (a) => (a ? el('a', { className: 'addr', href: `${root}lookup/?address=${a}`, textContent: `${a.slice(0, 5)}…${a.slice(-4)}` }) : el('span', { className: 'muted', textContent: 'None' }));
+    const addr = (a) => (a && !/^A+Y5HFKQ$/.test(a) ? el('a', { className: 'addr', href: `${root}lookup/?address=${a}`, textContent: `${a.slice(0, 5)}…${a.slice(-4)}` }) : el('span', { className: 'muted', textContent: 'None' }));
     const facts = [
       ['Asset ID', String(id)],
       ['Decimals', String(decimals)],

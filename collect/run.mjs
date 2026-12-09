@@ -17,6 +17,7 @@ import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, build
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { buildMovers } from './movers.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
+import { emptyBurnList, refreshBurnList, buildBurnList } from './burnlist.mjs';
 import { emptyQuantum, refreshQuantum, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
 import { emptyLending, refreshLending, refreshStables, buildLending } from './lending.mjs';
 import { verify } from './verify.mjs';
@@ -64,6 +65,7 @@ const Q = (await readState(`${STATE}/liquidations.json.gz`, null)) ?? emptyLiqui
 const Lg = (await readState(`${STATE}/lending.json.gz`, null)) ?? emptyLending();
 const Mk = (await readState(`${STATE}/markets.json.gz`, null)) ?? emptyMarkets();
 const Qm = (await readState(`${STATE}/quantum.json.gz`, null)) ?? emptyQuantum();
+const Bl = (await readState(`${STATE}/burnlist.json.gz`, null)) ?? emptyBurnList();
 const Pn = (await readState(`${STATE}/positions.json.gz`, null)) ?? emptyPositions();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
@@ -95,6 +97,7 @@ const quantumStart = PQ_START_ROUND;
 await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 150_000));
 await step('lending pools', () => refreshLending(Lg, nowSec, 60_000));
 await step('stablecoins', () => refreshStables(Lg, nowSec, 60_000));
+await step('burn address tokens', () => refreshBurnList(Bl, nowSec, 90_000));
 await step('liquidations', async () => {
   liqBack = Q.back;
   const result = await refreshLiquidations(Q, tip, nowSec, 60_000, Date.now() + 180_000);
@@ -162,6 +165,7 @@ const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
 const markets = buildMarkets(Mk, nowSec);
 const quantum = buildQuantum(Qm, today, nowSec, quantumStart);
+const burnList = buildBurnList(Bl);
 const lending = buildLending(Lg, Pn, Q.names);
 const moversTable = buildMovers(tokens, apps);
 const liquidations = buildLiquidations(Q, nowSec, price, Pn);
@@ -223,7 +227,7 @@ const manifest = {
 };
 
 await rm(`${OUT}/site`, { recursive: true, force: true });
-await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations, movers: moversTable, lending, markets, quantum });
+await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations, movers: moversTable, lending, markets, quantum, burnList });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
@@ -237,6 +241,7 @@ await writeOut(`${STATE}/positions.json.gz`, Pn);
 await writeOut(`${STATE}/lending.json.gz`, Lg);
 await writeOut(`${STATE}/markets.json.gz`, Mk);
 await writeOut(`${STATE}/quantum.json.gz`, Qm);
+await writeOut(`${STATE}/burnlist.json.gz`, Bl);
 await writeOut(`${STATE}/price.json`, price);
 await writeOut(`${STATE}/tokens.json.gz`, T);
 await writeOut(`${STATE}/apps.json.gz`, A);
