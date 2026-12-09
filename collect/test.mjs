@@ -14,6 +14,7 @@ import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays } from './lib.mjs';
 import { movers as pickMovers, buildMovers } from './movers.mjs';
+import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending } from './lending.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
@@ -601,6 +602,14 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   {
     const sbHtml = await readFile(`${dir}/site/security-budget/index.html`, 'utf8');
     assert(sbHtml.includes('Paid (USD)') && sbHtml.includes('Dollars paid to validators each month') && sbHtml.includes('at each day'), 'Security Budget shows payouts in dollars');
+  }
+  {
+    const { readdir } = await import('node:fs/promises');
+    const written = (await readdir(`${dir}/site/data`, { withFileTypes: true })).filter((e) => e.isFile() && e.name !== 'index.html').map((e) => e.name).sort();
+    const listed = DATA_FILES.flatMap((x) => x.files).sort();
+    assert(written.join() === listed.join(), `the Data page lists every data file: written ${written.filter((f) => !listed.includes(f))} unlisted, ${listed.filter((f) => !written.includes(f))} missing`);
+    const dataHtml = await readFile(`${dir}/site/data/index.html`, 'utf8');
+    assert(dataHtml.includes('<h1>Data</h1>') && dataHtml.includes('data/lending.json') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="data/"'), 'the Data page renders and the footer links it');
   }
   assert(/liq-liquidators/.test(liqHtml) && liqHtml.includes('Who liquidates'), 'the liquidators are ranked');
   assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml) && /liq-ladder/.test(liqHtml), 'the loans closest to liquidation are listed');

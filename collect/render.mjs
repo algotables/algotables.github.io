@@ -146,7 +146,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 ${stale}${body}
 </main>
 <footer class="wrap foot">
-<p>Chain data through round ${n0(meta.round)}${meta.lastTime ? ` (${utc(meta.lastTime)})` : ''}, refreshed about every 15 minutes from Algorand blocks, asset transfers and app calls via Nodely's free API. <a href="${r}methodology/index.html">How the numbers are made</a> · <a href="${r}data/manifest.json">Data status</a> · <a href="${REPO}">Code</a></p>
+<p>Chain data through round ${n0(meta.round)}${meta.lastTime ? ` (${utc(meta.lastTime)})` : ''}, refreshed about every 15 minutes from Algorand blocks, asset transfers and app calls via Nodely's free API. <a href="${r}methodology/index.html">How the numbers are made</a> · <a href="${r}data/index.html">Data</a> · <a href="${r}data/manifest.json">Data status</a> · <a href="${REPO}">Code</a></p>
 <p>ALGO Tables is independent and free. Tips go to <a href="https://app.nf.domains/name/algotables.algo">algotables.algo</a>.</p>
 </footer>
 </body>
@@ -435,6 +435,40 @@ ${tile('Open loans', n0(lending.loans), 'borrowing $10 or more')}
 <li><a href="https://zerosignal.ai">ZeroSignal</a> for private AI, paid per question and settled on Algorand</li>
 </ul>`;
   return page({ title: 'ALGO Tables: independent Algorand data', description: 'Independent tables built from the Algorand chain: who pays validators, how stake performs, and more.', depth: 0, active: 'Home', body, meta });
+}
+
+// Every file under /data, by the page it comes from. The tests check this list against what a build writes.
+export const DATA_FILES = [
+  { page: 'Security Budget', href: 'security-budget/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['security-budget.json', 'security-budget-monthly.csv', 'security-budget-daily.csv'] },
+  { page: 'Stake', href: 'stake/', what: 'Every account that proposed a block in the last 90 days: stake, blocks, expected blocks, pay and suspensions.', files: ['stake.json', 'stake.csv'] },
+  { page: 'Staking ways', href: 'stake/ways/', what: 'The ways to stake ALGO (a node, a Réti pool, liquid staking and others) with their fees, size and yearly rates.', files: ['staking.json', 'staking.csv'] },
+  { page: 'Réti validators', href: 'stake/reti/', what: "Réti Pooling's validators: pools, staked ALGO, commission and limits.", files: ['reti.json', 'reti.csv'] },
+  { page: 'Tokens', href: 'tokens/', what: 'Token transfers, wallets and ranks for every window, from the last hour to all time.', files: ['tokens.json', 'tokens.csv'] },
+  { page: 'Apps', href: 'apps/', what: 'App calls, wallets and ranks for apps and the projects they belong to, for every window.', files: ['apps.json', 'apps.csv', 'app-projects.csv'] },
+  { page: 'Accounts', href: 'accounts/', what: 'Every account holding over 1 million ALGO: balance, share, status, and what it is.', files: ['accounts.json', 'accounts.csv'] },
+  { page: 'Flows: ALGO', href: 'flows/', what: 'Payments of 100,000 ALGO or more, with who sent and received them, and the totals for each window.', files: ['flows.json', 'flows.csv'] },
+  { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
+  { page: 'Movers', href: 'movers/', what: 'Tokens and projects busier or quieter than usual.', files: ['movers.json'] },
+  { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 1y, in dollars and against BTC.", files: ['markets.json'] },
+  { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans and the daily snapshots.", files: ['lending.json'] },
+  { page: 'Liquidations', href: 'liquidations/', what: 'Every liquidation in the last year, the loans closest to liquidation and the ALGO-fall ladder.', files: ['liquidations.json', 'liquidations.csv', 'loans-at-risk.csv'] },
+  { page: 'The site itself', href: 'methodology/', what: "The search index, the build's version, and the data status: whether the last run passed its checks and any problems it listed.", files: ['search.json', 'version.json', 'manifest.json'] },
+];
+function dataPage({ meta }) {
+  const r = '../';
+  const link = (f) => `<a href="${r}data/${f}">${esc(f)}</a>`;
+  const body = `
+<h1>Data</h1>
+<p class="lede">Every table on this site can be downloaded as JSON or CSV, free and without a key, and every file is rebuilt with each update (about every 15 minutes). Files are plain static files, so they can be fetched from a script or a spreadsheet.</p>
+${table('data-files', [
+    { key: 'page', label: 'Page', html: (x) => `<a href="${r}${x.href}">${esc(x.page)}</a>`, sort: (x) => x.page },
+    { key: 'what', label: "What's in it", wrap: true },
+    { key: 'files', label: 'Files', html: (x) => x.files.map(link).join('<br>'), phone: false, sort: (x) => x.files[0] },
+  ], DATA_FILES, { sorted: { key: 'page', dir: 'ascending' }, sortable: false })}
+<h2>One file each</h2>
+<p>Each account, token and project page has its own file: <code>data/account/ADDRESS.json</code> for an account, <code>data/token/ID.json</code> for a token (with its daily transfers) and <code>data/project/SLUG.json</code> for an app project. The link is at the foot of the page. A file's <code>generatedAt</code> says when it was built.</p>
+<p class="downloads">Prices come from <a href="https://www.coingecko.com/">CoinGecko</a>; chain data from Nodely's public API. How each number is made is on <a href="${r}methodology/index.html">Method</a>.</p>`;
+  return page({ title: 'Data · ALGO Tables', description: 'Every ALGO Tables download: JSON and CSV for each table, free and rebuilt every 15 minutes.', depth: 1, body, meta });
 }
 
 function securityPage({ sb, meta }) {
@@ -2022,7 +2056,7 @@ function methodologyPage({ meta }) {
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
 <h2>Data and code</h2>
-<p>Every table is available as CSV and JSON under <a href="../data/manifest.json">/data</a>. The collector is plain Node with no dependencies: <a href="${REPO}">${REPO.replace('https://', '')}</a>.</p>`;
+<p>Every table is available as CSV and JSON, listed on the <a href="../data/index.html">Data page</a>. The collector is plain Node with no dependencies: <a href="${REPO}">${REPO.replace('https://', '')}</a>.</p>`;
   return page({ title: 'Method · ALGO Tables', description: 'How ALGO Tables computes its numbers.', depth: 1, active: 'Method', body, meta });
 }
 
@@ -2114,6 +2148,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   // projects, and the apps listed on project pages.
   const appEntries = new Map();
   for (const p of apps?.projectPages ?? []) for (const x of p.apps) if (!appEntries.has(x.id)) appEntries.set(x.id, [x.id, x.name ?? null, p.slug]);
+  await writeOut(`${dir}/data/index.html`, dataPage({ meta }));
   await writeOut(`${dir}/data/search.json`, JSON.stringify({
     accounts: accounts.map((a) => {
       const staker = stakerOf(a.address);
