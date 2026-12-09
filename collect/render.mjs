@@ -215,7 +215,7 @@ export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = 
   const plotW = W - L - R;
   const plotH = H - T - B;
   const max = Math.max(1, ...rows.map(value).filter(ok));
-  const step = niceStep(max / 4);
+  const step = Math.max(1, niceStep(max / 4)); // counts and amounts in these charts are never fractions of one
   const top = Math.ceil(max / step) * step;
   const y = (v) => T + plotH - (v / top) * plotH;
   const band = plotW / rows.length;
@@ -261,6 +261,46 @@ export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = 
     })
     .join('');
   return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${bars}${valueLabel}</svg><figcaption>${caption}</figcaption></figure>`;
+}
+
+// A line for one series on the same columns as barChart above it (same margins), so the days line up.
+// Its own axis from its own range, in its own chart: two measures are never put on one axis.
+export function lineChart({ rows, value, xLabel, tip, aria, caption, format }) {
+  const W = 720;
+  const H = 180;
+  const L = 56;
+  const R = 16;
+  const T = 16;
+  const B = 30;
+  const plotW = W - L - R;
+  const plotH = H - T - B;
+  const vals = rows.map(value).filter(ok);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const step = niceStep(Math.max(hi - lo, hi / 20) / 3);
+  const bottom = Math.max(0, Math.floor(lo / step) * step);
+  const top = Math.ceil(hi / step) * step;
+  const y = (v) => T + plotH - ((v - bottom) / (top - bottom)) * plotH;
+  const band = plotW / rows.length;
+  const x = (i) => L + band * i + band / 2;
+  const ticks = [];
+  for (let v = bottom; v <= top + step / 2; v += step) ticks.push(v);
+  const grid = ticks.map((v) => `<line class="${v === bottom ? 'axis' : 'grid'}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${format(v)}</text>`).join('');
+  // A gap in the data breaks the line instead of joining across it.
+  let path = '';
+  let pen = false;
+  rows.forEach((r, i) => {
+    const v = value(r);
+    if (!ok(v)) {
+      pen = false;
+      return;
+    }
+    path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+    pen = true;
+  });
+  const hits = rows.map((r, i) => `<g class="bar"><title>${esc(tip(r))}</title><path class="hit" d="M${(L + band * i).toFixed(1)},${T}h${band.toFixed(1)}v${plotH}h-${band.toFixed(1)}z"/></g>`).join('');
+  const xs = rows.map((r, i) => (xLabel(r, i) ? `<text class="tick" x="${x(i).toFixed(1)}" y="${H - B + 20}" text-anchor="middle">${esc(xLabel(r, i))}</text>` : '')).join('');
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}<path class="line" d="${path}"/>${hits}${xs}</svg><figcaption>${caption}</figcaption></figure>`;
 }
 
 function monthlyChart(monthly) {
@@ -966,6 +1006,12 @@ ${table('liq-loans', posColumns, pos.rows, { sorted: { key: 'health', dir: 'asce
 <p class="muted">The ${n0(pos.rows.length)} loans closest to liquidation, as of ${utc(pos.asOf)}, valued from the chain with the prices Folks Finance's own oracle holds. Loans holding an LP token aren't valued here. Folks Finance has no button for liquidating a loan: liquidators are bots, and its <a href="https://docs.folks.finance/architecture/liquidation">liquidation docs</a> explain how it works. Each loan's escrow account, with its on-chain state, opens on Lora.</p>`
     : '';
   const dayRows = q.daily.slice(-60).reverse();
+  const recentDays = q.series.slice(-90);
+  const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
+  const dayChart = recentDays.some((d) => d.count > 0)
+    ? barChart({ rows: recentDays, value: (d) => d.count, xLabel: mark, tip: (d) => `${dayLabel(d.day)}${d.partial ? ' so far' : ''}: ${n0(d.count)} ${plural(d.count, 'liquidation')}`, aria: 'Liquidations each day, last 90 days', labelLast: false, caption: 'Liquidations each UTC day, last 90 days. The lighter column is today so far.' }) +
+      (recentDays.filter((d) => d.algo != null).length > 1 ? lineChart({ rows: recentDays, value: (d) => d.algo, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ALGO $${d.algo?.toFixed(4) ?? '—'}`, aria: "ALGO's price each day, last 90 days", format: (v) => `$${v.toFixed(2)}`, caption: "ALGO's price on the same days, on its own axis: each day's last reading, or its opening price before collection began." }) : '')
+    : '';
   const body = `
 <h1>Liquidations</h1>
 <p class="lede">${LIQ_WHAT}: the loan, who liquidated it, what they repaid and the collateral they took.</p>
@@ -981,7 +1027,9 @@ ${table('liq-lenders', lenderColumns, month.lenders, { sorted: { key: 'count', d
 <label class="search-label" for="liq-search">Find an account or asset</label>
 <input id="liq-search" class="search" type="search" placeholder="Address or asset" data-filter="liq-table" autocomplete="off">
 ${table('liq-table', columns, q.rows.slice(0, 500), { sorted: { key: 'time', dir: 'descending' } })}
-<h2>Per day, last 60 days</h2>
+<h2>Per day</h2>
+${dayChart}
+<h3>Last 60 days</h3>
 ${table('liq-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'count', label: 'Liquidations', num: true, fmt: n0 }, { key: 'algo', label: 'ALGO price', num: true, fmt: (v) => (v == null ? '—' : `$${v.toFixed(4)}`) }], dayRows, { sorted: { key: 'day', dir: 'descending' } })}
 <p class="downloads">A liquidation is a call to one of Folks Finance's six loan apps (v2) of its <code>liquidate</code> method, read from the chain; the repayment is the transaction just before it in the group and the collateral is the f-token sent to the liquidator. Showing the newest 500 of ${n0(q.rows.length)}. ALGO's price is each day's last reading, or its opening price for days before collection began. Download: <a href="${r}data/liquidations.csv">CSV</a> · <a href="${r}data/liquidations.json">JSON</a>${pos ? ` · <a href="${r}data/loans-at-risk.csv">loans closest to liquidation (CSV)</a>` : ''}</p>`;
   return page({ title: 'Liquidations · ALGO Tables', description: `${LIQ_WHAT}: each liquidated loan, the liquidator, what was repaid and the collateral taken.`, depth: 1, active: 'Liquidations', body, meta });

@@ -176,6 +176,12 @@ export function buildLiquidations(L, nowSec, price = {}, P = null) {
   const perDay = {};
   for (const r of rows) perDay[dayOf(r.time)] = (perDay[dayOf(r.time)] ?? 0) + 1;
   const daily = Object.entries(perDay).sort().map(([day, count]) => ({ day, count, algo: price?.days?.[day] ?? null }));
+  // Every UTC day of the last year (empty days too), for the chart against ALGO's price.
+  const series = [];
+  for (let t = nowSec - 364 * 86400; t <= nowSec; t += 86400) {
+    const day = dayOf(t);
+    series.push({ day, count: perDay[day] ?? 0, algo: price?.days?.[day] ?? (day === dayOf(nowSec) ? price?.usd ?? null : null), partial: day === dayOf(nowSec) });
+  }
   // Loans close to liquidation, from positions.mjs: each one with its assets named.
   const positions = P?.at
     ? {
@@ -191,5 +197,5 @@ export function buildLiquidations(L, nowSec, price = {}, P = null) {
         })),
       }
     : null;
-  return { asOf: nowSec, rows, windows, daily, from: rows.at(-1)?.time ?? null, positions };
+  return { asOf: nowSec, rows, windows, daily, series, from: rows.at(-1)?.time ?? null, positions };
 }

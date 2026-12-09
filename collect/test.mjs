@@ -439,7 +439,7 @@ const LIQ_CALL = {
   }
   assert(valueLoan(kv, pools, indexes, { 0: 9343358 }, 1796800000) === null, 'a loan with an unpriced asset is skipped');
   globalThis.__pos = { at: nowSec, apps: { 971389489: { loans: 3, borrowers: 4, unpriced: 1, borrowed: 500, collateral: 700, below1: 1, below105: 2, below11: 3 } }, ladder: [{ drop: 0.1, loans: 2, debt: 300 }, { drop: 0.2, loans: 5, debt: 900 }], rows: [{ drop: 0.12, app: 971389489, escrow: 'ESCROWBBBB', owner: 'OWNERCCCC', collateral: 148.9, borrowed: 122.3, health: loan.health, colAssets: [1134696561], borAssets: [0], stable: true }] };
-  globalThis.__liq = buildLiquidations(QL, nowSec, { usd: 0.2 }, globalThis.__pos);
+  globalThis.__liq = buildLiquidations(QL, nowSec, { usd: 0.2, days: Object.fromEntries(Array.from({ length: 365 }, (_, i) => [new Date((nowSec - i * 86400) * 1000).toISOString().slice(0, 10), 0.1 + (i % 30) / 1000])) }, globalThis.__pos);
 }
 {
   const pr = {};
@@ -547,6 +547,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   const liqHtml = await readFile(`${dir}/site/liquidations/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
   assert(/class="tok"[^>]*>Folks X<\/a><span class="muted sub">fX · 2611138444/.test(liqHtml) && /Folks Finance · 971389489/.test(liqHtml), 'liquidations name assets and loan apps as Tokens and Apps do');
+  assert(/class="line" d="M/.test(liqHtml) && /ALGO&#39;s price on the same days|ALGO's price on the same days/.test(liqHtml), 'liquidations are charted against ALGO price');
   assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml) && /liq-ladder/.test(liqHtml), 'the loans closest to liquidation are listed');
   assert(homeHtml.includes('href="liquidations/"') && homeHtml.includes('akita.community'), 'the home page has a Liquidations section and Akita');
 }
