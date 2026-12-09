@@ -71,11 +71,20 @@ const names = { [proposers[1]]: { at: nowSec, name: 'test<script>.algo' } };
 // checks also get one period inside it, which our data always covers.
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 foundation.reported.push({ label: 'Test month', from: addDays(today, -40), to: addDays(today, -11), algo: 1_000_000, by: 'Test', source: 'https://example.com/' });
-const sb = buildSecurityBudget({ S, samples, price: { usd: 0.08, at: nowSec }, foundation, nowSec });
+const priceDays = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [addDays(today, -i), 0.1]));
+const sb = buildSecurityBudget({ S, samples, price: { usd: 0.08, at: nowSec, days: priceDays }, foundation, nowSec });
 const stake = buildStake({ S, accounts, names, samples, nowSec, blockTime: sb.headline.blockTime });
 assert(sb.monthly.length >= 4, 'monthly rows');
 assert(Math.abs(sb.headline.feeShare30 - (40_000 * 300 * 30) / 1e6 / sb.headline.payout30) < 1e-9, 'fee share matches the inputs');
 assert(sb.headline.neededFeePerTxn > sb.headline.feePerTxn, 'needed fee is above the actual fee');
+{
+  const m = sb.monthly.find((r) => !r.partial);
+  assert(Math.abs(m.payoutUsd - m.payout * 0.1) < 1e-6 && Math.abs(sb.headline.payoutUsd30 - sb.headline.payout30 * 0.1) < 1e-6, 'payouts are valued at each day\'s price');
+  const gap = { ...priceDays };
+  delete gap[sb.daily[10].date];
+  const g = buildSecurityBudget({ S, samples, price: { usd: 0.08, at: nowSec, days: gap }, foundation, nowSec });
+  assert(g.monthly.find((r) => r.month === sb.daily[10].date.slice(0, 7)).payoutUsd === null, 'a month with an unpriced day has no dollar total');
+}
 assert(stake.rows.length === 40 && proposersSince(S, addDays(today, -89)).length === 40, 'every proposer is in the stake table');
 assert(stake.rows.find((r) => r.address === proposers[3]).suspensions90 > 0, 'suspensions are counted');
 // Last block: the newer of algod's, read every 6 hours, and the block headers'.
@@ -586,6 +595,10 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   {
     const mkHtml = await readFile(`${dir}/site/markets/index.html`, 'utf8');
     assert(mkHtml.includes('<h1>Markets</h1>') && /markets-usd/.test(mkHtml) && /markets-btc/.test(mkHtml) && /class="mark"/.test(mkHtml) && /data-w="m:algorand"/.test(mkHtml) && /data-for="markets-btc"/.test(mkHtml) && mkHtml.includes('coingecko.com') && /2nd of 31/.test(mkHtml) && /href="markets\/"/.test(homeHtml), 'the Markets page, with ALGO marked and its place');
+  }
+  {
+    const sbHtml = await readFile(`${dir}/site/security-budget/index.html`, 'utf8');
+    assert(sbHtml.includes('Paid (USD)') && sbHtml.includes('Dollars paid to validators each month') && sbHtml.includes('at each day'), 'Security Budget shows payouts in dollars');
   }
   assert(/liq-liquidators/.test(liqHtml) && liqHtml.includes('Who liquidates'), 'the liquidators are ranked');
   assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml) && /liq-ladder/.test(liqHtml), 'the loans closest to liquidation are listed');

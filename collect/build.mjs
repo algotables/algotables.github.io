@@ -6,7 +6,7 @@ const JAN_2028_END = Date.parse('2028-01-31T23:59:59Z') / 1000; // rewards are c
 const BONUS_DECAY = 0.99; // the bonus drops 1% every million blocks
 const sum = (rows, key) => rows.reduce((total, row) => total + (row[key] ?? 0), 0);
 
-export function dailyRows(S, today) {
+export function dailyRows(S, today, price = {}) {
   const days = Object.keys(S.days).sort();
   const oldest = days[0];
   return days.map((day, i) => {
@@ -22,6 +22,8 @@ export function dailyRows(S, today) {
       paidBlocks: D.paid,
       payout: D.payout / ALGO,
       fees: D.fees / ALGO,
+      // In dollars at that day's ALGO price (a day before the price history, or without one, has none).
+      price: price.days?.[day] ?? (day === today ? price.usd ?? null : null),
       txns: chained ? D.tc1 - prev.tc1 : (D.tc1 ?? 0) - (D.tc0 ?? 0),
       bonus: D.bonus / ALGO,
       suspensions: D.absent,
@@ -30,16 +32,22 @@ export function dailyRows(S, today) {
 }
 
 export function monthlyRows(daily) {
+  const priced = (d) => (d.price != null ? d.price : null);
   const byMonth = new Map();
   for (const d of daily) {
     const key = d.date.slice(0, 7);
-    const M = byMonth.get(key) ?? { month: key, days: 0, blocks: 0, paidBlocks: 0, payout: 0, fees: 0, txns: 0, bonusEnd: 0, partial: false };
+    const M = byMonth.get(key) ?? { month: key, days: 0, blocks: 0, paidBlocks: 0, payout: 0, fees: 0, txns: 0, bonusEnd: 0, partial: false, pricedDays: 0, payoutUsd: 0, feesUsd: 0 };
     M.days += 1;
     M.blocks += d.blocks;
     M.paidBlocks += d.paidBlocks;
     M.payout += d.payout;
     M.fees += d.fees;
     M.txns += d.txns;
+    if (priced(d) != null) {
+      M.pricedDays += 1;
+      M.payoutUsd += d.payout * d.price;
+      M.feesUsd += d.fees * d.price;
+    }
     M.bonusEnd = d.bonus;
     M.partial ||= d.partial;
     byMonth.set(key, M);
@@ -48,6 +56,8 @@ export function monthlyRows(daily) {
   for (const M of rows) {
     const daysInMonth = new Date(Date.UTC(Number(M.month.slice(0, 4)), Number(M.month.slice(5, 7)), 0)).getUTCDate();
     if (M.days < daysInMonth) M.partial = true;
+    // Dollars only for a month whose every day has a price: a partly priced month would understate.
+    if (M.pricedDays < M.days) (M.payoutUsd = null), (M.feesUsd = null);
     M.paidShare = M.blocks ? M.paidBlocks / M.blocks : null;
     M.feeShare = M.payout ? M.fees / M.payout : null;
     M.feePerTxn = M.txns ? M.fees / M.txns : null;
@@ -80,7 +90,7 @@ function checks(reported, daily, S) {
 
 export function buildSecurityBudget({ S, samples, price, foundation, nowSec }) {
   const today = utcDay(nowSec);
-  const daily = dailyRows(S, today);
+  const daily = dailyRows(S, today, price);
   const monthly = monthlyRows(daily);
   const complete = daily.filter((d) => !d.partial);
   const w30 = complete.slice(-30);
@@ -115,6 +125,7 @@ export function buildSecurityBudget({ S, samples, price, foundation, nowSec }) {
     drainPerDay: drain,
     runwayDays: sink != null && drain > 0 ? sink / drain : null,
     onlineStake: sample ? sample.online / ALGO : null,
+    payoutUsd30: w30.length && w30.every((d) => d.price != null) ? w30.reduce((t, d) => t + d.payout * d.price, 0) : null,
     priceUsd: price.usd ?? null,
     priceAt: price.at ?? null,
   };

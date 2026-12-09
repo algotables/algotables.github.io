@@ -206,7 +206,7 @@ function niceStep(raw) {
 
 // One series, so no legend: the title names it. Thin columns, rounded data end, square at the baseline.
 // Partial periods are lighter, a period without a value leaves a gap, and the newest whole one can be labelled.
-export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = true }) {
+export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = true, fmt = compact }) {
   const W = 720;
   const H = 260;
   const L = 56;
@@ -224,7 +224,7 @@ export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = 
   const ticks = [];
   for (let v = 0; v <= top + step / 2; v += step) ticks.push(v);
   const grid = ticks
-    .map((v) => `<line class="${v === 0 ? 'axis' : 'grid'}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${compact(v)}</text>`)
+    .map((v) => `<line class="${v === 0 ? 'axis' : 'grid'}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${fmt(v)}</text>`)
     .join('');
   const lastFull = [...rows].reverse().find((r) => !r.partial && ok(value(r)));
   // The last whole column's value, drawn after every column so none covers it, and raised above the tallest
@@ -233,7 +233,7 @@ export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = 
   let valueLabel = '';
   if (labelLast && lastFull) {
     const i = rows.indexOf(lastFull);
-    const text = compact(value(lastFull));
+    const text = fmt(value(lastFull));
     const half = (text.length * 7.4) / 2 + 3;
     const own = L + band * i + band / 2;
     const cx = Math.min(Math.max(own, L + half), W - R - half);
@@ -302,6 +302,23 @@ export function lineChart({ rows, value, xLabel, tip, aria, caption, format }) {
   const hits = rows.map((r, i) => `<g class="bar"><title>${esc(tip(r))}</title><path class="hit" d="M${(L + band * i).toFixed(1)},${T}h${band.toFixed(1)}v${plotH}h-${band.toFixed(1)}z"/></g>`).join('');
   const xs = rows.map((r, i) => (xLabel(r, i) ? `<text class="tick" x="${x(i).toFixed(1)}" y="${H - B + 20}" text-anchor="middle">${esc(xLabel(r, i))}</text>` : '')).join('');
   return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}<path class="line" d="${path}"/>${hits}${xs}</svg><figcaption>${caption}</figcaption></figure>`;
+}
+
+// The same months in dollars at each day's ALGO price: the months with a price for every day.
+function monthlyUsdChart(monthly) {
+  const rows = monthly.filter((r) => r.payoutUsd != null).slice(-24);
+  if (rows.length < 3) return '';
+  const every = rows.length > 12 ? 3 : 1;
+  return barChart({
+    rows,
+    value: (r) => r.payoutUsd,
+    xLabel: (r, i) => (i % every === 0 || (i === rows.length - 1 && i % every >= 2) ? monthLabel(r.month) : ''),
+    tip: (r) => `${monthLabel(r.month)}: $${n0(r.payoutUsd)} paid to validators, $${n0(r.feesUsd)} in fees${r.partial ? ' (partial month)' : ''}`,
+    aria: 'Dollars paid to validators each month',
+    labelLast: true,
+    fmt: (v) => `$${compact(v)}`,
+    caption: "The same payouts in dollars, each day's ALGO paid at that day's price. When the price falls, the same ALGO is worth less as security. Lighter columns are partial months.",
+  });
 }
 
 function monthlyChart(monthly) {
@@ -427,7 +444,9 @@ function securityPage({ sb, meta }) {
     { key: 'blocks', label: 'Blocks', num: true, fmt: n0, phone: false },
     { key: 'paidShare', label: 'Blocks that paid', num: true, fmt: (v) => pct(v), phone: false },
     { key: 'payout', label: 'Paid to validators (ALGO)', num: true, fmt: n0 },
+    { key: 'payoutUsd', label: 'Paid (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), phone: false },
     { key: 'fees', label: 'Fees (ALGO)', num: true, fmt: n0 },
+    { key: 'feesUsd', label: 'Fees (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), phone: false },
     { key: 'feeShare', label: 'Fees ÷ payouts', num: true, fmt: (v) => pct(v, 2) },
     { key: 'txns', label: 'Transactions', num: true, fmt: n0, phone: false },
     { key: 'feePerTxn', label: 'Fee per txn (ALGO)', num: true, fmt: n4, phone: false },
@@ -463,7 +482,7 @@ ${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDay
 <p class="lede">Every block pays its proposer from the FeeSink: half the block's fees plus a bonus the Foundation funds. The bonus started at 10 ALGO a block in January 2025 and drops 1% every million blocks, and the Foundation has committed to it through January 2028. This page tracks what the bonus costs, how much fees cover, and how long the FeeSink lasts.</p>
 ${coverageNote(meta)}
 <div class="tiles">
-${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)} at today's price` : '')}
+${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, ok(h.payoutUsd30) ? `${usd(h.payoutUsd30)} at each day's price; ${usd(h.payout30 * h.priceUsd)} at today's` : h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)} at today's price` : '')}
 ${tile('Fees collected, as a share of payouts', pct(h.feeShare30, 2), `${compact(h.fees30)} ALGO over the same days`)}
 ${tile('Fee per transaction that would replace the bonus', ok(h.neededFeePerTxn) ? `${n2(h.neededFeePerTxn)} ALGO` : '—', ok(h.feeMultiple) ? `${n0(h.feeMultiple)} times today's average of ${n4(h.feePerTxn)} ALGO` : '')}
 ${tile('FeeSink balance', ok(h.feeSink) ? `${compact(h.feeSink)} ALGO` : '—', ok(h.runwayDays) ? `about ${n0(h.runwayDays)} days of payouts without a top-up` : '')}
@@ -471,6 +490,7 @@ ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(
 ${tile('Blocks that paid out', pct(h.paidShare30), 'the rest were proposed by accounts not taking rewards')}
 </div>
 ${monthlyChart(sb.monthly)}
+${monthlyUsdChart(sb.monthly)}
 <h2>Month by month</h2>
 ${table('monthly', monthlyColumns, [...sb.monthly].reverse(), { sorted: { key: 'month', dir: 'descending' } })}
 <p class="downloads">Download: <a href="../data/security-budget-monthly.csv">monthly CSV</a> · <a href="../data/security-budget-daily.csv">daily CSV</a> · <a href="../data/security-budget.json">JSON</a></p>
@@ -1884,6 +1904,7 @@ function methodologyPage({ meta }) {
 <h2>Security Budget</h2>
 <ul>
 <li><strong>Paid to validators</strong> is the sum of each block's proposer payout. A block pays nothing when its proposer isn't eligible for rewards, which is why the share of blocks that pay out stays near the community's share of stake.</li>
+<li><strong>In dollars</strong>, each day's payouts and fees are multiplied by that day's ALGO price (CoinGecko: the day's last reading since this site began collecting it, and the day's opening price before that, for the past year), and a month is added up only when every one of its days has a price. The price is the market price of ALGO, so this is what the same ALGO was worth, not what the Foundation spent.</li>
 <li><strong>Fees</strong> are the fees collected in each block. All fees go to the FeeSink; half go back out to proposers.</li>
 <li><strong>Fee per transaction that would replace the bonus</strong> is twice the payouts divided by the transactions, because proposers receive half of fees.</li>
 <li><strong>FeeSink runway</strong> is the FeeSink balance divided by its average daily drain (payouts minus fees) over the last 7 full days. It assumes no top-ups.</li>
@@ -2095,8 +2116,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   await writeOut(`${dir}/data/version.json`, { build: BUILD, generatedAt: meta.generatedAt });
 
   await writeOut(`${dir}/data/security-budget.json`, { generatedAt: meta.generatedAt, ...sb });
-  await writeOut(`${dir}/data/security-budget-monthly.csv`, toCSV(sb.monthly, ['month', 'partial', 'days', 'blocks', 'paidBlocks', 'payout', 'fees', 'feeShare', 'txns', 'feePerTxn', 'neededFeePerTxn', 'bonusEnd']));
-  await writeOut(`${dir}/data/security-budget-daily.csv`, toCSV(sb.daily, ['date', 'partial', 'firstRound', 'lastRound', 'blocks', 'paidBlocks', 'payout', 'fees', 'txns', 'bonus', 'suspensions']));
+  await writeOut(`${dir}/data/security-budget-monthly.csv`, toCSV(sb.monthly, ['month', 'partial', 'days', 'blocks', 'paidBlocks', 'payout', 'payoutUsd', 'fees', 'feesUsd', 'feeShare', 'txns', 'feePerTxn', 'neededFeePerTxn', 'bonusEnd']));
+  await writeOut(`${dir}/data/security-budget-daily.csv`, toCSV(sb.daily, ['date', 'partial', 'firstRound', 'lastRound', 'blocks', 'paidBlocks', 'payout', 'fees', 'price', 'txns', 'bonus', 'suspensions']));
   const { pages: accountPages, ...stakeTable } = stake;
   await writeOut(`${dir}/data/stake.json`, { generatedAt: meta.generatedAt, ...stakeTable });
   await writeOut(`${dir}/data/stake.csv`, toCSV(stake.rows, ['address', 'name', 'stake', 'status', 'eligible', 'blocks7', 'blocks30', 'blocks90', 'expected30', 'ratio30', 'payout30', 'lastProposed', 'hoursSinceProposal', 'suspensions90']));
