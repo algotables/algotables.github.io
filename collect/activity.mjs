@@ -5,7 +5,7 @@ import { IDX, getJSON, budget, spent, utcDay, addDays } from './lib.mjs';
 
 const ARCH_KEEP = 3_000; // a month keeps its busiest items; the rest add up in `o`
 const ARCH_MAX = 4_500;
-const monthOfDay = (day) => day.slice(0, 7);
+export const monthOfDay = (day) => day.slice(0, 7);
 const dayBit = (day) => 1 << (Number(day.slice(8, 10)) - 1);
 
 export const NEAR_WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d', '1y']; // every day kept one by one
@@ -268,3 +268,44 @@ export function monthlySeries(T) {
   for (const [day, items] of Object.entries(T.days)) out[monthOfDay(day)] = (out[monthOfDay(day)] ?? 0) + Object.values(items).reduce((sum, [n]) => sum + n, 0);
   return Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)).map(([month, n]) => ({ month, n }));
 }
+
+// The first round of a UTC day, found from block times: `timeOf(round)` is the block's timestamp, `before` the first
+// round of the day after it. Interpolates (block times are steady within a day), then bisects, so about eight lookups.
+export async function firstRoundOn(day, before, timeOf) {
+  const target = Date.parse(`${day}T00:00:00Z`) / 1000;
+  let hi = before; // its time is on a later day, so at or after the target
+  let lo = Math.max(1, before - 45_000); // a day is under 45,000 rounds, so this is before the target...
+  let tlo = await timeOf(lo);
+  if (tlo >= target) return lo === 1 ? 1 : firstRoundOn(day, lo, timeOf); // ...unless block times were slower
+  let thi = await timeOf(hi);
+  for (let i = 0; hi - lo > 1; i++) {
+    let mid = Math.floor(lo + ((target - tlo) / Math.max(1, thi - tlo)) * (hi - lo));
+    if (i % 3 === 2) mid = Math.floor((lo + hi) / 2); // every third step bisects, so interpolation can't stall
+    mid = Math.min(hi - 1, Math.max(lo + 1, mid));
+    const t = await timeOf(mid);
+    if (t < target) {
+      lo = mid;
+      tlo = t;
+    } else {
+      hi = mid;
+      thi = t;
+    }
+  }
+  return hi;
+}
+
+// The first and last round of a day older than the header data goes: kept in T.arch.b as the first round of each day.
+export async function olderBounds(T, chainDays, day) {
+  const next = addDays(day, 1);
+  const A = (T.arch ??= { months: {} });
+  A.b ??= {};
+  const nextFirst = chainDays[next]?.first ?? A.b[next];
+  if (nextFirst == null) throw new Error(`no round for the start of ${next}`);
+  if (chainDays[day]?.first != null && chainDays[day].last - chainDays[day].first + 1 === chainDays[day].blocks) return [chainDays[day].first, chainDays[day].last];
+  if (A.b[day] == null) {
+    const timeOf = async (round) => (await getJSON(`${IDX}/v2/blocks/${round}?header-only=true`)).timestamp;
+    A.b[day] = await firstRoundOn(day, nextFirst, timeOf);
+  }
+  return [A.b[day], nextFirst - 1];
+}
+

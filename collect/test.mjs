@@ -584,3 +584,29 @@ console.log('all checks passed; output in', dir);
   assert(t0 + first * 3 >= target && t0 + (first - 1) * 3 < target, `the first round of a day is found: ${first}`);
   assert(!tokenArchiveDone(TL, today), 'the archive is not done while days are missing');
 }
+
+// Long windows for apps: days past the year fold into months with their projects, and 2y, 3y, 5y and All add them.
+{
+  const { foldAppDay, foldAppPart, appArchiveDone, buildApps: build } = await import('./apps.mjs');
+  const { isFolded } = await import('./activity.mjs');
+  const AL = emptyApps();
+  AL.start = addDays(today, -3);
+  AL.last = Math.floor(Date.now() / 1000);
+  AL.fwd = 1;
+  const y = addDays(today, -1);
+  AL.days[y] = { 500: [10, 4] };
+  AL.projectDays[y] = { 'name:Year DEX': [10, 4, 1] };
+  AL.totals[y] = [10, 1, 1];
+  const older = addDays(today, -500);
+  foldAppDay(AL, older, { 500: [40, 8], 777: [2, 1] }, { 'name:Year DEX': [40, 8, 1], [`app:777`]: [2, 1, 1] }, 42);
+  foldAppDay(AL, older, { 500: [999, 99] }, { 'name:Year DEX': [999, 99, 1] }, 999); // a day folds once
+  const part = { day: addDays(today, -900), count: { 500: 5, 888: 1 }, wallets: { 500: { WALLETAAAA: 1, WALLETBBBB: 1 }, 888: { WALLETAAAA: 1 } } };
+  foldAppPart(AL, part);
+  assert(isFolded(AL, older) && isFolded(AL, part.day) && !appArchiveDone(AL, today), 'folded app days are remembered');
+  const built = build(AL, today);
+  const two = built.windows['2y'];
+  const all = built.windows.all;
+  assert(two.total === 10 + 42 && all.total === 10 + 42 + 6, `a long window adds the months' totals: ${two.total} ${all.total}`);
+  assert(all.appRows.find((r) => r.id === 500)?.calls === 10 + 40 + 5 && two.appRows.find((r) => r.id === 500)?.calls === 50, `an app's calls add up across the months: ${JSON.stringify(all.appRows)}`);
+  assert(all.projects >= 2 && built.monthly.length >= 2 && all.coverage.days === 3 && !all.coverage.complete, `its projects, months and coverage: ${JSON.stringify([all.projects, built.monthly, all.coverage])}`);
+}

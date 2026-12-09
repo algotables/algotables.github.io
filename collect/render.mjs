@@ -3,7 +3,7 @@ import { cp } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
-import { WINDOWS, NEAR_WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
+import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
@@ -1395,7 +1395,7 @@ function appsPage({ apps, w, meta }) {
   const r = '../'.repeat(depth);
   const W = apps.windows[w];
   const top = W.projectRows[0];
-  const switcher = `<nav class="windows" aria-label="Time window">${NEAR_WINDOWS.map((x) => `<a href="${r}${appPath(x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
+  const switcher = `<nav class="windows" aria-label="Time window">${WINDOWS.map((x) => `<a href="${r}${appPath(x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
   const phrase = phraseFor(apps, w, meta);
   const walletsText = top ? (isRolling(w) ? `${n0(top.wallets)} wallets` : `about ${walletFmt(w)(top.wallets)} wallets a day`) : '';
   const finding = top ? `<p class="finding">${esc(projectName(apps, top.key))} was used by the most wallets ${phrase}: ${walletsText} signed ${n0(top.calls)} calls to its apps, ${pct(top.share, 1)} of all app calls.</p>` : '';
@@ -1420,7 +1420,7 @@ ${tile(`App calls ${phrase}`, n0(W.total))}
 ${tile('Projects used', n0(W.projects))}
 ${appsTile}
 </div>
-${windowChart({ w, recent: apps.recent, daily: apps.daily.map((d) => ({ day: d.day, n: d.calls, apps: d.apps })), meta, aria: `App calls, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} app calls${r.apps ? ` to ${n0(r.apps)} apps` : ''}`, what: 'App calls' })}
+${windowChart({ w, recent: apps.recent, daily: apps.daily.map((d) => ({ day: d.day, n: d.calls, apps: d.apps })), monthly: monthsFor(w, apps.monthly, W.coverage.from), meta, aria: `App calls, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} app calls${r.apps ? ` to ${n0(r.apps)} apps` : ''}`, what: 'App calls' })}
 <h2>By project</h2>
 <label class="search-label" for="project-search">Find a project</label>
 <input id="project-search" class="search" type="search" placeholder="Name or address" data-filter="project-table" autocomplete="off">
@@ -1511,7 +1511,7 @@ ${c30.days ? tile(`Wallets a day, ${days30}`, walletFmt('30d')(w30.wallets), w30
 </div>
 ${projectChart(p.daily)}
 <h2>Activity by window</h2>
-${table('windows', windowColumns, NEAR_WINDOWS.map((w) => ({ w, ...p.windows[w] })), { sortable: false })}
+${table('windows', windowColumns, WINDOWS.map((w) => ({ w, ...p.windows[w] })), { sortable: false })}
 ${filling}
 <h2>Apps</h2>
 ${p.apps.length ? table('project-apps', appColumns, p.apps, { sorted: { key: 'wallets_24h', dir: 'descending' } }) : '<p class="muted">No calls in the last 30 days.</p>'}
@@ -1532,8 +1532,8 @@ function appsPendingPage({ meta }) {
   return page({ title: 'Apps · ALGO Tables', description: 'The Algorand apps and projects used by the most wallets.', depth: 1, active: 'Apps', body, meta });
 }
 
-const appsCSV = (apps) => toCSV(apps.appTable.map((r) => ({ ...r, project_name: apps.names[r.project] ?? null })), ['id', 'name', 'project', 'project_name', ...NEAR_WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
-const projectsCSV = (apps) => toCSV(apps.projectTable, ['key', 'name', ...NEAR_WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
+const appsCSV = (apps) => toCSV(apps.appTable.map((r) => ({ ...r, project_name: apps.names[r.project] ?? null })), ['id', 'name', 'project', 'project_name', ...WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
+const projectsCSV = (apps) => toCSV(apps.projectTable, ['key', 'name', ...WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
 
 function methodologyPage({ meta }) {
   const body = `
@@ -1598,7 +1598,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Transfers</strong> count asset transfers that move a non-zero amount, including the ones apps make on someone's behalf (inner transactions), such as DEX swaps. Opt-ins and other zero-amount transfers don't count. ALGO itself isn't an asset, so it isn't listed.</li>
 <li><strong>Active wallets</strong> are the distinct addresses that sent or received a token. For the last hour and 24 hours they're counted directly. For longer windows, each day's count is averaged over the days in the window, and a day when the token didn't move counts as zero.</li>
-<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days and a year are whole UTC days up to yesterday. On Tokens, 2, 3 and 5 years and All add months: days past the year are folded into a month (its 3,000 busiest tokens, and its total), so those windows start on the first of a month, and wallets are a daily average as everywhere else. Apps has up to a year for now.</li>
+<li><strong>Windows</strong>: the last hour and 24 hours run up to the newest block collected. 7, 30, 60 and 90 days and a year are whole UTC days up to yesterday. On Tokens and Apps, 2, 3 and 5 years and All add months: days past the year are folded into a month (its 3,000 busiest tokens, and its total), so those windows start on the first of a month, and wallets are a daily average as everywhere else. Apps does the same with its apps and projects: a project's key is the deployer found when the day was folded, and an old app whose deployer isn't known counts as a project of its own.</li>
 <li>One-of-one NFTs (a total supply of 1) are left out. Names and unit names are whatever each asset's creator set on-chain and aren't verified, so check the asset ID before trusting a name.</li>
 </ul>
 <h2>Token pages</h2>
@@ -1699,7 +1699,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/tokens/index.html`, tokensPendingPage({ meta }));
   }
   if (apps) {
-    for (const w of NEAR_WINDOWS) await writeOut(`${dir}/${appPath(w)}`, appsPage({ apps, w, meta }));
+    for (const w of WINDOWS) await writeOut(`${dir}/${appPath(w)}`, appsPage({ apps, w, meta }));
     for (const p of apps.projectPages) {
       await writeOut(`${dir}/project/${p.slug}/index.html`, projectPage({ p, apps, meta }));
       await writeOut(`${dir}/data/project/${p.slug}.json`, { generatedAt: meta.generatedAt, ...p });

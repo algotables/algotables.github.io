@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { IDX, getJSON, spent, addDays, utcDay } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
-import { NEAR_WINDOWS as WINDOWS, DAYS, BUCKET, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
+import { WINDOWS, NEAR_WINDOWS, LONG_WINDOWS, GENESIS, foldDay, isFolded, monthOfDay, olderBounds, DAYS, BUCKET, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
 
 export const START_DAYS = Number(process.env.APP_START_DAYS || 7); // the first run reaches back this many days
 const KEEP = 1000; // apps and projects kept per day, most wallets first; day totals keep everything
@@ -237,6 +237,52 @@ export function addToAppPart(P, root) {
 }
 export const closeAppPart = (A, P) => closeWith(A, P.day, P.count, (id) => Object.keys(P.wallets[id]));
 
+// Days older than the year live on as months (see activity.mjs): the apps are folded there; the projects
+// (calls, wallet-days and apps used) and the month's total calls are kept alongside. A month keeps its 3,000
+// busiest projects, the rest adding up in `po`.
+export function foldAppDay(A, day, items, projectRows, total) {
+  if (isFolded(A, day)) return;
+  const M = ((A.arch ??= { months: {} }).months[monthOfDay(day)] ??= { m: 0, c: {}, o: [0, 0] });
+  M.t = (M.t ?? 0) + total;
+  const P = (M.p ??= {});
+  for (const [key, r] of Object.entries(projectRows)) P[key] = P[key] ? P[key].map((v, i) => v + r[i]) : [...r];
+  const keys = Object.keys(P);
+  if (keys.length > 4_500) {
+    M.po ??= [0, 0, 0];
+    for (const key of keys.sort((a, b) => P[b][0] - P[a][0] || (a < b ? -1 : 1)).slice(3_000)) {
+      for (let i = 0; i < 3; i++) M.po[i] += P[key][i];
+      delete P[key];
+    }
+  }
+  foldDay(A, day, items);
+}
+
+// A day collected out of order from before the year: no makers are looked up, so an app whose maker isn't known
+// counts as a project of its own.
+export function foldAppPart(A, P) {
+  const projectOf = projects(A);
+  const items = {};
+  const byProject = {};
+  let total = 0;
+  for (const [id, n] of Object.entries(P.count)) {
+    const wallets = Object.keys(P.wallets[id]);
+    items[id] = [n, wallets.length];
+    total += n;
+    const p = (byProject[projectOf(id)] ??= { calls: 0, apps: 0, wallets: new Set() });
+    p.calls += n;
+    p.apps++;
+    for (const w of wallets) p.wallets.add(w);
+  }
+  const rows = Object.fromEntries(Object.entries(byProject).map(([key, p]) => [key, [p.calls, p.wallets.size, p.apps]]));
+  foldAppDay(A, P.day, Object.fromEntries(Object.entries(items).sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0]).slice(0, 3_000)), rows, total);
+}
+
+// True once every day from the first block to a year ago is folded.
+export function appArchiveDone(A, today) {
+  for (let day = addDays(today, -DAYS - 1); day >= GENESIS; day = addDays(day, -1)) if (!isFolded(A, day)) return false;
+  return true;
+}
+
 // The whole days from DAYS days ago up to where forward collection began, so the longer windows don't
 // wait for days to pass. Oldest first, like forward collection: an app made on one day and called on a
 // later one is known from its creation, so only apps made before the window need their maker looked up.
@@ -250,22 +296,31 @@ export async function appsBackfill(A, chainDays, today, reserveMs, maxLookups) {
     if (!A.part) {
       let day = addDays(today, -DAYS);
       while (day < A.start && A.totals[day]) day = addDays(day, 1);
-      if (day >= A.start) break;
-      const D = chainDays[day];
-      if (!D || D.last - D.first + 1 !== D.blocks) throw new Error(`no complete header data for ${day}`);
-      A.part = { day, next: D.first, last: D.last, count: {}, wallets: {} };
+      if (day >= A.start) {
+        // The year is whole: carry on below it, newest first.
+        day = addDays(today, -DAYS - 1);
+        while (day >= GENESIS && isFolded(A, day)) day = addDays(day, -1);
+        if (day < GENESIS) break;
+        const [first, last] = await olderBounds(A, chainDays, day);
+        A.part = { day, next: first, last, count: {}, wallets: {} };
+      } else {
+        const D = chainDays[day];
+        if (!D || D.last - D.first + 1 !== D.blocks) throw new Error(`no complete header data for ${day}`);
+        A.part = { day, next: D.first, last: D.last, count: {}, wallets: {} };
+      }
     }
     const P = A.part;
     const end = Math.min(P.last, P.next + CHUNK - 1);
     const batch = await rootsIn('appl', P.next, end);
-    if (!(await prepare(A, batch, budget))) {
+    if (P.day >= addDays(today, -DAYS) && !(await prepare(A, batch, budget))) {
       blocked = true;
       break;
     }
     for (const root of batch) addToAppPart(P, root);
     P.next = end + 1;
     if (P.next > P.last) {
-      closeAppPart(A, P);
+      if (P.day < addDays(today, -DAYS)) foldAppPart(A, P);
+      else closeAppPart(A, P);
       A.part = null;
       finished++;
     }
@@ -292,6 +347,9 @@ export async function refreshAppNames(A, keys, nowSec, maxBatches, reserveMs) {
 // Old days go; makers and names are kept only for apps used in the last year and their projects.
 // A deleted app's maker goes once the days it was called on are closed, unless a day's list still has it.
 export function pruneApps(A, today) {
+  for (const day of Object.keys(A.days)) {
+    if (day < addDays(today, -DAYS)) foldAppDay(A, day, A.days[day], A.projectDays[day] ?? {}, A.totals[day]?.[0] ?? 0);
+  }
   pruneDays(A, today);
   const oldest = addDays(today, -DAYS);
   for (const map of [A.projectDays, A.totals]) for (const day of Object.keys(map)) if (day < oldest) delete map[day];
@@ -340,7 +398,7 @@ export function buildApps(A, today, { top = 500 } = {}) {
 
   for (const w of WINDOWS) {
     const W = apps[w];
-    let total;
+    let total = 0;
     let projectRows;
     if (w === '1h' || w === '24h') {
       const from = lastBucket - (w === '1h' ? 12 : 288) + 1;
@@ -365,7 +423,22 @@ export function buildApps(A, today, { top = 500 } = {}) {
           p.appDays += n;
         }
       }
-      const span = Math.max(1, days.length);
+      if (w in LONG_WINDOWS) {
+        // Folded months from the one the window starts in; a project's key is as it was when the day was folded.
+        const firstMonth = monthOfDay(w === 'all' ? GENESIS : addDays(yesterday, -(LONG_WINDOWS[w] - 1)));
+        for (const [month, M] of Object.entries(A.arch?.months ?? {})) {
+          if (month < firstMonth) continue;
+          total += M.t ?? 0;
+          for (const [key, [calls, wallets, n]] of Object.entries(M.p ?? {})) {
+            const k = projectOf.named.get(key) ?? key;
+            const p = (P[k] ??= { calls: 0, walletDays: 0, appDays: 0 });
+            p.calls += calls;
+            p.walletDays += wallets;
+            p.appDays += n;
+          }
+        }
+      }
+      const span = Math.max(1, W.coverage.days);
       projectRows = Object.entries(P).map(([key, p]) => ({ key, calls: p.calls, wallets: p.walletDays / span, apps: p.appDays / span }));
     }
     projectRows.sort(byWallets);
@@ -394,10 +467,15 @@ export function buildApps(A, today, { top = 500 } = {}) {
   }));
   out.daily = daysBack(yesterday, DAYS).reverse().filter((d) => A.totals[d]).map((d) => ({ day: d, calls: A.totals[d][0], apps: A.totals[d][1], projects: A.totals[d][2] }));
   out.recent = recentSeries(A);
+  // Calls each month, for the long windows' charts: the folded months and the year's days added up.
+  const monthly = {};
+  for (const [month, M] of Object.entries(A.arch?.months ?? {})) monthly[month] = M.t ?? 0;
+  for (const [day, t] of Object.entries(A.totals)) monthly[monthOfDay(day)] = (monthly[monthOfDay(day)] ?? 0) + t[0];
+  out.monthly = Object.entries(monthly).sort(([a], [b]) => (a < b ? -1 : 1)).map(([month, n]) => ({ month, n }));
 
   // Project pages: every project in the top PAGE_TOP of any window, and every named one.
   const pageKeys = new Set();
-  for (const w of WINDOWS) {
+  for (const w of NEAR_WINDOWS) {
     out.windows[w].projectRows.forEach((r, i) => {
       if (i < PAGE_TOP || r.key.startsWith('name:')) pageKeys.add(r.key);
     });

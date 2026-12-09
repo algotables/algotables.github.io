@@ -7,7 +7,7 @@ import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSinc
 import { refreshAccounts, refreshNames, refreshPrice, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing, tokenArchiveDone } from './tokens.mjs';
-import { emptyApps, appsForward, appsBackfill, appDaysMissing, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
+import { emptyApps, appsForward, appsBackfill, appDaysMissing, appArchiveDone, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
 import { renderSite } from './render.mjs';
 import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
@@ -215,6 +215,6 @@ const more =
   (!meta.historyDone && S.back < (before.back ?? Infinity)) ||
   ((missing > 0 || !tokenArchiveDone(T, today)) && (missing < tokensBefore.missing || (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part)) ||
   (appsBehind && A.fwd !== appsBefore.fwd) ||
-  (appsMissing > 0 && (appsMissing < appsBefore.missing || (A.part ? `${A.part.day}:${A.part.next}` : null) !== appsBefore.part || makersFound));
+  ((appsMissing > 0 || !appArchiveDone(A, today)) && (appsMissing < appsBefore.missing || (A.part ? `${A.part.day}:${A.part.next}` : null) !== appsBefore.part || makersFound));
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `more=${more}\n`);
 log(`done: rounds ${S.back}-${S.fwd}, ${days.length} days, ${budget.requests} requests, ${(budget.bytes / 1e6).toFixed(0)} MB, ${errors.length} problems; tokens at round ${T.fwd}, ${Object.keys(T.days).length} days, ${missing} to backfill; apps at round ${A.fwd}, ${Object.keys(A.days).length} days, ${appsMissing} to backfill; another run: ${more}`);
