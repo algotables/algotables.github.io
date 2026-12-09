@@ -58,7 +58,8 @@ const dayOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
 
 export async function refreshMarkets(M, nowSec, reserveMs) {
   // The list is read about hourly; the daily prices a few coins every run until they are all fresh.
-  if (!M.at || nowSec - M.at >= 50 * 60 || !M.coins.length) {
+  if (!M.at || nowSec - M.at >= 50 * 60 || !M.coins.length || M.v !== 2) {
+    M.v = 2; // the list of coins changed: read it again straight away
     const list = await getJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=24h,7d,30d,1y');
     const coins = pickCoins(Array.isArray(list) ? list : []);
     if (coins.length < 20 || !coins.some((c) => c.id === 'algorand')) throw new Error(`CoinGecko's list gave ${coins.length} usable coins`);
