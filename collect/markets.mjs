@@ -1,6 +1,6 @@
 // Markets: how ALGO's price has moved against the other large coins over a day, week, month, 90 days, 180 days and a year.
-// The list is the largest coins by market cap on CoinGecko, minus stablecoins and wrapped or staked copies of other
-// coins, with ALGO always included. 24h, 7d, 30d and 1y come from CoinGecko's markets list in one request; 90d and
+// The list is the largest coins by market cap on CoinGecko, minus stablecoins, tokenised funds and wrapped or staked
+// copies of other coins, plus a fixed list of coins always shown (WANTED), with ALGO always included. 24h, 7d, 30d and 1y come from CoinGecko's markets list in one request; 90d and
 // 180d from each coin's daily prices, a few coins per run so the free limits are kept.
 import { getJSON, sleep, spent } from './lib.mjs';
 
@@ -27,12 +27,29 @@ export function isCopy(c) {
   return stable || COPY.test(c.name ?? '') || COPY.test(c.symbol ?? '') || COPY.test(c.id ?? '');
 }
 
-// The first COUNT coins that are their own, in market cap order, then ALGO if it isn't among them.
+// Tokenised funds and other dollar-yield or gold wrappers that sit among the big coins without being coins.
+const FUND = /treasury|yield|overnight|money market|tokenized|tokenised|\bfund\b/i;
+export const isFund = (c) => FUND.test(c.name ?? '') || FUND.test(c.id ?? '') || ['hashnote-usyc', 'ondo-us-dollar-yield'].includes(c.id);
+
+// Coins always shown, whatever their rank: [symbol, a word of the name]. The largest coin that matches both is used.
+export const WANTED = [
+  ['link', 'chainlink'], ['atom', 'cosmos'], ['cro', 'cronos'], ['doge', 'dogecoin'], ['eth', 'ethereum'], ['etc', 'ethereum classic'],
+  ['flr', 'flare'], ['hbar', 'hedera'], ['hype', 'hyperliquid'], ['icp', 'internet computer'], ['kas', 'kaspa'], ['kcs', 'kucoin'],
+  ['ltc', 'litecoin'], ['night', 'midnight'], ['mog', 'mog'], ['mon', 'monad'], ['xmr', 'monero'], ['near', 'near'], ['nexo', 'nexo'],
+  ['pepe', 'pepe'], ['dot', 'polkadot'], ['pol', ''], ['pump', 'pump'], ['sei', 'sei'], ['sol', 'solana'], ['xlm', 'stellar'],
+  ['sui', 'sui'], ['xtz', 'tezos'], ['trx', 'tron'], ['uni', 'uniswap'], ['vet', 'vechain'], ['wld', 'worldcoin'], ['xrp', 'xrp'], ['zec', 'zcash'],
+];
+const wantedCoins = (own) => WANTED.map(([symbol, word]) => own.find((c) => c.symbol?.toLowerCase() === symbol && (c.name ?? '').toLowerCase().includes(word))).filter(Boolean);
+
+// The first COUNT coins that are their own, in market cap order (funds dropped, not replaced), then the coins we always
+// show that aren't among them, then ALGO if it isn't there yet.
 export function pickCoins(list, count = COUNT) {
   const own = list.filter((c) => c.current_price > 0 && c.market_cap > 0 && !isCopy(c));
-  const top = own.slice(0, count);
+  const top = own.slice(0, count).filter((c) => !isFund(c));
+  const picked = [...top, ...wantedCoins(own.filter((c) => !isFund(c))).filter((c) => !top.includes(c))];
   const algo = own.find((c) => c.id === 'algorand');
-  return algo && !top.includes(algo) ? [...top, algo] : top;
+  const all = algo && !picked.includes(algo) ? [...picked, algo] : picked;
+  return all.sort((a, b) => (a.market_cap_rank ?? 1e9) - (b.market_cap_rank ?? 1e9));
 }
 
 export const emptyMarkets = () => ({ at: null, coins: [], series: {} });
@@ -42,7 +59,7 @@ const dayOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
 export async function refreshMarkets(M, nowSec, reserveMs) {
   // The list is read about hourly; the daily prices a few coins every run until they are all fresh.
   if (!M.at || nowSec - M.at >= 50 * 60 || !M.coins.length) {
-    const list = await getJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&price_change_percentage=24h,7d,30d,1y');
+    const list = await getJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=24h,7d,30d,1y');
     const coins = pickCoins(Array.isArray(list) ? list : []);
     if (coins.length < 20 || !coins.some((c) => c.id === 'algorand')) throw new Error(`CoinGecko's list gave ${coins.length} usable coins`);
     M.at = nowSec;

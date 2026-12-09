@@ -507,8 +507,10 @@ const LIQ_CALL = {
   const list = [coin('bitcoin', 'Bitcoin', 'btc', 90000, 1e12, 1, 10, 1), coin('tether', 'Tether', 'usdt', 1, 9e11, 0, 0, 2), coin('wrapped-bitcoin', 'Wrapped Bitcoin', 'wbtc', 90000, 8e11, 1, -40, 3), coin('ethereum', 'Ethereum', 'eth', 1400, 5e11, 0, -50, 4)];
   for (let i = 0; i < 40; i++) list.push(coin(`c${i}`, `Coin ${i}`, `c${i}`, 10 + i, 1e10 - i * 1e7, 0, -20 - i, 5 + i));
   list.push(coin('algorand', 'Algorand', 'algo', 0.094, 8e8, -11.6, -14.6, 55));
+  list.push(coin('hashnote-usyc', 'Circle USYC', 'usyc', 1.12, 7.9e11, 0, 5, 2));
+  list.push(coin('cosmos', 'Cosmos', 'atom', 2.5, 1e5, 0, -30, 90));
   const picked = pickCoins(list);
-  assert(picked.length === 31 && picked.at(-1).id === 'algorand' && !picked.some((c) => c.id === 'tether' || c.id === 'wrapped-bitcoin') && picked[0].id === 'bitcoin' && picked[1].id === 'ethereum', `pickCoins: ${picked.map((c) => c.id).join()}`);
+  assert(!picked.some((c) => c.id === 'hashnote-usyc') && picked.some((c) => c.id === 'cosmos') && picked.length === 32 && picked.some((c) => c.id === 'algorand') && !picked.some((c) => c.id === 'tether' || c.id === 'wrapped-bitcoin') && picked[0].id === 'bitcoin' && picked[1].id === 'ethereum', `pickCoins: ${picked.map((c) => c.id).join()}`);
   assert(isCopy({ id: 'usd-coin', name: 'USDC', symbol: 'usdc', current_price: 1.0, price_change_percentage_30d_in_currency: 0.01, price_change_percentage_1y_in_currency: 0.1 }) && !isCopy({ id: 'cosmos', name: 'Cosmos', symbol: 'atom', current_price: 1.0, price_change_percentage_30d_in_currency: -23, price_change_percentage_1y_in_currency: -47 }), 'a coin that merely costs about $1 is not a stablecoin');
   const M = emptyMarkets();
   M.at = nowSec;
@@ -520,7 +522,7 @@ const LIQ_CALL = {
   assert(mk.standing['90d'] === null, 'a window with too few coins gives no place');
   const algo = mk.rows.find((r) => r.id === 'algorand');
   assert(Math.abs(algo.usd['90d'] - (0.094 / 0.1 - 1)) < 1e-9 && Math.abs(algo.usd['180d'] - (0.094 / 0.08 - 1)) < 1e-9 && algo.usd['1y'] === -0.146 && mk.rows[2].usd['90d'] == null, `market changes: ${JSON.stringify(algo.usd)}`);
-  assert(mk.standing['1y'].rank === 2 && mk.standing['1y'].of === 31 && mk.standing['1y'].beaten === 29 && Math.abs(algo.btc['1y'] - ((1 - 0.146) / (1 + 0.1) - 1)) < 1e-9, `ALGO's place: ${JSON.stringify(mk.standing['1y'])}`);
+  assert(mk.standing['1y'].rank === 2 && mk.standing['1y'].of === 32 && mk.standing['1y'].beaten === 30 && Math.abs(algo.btc['1y'] - ((1 - 0.146) / (1 + 0.1) - 1)) < 1e-9, `ALGO's place: ${JSON.stringify(mk.standing['1y'])}`);
   assert(changeFromDays({ [day(7)]: 2 }, 3, 7, nowSec) === 0.5 && changeFromDays({}, 3, 7, nowSec) === null, 'change from daily prices');
   globalThis.__mk = mk;
 }
@@ -630,7 +632,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   }
   {
     const mkHtml = await readFile(`${dir}/site/markets/index.html`, 'utf8');
-    assert(mkHtml.includes('<h1>Markets</h1>') && /markets-usd/.test(mkHtml) && /markets-btc/.test(mkHtml) && /class="mark"/.test(mkHtml) && /data-w="m:algorand"/.test(mkHtml) && /data-for="markets-btc"/.test(mkHtml) && mkHtml.includes('coingecko.com') && /2nd of 31/.test(mkHtml) && /href="markets\/"/.test(homeHtml), 'the Markets page, with ALGO marked and its place');
+    assert(mkHtml.includes('<h1>Markets</h1>') && /markets-usd/.test(mkHtml) && /markets-btc/.test(mkHtml) && /class="mark"/.test(mkHtml) && /data-w="m:algorand"/.test(mkHtml) && /data-for="markets-btc"/.test(mkHtml) && mkHtml.includes('coingecko.com') && /2nd of 32/.test(mkHtml) && /href="markets\/"/.test(homeHtml), 'the Markets page, with ALGO marked and its place');
   }
   {
     const sbHtml = await readFile(`${dir}/site/security-budget/index.html`, 'utf8');
