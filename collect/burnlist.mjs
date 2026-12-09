@@ -13,7 +13,7 @@ export async function refreshBurnList(L, nowSec, reserveMs) {
     const amounts = {};
     let next = '';
     for (let page = 0; page < 60; page++) {
-      if (spent(reserveMs)) return { partial: true };
+      if (spent(15_000)) return { partial: true };
       const j = await getJSON(`${IDX}/v2/accounts/${BURN}/assets?limit=1000${next ? `&next=${next}` : ''}`);
       for (const h of j.assets ?? []) if (h.amount > 0) amounts[h['asset-id']] = h.amount;
       next = j['next-token'] ?? '';
