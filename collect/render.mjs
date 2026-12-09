@@ -1787,7 +1787,7 @@ ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActi
 ${tile('Active wallets, last 24 hours', n0(w24.wallets))}
 ${tile('Transfers, last 30 days', n0(w30.transfers), w30.rank ? `the ${mostActive(w30.rank)} of any token` : '')}
 ${holdersTile}
-${i?.burned > 0 && i.total > 0 ? tile('Burned', `${sharePct(i.burned / i.total)} of the supply`, `${compact(units(i.burned, i.decimals))}${p.unit ? ` ${p.unit}` : ''} in the burn address`) : ''}
+${i && !i.deleted && i.burned != null && i.total > 0 ? (i.burned > 0 ? tile('Burned', `${sharePct(i.burned / i.total)} of the supply`, `${amount(units(i.burned, i.decimals))}${p.unit ? ` ${p.unit}` : ''} in the burn address`) : tile('Burned', 'None', 'nothing in the burn address')) : ''}
 ${i?.burnedOver?.[30] != null ? tile('Burned, last 30 days', `${compact(units(i.burnedOver[30], i.decimals))}${p.unit ? ` ${p.unit}` : ''}`, i.burnedOver[7] != null ? `${compact(units(i.burnedOver[7], i.decimals))} in the last 7 days` : '') : ''}
 </div>
 ${dailyChart(p.daily)}
