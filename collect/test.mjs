@@ -478,11 +478,13 @@ const LIQ_CALL = {
   const p = readPool(state);
   assert(p.deposits === 119251357804901 && p.variableBorrows === 69448611125135 && p.stableBorrows === 1461820550174 && Math.abs(p.variableRate - 0.0297314986514956) < 1e-12 && Math.abs(p.depositRate - 0.0146713261468892) < 1e-12 && p.depreciated === false, `readPool: ${JSON.stringify(p)}`);
   const G = { at: nowSec, pools: { 971368268: { asset: 0, price: 1.2e7, ...p }, 555: { asset: 2611138444, price: null, deposits: 5e6, variableBorrows: 0, stableBorrows: 0, variableRate: 0.01, depositRate: 0, stableRate: 0 } } };
-  const g = buildLending(G, { debt: 1000, top: [{ app: 971388489, escrow: 'E', owner: 'O', borrowed: 250, health: 1.4 }], apps: { 971389489: { loans: 7 } } }, { 2611138444: { u: 'fX', n: 'Folks X', d: 6 } });
+  const g = buildLending(G, { at: nowSec, debt: 1000, top: [{ app: 971388489, escrow: 'E', owner: 'O', borrowed: 250, health: 1.4 }], apps: { 971389489: { loans: 7 } } }, { 2611138444: { u: 'fX', n: 'Folks X', d: 6 } });
   const algo = g.rows.find((r) => r.id === 0);
   assert(Math.abs(algo.deposits - 119251357.804901) < 1e-6 && Math.abs(algo.depositsUsd - 119251357.804901 * 0.12) < 1 && Math.abs(algo.utilisation - (69448611125135 + 1461820550174) / 119251357804901) < 1e-9, `lending ALGO row: ${JSON.stringify(algo)}`);
   assert(g.rows[0].id === 0 && g.rows[1].unit === 'fX' && g.rows[1].depositsUsd == null && g.totals.unpriced === 1 && g.topLoans[0].share === 0.25 && g.loans === 7, 'lending rows rank by value, name assets and leave unpriced pools unvalued');
-  globalThis.__lend = g;
+  assert(g.history.length === 1 && g.history[0].borrowed > 0 && g.history[0].loans === 7, `lending snapshot: ${JSON.stringify(g.history)}`);
+  for (let i = 1; i <= 4; i++) G.history[new Date((nowSec - i * 86400) * 1000).toISOString().slice(0, 10)] = { deposits: 1e6, borrowed: 4e5 + i * 1e4, loans: 5, debt: 3e5, under105: 1, fall10: 1e4, fall20: 5e4 + i * 1e3 };
+  globalThis.__lend = buildLending(G, { debt: 1000, top: [{ app: 971388489, escrow: 'E', owner: 'O', borrowed: 250, health: 1.4 }], apps: { 971389489: { loans: 7 } }, at: nowSec, ladder: [{ drop: 0.1, loans: 1, debt: 100 }, { drop: 0.2, loans: 2, debt: 300 }] }, { 2611138444: { u: 'fX', n: 'Folks X', d: 6 } });
 }
 {
   const coin = (id, name, symbol, price, cap, c24, c1y, rank) => ({ id, name, symbol, current_price: price, market_cap: cap, market_cap_rank: rank, price_change_percentage_24h_in_currency: c24, price_change_percentage_7d_in_currency: 1, price_change_percentage_30d_in_currency: c1y === 0 ? 0.01 : 5, price_change_percentage_1y_in_currency: c1y });
@@ -580,7 +582,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
 {
   const lendHtml = await readFile(`${dir}/site/lending/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
+  assert(lendHtml.includes('Debt a 20% fall in ALGO would put at risk') && /lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
   assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
 }
 {

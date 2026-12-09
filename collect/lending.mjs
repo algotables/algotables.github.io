@@ -9,7 +9,7 @@ import { spent } from './lib.mjs';
 const u64 = (hex, i) => (typeof hex === 'string' && hex.length >= (i + 1) * 16 ? Number(BigInt(`0x${hex.slice(i * 16, i * 16 + 16)}`)) : 0);
 const KEY = { i: '69', v: '76', s: '73', co: '636f' };
 
-export const emptyLending = () => ({ at: null, pools: {} });
+export const emptyLending = () => ({ at: null, pools: {}, history: {} });
 
 // A pool app's totals from its global state ({ key hex: value hex }).
 export function readPool(state) {
@@ -71,11 +71,26 @@ export function buildLending(G, P, names = {}) {
     .filter((r) => r.deposits > 0 || r.borrowed > 0)
     .sort((a, b) => (b.borrowedUsd ?? 0) - (a.borrowedUsd ?? 0) || b.deposits - a.deposits);
   const sum = (key) => rows.reduce((t, r) => t + (r[key] ?? 0), 0);
+  // One snapshot a day (the last of the day, in dollars): what the pools hold and how much debt a fall in ALGO would put at risk.
+  G.history ??= {};
+  if (P?.at && sum('depositsUsd') > 0) {
+    const fall = (d) => P.ladder?.find((l) => Math.abs(l.drop - d) < 1e-9)?.debt ?? null;
+    G.history[new Date(G.at * 1000).toISOString().slice(0, 10)] = {
+      deposits: Math.round(sum('depositsUsd')),
+      borrowed: Math.round(sum('borrowedUsd')),
+      loans: Object.values(P.apps ?? {}).reduce((t, a) => t + a.loans, 0),
+      debt: Math.round(P.debt ?? 0),
+      under105: Object.values(P.apps ?? {}).reduce((t, a) => t + (a.below105 ?? 0), 0),
+      fall10: fall(0.1) == null ? null : Math.round(fall(0.1)),
+      fall20: fall(0.2) == null ? null : Math.round(fall(0.2)),
+    };
+  }
   const top = (P?.top ?? []).map((l) => ({ ...l, share: P.debt ? l.borrowed / P.debt : 0 }));
   return {
     asOf: G.at,
     rows,
     totals: { deposits: sum('depositsUsd'), borrowed: sum('borrowedUsd'), utilisation: sum('depositsUsd') ? sum('borrowedUsd') / sum('depositsUsd') : null, unpriced: rows.filter((r) => r.depositsUsd == null).length },
+    history: Object.entries(G.history).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, h]) => ({ day, ...h })),
     topLoans: top,
     topShare: top.reduce((t, l) => t + l.share, 0),
     loans: Object.values(P?.apps ?? {}).reduce((t, a) => t + a.loans, 0),

@@ -976,6 +976,16 @@ function lendingPage({ g, tokens, meta }) {
     { key: 'health', label: 'Health', num: true, fmt: (v) => v.toFixed(2) },
   ];
   const t = g.totals;
+  const days = g.history.slice(-90);
+  const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
+  const cash = (v) => `$${compact(v)}`;
+  const atRisk = days.filter((d) => d.fall20 != null);
+  const historyHtml = days.length >= 3
+    ? `<h2>Over time</h2>
+${barChart({ rows: days, value: (d) => d.borrowed, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.borrowed)} borrowed of ${cash(d.deposits)} deposited`, aria: 'Dollars borrowed each day', labelLast: true, fmt: cash, caption: "Dollars borrowed from the pools, one snapshot a day. It moves with ALGO's price as well as with borrowing, since most of it is valued in ALGO." })}
+${atRisk.length >= 3 ? barChart({ rows: atRisk, value: (d) => d.fall20, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.fall20)} of debt in loans that a 20% fall in ALGO would make liquidatable, ${cash(d.fall10 ?? 0)} for 10%`, aria: 'Debt a 20% fall in ALGO would put at risk', labelLast: true, fmt: cash, caption: 'Debt in loans that could be liquidated if ALGO fell 20% (the ladder on the Liquidations page), one snapshot a day. A higher column is a more fragile day.' }) : ''}
+${table('lending-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'deposits', label: 'Deposited', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'loans', label: 'Open loans', num: true, fmt: n0, phone: false }, { key: 'under105', label: 'Health under 1.05', num: true, fmt: n0, phone: false }, { key: 'fall10', label: 'At risk if ALGO falls 10%', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`), phone: false }, { key: 'fall20', label: 'At risk if ALGO falls 20%', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`) }], [...g.history].reverse().slice(0, 60), { sorted: { key: 'day', dir: 'descending' } })}`
+    : '<h2>Over time</h2>\n<p class="muted">A snapshot is kept each day; charts appear once there are three.</p>';
   const body = `
 ${lendingTabs('Lending', r)}
 <h1>Lending</h1>
@@ -988,6 +998,7 @@ ${g.topLoans.length ? tile('Top 10 loans', pct(g.topShare, 0), 'of the debt') : 
 </div>
 <h2>Pools</h2>
 ${table('lending-pools', columns, g.rows, { sorted: { key: 'borrowed', dir: 'descending' } })}
+${historyHtml}
 ${g.topLoans.length ? `<h2>Who owes the most</h2>\n${table('lending-top', topColumns, g.topLoans, { sorted: { key: 'share', dir: 'descending' } })}` : ''}
 <p class="downloads">Rates are yearly. Utilisation is borrowed (variable and stable) over deposited. ${t.unpriced ? `${n0(t.unpriced)} ${plural(t.unpriced, 'pool')} without an oracle price ${t.unpriced === 1 ? 'is' : 'are'} not valued. ` : ''}Download: <a href="${r}data/lending.json">JSON</a></p>`;
   return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand: deposits, borrows, utilisation and rates for each asset, and who owes the most.", depth: 1, active: 'Lending', body, meta });
@@ -1935,6 +1946,7 @@ function methodologyPage({ meta }) {
 <h2>Lending</h2>
 <ul>
 <li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
+<li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), the open loans, and the debt in loans that a 10% or 20% fall in ALGO would make liquidatable, as on Liquidations. History starts when this site began keeping it and isn't backfilled.</li>
 <li><strong>Who owes the most</strong> comes from the same scan of every open loan as Liquidations: a loan is one escrow account, owned by the address in its state, and a borrower with several loans appears once per loan. Loans holding assets the oracle doesn't price (liquidity tokens) are left out, so a share is of the debt that could be valued.</li>
 </ul>
 <h2>Liquidations</h2>
