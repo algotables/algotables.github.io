@@ -13,15 +13,18 @@ const KEY = { i: '69', v: '76', s: '73', co: '636f' };
 export const emptyLending = () => ({ at: null, pools: {}, history: {}, stables: { at: null, now: {}, days: {} } });
 
 // The two big dollar stablecoins on Algorand. Circulating supply is what the issuer's reserve account
-// doesn't hold (the total, minus the reserve's balance and the burn address's), the way ARC-54 reads it.
+// doesn't hold (the total, minus the reserve's balance and the burn address's), the way ARC-54 reads it, and Circle's pre-mint reserve for USDC.
 export const STABLES = [{ id: 31566704, unit: 'USDC', name: 'USDC' }, { id: 312769, unit: 'USDt', name: 'Tether USDt' }];
 export const STABLE_DAYS = 400;
+// Circle's pre-mint reserve accounts for USDC: coins minted and parked ahead of demand, not yet in anyone's hands
+// (labelled "Pre-mint reserve" on explorers; Binance and other exchange accounts are in circulation).
+export const PREMINT = { 31566704: ['OSS3CEB3KK2QGVW4DZYMHLDJMJIY7WKFQCPXV7KOZCGF6GPILAARBOGZHM', 'SO6ZNE255CHM56JNA6SYDAKIMHC266DGM4G47O6N66UT57HZZ7VV6Y2N7Y'] };
 
 export async function refreshStables(G, nowSec, reserveMs) {
   G.stables ??= { at: null, now: {}, days: {} };
   const S = G.stables;
-  if (S.v === 2 && S.at && nowSec - S.at < 50 * 60) return 'fresh';
-  if (S.v !== 2) S.days = {}; // the first readings (Dec 9, 2026) left the reserve out and counted the whole 2^64
+  if (S.v === 3 && S.at && nowSec - S.at < 50 * 60) return 'fresh';
+  if (S.v !== 3) S.days = {}; // the first readings (Dec 9, 2026) left the reserve out and counted the whole 2^64
   let read = 0;
   for (const c of STABLES) {
     if (spent(reserveMs)) return 'stopped early';
@@ -31,7 +34,9 @@ export async function refreshStables(G, nowSec, reserveMs) {
     const held = async (a) => (await getJSON(`${ALGOD}/v2/accounts/${a}/assets/${c.id}`, { allow: [404] }))?.['asset-holding']?.amount ?? 0;
     const reserve = p.reserve ? await held(p.reserve) : 0;
     const burned = p.reserve === BURN ? 0 : await held(BURN);
-    const circ = Math.max(0, Number(BigInt(p.total) - BigInt(reserve) - BigInt(burned))) / 10 ** (p.decimals ?? 6);
+    let premint = 0n;
+    for (const a of PREMINT[c.id] ?? []) premint += BigInt(await held(a));
+    const circ = Math.max(0, Number(BigInt(p.total) - BigInt(reserve) - BigInt(burned) - premint)) / 10 ** (p.decimals ?? 6);
     S.now[c.id] = circ;
     const day = new Date(nowSec * 1000).toISOString().slice(0, 10);
     (S.days[day] ??= {})[c.id] = circ;
@@ -41,7 +46,7 @@ export async function refreshStables(G, nowSec, reserveMs) {
   for (const d of Object.keys(S.days)) if (!keep.includes(d)) delete S.days[d];
   if (read) {
     S.at = nowSec;
-    S.v = 2;
+    S.v = 3;
   }
   return `${read} read`;
 }

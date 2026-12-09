@@ -1033,7 +1033,7 @@ ${table('lending-stables', [
       { key: 'share', label: 'Share lent out', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)), phone: false },
     ], st.coins, { sorted: { key: 'supply', dir: 'descending' } })}
 ${sdays.length >= 3 ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC and USDt in circulation`, aria: 'Dollar stablecoins in circulation each day', labelLast: true, fmt: cash, caption: 'USDC and USDt in circulation, one reading a day. Stablecoins are worth a dollar each, so no price is needed.' }) : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
-<p class="muted">Circulating is the total minus what the issuer's reserve account holds. Only USDC and USDt are counted; smaller stablecoins aren't.</p>`
+<p class="muted">Circulating is the total minus what the issuer's reserve account holds and, for USDC, Circle's pre-mint reserve accounts (coins minted ahead of demand). Exchange accounts count as circulating. Only USDC and USDt are counted; smaller stablecoins aren't.</p>`
     : '';
   const body = `
 ${lendingTabs('Lending', r)}
@@ -2005,7 +2005,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
 <li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), the open loans, and the debt in loans that a 10% or 20% fall in ALGO would make liquidatable, as on Liquidations. History starts when this site began keeping it and isn't backfilled.</li>
-<li><strong>Stablecoins</strong> are USDC and USDt only. Each is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
+<li><strong>Stablecoins</strong> are USDC and USDt only. Each is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and, for USDC, Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
 <li><strong>Who owes the most</strong> comes from the same scan of every open loan as Liquidations: a loan is one escrow account, owned by the address in its state, and a borrower with several loans appears once per loan. Loans holding assets the oracle doesn't price (liquidity tokens) are left out, so a share is of the debt that could be valued.</li>
 </ul>
 <h2>Liquidations</h2>
