@@ -791,6 +791,7 @@ ${flowSwitcher(unit, usdc ? '../../' : '../')}`;
 const LIQ_WHAT = 'Every liquidation on Folks Finance, the largest lender on Algorand';
 function liquidationsPage({ q, meta }) {
   const r = '../';
+  const amt = (v) => (v >= 100 ? n0(v) : v >= 1 ? v.toFixed(2) : v.toPrecision(2));
   const w = q.windows;
   const day = w['24h'];
   const month = w['30d'];
@@ -802,8 +803,8 @@ function liquidationsPage({ q, meta }) {
     { key: 'time', label: 'Time', value: (x) => x.time, sort: (x) => x.time, fmt: (v) => utc(v) },
     { key: 'lender', label: 'Loan app', html: (x) => `<a href="${lora.app(x.app)}">${esc(x.lender)}</a>` },
     { key: 'escrow', label: 'Liquidated loan', html: (x) => `<a href="${accountHref(x.escrow, r)}">${short(x.escrow)}</a>`, phone: false },
-    { key: 'repaid', label: 'Repaid', num: true, html: (x) => `${n0(x.repaid)} ${esc(x.assetName)}${x.usd != null ? `<span class="muted sub">$${n0(x.usd)}</span>` : ''}`, value: (x) => x.repaid },
-    { key: 'seized', label: 'Collateral taken', num: true, html: (x) => `${n0(x.seized)} ${esc(x.collateralName)}`, value: (x) => x.seized, phone: false },
+    { key: 'repaid', label: 'Repaid', num: true, html: (x) => `${amt(x.repaid)} ${esc(x.assetName)}${x.usd != null ? `<span class="muted sub">$${n0(x.usd)}</span>` : ''}`, value: (x) => x.repaid },
+    { key: 'seized', label: 'Collateral taken', num: true, html: (x) => `${amt(x.seized)} ${esc(x.collateralName)}`, value: (x) => x.seized, phone: false },
     { key: 'liquidator', label: 'Liquidator', html: (x) => `<a href="${accountHref(x.liquidator, r)}">${short(x.liquidator)}</a>`, phone: false },
     { key: 'tx', label: 'Transaction', html: (x) => `<a href="${LORA}/transaction/${x.tx}">${x.tx.slice(0, 8)}…</a>`, phone: false },
   ];
