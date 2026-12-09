@@ -146,7 +146,7 @@ export function buildLiquidations(L, nowSec, price = {}) {
     .sort((a, b) => b[0] - a[0])
     .map(([round, time, app, liquidator, escrow, asset, repaid, fToken, seized, fee, id]) => {
       const amount = amountOf(asset, repaid);
-      return { round, time, lender: LOAN_APPS[app] ?? `app ${app}`, app: Number(app), liquidator, escrow, asset, assetName: nameOf(asset), repaid: amount, usd: usd(asset, amount), collateral: fToken, collateralName: nameOf(fToken), seized: amountOf(fToken, seized), fee: amountOf(fToken, fee), tx: id };
+      return { round, time, lender: LOAN_APPS[app] ?? `app ${app}`, app: Number(app), liquidator, escrow, asset, assetName: nameOf(asset), assetUnit: L.names?.[asset]?.u ?? null, assetFull: L.names?.[asset]?.n ?? null, repaid: amount, usd: usd(asset, amount), collateral: fToken, collateralName: nameOf(fToken), collateralUnit: L.names?.[fToken]?.u ?? null, collateralFull: L.names?.[fToken]?.n ?? null, seized: amountOf(fToken, seized), fee: amountOf(fToken, fee), tx: id };
     });
   const windows = {};
   for (const [w, span] of Object.entries(WINDOWS)) {
@@ -154,8 +154,8 @@ export function buildLiquidations(L, nowSec, price = {}) {
     const byLender = {};
     const byAsset = {};
     for (const r of inside) {
-      byLender[r.lender] = (byLender[r.lender] ?? 0) + 1;
-      const a = (byAsset[r.assetName] ??= { asset: r.assetName, id: r.asset, count: 0, repaid: 0, usd: 0, valued: true });
+      byLender[r.app] = (byLender[r.app] ?? 0) + 1;
+      const a = (byAsset[r.assetName] ??= { asset: r.assetName, id: r.asset, unit: r.assetUnit, name: r.assetFull, count: 0, repaid: 0, usd: 0, valued: true });
       a.count++;
       a.repaid += r.repaid;
       if (r.usd == null) a.valued = false;
@@ -165,7 +165,7 @@ export function buildLiquidations(L, nowSec, price = {}) {
       count: inside.length,
       escrows: new Set(inside.map((r) => r.escrow)).size,
       liquidators: new Set(inside.map((r) => r.liquidator)).size,
-      lenders: Object.entries(byLender).map(([lender, count]) => ({ lender, count })).sort((a, b) => b.count - a.count),
+      lenders: Object.entries(byLender).map(([app, count]) => ({ app: Number(app), lender: LOAN_APPS[app] ?? `app ${app}`, count })).sort((a, b) => b.count - a.count),
       assets: Object.values(byAsset).sort((a, b) => b.count - a.count),
       usd: inside.reduce((s, r) => s + (r.usd ?? 0), 0),
       valued: inside.filter((r) => r.usd != null).length,

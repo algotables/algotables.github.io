@@ -6,6 +6,7 @@ import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
+import { LOAN_APPS } from './liquidations.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
 import { XALGO_APP, TALGO_APP, USDC as USDC_ID, TARDLY_POOL, TARDLY_APP } from './staking.mjs';
 import { FLOW_ASSETS } from './flows.mjs';
@@ -295,7 +296,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -338,6 +339,14 @@ ${flows.usdc ? `${moved(flows.usdc, '24h', 'Large USDC transfers')}
 ${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
 </div>
 <p class="downloads"><a href="flows/index.html">ALGO payments</a> · <a href="flows/usdc/index.html">USDC transfers</a></p>` : '<p class="muted">Collecting the first large payments.</p>'}
+<h2><a href="liquidations/index.html">Liquidations</a></h2>
+<p>Every loan liquidated on Folks Finance, the largest lender on Algorand: who was liquidated, who liquidated them and what was taken.</p>
+${liquidations ? `<div class="tiles">
+${tile('Last 24 hours', n0(liquidations.windows['24h'].count), `${n0(liquidations.windows['24h'].escrows)} loans`)}
+${tile('Last 30 days', n0(liquidations.windows['30d'].count), `${n0(liquidations.windows['30d'].escrows)} loans`)}
+${tile('Last year', n0(liquidations.windows['1y'].count), `${n0(liquidations.windows['1y'].escrows)} loans`)}
+</div>
+<p class="downloads"><a href="liquidations/index.html">Recent liquidations and totals by asset and loan app</a></p>` : '<p class="muted">Collecting the first liquidations.</p>'}
 <h2>Done well elsewhere</h2>
 <ul class="elsewhere">
 <li><a href="https://lora.algokit.io">Lora</a> for accounts, assets, apps and transactions</li>
@@ -345,6 +354,7 @@ ${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
 <li><a href="https://defillama.com/chain/algorand">DefiLlama</a> for DeFi TVL and fees</li>
 <li><a href="https://app.nf.domains">NFDomains</a> for .algo names</li>
 <li><a href="https://reti.nodely.io">Réti Pooling</a> for staking with a validator's pool</li>
+<li><a href="https://akita.community/">Akita Community</a> for the Akita community and its ecosystem</li>
 <li><a href="https://zerosignal.ai">ZeroSignal</a> for private AI, paid per question and settled on Algorand</li>
 </ul>`;
   return page({ title: 'ALGO Tables: independent Algorand data', description: 'Independent tables built from the Algorand chain: who pays validators, how stake performs, and more.', depth: 0, active: 'Home', body, meta });
@@ -788,9 +798,15 @@ ${flowSwitcher(unit, usdc ? '../../' : '../')}`;
 
 
 // Liquidations on Folks Finance: who was liquidated, who liquidated them and what moved.
+// A Folks Finance loan app, named as apps are on the Apps table: its name linking to its account, then who runs it and its ID.
+const loanApp = (app, root) => `<a class="tok" href="${accountHref(appAddress(app), root)}">${esc(LOAN_APPS[app] ?? `App ${app}`)}</a><span class="muted sub">Folks Finance · ${app}</span>`;
 const LIQ_WHAT = 'Every liquidation on Folks Finance, the largest lender on Algorand';
-function liquidationsPage({ q, meta }) {
+function liquidationsPage({ q, tokens, apps, meta }) {
   const r = '../';
+  const pages = tokens ? pageSet(tokens) : new Set();
+  const link = tokenLinker(r, pages);
+  // ALGO has no token page; any other asset is shown as on Tokens: name, then unit and ID.
+  const assetCell = (id, name, unit) => (id === 0 ? '<span class="name">ALGO</span><span class="muted sub">native asset</span>' : link({ id, name, unit }));
   const amt = (v) => (v >= 100 ? n0(v) : v >= 1 ? v.toFixed(2) : v.toPrecision(2));
   const w = q.windows;
   const day = w['24h'];
@@ -801,21 +817,23 @@ function liquidationsPage({ q, meta }) {
     : 'No liquidations in the last year.';
   const columns = [
     { key: 'time', label: 'Time', value: (x) => x.time, sort: (x) => x.time, fmt: (v) => utc(v) },
-    { key: 'lender', label: 'Loan app', html: (x) => `<a href="${lora.app(x.app)}">${esc(x.lender)}</a>` },
+    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
     { key: 'escrow', label: 'Liquidated loan', html: (x) => `<a href="${accountHref(x.escrow, r)}">${short(x.escrow)}</a>`, phone: false },
-    { key: 'repaid', label: 'Repaid', num: true, html: (x) => `${amt(x.repaid)} ${esc(x.assetName)}${x.usd != null ? `<span class="muted sub">$${n0(x.usd)}</span>` : ''}`, value: (x) => x.repaid },
-    { key: 'seized', label: 'Collateral taken', num: true, html: (x) => `${amt(x.seized)} ${esc(x.collateralName)}`, value: (x) => x.seized, phone: false },
+    { key: 'repaid', label: 'Repaid', num: true, html: (x) => `${amt(x.repaid)}${x.usd != null ? `<span class="muted sub">$${n0(x.usd)}</span>` : ''}`, value: (x) => x.repaid },
+    { key: 'assetName', label: 'Borrowed asset', html: (x) => assetCell(x.asset, x.assetFull, x.assetUnit) },
+    { key: 'seized', label: 'Collateral taken', num: true, html: (x) => amt(x.seized), value: (x) => x.seized, phone: false },
+    { key: 'collateralName', label: 'Collateral asset', html: (x) => assetCell(x.collateral, x.collateralFull, x.collateralUnit), phone: false },
     { key: 'liquidator', label: 'Liquidator', html: (x) => `<a href="${accountHref(x.liquidator, r)}">${short(x.liquidator)}</a>`, phone: false },
     { key: 'tx', label: 'Transaction', html: (x) => `<a href="${LORA}/transaction/${x.tx}">${x.tx.slice(0, 8)}…</a>`, phone: false },
   ];
   const assetColumns = [
-    { key: 'asset', label: 'Borrowed asset', fmt: (v, x) => v },
+    { key: 'asset', label: 'Borrowed asset', html: (x) => assetCell(x.id, x.name, x.unit) },
     { key: 'count', label: 'Liquidations', num: true, fmt: n0 },
     { key: 'repaid', label: 'Repaid', num: true, fmt: n0 },
     { key: 'usd', label: 'Value (USD)', num: true, fmt: (v, x) => (x.valued ? `$${n0(v)}` : v ? `$${n0(v)}+` : '—'), phone: false },
   ];
   const lenderColumns = [
-    { key: 'lender', label: 'Loan app', fmt: (v) => v },
+    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
     { key: 'count', label: 'Liquidations, 30 days', num: true, fmt: n0 },
   ];
   const dayRows = q.daily.slice(-60).reverse();
@@ -1625,6 +1643,12 @@ function methodologyPage({ meta }) {
 <li><strong>No block or heartbeat:</strong> an account's page warns when its node has gone so long without either that a working node with its stake would do so less than 0.1% of the time. With <em>s</em> its share of online stake, the chance of no block in <em>r</em> rounds is (1 − <em>s</em>)<sup><em>r</em></sup>. The protocol counts a heartbeat like a block when it judges an account absent, and sets one just ahead when an account goes online, so a node that just came online isn't flagged.</li>
 <li>Other accounts have a page too: those in a move of 1M or more on Flows, the 10 largest holders of each token in the top ${HOLDER_PAGES_TOP} of any window, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Any other account opens the live lookup. Balances and full histories are on Lora.</li>
 </ul>
+<h2>Liquidations</h2>
+<ul>
+<li><strong>What counts:</strong> a call to one of Folks Finance's six loan apps (${Object.keys(LOAN_APPS).join(', ')}) of its <code>liquidate</code> method, found by the method's 4-byte selector (4a5e7f23) in the call's first argument, read from Nodely's indexer a few hundred thousand rounds at a time, newest first, back one year. Other lenders aren't covered: Algofi Lend has wound down and DorkFi is not collected.</li>
+<li><strong>Each row</strong> is decoded from the transaction group: the liquidated loan is the escrow account named in the call; the repayment is the transaction just before the call, and its asset is the borrowed asset; the collateral is the f-token (Folks Finance's receipt token for a deposit) its inner transactions pay to the liquidator, and the protocol's fee is the part paid to its reserve. Collateral amounts are in f-tokens, not the underlying asset.</li>
+<li><strong>Values</strong> are in dollars only for ALGO (at the current price) and USDC; other assets are counted but not valued, so a total marked + leaves some out. A liquidator who repays and takes collateral in one group counts once per call.</li>
+</ul>
 <h2>Flows</h2>
 <ul>
 <li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
@@ -1718,7 +1742,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
@@ -1733,7 +1757,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   }
   if (!flows) await writeOut(`${dir}/flows/index.html`, flowsPendingPage({ meta }));
   if (!flows?.usdc) await writeOut(`${dir}/flows/usdc/index.html`, flowsPendingPage({ meta, unit: 'USDC' }));
-  await writeOut(`${dir}/liquidations/index.html`, liquidations ? liquidationsPage({ q: liquidations, meta }) : liquidationsPendingPage({ meta }));
+  await writeOut(`${dir}/liquidations/index.html`, liquidations ? liquidationsPage({ q: liquidations, tokens, apps, meta }) : liquidationsPendingPage({ meta }));
   if (liquidations) {
     await writeOut(`${dir}/data/liquidations.json`, { generatedAt: meta.generatedAt, windows: liquidations.windows, daily: liquidations.daily, rows: liquidations.rows });
     await writeOut(`${dir}/data/liquidations.csv`, toCSV(liquidations.rows.map((x) => ({ ...x, time: new Date(x.time * 1000).toISOString() })), ['time', 'round', 'lender', 'escrow', 'liquidator', 'assetName', 'repaid', 'usd', 'collateralName', 'seized', 'fee', 'tx']));

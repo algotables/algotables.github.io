@@ -471,6 +471,12 @@ const AZ = emptyApps();
 AZ.start = today;
 AZ.meta = { 600: { c: D1 } };
 applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
+{
+  const liqHtml = await readFile(`${dir}/site/liquidations/index.html`, 'utf8');
+  const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
+  assert(/class="tok"[^>]*>Folks X<\/a><span class="muted sub">fX · 2611138444/.test(liqHtml) && /Folks Finance · 971389489/.test(liqHtml), 'liquidations name assets and loan apps as Tokens and Apps do');
+  assert(homeHtml.includes('href="liquidations/"') && homeHtml.includes('akita.community'), 'the home page has a Liquidations section and Akita');
+}
 await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today), meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
 const first7d = await readFile(`${dir}/site-first-day/apps/7d/index.html`, 'utf8');
 const firstProject = await readFile(`${dir}/site-first-day/project/test-dex/index.html`, 'utf8');
