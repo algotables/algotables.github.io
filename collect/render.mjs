@@ -841,6 +841,7 @@ function liquidationsPage({ q, tokens, apps, meta }) {
   const posColumns = [
     { key: 'health', label: 'Health', num: true, html: (x) => `${x.health.toFixed(3)}${x.health < 1 ? '<span class="muted sub">can be liquidated</span>' : ''}`, value: (x) => x.health },
     { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
+    { key: 'loan', label: 'Loan', html: (x) => `<a href="${lora.account(x.escrow)}">Open on Lora</a>`, sort: (x) => x.escrow, phone: false },
     { key: 'owner', label: 'Owner', html: (x) => (x.owner ? `<a href="${accountHref(x.owner, r)}">${short(x.owner)}</a>` : `<a href="${accountHref(x.escrow, r)}">${short(x.escrow)}</a>`), phone: false },
     { key: 'borrowed', label: 'Borrowed', num: true, html: (x) => `$${n0(x.borrowed)}<span class="muted sub">${inline(x.borList)}</span>`, value: (x) => x.borrowed },
     { key: 'collateral', label: 'Collateral', num: true, html: (x) => `$${n0(x.collateral)}<span class="muted sub">${inline(x.colList)}</span>`, value: (x) => x.collateral },
@@ -859,7 +860,7 @@ function liquidationsPage({ q, tokens, apps, meta }) {
 <p class="finding">${n0(posTotals.loans)} loans of $10 or more owe $${compact(posTotals.borrowed)} between them; ${n0(posTotals.b11)} have a health under 1.10 and ${n0(posTotals.b105)} under 1.05. Health is collateral (times each asset's collateral factor) over borrowing (times its borrow factor); a loan under 1 can be liquidated. A loan stuck under 1 for long is usually too small to bother with, or its collateral has too little left to repay what it owes.</p>
 ${table('liq-apps', posAppColumns, pos.apps.filter((a) => a.loans), { sorted: { key: 'below105', dir: 'descending' } })}
 ${table('liq-loans', posColumns, pos.rows, { sorted: { key: 'health', dir: 'ascending' } })}
-<p class="muted">The ${n0(pos.rows.length)} loans closest to liquidation, as of ${utc(pos.asOf)}, valued from the chain with the prices Folks Finance's own oracle holds. Loans holding an LP token aren't valued here.</p>`
+<p class="muted">The ${n0(pos.rows.length)} loans closest to liquidation, as of ${utc(pos.asOf)}, valued from the chain with the prices Folks Finance's own oracle holds. Loans holding an LP token aren't valued here. Folks Finance has no button for liquidating a loan: liquidators are bots, and its <a href="https://docs.folks.finance/architecture/liquidation">liquidation docs</a> explain how it works. Each loan's escrow account, with its on-chain state, opens on Lora.</p>`
     : '';
   const dayRows = q.daily.slice(-60).reverse();
   const body = `
