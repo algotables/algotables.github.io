@@ -576,7 +576,7 @@ const tokenJson = JSON.parse(await readFile(`${dir}/site/data/token/100.json`, '
 const boardJson = JSON.parse(await readFile(`${dir}/site/data/tokens.json`, 'utf8'));
 assert(tokenJson.daily.day.length === 91 && tokenJson.daily.lastDayPartial && JSON.stringify(boardJson.pages.sort()) === JSON.stringify([100, 200]), 'page data downloads');
 const holdersHtml = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
-assert(holdersHtml.includes('Burn address (Bonfire)') && holdersHtml.includes('of the total supply') && holdersHtml.includes('Burned: ') && holdersHtml.includes('The 12 largest holders are listed below') && holdersHtml.includes(`/${pad('HOLD3')}/`) || holdersHtml.includes(`lookup/?address=${pad('HOLD3')}`), 'a token page lists its deep holders, each linked to its account');
+assert(holdersHtml.indexOf('Burn address (Bonfire)') < holdersHtml.indexOf('HOLD3') && holdersHtml.includes('Burn address (Bonfire)') && holdersHtml.includes('of the total supply') && holdersHtml.includes('Burned: ') && holdersHtml.includes('The 12 largest holders are listed below') && holdersHtml.includes(`/${pad('HOLD3')}/`) || holdersHtml.includes(`lookup/?address=${pad('HOLD3')}`), 'a token page lists its deep holders, each linked to its account');
 const appsHtml = await readFile(`${dir}/site/apps/index.html`, 'utf8');
 assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && appsHtml.includes(`lookup/?address=${appAddress(600)}"`) || appsHtml.includes(`/account/${appAddress(600)}/"`), 'app and project names are escaped, and an app links to its account page here');
 assert((await readFile(`${dir}/site/apps/7d/index.html`, 'utf8')).includes('Collected so far: 1 of 7 days'), 'daily app windows say what they cover');

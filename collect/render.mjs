@@ -1708,6 +1708,7 @@ function holdersSection(p) {
   const rows = i.holders.map((h, k) => ({ ...h, rank: k + 1, units: units(h.amount, i.decimals), share: h.amount / i.circulating }));
   // The burn address holds tokens too, though they're out of circulation: listed by amount, its share is of the total supply.
   if (i.burned > 0 && i.total > 0) rows.push({ address: BURN, name: 'Burn address (Bonfire)', amount: i.burned, rank: null, units: units(i.burned, i.decimals), share: i.burned / i.total, burn: true });
+  rows.sort((a, b) => b.amount - a.amount); // the table shows its first rows and hides the rest, so the burn address goes in at its place by amount
   const columns = [
     { key: 'rank', label: '#', num: true, fmt: (v) => (v == null ? '—' : n0(v)) },
     { key: 'address', label: 'Account', html: (r) => `${accountLink(r.address, r.name, '../../')}${role(r.address) ? `<span class="muted sub">${role(r.address)}</span>` : ''}` },
