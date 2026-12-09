@@ -96,11 +96,11 @@ async function olderBounds(T, chainDays, day) {
 // Whole days before forward collection began, newest first, back to a year ago. Then the years before that, back
 // to the first block: those days are folded into months as they finish. A day can take several runs; its progress
 // is kept in T.part.
-export async function tokensBackfill(T, chainDays, today, reserveMs) {
+export async function tokensBackfill(T, chainDays, today, reserveMs, until = Infinity) {
   if (T.start == null) return 'waiting for forward collection to start';
   const oldest = addDays(today, -TOKEN_DAYS);
   let finished = 0;
-  while (!spent(reserveMs)) {
+  while (!spent(reserveMs) && Date.now() < until) {
     if (!T.part) {
       let day = addDays(T.start, -1);
       while (day >= oldest && T.days[day]) day = addDays(day, -1);

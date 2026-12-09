@@ -83,7 +83,8 @@ await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p
 if (S.fwd != null) await step('app calls', () => appsForward(A, S.days, S.fwd, today, Number(process.env.APPS_FWD_MB || 1000) * 1e6, 90_000, Number(process.env.APP_LOOKUPS || 2500)));
 await step('app names', () => refreshAppNames(A, projectKeys(buildApps(A, today)), nowSec, 25, 45_000));
 await step('history', () => ingestBackfill(S, trackFrom, 90_000));
-await step('token history', () => tokensBackfill(T, S.days, today, 90_000));
+// Token days stop after four minutes, so app days get the rest of the run.
+await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000));
 // Last, so it gets whatever time is left: old days of app calls, and the makers of apps not seen lately.
 const makersBefore = Object.keys(A.meta).length;
 await step('app history', () => appsBackfill(A, S.days, today, 90_000, Number(process.env.APP_BACK_LOOKUPS || 6000)));
