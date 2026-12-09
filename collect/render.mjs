@@ -1733,6 +1733,7 @@ ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActi
 ${tile('Active wallets, last 24 hours', n0(w24.wallets))}
 ${tile('Transfers, last 30 days', n0(w30.transfers), w30.rank ? `the ${mostActive(w30.rank)} of any token` : '')}
 ${holdersTile}
+${i?.burned > 0 && i.total > 0 ? tile('Burned', `${sharePct(i.burned / i.total)} of the supply`, `${compact(units(i.burned, i.decimals))}${p.unit ? ` ${p.unit}` : ''} in the burn address`) : ''}
 </div>
 ${dailyChart(p.daily)}
 <h2>Activity by window</h2>
