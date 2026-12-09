@@ -1667,7 +1667,7 @@ function holdersSection(p) {
     { key: 'share', label: 'Share of circulating supply', num: true, html: (r) => (r.burn ? `${sharePct(r.share)}<span class="muted sub">of the total supply</span>` : sharePct(r.share)), value: (r) => r.share },
   ];
   return `${heading}
-<p>${sentence}${rows.length > 10 ? ` The ${n0(rows.length)} largest holders are listed below.` : ''}</p>
+<p>${sentence}${i.holders.length > 10 ? ` The ${n0(i.holders.length)} largest holders are listed below.` : ''}</p>
 ${rows.length ? table('holders', columns, rows, { sorted: { key: 'units', dir: 'descending' } }) : ''}
 ${i.burned > 0 && i.total > 0 ? `<p class="burn-note">The <a href="${accountHref(BURN, '../../')}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's listed above but isn't part of the circulating supply. It's burned for good: ARC-54's burn address can never move what it receives.${burnedLine(i, p)}</p>` : ''}
 <p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Circulating supply is the total minus what the reserve holds and what has been burned, and neither is listed here. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people.</p>`;

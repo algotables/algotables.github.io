@@ -349,7 +349,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
             createdRound: e.cr,
             reserveHolds: e.res ?? null,
             burned: e.burn ?? null,
-            burnedOver: e.bh ? { 7: burnedOver(e.bh, nowSec, 7), 30: burnedOver(e.bh, nowSec, 30), 90: burnedOver(e.bh, nowSec, 90) } : null,
+            burnedOver: e.bh ? { 7: burnedOver(e.bh, 0, 7), 30: burnedOver(e.bh, 0, 30), 90: burnedOver(e.bh, 0, 90) } : null,
             circulating: e.circ ?? null,
             accountsOverTenthPercent: e.above ?? null,
             amountOverTenthPercent: e.aboveSum ?? null,
