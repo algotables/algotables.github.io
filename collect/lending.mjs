@@ -20,7 +20,8 @@ export const STABLE_DAYS = 400;
 export async function refreshStables(G, nowSec, reserveMs) {
   G.stables ??= { at: null, now: {}, days: {} };
   const S = G.stables;
-  if (S.at && nowSec - S.at < 50 * 60) return 'fresh';
+  if (S.v === 2 && S.at && nowSec - S.at < 50 * 60) return 'fresh';
+  if (S.v !== 2) S.days = {}; // the first readings (Dec 9, 2026) left the reserve out and counted the whole 2^64
   let read = 0;
   for (const c of STABLES) {
     if (spent(reserveMs)) return 'stopped early';
@@ -38,7 +39,10 @@ export async function refreshStables(G, nowSec, reserveMs) {
   }
   const keep = Object.keys(S.days).sort().slice(-STABLE_DAYS);
   for (const d of Object.keys(S.days)) if (!keep.includes(d)) delete S.days[d];
-  if (read) S.at = nowSec;
+  if (read) {
+    S.at = nowSec;
+    S.v = 2;
+  }
   return `${read} read`;
 }
 
