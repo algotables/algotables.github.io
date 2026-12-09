@@ -535,6 +535,7 @@ const LIQ_CALL = {
   assert(addTxns(Qq, [falcon('F1', nowSec), falcon('F1', nowSec - 60), falcon('F2', nowSec - 2 * 86_400), plain, lsig]) === 3, 'only Falcon transactions are counted');
   const qm = buildQuantum(Qq, today, nowSec, 40);
   assert(qm.windows['7d'].transactions === 3 && qm.windows['7d'].accounts === 2 && qm.accountsSeen === 2 && qm.accounts[0].address === 'F1' && qm.accounts[0].transactions === 2 && qm.complete === true && qm.series.length === 60 && qm.series.at(-1).transactions === 2, `quantum totals: ${JSON.stringify(qm.windows)} ${JSON.stringify(qm.accounts)}`);
+  assert(qm.windows['1h'].transactions === 2 && qm.windows['24h'].transactions === 2 && qm.windows['1h'].accounts === 1 && qm.windows.all.transactions === 3 && qm.windows.all.accounts === 2 && qm.windowList[0].w === '1h' && qm.windowList.at(-1).w === 'all' && !qm.windows['5y'], `quantum windows: ${JSON.stringify(qm.windowList)}`);
   assert(buildQuantum(emptyQuantum(), today, nowSec) === null && buildQuantum(Qq, today, nowSec, 10).complete === false, 'no quantum numbers until the first run; incomplete until history is read');
   globalThis.__qm = qm;
 }
@@ -615,7 +616,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   assert(lendHtml.includes('Debt a 20% fall in ALGO would put at risk') && /lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
   assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
   const quantumHtml = await readFile(`${dir}/site/quantum/index.html`, 'utf8');
-  assert(quantumHtml.includes('<h1>Quantum</h1>') && /quantum-accounts/.test(quantumHtml) && quantumHtml.includes('Falcon transactions each day') && homeHtml.includes('href="quantum/"'), 'the Quantum page and its home section render');
+  assert(quantumHtml.includes('<h1>Quantum</h1>') && /quantum-accounts/.test(quantumHtml) && quantumHtml.includes('Falcon transactions each day') && /quantum-windows/.test(quantumHtml) && quantumHtml.includes('Last 24 hours') && quantumHtml.includes('Since launch') && homeHtml.includes('href="quantum/"'), 'the Quantum page and its home section render');
 }
 {
   const liqHtml = await readFile(`${dir}/site/liquidations/index.html`, 'utf8');

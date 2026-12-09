@@ -4,13 +4,18 @@
 import { IDX, getJSON, spent, budget, addDays } from './lib.mjs';
 
 export const PQ_START_ROUND = 64_300_000; // a little before the first pqsig transaction (round 64,318,882)
-export const KEEP_DAYS = 400;
+export const LAUNCH_DAY = '2026-08-20'; // native Falcon-1024 accounts went live on mainnet
+export const KEEP_DAYS = 3650;
+const BUCKET = 300; // seconds: the last two days are kept in 5-minute buckets for the 1-hour and 24-hour windows
+const RECENT_BUCKETS = 576;
+// Day windows; a window only appears once the chain is old enough to fill it (the last one is everything).
+export const DAY_WINDOWS = [[7, '7d'], [30, '30d'], [60, '60d'], [90, '90d'], [180, '180d'], [365, '1y'], [730, '2y'], [1095, '3y'], [1825, '5y']];
 export const CHUNK_ROUNDS = 20_000; // about 15 hours, a few thousand transactions of about 5 KB each
 const MAX_ACCTS_PER_DAY = 300;
 const MAX_ACCOUNTS = 20_000;
 const BACKFILL_MB = 300; // the most one run downloads going backwards: a page of 1,000 is about 5 MB
 
-export const emptyQuantum = () => ({ v: 2, fwd: null, back: null, days: {}, accounts: {} }); // v1 counted logic signatures by size, and was dropped
+export const emptyQuantum = () => ({ v: 2, fwd: null, back: null, days: {}, accounts: {}, recent: {} }); // v1 counted logic signatures by size, and was dropped
 
 // A transaction signed with a native post-quantum signature.
 export const isFalcon = (txn) => Boolean(txn?.signature?.pqsig);
@@ -23,6 +28,13 @@ export function addTxns(Q, txns) {
     found++;
     const time = t['round-time'];
     const day = new Date(time * 1000).toISOString().slice(0, 10);
+    Q.recent ??= {};
+    const bucket = Math.floor(time / BUCKET);
+    if (bucket >= Math.floor(Date.now() / 1000 / BUCKET) - RECENT_BUCKETS) {
+      const R = (Q.recent[bucket] ??= { tx: 0, accts: {} });
+      R.tx++;
+      if (R.accts[t.sender] || Object.keys(R.accts).length < 200) R.accts[t.sender] = 1;
+    }
     const D = (Q.days[day] ??= { tx: 0, accts: {}, extra: 0 });
     D.tx++;
     if (D.accts[t.sender] || Object.keys(D.accts).length < MAX_ACCTS_PER_DAY) D.accts[t.sender] = (D.accts[t.sender] ?? 0) + 1;
@@ -77,6 +89,8 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
     Q.back = first;
     chunks++;
   }
+  const oldest = Math.floor(Date.now() / 1000 / BUCKET) - RECENT_BUCKETS;
+  for (const b of Object.keys(Q.recent ?? {})) if (Number(b) < oldest) delete Q.recent[b];
   const keep = addDays(today, -KEEP_DAYS);
   for (const d of Object.keys(Q.days)) if (d < keep) delete Q.days[d];
   return `${chunks} chunks, ${Object.keys(Q.accounts).length} accounts, ${startRound && Q.back > startRound ? `${Q.back - startRound} rounds still to go back` : 'history complete'}`;
@@ -96,10 +110,29 @@ export function buildQuantum(Q, today, nowSec, startRound = null) {
     }
     return set.size;
   };
-  const windows = Object.fromEntries([7, 30, 60].map((n) => [`${n}d`, { transactions: total(n), accounts: active(n) }]));
+  const span = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${LAUNCH_DAY}T00:00:00Z`)) / 86_400_000) + 1;
+  const complete = !startRound || Q.back <= startRound;
+  const oldestRead = Object.keys(Q.days).sort()[0] ?? today;
+  const readDays = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${oldestRead}T00:00:00Z`)) / 86_400_000) + 1;
+  const bucketWindow = (n) => {
+    const from = Math.floor(nowSec / BUCKET) - n + 1;
+    const set = new Set();
+    let tx = 0;
+    for (const [b, R] of Object.entries(Q.recent ?? {})) if (Number(b) >= from) {
+      tx += R.tx;
+      for (const a of Object.keys(R.accts)) set.add(a);
+    }
+    return { transactions: tx, accounts: set.size, partial: false };
+  };
+  const dayWindow = (n) => ({ transactions: total(n), accounts: active(n), partial: !complete && n > readDays });
+  const windows = { '1h': bucketWindow(12), '24h': bucketWindow(288) };
+  for (const [n, label] of DAY_WINDOWS) if (n <= span) windows[label] = dayWindow(n);
+  const allAccts = Object.keys(Q.accounts).length;
+  windows.all = { transactions: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: allAccts, partial: !complete };
+  const windowList = Object.entries(windows).map(([w, v]) => ({ w, ...v }));
   const series = dayList(60).map((day) => ({ day, transactions: Q.days[day]?.tx ?? 0, accounts: Object.keys(Q.days[day]?.accts ?? {}).length, partial: day === today }));
   const accounts = Object.entries(Q.accounts)
     .map(([address, [first, last, tx]]) => ({ address, first, last, transactions: tx }))
     .sort((a, b) => b.transactions - a.transactions || (a.address < b.address ? -1 : 1));
-  return { asOf: nowSec, complete: !startRound || Q.back <= startRound, windows, series, accountsSeen: accounts.length, transactionsTotal: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
+  return { asOf: nowSec, complete, windows, windowList, series, accountsSeen: accounts.length, transactionsTotal: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
 }

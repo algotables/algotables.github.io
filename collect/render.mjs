@@ -1093,6 +1093,8 @@ ${tile('Accounts seen', n0(qm.accountsSeen), qm.complete ? 'since August 20, 202
 ${qm.accounts.length ? tile('Busiest accounts', pct(qm.top / Math.max(1, qm.transactionsTotal), 0), `the ${n0(qm.accounts.length)} busiest accounts' share of all transactions`) : ''}
 </div>
 ${qm.complete ? '' : '<p class="notice">Older days are still being read, so the totals can only rise.</p>'}
+<h2>Activity by window</h2>
+${table('quantum-windows', [{ key: 'w', label: 'Window', fmt: (v) => (v === 'all' ? 'Since launch' : WINDOW_LABEL[v] ?? v) }, { key: 'transactions', label: 'Falcon transactions', num: true, fmt: (v, row) => `${n0(v)}${row.partial ? ' so far' : ''}` }, { key: 'accounts', label: 'Active accounts', num: true, fmt: n0 }], qm.windowList, { sortable: false })}
 <h2>Each day</h2>
 ${barChart({ rows: days, value: (d) => d.transactions, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.transactions)} Falcon transactions from ${n0(d.accounts)} ${plural(d.accounts, 'account')}${d.partial ? ' so far' : ''}`, aria: 'Falcon transactions each day', labelLast: true, fmt: compact, caption: 'Transactions signed with a Falcon logic signature each UTC day.' })}
 ${qm.accounts.length ? `<h2>Busiest accounts</h2>\n${table('quantum-accounts', columns, qm.accounts, { sorted: { key: 'transactions', dir: 'descending' } })}` : ''}
@@ -2044,6 +2046,7 @@ function methodologyPage({ meta }) {
 <h2>Quantum</h2>
 <ul>
 <li><strong>Falcon transactions</strong> are the transactions the indexer lists with a post-quantum signature (<code>pqsig</code>): native Falcon-1024 accounts, live on mainnet since August 20, 2026. The earlier way of using Falcon, a logic signature that checks the signature in a program, isn't counted. Algorand's own totals can differ for that reason, and in how they count.</li>
+<li><strong>Windows:</strong> the last hour and 24 hours are counted from 5-minute buckets of the last two days; the longer windows are whole UTC days ending today, so they include today so far. A window only appears once the chain has been live that long, and Since launch is everything from August 20, 2026. Active accounts are different senders in the window.</li>
 <li><strong>Accounts</strong> are the sender of those transactions. Days are UTC days. A page of the indexer's answers is about 5 MB, so the first collection reads the history backwards from today a few days at a time and takes about a day; the page says so until it has reached the start.</li>
 </ul>
 <h2>Markets</h2>
