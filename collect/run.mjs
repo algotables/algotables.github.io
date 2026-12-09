@@ -78,7 +78,7 @@ await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
 await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
 const board = buildTokens(T, today);
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
-await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000));
+await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000, new Set((board?.pages ?? []).filter((p) => p.holderPages).map((p) => String(p.id)))));
 // App calls come after the cheap steps: catching up on its first days can take a whole run.
 if (S.fwd != null) await step('app calls', () => appsForward(A, S.days, S.fwd, today, Number(process.env.APPS_FWD_MB || 1000) * 1e6, 90_000, Number(process.env.APP_LOOKUPS || 2500)));
 await step('app names', () => refreshAppNames(A, projectKeys(buildApps(A, today)), nowSec, 25, 45_000));

@@ -186,14 +186,29 @@ export function summarizeHolders(balances, { total, reserve, reserveAmount, burn
   return { circ, above: list.length, aboveSum: list.reduce((sum, b) => sum + b.amount, 0), top: list.slice(0, 10).map((b) => [b.address, b.amount]) };
 }
 
+export const DEEP_HOLDERS = 500;
+// Holders above a threshold, up to `maxPages` pages of 1,000; `complete` is false if there were more.
+async function balancesAbove(id, threshold, maxPages) {
+  const rows = [];
+  let next = null;
+  for (let pages = 0; pages < maxPages; pages++) {
+    const page = await getJSON(`${IDX}/v2/assets/${id}/balances?currency-greater-than=${threshold}&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
+    const got = page?.balances ?? [];
+    rows.push(...got);
+    if (got.length < 1000) return { rows, complete: true };
+    next = page['next-token'];
+  }
+  return { rows, complete: false };
+}
+
 // Weekly, for each token with a page: its settings, and its largest holders with their names. Tokens
 // never refreshed go first, then the oldest. Fewer than 1,000 accounts can each hold over a thousandth
 // of the circulating supply, so one indexer page has them all.
-export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs) {
+export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs, deep = new Set()) {
   T.pages ??= {};
   const want = new Set(ids);
   for (const id of Object.keys(T.pages)) if (!want.has(id) && nowSec - T.pages[id].at > WEEK) delete T.pages[id];
-  const due = ids.filter((id) => !T.pages[id] || nowSec - T.pages[id].at > WEEK).sort((a, b) => (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
+  const due = ids.filter((id) => !T.pages[id] || nowSec - T.pages[id].at > WEEK || (deep.has(id) && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0)).sort((a, b) => (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
   const done = [];
   for (const id of due) {
     if (spent(reserveMs)) break;
@@ -219,15 +234,23 @@ export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs) {
       const reserveAmount = entry.r ? await held(entry.r) : 0;
       const burnAmount = entry.r === BURN ? 0 : await held(BURN);
       const threshold = BigInt(Math.floor(Math.max(0, entry.t - reserveAmount - burnAmount) / 1000));
-      const balances = [];
-      let next = null;
-      do {
-        const page = await getJSON(`${IDX}/v2/assets/${id}/balances?currency-greater-than=${threshold}&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
-        const got = page?.balances ?? [];
-        balances.push(...got);
-        next = got.length === 1000 ? page['next-token'] : null;
-      } while (next && balances.length < 5000);
-      Object.assign(entry, { res: reserveAmount, burn: burnAmount }, summarizeHolders(balances, { total: entry.t, reserve: entry.r, reserveAmount, burnAmount }));
+      const { rows: balances } = await balancesAbove(id, threshold, 5);
+      const summary = summarizeHolders(balances, { total: entry.t, reserve: entry.r, reserveAmount, burnAmount });
+      Object.assign(entry, { res: reserveAmount, burn: burnAmount }, summary);
+      delete entry.deep;
+      if (deep.has(id) && summary.circ > 0) {
+        // The 500 largest: the indexer lists holders in address order, so lower the threshold until a whole
+        // list above it has 500, and take the largest of that. A list too long to read whole (over 10 pages) stops the descent.
+        let list = balances;
+        const others = (rows) => rows.filter((b) => b.address !== entry.r && b.address !== BURN);
+        for (const factor of [3, 10, 30, 100, 1_000, 10_000, Infinity]) {
+          if (others(list).length >= DEEP_HOLDERS) break;
+          const got = await balancesAbove(id, factor === Infinity ? 0n : BigInt(Math.floor(summary.circ / (1000 * factor))), 10);
+          if (!got.complete) break;
+          list = got.rows;
+        }
+        entry.deep = others(list).sort((a, b) => b.amount - a.amount || (a.address < b.address ? -1 : 1)).slice(0, DEEP_HOLDERS).map((b) => [b.address, b.amount]);
+      }
     }
     T.pages[id] = entry;
     done.push(id);
@@ -235,7 +258,7 @@ export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs) {
 
   // Names for the accounts a page shows. A failure here keeps the names already known.
   const problems = [];
-  const shown = (e) => [...(e.top ?? []).map(([a]) => a), e.c, e.m, e.r].filter(Boolean);
+  const shown = (e) => [...(e.top ?? []).map(([a]) => a), ...(e.deep ?? []).slice(0, 50).map(([a]) => a), e.c, e.m, e.r].filter(Boolean);
   try {
     const found = await nfdNames([...new Set(done.flatMap((id) => shown(T.pages[id])))], reserveMs);
     for (const id of done) {
@@ -355,7 +378,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
             circulating: e.circ ?? null,
             accountsOverTenthPercent: e.above ?? null,
             amountOverTenthPercent: e.aboveSum ?? null,
-            holders: (e.top ?? []).map(([a, amount]) => ({ address: a, amount, name: e.names?.[a] ?? null })),
+            holders: (e.deep ?? e.top ?? []).map(([a, amount]) => ({ address: a, amount, name: e.names?.[a] ?? null })),
             names: e.names ?? {},
           }
         : null,

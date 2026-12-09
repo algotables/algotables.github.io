@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, NEAR_WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
-import { PAGE_TOP as APP_PAGE_TOP } from './apps.mjs';
+import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
 import { XALGO_APP, TALGO_APP, USDC as USDC_ID, TARDLY_POOL, TARDLY_APP } from './staking.mjs';
@@ -885,7 +885,7 @@ function accountSections(a, apps, r) {
         ? ` It is ${esc(staker.about)}. <a href="${r}stake/ways/index.html">All the ways to stake</a>`
         : ' An app keeps its own ALGO and tokens in its account, such as a pool\'s reserves.';
     out.push(`<h2>Whose account it is</h2>
-<p>This is the account of app <a href="${lora.app(x.id)}">${x.id}</a>${x.name ? `, ${esc(x.name)}` : ''}${project ? `, part of ${project}` : ''}.${reti}</p>`);
+<p>This is the account of app ${x.id} (<a href="${lora.app(x.id)}">on Lora</a>)${x.name ? `, ${esc(x.name)}` : ''}${project ? `, part of ${project}` : ''}.${reti}</p>`);
   }
   for (const [list, f, title, id] of [[a.moves, FLOW_ASSETS.algo, 'Large payments', 'account-moves'], [a.usdcMoves, FLOW_ASSETS.usdc, 'Large USDC transfers', 'account-usdc-moves']]) {
     if (!list?.length) {
@@ -1228,7 +1228,7 @@ function holdersSection(p) {
   if (!(i.circulating > 0)) return `${heading}<p class="muted">None of this token is in circulation: the reserve holds or has burned all of it.</p>`;
   const n = i.accountsOverTenthPercent;
   const together = pct(i.amountOverTenthPercent / i.circulating);
-  const top10 = i.holders.reduce((sum, h) => sum + h.amount, 0) / i.circulating;
+  const top10 = i.holders.slice(0, 10).reduce((sum, h) => sum + h.amount, 0) / i.circulating;
   const sentence =
     n >= 10
       ? `The 10 largest holders have ${pct(top10)} of the circulating supply. ${n0(n)} accounts hold more than 0.1% each, ${together} between them.`
@@ -1246,9 +1246,9 @@ function holdersSection(p) {
     { key: 'share', label: 'Share of circulating supply', num: true, fmt: sharePct },
   ];
   return `${heading}
-<p>${sentence}</p>
+<p>${sentence}${rows.length > 10 ? ` The ${n0(rows.length)} largest holders are listed below.` : ''}</p>
 ${rows.length ? table('holders', columns, rows, { sorted: { key: 'units', dir: 'descending' } }) : ''}
-${i.burned > 0 && i.total > 0 ? `<p class="burn-note">Not counted above: the <a href="${lora.account(BURN)}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's burned for good: ARC-54's burn address can never move what it receives.</p>` : ''}
+${i.burned > 0 && i.total > 0 ? `<p class="burn-note">Not counted above: the <a href="${accountHref(BURN, '../../')}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's burned for good: ARC-54's burn address can never move what it receives.</p>` : ''}
 <p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Circulating supply is the total minus what the reserve holds and what has been burned, and neither is listed here. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people.</p>`;
 }
 
@@ -1292,7 +1292,7 @@ function tokenPage({ p, tokens, meta }) {
   const i = p.info;
   const n = i?.accountsOverTenthPercent;
   const holdersTile = i?.circulating > 0 && i.holders.length
-    ? tile(n >= 10 ? 'Held by the 10 largest holders' : 'Held by accounts with over 0.1% each', pct(i.holders.reduce((sum, h) => sum + h.amount, 0) / i.circulating), n >= 10 ? 'of the circulating supply' : `${n0(n)} of them, of the circulating supply`)
+    ? tile(n >= 10 ? 'Held by the 10 largest holders' : 'Held by accounts with over 0.1% each', pct(i.holders.slice(0, 10).reduce((sum, h) => sum + h.amount, 0) / i.circulating), n >= 10 ? 'of the circulating supply' : `${n0(n)} of them, of the circulating supply`)
     : '';
   const windowColumns = [
     { key: 'w', label: 'Window', fmt: (v) => WINDOW_LABEL[v] },
@@ -1355,11 +1355,11 @@ function projectLink(apps, row, w, root) {
   const sub = [named && !row.key.startsWith('name:') ? short(row.key) : null, ok(row.apps) ? appsText(row.apps, w) : null].filter(Boolean).join(' · ');
   return `<a class="tok${named ? '' : ' addr'}" href="${projectHref(apps, row.key, root)}">${esc(projectName(apps, row.key))}</a>${sub ? `<span class="muted sub">${esc(sub)}</span>` : ''}`;
 }
-// An app links to Lora, where its code and state live; the project under it links to the project's page.
+// An app links to its account's page here, which says whose it is and has its live balance and holdings; the project under it links to the project's page.
 function appLink(apps, row, root) {
   const name = apps.appNames[row.id];
   const project = `<a class="muted" href="${projectHref(apps, row.project, root)}">${esc(projectName(apps, row.project))}</a>`;
-  return `<a class="tok" href="${lora.app(row.id)}">${esc(name ?? `App ${row.id}`)}</a><span class="muted sub">${name ? `${project} · ${row.id}` : `by ${project}`}</span>`;
+  return `<a class="tok" href="${accountHref(appAddress(row.id), root)}">${esc(name ?? `App ${row.id}`)}</a><span class="muted sub">${name ? `${project} · ${row.id}` : `by ${project}`}</span>`;
 }
 const walletColumn = (w) => ({ key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) });
 const callShare = { key: 'share', label: 'Share of calls', num: true, fmt: share, phone: false };
@@ -1476,7 +1476,7 @@ function projectPage({ p, apps, meta }) {
     { key: 'share', label: 'Share of calls', num: true, fmt: (v, row) => (none(row) ? '—' : share(v)) },
   ];
   const appColumns = [
-    { key: 'id', label: 'App', html: (row) => `<a class="tok" href="${lora.app(row.id)}">${esc(row.name ?? `App ${row.id}`)}</a>${row.name ? `<span class="muted sub">${row.id}</span>` : ''}` },
+    { key: 'id', label: 'App', html: (row) => `<a class="tok" href="${accountHref(appAddress(row.id), '../../')}">${esc(row.name ?? `App ${row.id}`)}</a>${row.name ? `<span class="muted sub">${row.id}</span>` : ''}` },
     { key: 'wallets_24h', label: 'Wallets, 24h', num: true, fmt: n0 },
     { key: 'calls_24h', label: 'Calls, 24h', num: true, fmt: n0 },
     ...(c30.days ? [{ key: 'wallets_30d', label: `Wallets a day, ${days30}`, num: true, fmt: walletFmt('30d') }, { key: 'calls_30d', label: `Calls, ${days30}`, num: true, fmt: n0 }] : []),

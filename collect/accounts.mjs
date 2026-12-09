@@ -77,7 +77,7 @@ export function buildAccountPages({ stake, tokens, apps, appIds = new Map(), lar
     const i = t.info;
     if (!i || i.deleted) return;
     const token = { id: t.id, name: t.name ?? null, unit: t.unit ?? null };
-    i.holders.forEach((h, k) => {
+    i.holders.slice(0, 10).forEach((h, k) => {
       open(h.address, h.name)?.holdings.push({ ...token, amount: h.amount / 10 ** (i.decimals ?? 0), share: i.circulating > 0 ? h.amount / i.circulating : null, rank: k + 1 });
     });
     for (const role of ROLES) {

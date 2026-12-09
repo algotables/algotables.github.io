@@ -128,6 +128,7 @@ assert(burned.circ === 900_000 && burned.above === 1, `burned tokens are out of 
 const pool = summarizeHolders([{ address: RES, amount: 18446744073709537000 }, { address: A, amount: 14_858 }], { total: 18446744073709552000, reserve: RES, reserveAmount: 18446744073709537000, burnAmount: 0 });
 assert(pool.circ === 14_858 && pool.above === 1 && pool.aboveSum <= pool.circ, `a supply past 2^53 is what the others hold: ${JSON.stringify(pool)}`);
 T.pages = { 100: { at: nowSec, d: 2, t: 1_000_000, c: A, m: A, r: RES, f: null, k: appAddress(600), df: false, cr: 1234, gone: false, names: { [B]: 'bob<i>.algo' }, res: 400_000, burn: 0, ...held } };
+T.pages[100].deep = [[A, 500_000], [B, 400], ...Array.from({ length: 10 }, (_, i) => [pad(`HOLD${i}`), 300 - i])];
 verifyTokens(T, { fwd: null }, S.days);
 const tokens = buildTokens(T, today);
 const row = (w, id) => tokens.windows[w].rows.find((r) => r.id === id);
@@ -412,8 +413,10 @@ assert(tokensHtml.includes('href="../token/100/"') && (await readFile(`${dir}/si
 const tokenJson = JSON.parse(await readFile(`${dir}/site/data/token/100.json`, 'utf8'));
 const boardJson = JSON.parse(await readFile(`${dir}/site/data/tokens.json`, 'utf8'));
 assert(tokenJson.daily.day.length === 91 && tokenJson.daily.lastDayPartial && JSON.stringify(boardJson.pages.sort()) === JSON.stringify([100, 200]), 'page data downloads');
+const holdersHtml = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
+assert(holdersHtml.includes('The 12 largest holders are listed below') && holdersHtml.includes(`/${pad('HOLD3')}/`) || holdersHtml.includes(`lookup/?address=${pad('HOLD3')}`), 'a token page lists its deep holders, each linked to its account');
 const appsHtml = await readFile(`${dir}/site/apps/index.html`, 'utf8');
-assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && appsHtml.includes('href="https://lora.algokit.io/mainnet/application/600"'), 'app and project names are escaped and linked');
+assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && appsHtml.includes(`lookup/?address=${appAddress(600)}"`) || appsHtml.includes(`/account/${appAddress(600)}/"`), 'app and project names are escaped, and an app links to its account page here');
 assert((await readFile(`${dir}/site/apps/7d/index.html`, 'utf8')).includes('Collected so far: 1 of 7 days'), 'daily app windows say what they cover');
 assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-apps"'), 'home page lists the top projects');
 const projectHtml = await readFile(`${dir}/site/project/test-dex/index.html`, 'utf8');
