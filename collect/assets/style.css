@@ -213,3 +213,5 @@ table.short:not(.open) tbody tr:nth-child(n+11) { display: none; }
 .updatebar .refresh { margin-left: 6px; }
 .updatebar .auto { margin-left: auto; }
 .updatebar [hidden] { display: none; }
+
+tr.mark td { background: color-mix(in srgb, var(--series-1) 9%, transparent); font-weight: 600; }

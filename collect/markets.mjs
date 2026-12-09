@@ -1,0 +1,98 @@
+// Markets: how ALGO's price has moved against the other large coins over a day, week, month, 90 days, 180 days and a year.
+// The list is the largest coins by market cap on CoinGecko, minus stablecoins and wrapped or staked copies of other
+// coins, with ALGO always included. 24h, 7d, 30d and 1y come from CoinGecko's markets list in one request; 90d and
+// 180d from each coin's daily prices, a few coins per run so the free limits are kept.
+import { getJSON, sleep, spent } from './lib.mjs';
+
+export const COUNT = 30; // coins shown, ALGO among them or added
+export const WINDOWS = [
+  ['24h', 1],
+  ['7d', 7],
+  ['30d', 30],
+  ['90d', 90],
+  ['180d', 180],
+  ['1y', 365],
+];
+const FROM_LIST = { '24h': 'price_change_percentage_24h_in_currency', '7d': 'price_change_percentage_7d_in_currency', '30d': 'price_change_percentage_30d_in_currency', '1y': 'price_change_percentage_1y_in_currency' };
+export const HISTORY_PER_RUN = 4;
+export const MIN_RANKED = 20; // coins with a figure before ALGO's place in a window is shown
+const HISTORY_GAP_MS = 7000; // CoinGecko's public limit is a few requests a minute
+const FRESH_SEC = 20 * 3600; // a coin's daily prices are read again after this
+
+// A coin that is a copy of another's price rather than its own: a stablecoin, or a wrapped, staked or bridged coin.
+const COPY = /\b(wrapped|staked|bridged|restaked|liquid staking|peg(ged)?)\b|^w(bt?c|eth|steth|eeth)$|^(wbtc|weth|steth|wsteth|weeth|cbbtc|cbeth|reth|usde|susde)$/i;
+export function isCopy(c) {
+  const price = c.current_price;
+  const stable = price >= 0.95 && price <= 1.05 && Math.abs(c.price_change_percentage_30d_in_currency ?? 0) < 2 && Math.abs(c.price_change_percentage_1y_in_currency ?? 0) < 6;
+  return stable || COPY.test(c.name ?? '') || COPY.test(c.symbol ?? '') || COPY.test(c.id ?? '');
+}
+
+// The first COUNT coins that are their own, in market cap order, then ALGO if it isn't among them.
+export function pickCoins(list, count = COUNT) {
+  const own = list.filter((c) => c.current_price > 0 && c.market_cap > 0 && !isCopy(c));
+  const top = own.slice(0, count);
+  const algo = own.find((c) => c.id === 'algorand');
+  return algo && !top.includes(algo) ? [...top, algo] : top;
+}
+
+export const emptyMarkets = () => ({ at: null, coins: [], series: {} });
+
+const dayOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
+
+export async function refreshMarkets(M, nowSec, reserveMs) {
+  if (M.at && nowSec - M.at < 50 * 60 && M.coins.length) return `list is ${Math.round((nowSec - M.at) / 60)} min old`;
+  const list = await getJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&price_change_percentage=24h,7d,30d,1y');
+  const coins = pickCoins(Array.isArray(list) ? list : []);
+  if (coins.length < 20 || !coins.some((c) => c.id === 'algorand')) throw new Error(`CoinGecko's list gave ${coins.length} usable coins`);
+  M.at = nowSec;
+  M.coins = coins.map((c) => ({ id: c.id, symbol: c.symbol, name: c.name, price: c.current_price, cap: c.market_cap, rank: c.market_cap_rank, change: Object.fromEntries(Object.entries(FROM_LIST).map(([w, k]) => [w, typeof c[k] === 'number' ? c[k] / 100 : null])) }));
+  // Daily prices for 90d and 180d: the stalest few coins each run.
+  const ids = new Set(M.coins.map((c) => c.id));
+  for (const id of Object.keys(M.series)) if (!ids.has(id)) delete M.series[id];
+  const due = M.coins.map((c) => c.id).filter((id) => !M.series[id] || nowSec - M.series[id].at > FRESH_SEC).sort((a, b) => (M.series[a]?.at ?? 0) - (M.series[b]?.at ?? 0));
+  let read = 0;
+  for (const id of due.slice(0, HISTORY_PER_RUN)) {
+    if (spent(reserveMs)) break;
+    if (read++) await sleep(HISTORY_GAP_MS);
+    try {
+      const j = await getJSON(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=usd&days=365&interval=daily`);
+      const days = {};
+      for (const [ms, p] of j?.prices ?? []) if (p > 0) days[dayOf(ms / 1000)] = p;
+      if (Object.keys(days).length >= 300) M.series[id] = { at: nowSec, days };
+    } catch (error) {
+      if (!M.series[id]) M.series[id] = { at: nowSec - FRESH_SEC + 3600, days: {} }; // retry within the hour
+      console.log(`  ${id}: ${error.message}`);
+    }
+  }
+  return `${M.coins.length} coins listed, ${Object.values(M.series).filter((s) => Object.keys(s.days).length).length} with daily prices, ${read} read now`;
+}
+
+// A coin's change over `n` days from its daily prices: now against the price at the start of the day n days back.
+export function changeFromDays(days, price, n, nowSec) {
+  const then = days?.[dayOf(nowSec - n * 86400)];
+  return then > 0 && price > 0 ? price / then - 1 : null;
+}
+
+// Rows in market cap order, each with its changes in USD and against BTC, and ALGO's rank in each window.
+export function buildMarkets(M, nowSec) {
+  if (!M?.at || !M.coins.length) return null;
+  const btc = M.coins.find((c) => c.id === 'bitcoin');
+  const rows = M.coins.map((c) => {
+    const usd = {};
+    for (const [w, n] of WINDOWS) usd[w] = c.change[w] ?? changeFromDays(M.series[c.id]?.days, c.price, n, nowSec);
+    return { id: c.id, symbol: c.symbol.toUpperCase(), name: c.name, price: c.price, cap: c.cap, rank: c.rank, usd };
+  });
+  const btcRow = rows.find((r) => r.id === 'bitcoin');
+  for (const r of rows) {
+    r.btc = {};
+    for (const [w] of WINDOWS) r.btc[w] = r.usd[w] != null && btcRow?.usd[w] != null ? (1 + r.usd[w]) / (1 + btcRow.usd[w]) - 1 : null;
+  }
+  const algo = rows.find((r) => r.id === 'algorand');
+  const standing = {};
+  for (const [w] of WINDOWS) {
+    const have = rows.filter((r) => r.usd[w] != null);
+    const better = algo?.usd[w] != null && have.length >= MIN_RANKED ? have.filter((r) => r.usd[w] > algo.usd[w]).length : null;
+    standing[w] = better == null ? null : { rank: better + 1, of: have.length, beaten: have.length - 1 - better };
+  }
+  return { asOf: M.at, windows: WINDOWS.map(([w]) => w), rows, standing, btc: Boolean(btc) };
+}

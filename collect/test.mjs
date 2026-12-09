@@ -17,6 +17,7 @@ import { movers as pickMovers, buildMovers } from './movers.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending } from './lending.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
+import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
 
 const assert = (cond, message) => {
@@ -474,7 +475,29 @@ const LIQ_CALL = {
   assert(g.rows[0].id === 0 && g.rows[1].unit === 'fX' && g.rows[1].depositsUsd == null && g.totals.unpriced === 1 && g.topLoans[0].share === 0.25 && g.loans === 7, 'lending rows rank by value, name assets and leave unpriced pools unvalued');
   globalThis.__lend = g;
 }
-await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend });
+{
+  const coin = (id, name, symbol, price, cap, c24, c1y, rank) => ({ id, name, symbol, current_price: price, market_cap: cap, market_cap_rank: rank, price_change_percentage_24h_in_currency: c24, price_change_percentage_7d_in_currency: 1, price_change_percentage_30d_in_currency: c1y === 0 ? 0.01 : 5, price_change_percentage_1y_in_currency: c1y });
+  const list = [coin('bitcoin', 'Bitcoin', 'btc', 90000, 1e12, 1, 10, 1), coin('tether', 'Tether', 'usdt', 1, 9e11, 0, 0, 2), coin('wrapped-bitcoin', 'Wrapped Bitcoin', 'wbtc', 90000, 8e11, 1, -40, 3), coin('ethereum', 'Ethereum', 'eth', 1400, 5e11, 0, -50, 4)];
+  for (let i = 0; i < 40; i++) list.push(coin(`c${i}`, `Coin ${i}`, `c${i}`, 10 + i, 1e10 - i * 1e7, 0, -20 - i, 5 + i));
+  list.push(coin('algorand', 'Algorand', 'algo', 0.094, 8e8, -11.6, -14.6, 55));
+  const picked = pickCoins(list);
+  assert(picked.length === 31 && picked.at(-1).id === 'algorand' && !picked.some((c) => c.id === 'tether' || c.id === 'wrapped-bitcoin') && picked[0].id === 'bitcoin' && picked[1].id === 'ethereum', `pickCoins: ${picked.map((c) => c.id).join()}`);
+  assert(isCopy({ id: 'usd-coin', name: 'USDC', symbol: 'usdc', current_price: 1.0, price_change_percentage_30d_in_currency: 0.01, price_change_percentage_1y_in_currency: 0.1 }) && !isCopy({ id: 'cosmos', name: 'Cosmos', symbol: 'atom', current_price: 1.0, price_change_percentage_30d_in_currency: -23, price_change_percentage_1y_in_currency: -47 }), 'a coin that merely costs about $1 is not a stablecoin');
+  const M = emptyMarkets();
+  M.at = nowSec;
+  M.coins = picked.map((c) => ({ id: c.id, symbol: c.symbol, name: c.name, price: c.current_price, cap: c.market_cap, rank: c.market_cap_rank, change: { '24h': c.price_change_percentage_24h_in_currency / 100, '7d': 0.01, '30d': 0.05, '1y': c.price_change_percentage_1y_in_currency / 100 } }));
+  const day = (n) => new Date((nowSec - n * 86400) * 1000).toISOString().slice(0, 10);
+  M.series.algorand = { at: nowSec, days: { [day(90)]: 0.1, [day(180)]: 0.08 } };
+  M.series.bitcoin = { at: nowSec, days: { [day(90)]: 100000, [day(180)]: 60000 } };
+  const mk = buildMarkets(M, nowSec);
+  assert(mk.standing['90d'] === null, 'a window with too few coins gives no place');
+  const algo = mk.rows.find((r) => r.id === 'algorand');
+  assert(Math.abs(algo.usd['90d'] - (0.094 / 0.1 - 1)) < 1e-9 && Math.abs(algo.usd['180d'] - (0.094 / 0.08 - 1)) < 1e-9 && algo.usd['1y'] === -0.146 && mk.rows[2].usd['90d'] == null, `market changes: ${JSON.stringify(algo.usd)}`);
+  assert(mk.standing['1y'].rank === 2 && mk.standing['1y'].of === 31 && mk.standing['1y'].beaten === 29 && Math.abs(algo.btc['1y'] - ((1 - 0.146) / (1 + 0.1) - 1)) < 1e-9, `ALGO's place: ${JSON.stringify(mk.standing['1y'])}`);
+  assert(changeFromDays({ [day(7)]: 2 }, 3, 7, nowSec) === 0.5 && changeFromDays({}, 3, 7, nowSec) === null, 'change from daily prices');
+  globalThis.__mk = mk;
+}
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
@@ -559,6 +582,10 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   {
     const accHtml = await readFile(`${dir}/site/accounts/index.html`, 'utf8');
     assert(accHtml.includes('Biggest changes') && /ch-24h-up/.test(accHtml) && /ch-7d-down/.test(accHtml), 'the Accounts page lists the biggest balance changes');
+  }
+  {
+    const mkHtml = await readFile(`${dir}/site/markets/index.html`, 'utf8');
+    assert(mkHtml.includes('<h1>Markets</h1>') && /markets-usd/.test(mkHtml) && /markets-btc/.test(mkHtml) && /class="mark"/.test(mkHtml) && mkHtml.includes('coingecko.com') && /2nd of 31/.test(mkHtml) && /href="markets\/"/.test(homeHtml), 'the Markets page, with ALGO marked and its place');
   }
   assert(/liq-liquidators/.test(liqHtml) && liqHtml.includes('Who liquidates'), 'the liquidators are ranked');
   assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml) && /liq-ladder/.test(liqHtml), 'the loans closest to liquidation are listed');

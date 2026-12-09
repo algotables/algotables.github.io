@@ -6,6 +6,7 @@ import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf, MIN_CHANGE } from './accounts.mjs';
+import { COUNT as MARKET_COUNT } from './markets.mjs';
 import { LOAN_APPS } from './liquidations.mjs';
 import { MIN_BUSY, MIN_USUAL } from './movers.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
@@ -112,6 +113,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['accounts/index.html', 'Accounts'],
     ['flows/index.html', 'Flows'],
     ['movers/index.html', 'Movers'],
+    ['markets/index.html', 'Markets'],
     ['liquidations/index.html', 'Liquidations'],
     ['lending/index.html', 'Lending'],
     ['methodology/index.html', 'Method'],
@@ -186,7 +188,7 @@ export function table(id, columns, rows, { rowKey, sorted, sortable = true, star
         })
         .join('');
       const key = rowKey ? ` data-k="${esc(rowKey(row))}"` : '';
-      return `<tr${row.partial ? ' class="partial"' : ''}${key}>${cells}</tr>`;
+      return `<tr${row.partial ? ' class="partial"' : row.mark ? ' class="mark"' : ''}${key}>${cells}</tr>`;
     })
     .join('\n');
   const more = columns.some((c) => c.phone === false) ? `<button type="button" class="all-cols" aria-pressed="false" data-n="${columns.length}">All ${columns.length} columns</button>` : '';
@@ -339,7 +341,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -386,6 +388,10 @@ ${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
 <p>What's busier or quieter than usual: wallets active in the last 24 hours against the average day of the last 30.</p>
 ${movers && (movers.tokens.up.length || movers.projects.up.length) ? `${movers.tokens.up.length ? `<h3>Tokens</h3>\n${table('home-mv-tokens', moverColumns((x, root) => tokenLinker(root, pageSet(tokens))(x), '').filter((c) => c.key !== 'usual'), movers.tokens.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}${movers.projects.up.length ? `<h3>Projects</h3>\n${table('home-mv-projects', moverColumns((x, root) => projectLink(apps, x, '24h', root), '').filter((c) => c.key !== 'usual'), movers.projects.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}
 <p class="downloads"><a href="movers/index.html">All movers, up and down</a></p>` : '<p class="muted">Needs a month of token and app history.</p>'}
+<h2><a href="markets/index.html">Markets</a></h2>
+<p>How ALGO's price has moved against the largest coins over a day, week, month, 90 days, 180 days and a year.</p>
+${markets ? `${table('home-markets', WHERE_COLUMNS.filter((c) => c.key !== 'vsBtc'), WHERE_ALGO(markets), { sortable: false })}
+<p class="downloads"><a href="markets/index.html">Every coin and window, and against BTC</a></p>` : '<p class="muted">Collecting the first prices.</p>'}
 <h2><a href="liquidations/index.html">Liquidations</a></h2>
 <p>Every loan liquidated on Folks Finance, the largest lender on Algorand: who was liquidated, who liquidated them and what was taken.</p>
 ${liquidations ? `<div class="tiles">
@@ -879,6 +885,49 @@ ${section('projects', 'Quieter than usual', mv.projects.down, projectLinkCell, '
 }
 function moversPendingPage({ meta }) {
   return page({ title: 'Movers · ALGO Tables', description: 'Algorand tokens and projects busier or quieter than usual.', depth: 1, active: 'Movers', body: '<h1>Movers</h1>\n<p class="lede">Needs a month of token and app history. It appears when the tables have it.</p>', meta });
+}
+
+// Markets: ALGO's price against the other large coins over several windows.
+const signed = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`);
+const placeOf = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] ?? 'th'}`;
+const WHERE_ALGO = (mk) => {
+  const algo = mk.rows.find((r) => r.id === 'algorand');
+  return algo ? mk.windows.map((w) => ({ window: w, change: algo.usd[w], vsBtc: algo.btc[w], ...(mk.standing[w] ?? {}) })) : [];
+};
+const WHERE_COLUMNS = [
+  { key: 'window', label: 'Window' },
+  { key: 'change', label: 'ALGO', num: true, fmt: signed },
+  { key: 'rank', label: 'Place among the coins', num: true, fmt: (v, x) => (v ? `${placeOf(v)} of ${x.of}` : '—') },
+  { key: 'beaten', label: 'Coins it beat', num: true, fmt: (v) => (v == null ? '—' : n0(v)) },
+  { key: 'vsBtc', label: 'Against BTC', num: true, fmt: signed, phone: false },
+];
+function marketsPage({ mk, meta }) {
+  const coinCell = (x) => `<span class="name">${esc(x.name)}</span><span class="muted sub">${esc(x.symbol)}</span>`;
+  const price = (v) => (v >= 100 ? `$${n0(v)}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toPrecision(2)}`);
+  const phoneShown = new Set(['24h', '30d', '1y']);
+  const changeCols = (of) => mk.windows.map((w) => ({ key: w, label: w, num: true, fmt: signed, value: (x) => x[of][w], phone: phoneShown.has(w) }));
+  const rows = mk.rows.map((x) => ({ ...x, mark: x.id === 'algorand' }));
+  const usdCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, { key: 'price', label: 'Price', num: true, fmt: price, phone: false }, ...changeCols('usd')];
+  const btcCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, ...changeCols('btc')];
+  const where = WHERE_ALGO(mk);
+  const yr = mk.standing['1y'];
+  const finding = yr ? `Over the last year ALGO moved ${signed(where.at(-1).change)} in dollars, ${placeOf(yr.rank)} of ${yr.of} coins here, ahead of ${n0(yr.beaten)}.` : 'ALGO against the other large coins.';
+  const body = `
+<h1>Markets</h1>
+<p class="finding">${finding}</p>
+<p class="lede">ALGO's price change over a day, week, month, 90 days, 180 days and a year, next to the ${MARKET_COUNT} largest coins by market cap. Prices only: this says how a coin's price moved, not why, and nothing about what it will do.</p>
+<h2>Where ALGO stands</h2>
+${table('markets-algo', WHERE_COLUMNS, where, { sortable: false })}
+<h2>Price change</h2>
+${table('markets-usd', usdCols, rows, { sorted: { key: 'rank', dir: 'ascending' } })}
+<h2>Against BTC</h2>
+<p class="muted">The same changes measured against Bitcoin's: whether a coin did better or worse than BTC over the window.</p>
+${table('markets-btc', btcCols, rows, { sorted: { key: 'rank', dir: 'ascending' } })}
+<p class="downloads">Prices from <a href="https://www.coingecko.com/">CoinGecko</a>, as of ${utc(mk.asOf)}. Download: <a href="../data/markets.json">JSON</a></p>`;
+  return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change over 24 hours, 7 days, 30 days, 90 days, 180 days and a year against the largest coins by market cap.", depth: 1, active: 'Markets', body, meta });
+}
+function marketsPendingPage({ meta }) {
+  return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change against the largest coins.", depth: 1, active: 'Markets', body: '<h1>Markets</h1>\n<p class="lede">The first comparison comes in with the next collector run.</p>', meta });
 }
 
 // Lending on Folks Finance: what each pool holds and charges, and who owes the most.
@@ -1853,6 +1902,12 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Busier or quieter</strong> compares a token's or project's wallets in the last 24 hours with its average day over the last 30 (the same wallet counts the Tokens and Apps tables show for those windows). A rise needs ${MIN_BUSY} wallets and at least double the usual; a fall needs ${MIN_USUAL} wallets on an average day and half or less today. The 24-hour window isn't a whole UTC day, so a token whose traffic is concentrated at certain hours can look busier or quieter than it is. Only the top 500 of each table are covered.</li>
 </ul>
+<h2>Markets</h2>
+<ul>
+<li><strong>Coins</strong> are the ${MARKET_COUNT} largest by market cap on CoinGecko that have a price of their own: stablecoins (a price near $1 that hasn't moved more than 2% in a month or 6% in a year) and wrapped, staked or bridged copies of another coin are left out, and ALGO is added if it isn't among them. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
+<li><strong>Changes</strong> are a coin's current price against its price 24 hours, 7, 30 and 365 days ago from CoinGecko's list, and against the start of the day 90 and 180 days back from its daily prices, which are read a few coins per collector run, so a coin's 90 and 180 day figures can be blank for the first hour. A window ends now, so the 24-hour figure is a rolling day. <strong>Against BTC</strong> divides a coin's change by Bitcoin's over the same window.</li>
+<li><strong>#</strong> is CoinGecko's market cap rank, so it skips the coins left out. <strong>Place</strong> is ALGO's rank by change among the coins with a figure for that window, shown once at least 20 have one: 1st had the best change. Prices only, from <a href="https://www.coingecko.com/">CoinGecko</a>; nothing here says what a price will do.</li>
+</ul>
 <h2>Lending</h2>
 <ul>
 <li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
@@ -1940,7 +1995,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -1958,7 +2013,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
@@ -1975,6 +2030,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   if (!flows?.usdc) await writeOut(`${dir}/flows/usdc/index.html`, flowsPendingPage({ meta, unit: 'USDC' }));
   await writeOut(`${dir}/movers/index.html`, mv ? moversPage({ mv, tokens, apps, meta }) : moversPendingPage({ meta }));
   if (mv) await writeOut(`${dir}/data/movers.json`, { generatedAt: meta.generatedAt, tokens: mv.tokens, projects: mv.projects });
+  await writeOut(`${dir}/markets/index.html`, markets ? marketsPage({ mk: markets, meta }) : marketsPendingPage({ meta }));
+  if (markets) await writeOut(`${dir}/data/markets.json`, { generatedAt: meta.generatedAt, source: 'CoinGecko', ...markets });
   await writeOut(`${dir}/lending/index.html`, lending ? lendingPage({ g: lending, tokens, meta }) : lendingPendingPage({ meta }));
   if (lending) await writeOut(`${dir}/data/lending.json`, { generatedAt: meta.generatedAt, ...lending });
   await writeOut(`${dir}/liquidations/index.html`, liquidations ? liquidationsPage({ q: liquidations, tokens, apps, meta }) : liquidationsPendingPage({ meta }));
