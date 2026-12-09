@@ -25,9 +25,9 @@ export const msLeft = () => budget.maxMs - (Date.now() - budget.started);
 export const spent = (reserveMs = 0) => budget.bytes >= budget.maxBytes || msLeft() <= reserveMs;
 
 let nextSlot = 0;
-export async function getJSON(url, { allow = [] } = {}) {
+export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000 } = {}) {
   let lastError;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < tries; attempt++) {
     const wait = nextSlot - Date.now();
     if (wait > 0) await sleep(wait);
     nextSlot = Date.now() + GAP_MS;
@@ -35,7 +35,7 @@ export async function getJSON(url, { allow = [] } = {}) {
     try {
       const res = await fetch(url, {
         headers: { 'User-Agent': UA, Accept: 'application/json' },
-        signal: AbortSignal.timeout(45_000),
+        signal: AbortSignal.timeout(timeout),
       });
       const text = await res.text();
       budget.bytes += text.length;
@@ -46,7 +46,7 @@ export async function getJSON(url, { allow = [] } = {}) {
     } catch (error) {
       lastError = error;
     }
-    await sleep(1500 * 2 ** attempt);
+    if (attempt + 1 < tries) await sleep(1500 * 2 ** attempt);
   }
   throw new Error(`${url.split('?')[0]} failed: ${lastError?.message}`);
 }

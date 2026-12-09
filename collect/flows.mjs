@@ -12,6 +12,7 @@ export const FLOW_KEEP_DAYS = 365; // what's collected, for the 1y window
 const STEP = 31_000; // rounds a request: about a day
 const ARCHIVE_STEP = 62_000; // the archive reads two days a request,
 const ARCHIVE_MIN_STEP = 1000; // the least a step shrinks to when the indexer times out
+const ARCHIVE_MS = 150_000; // and this long a run for each asset, so a slow indexer can't take the run
 const ARCHIVE_STEPS = 200; // and this many a run for each asset, so ALGO doesn't use the whole run before USDC starts
 const UNIT = 1e6; // base units in one ALGO, and in one USDC
 
@@ -42,7 +43,7 @@ export const emptyFlows = () => ({ fwd: null, back: null, moves: [], names: {}, 
 
 // Every move of the asset's minimum or more in a span of rounds, including the ones apps make (inner
 // transactions). A move is [round, time, from, to, base units].
-async function movesIn(asset, minRound, maxRound) {
+async function movesIn(asset, minRound, maxRound, request = {}) {
   const min = asset.min * UNIT;
   const out = [];
   const walk = (t, round, time) => {
@@ -51,7 +52,7 @@ async function movesIn(asset, minRound, maxRound) {
   };
   let next = null;
   do {
-    const j = await getJSON(`${IDX}/v2/transactions?${asset.query}&currency-greater-than=${min - 1}&min-round=${minRound}&max-round=${maxRound}&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
+    const j = await getJSON(`${IDX}/v2/transactions?${asset.query}&currency-greater-than=${min - 1}&min-round=${minRound}&max-round=${maxRound}&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`, request);
     for (const t of j.transactions ?? []) walk(t, t['confirmed-round'], t['round-time']);
     next = (j.transactions ?? []).length === 1000 ? j['next-token'] : null;
   } while (next);
@@ -125,12 +126,13 @@ async function refreshMoves(store, asset, tip, floorRound, nowSec, reserveMs) {
   // are slower to search: on an error the step halves and is tried again, and the step that worked
   // grows back a little. An archive that can't make progress this run waits for the next; it never
   // fails the run.
-  for (let steps = 0; A && A.back > 1 && steps < ARCHIVE_STEPS && !spent(reserveMs); steps++) {
+  const until = Date.now() + ARCHIVE_MS;
+  for (let steps = 0; A && A.back > 1 && steps < ARCHIVE_STEPS && !spent(reserveMs) && Date.now() < until; steps++) {
     A.step = Math.min(A.step ?? ARCHIVE_STEP, ARCHIVE_STEP);
     const from = Math.max(1, A.back - A.step);
     let got;
     try {
-      got = await movesIn(asset, from, A.back - 1);
+      got = await movesIn(asset, from, A.back - 1, { tries: 1, timeout: 25_000 });
     } catch (e) {
       if (A.step <= ARCHIVE_MIN_STEP) break;
       A.step = Math.max(ARCHIVE_MIN_STEP, Math.floor(A.step / 2));
