@@ -491,8 +491,52 @@ if (lookup) {
           const open = t.classList.toggle('open');
           e.target.textContent = open ? 'Show fewer' : `Show all ${rows.length}`;
         } })] : []),
-        el('p', { className: 'downloads', textContent: `${held.length - known.length ? `It holds ${(held.length - known.length).toLocaleString('en-US')} other ${held.length - known.length === 1 ? 'token' : 'tokens'} too, listed on Lora. ` : ''}Amounts as of round ${Number(account.round).toLocaleString('en-US')}.` }),
+        el('p', { className: 'downloads', textContent: `${held.length - known.length ? `It holds ${(held.length - known.length).toLocaleString('en-US')} other ${held.length - known.length === 1 ? 'token' : 'tokens'} too, listed below. ` : ''}Amounts as of round ${Number(account.round).toLocaleString('en-US')}.` }),
       );
+    }
+    // Tokens without a page here: names and decimals are asked of the indexer when the reader asks for them
+    // (a few at a time), since an account like the burn address holds nearly a thousand.
+    const others = held.filter((h) => !tokens.has(h['asset-id']));
+    if (others.length && others.length <= 3000) {
+      const box = el('div');
+      const status = el('p', { className: 'muted' });
+      const n = others.length.toLocaleString('en-US');
+      const button = el('button', { type: 'button', className: 'show-all', textContent: `Show the other ${n} ${others.length === 1 ? 'token' : 'tokens'}`, onclick: async () => {
+        button.disabled = true;
+        const info = new Map();
+        let done = 0;
+        let next = 0;
+        const read = async (id) => {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const res = await fetch(`${lookup.dataset.indexer}/v2/assets/${id}?include-all=true`);
+              if (res.status === 404) return null;
+              if (res.ok) return (await res.json()).asset?.params ?? null;
+            } catch { /* try again */ }
+            await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+          }
+          return null;
+        };
+        const worker = async () => {
+          while (next < others.length) {
+            const id = others[next++]['asset-id'];
+            info.set(id, await read(id));
+            status.textContent = `Reading names… ${(++done).toLocaleString('en-US')} of ${n}`;
+          }
+        };
+        await Promise.all([worker(), worker(), worker(), worker()]);
+        const rows = others.map((h) => {
+          const p = info.get(h['asset-id']);
+          const decimals = p?.decimals ?? 0;
+          return { id: h['asset-id'], name: p?.name || p?.['unit-name'] || `ASA ${h['asset-id']}`, unit: p?.['unit-name'] ?? '', amount: h.amount / 10 ** decimals };
+        }).sort((a, b) => b.amount - a.amount || a.id - b.id);
+        status.textContent = `${n} other ${others.length === 1 ? 'token' : 'tokens'}, largest first. Amounts as of round ${Number(account.round).toLocaleString('en-US')}.`;
+        button.remove();
+        box.append(el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }))), el('tbody', {}, ...rows.map((r) => el('tr', {},
+          el('td', {}, el('a', { className: 'tok', href: `${LORA}/asset/${r.id}`, textContent: r.name }), el('span', { className: 'muted sub', textContent: `${r.unit && r.unit !== r.name ? `${r.unit} · ` : ''}${r.id}` })),
+          el('td', { className: 'num', textContent: r.amount.toLocaleString('en-US', { maximumFractionDigits: 4 }) })))))));
+      } });
+      parts.push(el('h2', { textContent: 'Other tokens' }), el('p', { className: 'muted', textContent: 'Tokens without a page on this site. Their names are read from the chain when you ask, a few at a time.' }), button, status, box);
     }
     if (moves) parts.push(moves);
     parts.push(el('p', { className: 'downloads', textContent: fixed ? `Balance, status and tokens are live: your browser asked the chain at round ${Number(account.round).toLocaleString('en-US')}, through Nodely's public API.` : "This address doesn't have a page here, so your browser asked the chain for it directly, through Nodely's public API." }));

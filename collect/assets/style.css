@@ -222,3 +222,5 @@ tr.mark td { background: color-mix(in srgb, var(--series-1) 9%, transparent); fo
 .subnav a { padding: 5px 12px; border-radius: 999px; color: var(--ink-2); text-decoration: none; font-size: 0.9rem; }
 .subnav a:hover { background: var(--rule); }
 .subnav a[aria-current="page"] { background: var(--surface); color: var(--ink); border: 1px solid var(--rule); font-weight: 600; padding: 4px 11px; }
+
+.card.scroll { max-height: 34rem; overflow: auto; }
