@@ -837,7 +837,12 @@ function liquidationsPage({ q, tokens, apps, meta }) {
     { key: 'count', label: 'Liquidations, 30 days', num: true, fmt: n0 },
   ];
   const pos = q.positions;
-  const inline = (list) => list.map((a) => (a.id === 0 ? 'ALGO' : `<a class="tok" href="${pages.has(a.id) ? `${r}token/${a.id}/index.html` : lora.asset(a.id)}">${esc(a.unit || a.name || `ASA ${a.id}`)}</a>`)).join(', ');
+  // A symbol two assets share (two WETH) gets its asset ID, so they can be told apart.
+  const inline = (list) => {
+    const count = {};
+    for (const a of list) count[a.unit || a.name] = (count[a.unit || a.name] ?? 0) + 1;
+    return list.map((a) => (a.id === 0 ? 'ALGO' : `<a class="tok" href="${pages.has(a.id) ? `${r}token/${a.id}/index.html` : lora.asset(a.id)}">${esc(a.unit || a.name || `ASA ${a.id}`)}${count[a.unit || a.name] > 1 ? ` ${a.id}` : ''}</a>`)).join(', ');
+  };
   const dropText = (x) => (x.drop == null ? '<span class="muted">—</span>' : x.drop === 0 ? 'Now' : `−${(x.drop * 100).toFixed(1)}%${pos.algo ? `<span class="muted sub">ALGO at $${(pos.algo * (1 - x.drop)).toFixed(4)}</span>` : ''}`);
   const ladderColumns = [
     { key: 'drop', label: 'If ALGO falls', num: true, fmt: (v) => `${(v * 100).toFixed(0)}%${pos.algo ? ` (to $${(pos.algo * (1 - v)).toFixed(4)})` : ''}` },
