@@ -17,7 +17,7 @@ import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, build
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { buildMovers } from './movers.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
-import { emptyQuantum, refreshQuantum, buildQuantum, SCAN_DAYS } from './quantum.mjs';
+import { emptyQuantum, refreshQuantum, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
 import { emptyLending, refreshLending, refreshStables, buildLending } from './lending.mjs';
 import { verify } from './verify.mjs';
 
@@ -91,7 +91,7 @@ await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
 await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
 await step('loans near liquidation', () => refreshPositions(Pn, nowSec, 60_000));
 await step('markets', () => refreshMarkets(Mk, nowSec, 60_000));
-const quantumStart = S.days[addDays(today, -(SCAN_DAYS - 1))]?.first ?? null;
+const quantumStart = PQ_START_ROUND;
 await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 150_000));
 await step('lending pools', () => refreshLending(Lg, nowSec, 60_000));
 await step('stablecoins', () => refreshStables(Lg, nowSec, 60_000));

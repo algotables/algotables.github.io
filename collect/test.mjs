@@ -524,17 +524,15 @@ const LIQ_CALL = {
   globalThis.__mk = mk;
 }
 {
-  // Falcon logic signatures: a 1,793-byte public key in the program, a 1.2 KB signature as an argument.
-  const b64 = (n) => Buffer.alloc(n, 7).toString('base64');
-  const falcon = (sender, time, extra = {}) => ({ sender, 'round-time': time, 'tx-type': 'pay', signature: { logicsig: { logic: b64(1806), args: [b64(1233)] } }, ...extra });
-  const plain = { sender: 'P', 'round-time': nowSec, signature: { logicsig: { logic: b64(84), args: [b64(64)] } } };
-  const bigNoArg = { sender: 'B', 'round-time': nowSec, signature: { logicsig: { logic: b64(3489), args: [] } } };
-  const bigBadArg = { sender: 'C', 'round-time': nowSec, signature: { logicsig: { logic: b64(1806), args: [b64(64)] } } };
-  assert(isFalcon(falcon('F', nowSec)) && !isFalcon(plain) && !isFalcon(bigNoArg) && !isFalcon(bigBadArg) && !isFalcon({ signature: {} }) && !isFalcon({ signature: { sig: 'x' } }), 'a Falcon transaction is told apart by its program and signature sizes');
+  // Native Falcon-1024 accounts: the transaction carries a pqsig in place of a signature.
+  const falcon = (sender, time) => ({ sender, 'round-time': time, 'tx-type': 'pay', signature: { pqsig: { scheme: 'f1' } } });
+  const plain = { sender: 'P', 'round-time': nowSec, signature: { sig: 'x' } };
+  const lsig = { sender: 'B', 'round-time': nowSec, signature: { logicsig: { logic: 'AA==' } } };
+  assert(isFalcon(falcon('F', nowSec)) && !isFalcon(plain) && !isFalcon(lsig) && !isFalcon({ signature: {} }) && !isFalcon({}), 'a Falcon transaction is one with a pqsig');
   const Qq = emptyQuantum();
   Qq.fwd = 100;
   Qq.back = 30;
-  assert(addTxns(Qq, [falcon('F1', nowSec), falcon('F1', nowSec - 60), falcon('F2', nowSec - 2 * 86_400), plain, bigNoArg]) === 3, 'only Falcon transactions are counted');
+  assert(addTxns(Qq, [falcon('F1', nowSec), falcon('F1', nowSec - 60), falcon('F2', nowSec - 2 * 86_400), plain, lsig]) === 3, 'only Falcon transactions are counted');
   const qm = buildQuantum(Qq, today, nowSec, 40);
   assert(qm.windows['7d'].transactions === 3 && qm.windows['7d'].accounts === 2 && qm.accountsSeen === 2 && qm.accounts[0].address === 'F1' && qm.accounts[0].transactions === 2 && qm.complete === true && qm.series.length === 60 && qm.series.at(-1).transactions === 2, `quantum totals: ${JSON.stringify(qm.windows)} ${JSON.stringify(qm.accounts)}`);
   assert(buildQuantum(emptyQuantum(), today, nowSec) === null && buildQuantum(Qq, today, nowSec, 10).complete === false, 'no quantum numbers until the first run; incomplete until history is read');

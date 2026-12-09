@@ -1084,18 +1084,18 @@ function quantumPage({ qm, meta }) {
     : 'No Falcon transactions found in the days read so far.';
   const body = `
 <h1>Quantum</h1>
-<p class="lede">Algorand has accounts that sign with Falcon-1024, a signature scheme built to resist quantum computers. Falcon accounts are opt-in and exist alongside normal ones. This counts how many transactions and accounts use them. ${esc(finding)}</p>
+<p class="lede">Since August 20, 2026 Algorand accounts can sign with Falcon-1024, a signature scheme built to resist quantum computers. These accounts are opt-in and exist alongside normal ones. This counts the transactions they sign and the accounts behind them, straight from the chain. ${esc(finding)}</p>
 <div class="tiles">
 ${tile('Transactions, last 7 days', n0(w7.transactions), `from ${n0(w7.accounts)} ${plural(w7.accounts, 'account')}`)}
 ${tile('Transactions, last 30 days', n0(w30.transactions), `from ${n0(w30.accounts)} ${plural(w30.accounts, 'account')}`)}
-${tile('Accounts seen', n0(qm.accountsSeen), qm.complete ? 'in the last 60 days' : 'so far; older days are still being read')}
+${tile('Accounts seen', n0(qm.accountsSeen), qm.complete ? 'since August 20, 2026' : 'so far; older days are still being read')}
 ${qm.accounts.length ? tile('Busiest accounts', pct(qm.top / Math.max(1, qm.total60), 0), `the ${n0(qm.accounts.length)} busiest, of the transactions`) : ''}
 </div>
 ${qm.complete ? '' : '<p class="notice">Older days are still being read, so the totals can only rise.</p>'}
 <h2>Each day</h2>
 ${barChart({ rows: days, value: (d) => d.transactions, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.transactions)} Falcon transactions from ${n0(d.accounts)} ${plural(d.accounts, 'account')}${d.partial ? ' so far' : ''}`, aria: 'Falcon transactions each day', labelLast: true, fmt: compact, caption: 'Transactions signed with a Falcon logic signature each UTC day.' })}
 ${qm.accounts.length ? `<h2>Busiest accounts</h2>\n${table('quantum-accounts', columns, qm.accounts, { sorted: { key: 'transactions', dir: 'descending' } })}` : ''}
-<p class="downloads">A few accounts can make most of the transactions, so the transaction count shows use more than it shows adoption; the account count is the better measure of that. How this is counted is on <a href="${r}methodology/index.html">Method</a>. For how Algorand's post-quantum progress compares with other chains, see <a href="https://defillama.com/quantum-readiness">DefiLlama's Quantum Readiness</a>. Download: <a href="${r}data/quantum.json">JSON</a></p>`;
+<p class="downloads">A few accounts can make most of the transactions (a minting or airdrop campaign can add hundreds of thousands), so the account count is the better measure of adoption. How this is counted is on <a href="${r}methodology/index.html">Method</a>. For how Algorand's post-quantum progress compares with other chains, see <a href="https://defillama.com/quantum-readiness">DefiLlama's Quantum Readiness</a>. Download: <a href="${r}data/quantum.json">JSON</a></p>`;
   return page({ title: 'Quantum · ALGO Tables', description: 'Falcon post-quantum signatures in use on Algorand: transactions and accounts a day, counted from the chain.', depth: 1, active: 'Quantum', body, meta });
 }
 function quantumPendingPage({ meta }) {
@@ -2042,8 +2042,8 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Quantum</h2>
 <ul>
-<li><strong>Falcon transactions</strong> are found among the transactions signed by a logic signature (the indexer lists them, about 25,000 a day): one whose program is at least 1,700 bytes, enough to hold a Falcon-1024 public key of 1,793 bytes, and that has an argument between 1,000 and 1,400 bytes, the size of a Falcon-1024 signature. This is a rule of thumb from sizes, not a check of the signature, so an unrelated program of that shape would be counted too.</li>
-<li><strong>Accounts</strong> are the sender of those transactions. Days are UTC days; the first run reads back about 60 days, a few days at a time. Only transactions signed directly by the logic signature count: Falcon use inside an app call isn't seen.</li>
+<li><strong>Falcon transactions</strong> are the transactions the indexer lists with a post-quantum signature (<code>pqsig</code>): native Falcon-1024 accounts, live on mainnet since August 20, 2026. The earlier way of using Falcon, a logic signature that checks the signature in a program, isn't counted. Algorand's own totals can differ for that reason, and in how they count.</li>
+<li><strong>Accounts</strong> are the sender of those transactions. Days are UTC days. A page of the indexer's answers is about 5 MB, so the first collection reads the history backwards from today a few days at a time and takes about a day; the page says so until it has reached the start.</li>
 </ul>
 <h2>Markets</h2>
 <ul>
