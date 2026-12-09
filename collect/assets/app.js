@@ -670,7 +670,7 @@ showStars();
     const draw = () => {
       const left = generated + EVERY - Date.now();
       status.textContent = `Data from ${ago(Date.now() - generated)}.`;
-      clock.textContent = fresh ? ' New data is ready.' : left > 0 ? ` Next update in ${Math.floor(left / 60_000)}:${two(Math.floor((left % 60_000) / 1000))}.` : ' Waiting for the next update…';
+      clock.textContent = fresh ? ' New data is ready.' : left > 0 ? ` Next update in ${Math.floor(left / 60_000)}:${two(Math.floor((left % 60_000) / 1000))}.` : ` The update is ${Math.floor(-left / 60_000)}:${two(Math.floor((-left % 60_000) / 1000))} late, so a run is still going. Checking every 20 seconds.`;
       toggle.textContent = auto ? 'Auto-update: on' : 'Auto-update: off';
       toggle.setAttribute('aria-pressed', String(auto));
       reload.hidden = !fresh || auto;
