@@ -13,6 +13,7 @@ import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
+import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, buildLiquidations, liquidationsDone } from './liquidations.mjs';
 import { verify } from './verify.mjs';
 
 const OUT = process.argv[2] || 'out';
@@ -35,6 +36,7 @@ async function step(name, fn) {
   }
 }
 
+let liqBack = null; // where the liquidations history began this run
 const S = (await readState(`${STATE}/chain.json.gz`, null)) ?? emptyChain();
 // When the headers began keeping each proposer's newest block: an account algod last read before then may have
 // proposed since without the headers having seen it.
@@ -53,6 +55,7 @@ const B = (await readState(`${STATE}/balances.json.gz`, null)) ?? emptyBalances(
 const R = (await readState(`${STATE}/reti.json.gz`, null)) ?? emptyReti();
 const St = (await readState(`${STATE}/staking.json.gz`, null)) ?? emptyStaking();
 const F = (await readState(`${STATE}/flows.json.gz`, null)) ?? emptyFlows();
+const Q = (await readState(`${STATE}/liquidations.json.gz`, null)) ?? emptyLiquidations();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
@@ -76,6 +79,11 @@ await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6,
 await step('reti', () => refreshReti(R, nowSec, 60_000));
 await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
 await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
+await step('liquidations', async () => {
+  liqBack = Q.back;
+  const result = await refreshLiquidations(Q, tip, nowSec, 60_000);
+  return `${result}; ${await refreshLiquidationAssets(Q, nowSec, 60, 45_000)}`;
+});
 const board = buildTokens(T, today);
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
 await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000, new Set((board?.pages ?? []).filter((p) => p.holderPages).map((p) => String(p.id)))));
@@ -136,6 +144,7 @@ const pools = retiPools(R);
 const usdcReserve = T.pages?.[USDC]?.r;
 const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
+const liquidations = buildLiquidations(Q, nowSec, price);
 const manifest = {
   generatedAt: meta.generatedAt,
   chain: {
@@ -168,6 +177,9 @@ const manifest = {
           files: ['apps.json', 'apps.csv', 'app-projects.csv'],
         }
       : { status: 'collecting' },
+    liquidations: liquidations
+      ? { asOf: new Date(liquidations.asOf * 1000).toISOString(), last30Days: liquidations.windows['30d'].count, lastYear: liquidations.windows['1y'].count, historyComplete: liquidationsDone(Q, tip), files: ['liquidations.json', 'liquidations.csv'] }
+      : { status: 'collecting' },
     accounts: largest
       ? { asOf: new Date(largest.asOf * 1000).toISOString(), overAlgo: largest.min, accounts: largest.rows.length, files: ['accounts.json', 'accounts.csv'] }
       : { status: 'collecting' },
@@ -191,7 +203,7 @@ const manifest = {
 };
 
 await rm(`${OUT}/site`, { recursive: true, force: true });
-await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows });
+await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
@@ -200,6 +212,7 @@ await writeOut(`${STATE}/balances.json.gz`, B);
 await writeOut(`${STATE}/reti.json.gz`, R);
 await writeOut(`${STATE}/staking.json.gz`, St);
 await writeOut(`${STATE}/flows.json.gz`, F);
+await writeOut(`${STATE}/liquidations.json.gz`, Q);
 await writeOut(`${STATE}/price.json`, price);
 await writeOut(`${STATE}/tokens.json.gz`, T);
 await writeOut(`${STATE}/apps.json.gz`, A);
@@ -214,6 +227,7 @@ const appsBehind = A.fwd == null || A.fwd < S.fwd - 100;
 const more =
   (!meta.historyDone && S.back < (before.back ?? Infinity)) ||
   ((missing > 0 || !tokenArchiveDone(T, today)) && (missing < tokensBefore.missing || (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part)) ||
+  (tip != null && !liquidationsDone(Q, tip) && Q.back < (liqBack ?? Infinity)) ||
   (appsBehind && A.fwd !== appsBefore.fwd) ||
   ((appsMissing > 0 || !appArchiveDone(A, today)) && (appsMissing < appsBefore.missing || (A.part ? `${A.part.day}:${A.part.next}` : null) !== appsBefore.part || makersFound));
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `more=${more}\n`);

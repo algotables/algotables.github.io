@@ -109,6 +109,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['apps/index.html', 'Apps'],
     ['accounts/index.html', 'Accounts'],
     ['flows/index.html', 'Flows'],
+    ['liquidations/index.html', 'Liquidations'],
     ['methodology/index.html', 'Method'],
   ]
     .map(([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`)
@@ -783,6 +784,62 @@ function flowsPendingPage({ meta, unit = 'ALGO' }) {
 <p class="lede">${FLOWS_WHAT}, over the last 90 days. The first ${usdc ? 'transfers' : 'payments'} come in with the next collector run.</p>
 ${flowSwitcher(unit, usdc ? '../../' : '../')}`;
   return page({ title: `Flows${usdc ? ', USDC' : ''} · ALGO Tables`, description: `${FLOWS_WHAT}, over the last 90 days.`, depth: usdc ? 2 : 1, active: 'Flows', body, meta });
+}
+
+
+// Liquidations on Folks Finance: who was liquidated, who liquidated them and what moved.
+const LIQ_WHAT = 'Every liquidation on Folks Finance, the largest lender on Algorand';
+function liquidationsPage({ q, meta }) {
+  const r = '../';
+  const w = q.windows;
+  const day = w['24h'];
+  const month = w['30d'];
+  const year = w['1y'];
+  const finding = year.count
+    ? `${n0(day.count)} ${plural(day.count, 'loan')} liquidated in the last 24 hours, ${n0(month.count)} in the last 30 days and ${n0(year.count)} in the last year, by ${n0(year.liquidators)} liquidators.`
+    : 'No liquidations in the last year.';
+  const columns = [
+    { key: 'time', label: 'Time', value: (x) => x.time, sort: (x) => x.time, fmt: (v) => utc(v) },
+    { key: 'lender', label: 'Loan app', html: (x) => `<a href="${lora.app(x.app)}">${esc(x.lender)}</a>` },
+    { key: 'escrow', label: 'Liquidated loan', html: (x) => `<a href="${accountHref(x.escrow, r)}">${short(x.escrow)}</a>`, phone: false },
+    { key: 'repaid', label: 'Repaid', num: true, html: (x) => `${n0(x.repaid)} ${esc(x.assetName)}${x.usd != null ? `<span class="muted sub">$${n0(x.usd)}</span>` : ''}`, value: (x) => x.repaid },
+    { key: 'seized', label: 'Collateral taken', num: true, html: (x) => `${n0(x.seized)} ${esc(x.collateralName)}`, value: (x) => x.seized, phone: false },
+    { key: 'liquidator', label: 'Liquidator', html: (x) => `<a href="${accountHref(x.liquidator, r)}">${short(x.liquidator)}</a>`, phone: false },
+    { key: 'tx', label: 'Transaction', html: (x) => `<a href="${LORA}/transaction/${x.tx}">${x.tx.slice(0, 8)}…</a>`, phone: false },
+  ];
+  const assetColumns = [
+    { key: 'asset', label: 'Borrowed asset', fmt: (v, x) => v },
+    { key: 'count', label: 'Liquidations', num: true, fmt: n0 },
+    { key: 'repaid', label: 'Repaid', num: true, fmt: n0 },
+    { key: 'usd', label: 'Value (USD)', num: true, fmt: (v, x) => (x.valued ? `$${n0(v)}` : v ? `$${n0(v)}+` : '—'), phone: false },
+  ];
+  const lenderColumns = [
+    { key: 'lender', label: 'Loan app', fmt: (v) => v },
+    { key: 'count', label: 'Liquidations, 30 days', num: true, fmt: n0 },
+  ];
+  const dayRows = q.daily.slice(-60).reverse();
+  const body = `
+<h1>Liquidations</h1>
+<p class="lede">${LIQ_WHAT}: the loan, who liquidated it, what they repaid and the collateral they took.</p>
+<p class="finding">${finding}</p>
+<div class="tiles">${tile('Last 24 hours', n0(day.count), `${n0(day.escrows)} loans`)}${tile('Last 7 days', n0(w['7d'].count), `${n0(w['7d'].escrows)} loans`)}${tile('Last 30 days', n0(month.count), `${n0(month.escrows)} loans`)}${tile('Last year', n0(year.count), `${n0(year.escrows)} loans`)}</div>
+<h2>Borrowed assets repaid, last 30 days</h2>
+${table('liq-assets', assetColumns, month.assets, { sorted: { key: 'count', dir: 'descending' } })}
+<p class="muted">Dollar values are for ALGO and USDC only; a + means other assets were repaid too and aren't valued.</p>
+<h2>By loan app, last 30 days</h2>
+${table('liq-lenders', lenderColumns, month.lenders, { sorted: { key: 'count', dir: 'descending' } })}
+<h2>Most recent liquidations</h2>
+<label class="search-label" for="liq-search">Find an account or asset</label>
+<input id="liq-search" class="search" type="search" placeholder="Address or asset" data-filter="liq-table" autocomplete="off">
+${table('liq-table', columns, q.rows.slice(0, 500), { sorted: { key: 'time', dir: 'descending' } })}
+<h2>Per day, last 60 days</h2>
+${table('liq-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'count', label: 'Liquidations', num: true, fmt: n0 }], dayRows, { sorted: { key: 'day', dir: 'descending' } })}
+<p class="downloads">A liquidation is a call to one of Folks Finance's six loan apps (v2) of its <code>liquidate</code> method, read from the chain; the repayment is the transaction just before it in the group and the collateral is the f-token sent to the liquidator. Showing the newest 500 of ${n0(q.rows.length)}. Positions close to liquidation aren't covered yet. Download: <a href="${r}data/liquidations.csv">CSV</a> · <a href="${r}data/liquidations.json">JSON</a></p>`;
+  return page({ title: 'Liquidations · ALGO Tables', description: `${LIQ_WHAT}: each liquidated loan, the liquidator, what was repaid and the collateral taken.`, depth: 1, active: 'Liquidations', body, meta });
+}
+function liquidationsPendingPage({ meta }) {
+  const body = `<h1>Liquidations</h1>\n<p class="lede">${LIQ_WHAT}. The first ones come in with the next collector run.</p>`;
+  return page({ title: 'Liquidations · ALGO Tables', description: `${LIQ_WHAT}.`, depth: 1, active: 'Liquidations', body, meta });
 }
 
 // An account's own page: its blocks against what its stake predicts, its pay, and its keys.
@@ -1642,7 +1699,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -1675,6 +1732,11 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   }
   if (!flows) await writeOut(`${dir}/flows/index.html`, flowsPendingPage({ meta }));
   if (!flows?.usdc) await writeOut(`${dir}/flows/usdc/index.html`, flowsPendingPage({ meta, unit: 'USDC' }));
+  await writeOut(`${dir}/liquidations/index.html`, liquidations ? liquidationsPage({ q: liquidations, meta }) : liquidationsPendingPage({ meta }));
+  if (liquidations) {
+    await writeOut(`${dir}/data/liquidations.json`, { generatedAt: meta.generatedAt, windows: liquidations.windows, daily: liquidations.daily, rows: liquidations.rows });
+    await writeOut(`${dir}/data/liquidations.csv`, toCSV(liquidations.rows.map((x) => ({ ...x, time: new Date(x.time * 1000).toISOString() })), ['time', 'round', 'lender', 'escrow', 'liquidator', 'assetName', 'repaid', 'usd', 'collateralName', 'seized', 'fee', 'tx']));
+  }
   for (const a of accounts) {
     await writeOut(`${dir}/account/${a.address}/index.html`, accountPage({ a, apps, meta }));
     const { proposer, ...known } = a;

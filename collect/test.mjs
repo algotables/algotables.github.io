@@ -13,6 +13,7 @@ import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays } from './lib.mjs';
+import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
 
 const assert = (cond, message) => {
   if (!cond) throw new Error(`test failed: ${message}`);
@@ -377,7 +378,45 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   for (const t of [axfer2(USDC, 200_000e6), axfer2(USDC, 99_999e6), axfer2(312769, 500_000e6), axfer2(USDC, 300_000e6, { sender: 'CLAWED' }), axfer2(USDC, 0, { 'close-amount': 150_000e6, 'close-to': 'C' }), { 'tx-type': 'pay', sender: 'S', 'payment-transaction': { amount: 500_000e6, receiver: 'R' } }]) FLOW_ASSETS.usdc.each(t, 100_000e6, (from, to, amount) => got.push(`${from}>${to}:${amount / 1e6}`));
   assert(got.join() === 'S>R:200000,CLAWED>R:300000,S>C:150000', `USDC transfers read from transactions: ${got}`);
 }
-await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows });
+
+// Liquidations: a real Folks Finance call (ALGO Efficiency, round 67562168) decoded, then built into windows.
+const LIQ_CALL = {
+  id: '4DZJI3KUSOBKBMG5JWNRGXOZ2BG34TI6S4PAAHDC6XTRUNZA3AAQ',
+  sender: 'VG57MOZKK5NHQVGDEJ4VTFISPG7W3KE4S5PZJVTFVA7QYSZ32XBSPFL7B4',
+  'confirmed-round': 67562168,
+  'round-time': nowSec - 3600,
+  'tx-type': 'appl',
+  group: 'Hrsr+5',
+  'intra-round-offset': 22,
+  'application-transaction': {
+    'application-id': 971389489,
+    'application-args': [SELECTOR, 'AQ==', 'Ag==', 'AA==', 'AQ==', 'AAAAAAGqUHs=', 'gA==', 'AQ==', 'Ag==', 'Aw==', 'BA=='],
+    accounts: ['J4ANZG2LZAWFG5P27T32TDVXMEZSOHGNHOSFYCTQAJ4FLE2DWVCCPR2CNM', 'Q5Q5FC5PTYQIUX5PGNTEW22UJHJHVVUEMMWV2LSG6MGT33YQ54ST7FEIGA'],
+    'foreign-assets': [0, 2611138444],
+  },
+  'inner-txns': [
+    { 'tx-type': 'appl' },
+    { 'tx-type': 'axfer', 'asset-transfer-transaction': { 'asset-id': 2611138444, amount: 27966905, receiver: 'VG57MOZKK5NHQVGDEJ4VTFISPG7W3KE4S5PZJVTFVA7QYSZ32XBSPFL7B4' } },
+    { 'tx-type': 'axfer', 'asset-transfer-transaction': { 'asset-id': 2611138444, amount: 208708, receiver: 'Q5Q5FC5PTYQIUX5PGNTEW22UJHJHVVUEMMWV2LSG6MGT33YQ54ST7FEIGA' } },
+  ],
+};
+{
+  const pre = { 'tx-type': 'pay', 'payment-transaction': { amount: 32313869, receiver: '2ZPNLKXWCOUJ2ONYWZEIWOUYRXL36VCIBGJ4ZJ2AAGET5SIRTHKSNFDJJ4' } };
+  const e = decodeLiquidation(LIQ_CALL, pre);
+  assert(e && e[2] === 971389489 && e[4].startsWith('J4ANZ') && e[5] === 0 && e[6] === 32313869 && e[7] === 2611138444 && e[8] === 27966905 && e[9] === 208708, `a liquidation decodes: ${JSON.stringify(e)}`);
+  assert(decodeLiquidation(LIQ_CALL, null) === null, 'a liquidation with no repayment before it is skipped');
+  assert(decodeLiquidation({ ...LIQ_CALL, 'application-transaction': { ...LIQ_CALL['application-transaction'], 'application-args': ['AAAA'] } }, pre) === null, 'another method is not a liquidation');
+  const QL = emptyLiquidations();
+  QL.fwd = 1;
+  QL.events = [e, [e[0] + 5, nowSec - 40 * 86_400, 971388781, 'LIQUIDATORAAA', 'ESCROWBBBB', 31566704, 2_500_000_000, 2611138444, 1, 0, 'TX2']];
+  QL.names = { 2611138444: { u: 'fX', n: 'Folks X', d: 6 }, 31566704: { u: 'USDC', n: 'USDC', d: 6 } };
+  const q = buildLiquidations(QL, nowSec, { usd: 0.2 });
+  assert(q.windows['24h'].count === 1 && q.windows['30d'].count === 1 && q.windows['90d'].count === 2 && q.windows['1y'].escrows === 2, `windows count: ${JSON.stringify(Object.values(q.windows).map((w) => w.count))}`);
+  const algoRow = q.rows.find((x) => x.asset === 0);
+  assert(Math.abs(algoRow.usd - 32.313869 * 0.2) < 1e-6 && q.rows.find((x) => x.asset !== 0).usd === 2500 && algoRow.collateralName === 'fX' && algoRow.lender === 'ALGO Efficiency', `rows are valued and named: ${JSON.stringify(q.rows)}`);
+  globalThis.__liq = q;
+}
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
