@@ -16,6 +16,7 @@ import { utcDay, addDays } from './lib.mjs';
 import { movers as pickMovers, buildMovers } from './movers.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending } from './lending.mjs';
+import { recordDay, mergeHistory } from './sources.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
 
 const assert = (cond, message) => {
@@ -413,7 +414,8 @@ const LIQ_CALL = {
   QL.fwd = 1;
   QL.events = [e, [e[0] + 5, nowSec - 40 * 86_400, 971388781, 'LIQUIDATORAAA', 'ESCROWBBBB', 31566704, 2_500_000_000, 2611138444, 1, 0, 'TX2']];
   QL.names = { 2611138444: { u: 'fX', n: 'Folks X', d: 6 }, 31566704: { u: 'USDC', n: 'USDC', d: 6 } };
-  const q = buildLiquidations(QL, nowSec, { usd: 0.2 });
+  const q = buildLiquidations(QL, nowSec, { usd: 0.2, days: Object.fromEntries(buildLiquidations(QL, nowSec, { usd: 0.2 }).daily.map((d) => [d.day, 0.15])) });
+  assert(q.daily.length > 0 && q.daily.every((d) => d.algo === 0.15), 'liquidation days carry the ALGO price');
   assert(q.windows['24h'].count === 1 && q.windows['30d'].count === 1 && q.windows['90d'].count === 2 && q.windows['1y'].escrows === 2, `windows count: ${JSON.stringify(Object.values(q.windows).map((w) => w.count))}`);
   const algoRow = q.rows.find((x) => x.asset === 0);
   assert(Math.abs(algoRow.usd - 32.313869 * 0.2) < 1e-6 && q.rows.find((x) => x.asset !== 0).usd === 2500 && algoRow.collateralName === 'fX' && algoRow.lender === 'ALGO Efficiency', `rows are valued and named: ${JSON.stringify(q.rows)}`);
@@ -438,6 +440,13 @@ const LIQ_CALL = {
   assert(valueLoan(kv, pools, indexes, { 0: 9343358 }, 1796800000) === null, 'a loan with an unpriced asset is skipped');
   globalThis.__pos = { at: nowSec, apps: { 971389489: { loans: 3, borrowers: 4, unpriced: 1, borrowed: 500, collateral: 700, below1: 1, below105: 2, below11: 3 } }, ladder: [{ drop: 0.1, loans: 2, debt: 300 }, { drop: 0.2, loans: 5, debt: 900 }], rows: [{ drop: 0.12, app: 971389489, escrow: 'ESCROWBBBB', owner: 'OWNERCCCC', collateral: 148.9, borrowed: 122.3, health: loan.health, colAssets: [1134696561], borAssets: [0], stable: true }] };
   globalThis.__liq = buildLiquidations(QL, nowSec, { usd: 0.2 }, globalThis.__pos);
+}
+{
+  const pr = {};
+  recordDay(pr, 0.11, Date.parse('2026-12-08T10:00:00Z') / 1000);
+  recordDay(pr, 0.12, Date.parse('2026-12-08T23:00:00Z') / 1000);
+  const added = mergeHistory(pr, [[Date.parse('2026-12-07T00:00:00Z'), 0.1], [Date.parse('2026-12-08T00:00:00Z'), 0.09], [0, -1]]);
+  assert(pr.days['2026-12-08'] === 0.12 && pr.days['2026-12-07'] === 0.1 && added === 1 && Object.keys(pr.days).length === 2, `price days: ${JSON.stringify(pr.days)}`);
 }
 {
   // The ALGO pool as read live: 119.25M deposited, 69.4M variable and 1.46M stable borrowed.

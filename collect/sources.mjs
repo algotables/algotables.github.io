@@ -59,6 +59,36 @@ export async function refreshPrice(price, nowSec) {
   recent.push(usd);
   while (recent.length > 24) recent.shift();
   Object.assign(price, { usd, at: nowSec, recent });
+  recordDay(price, usd, nowSec);
+}
+
+// One price a day, the last reading of each UTC day (a day's close), kept for good: about 40 bytes a day.
+export function recordDay(price, usd, nowSec) {
+  price.days ??= {};
+  price.days[new Date(nowSec * 1000).toISOString().slice(0, 10)] = usd;
+}
+
+// CoinGecko's daily history for the last year, once, to fill the days before collecting began. Its daily points are
+// at 00:00 UTC, so each is the day's opening price, and a day this collector has recorded keeps its own close.
+export function mergeHistory(price, points) {
+  price.days ??= {};
+  let added = 0;
+  for (const [ms, usd] of points ?? []) {
+    if (!(usd > 0)) continue;
+    const day = new Date(ms).toISOString().slice(0, 10);
+    if (day in price.days) continue;
+    price.days[day] = usd;
+    added++;
+  }
+  return added;
+}
+export async function backfillPrices(price) {
+  if (price.backfilled || Object.keys(price.days ?? {}).length >= 300) return 'already have history';
+  const j = await getJSON('https://api.coingecko.com/api/v3/coins/algorand/market_chart?vs_currency=usd&days=365&interval=daily');
+  const added = mergeHistory(price, j?.prices);
+  if (added < 100) throw new Error(`CoinGecko gave ${added} days of history`);
+  price.backfilled = true;
+  return `${added} days added`;
 }
 
 // Every account holding over `min` microalgos, from the indexer, every 6 hours: about 500 accounts

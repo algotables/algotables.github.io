@@ -175,7 +175,7 @@ export function buildLiquidations(L, nowSec, price = {}, P = null) {
   const dayOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
   const perDay = {};
   for (const r of rows) perDay[dayOf(r.time)] = (perDay[dayOf(r.time)] ?? 0) + 1;
-  const daily = Object.entries(perDay).sort().map(([day, count]) => ({ day, count }));
+  const daily = Object.entries(perDay).sort().map(([day, count]) => ({ day, count, algo: price?.days?.[day] ?? null }));
   // Loans close to liquidation, from positions.mjs: each one with its assets named.
   const positions = P?.at
     ? {

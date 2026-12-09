@@ -4,7 +4,7 @@
 import { readFile, rm, appendFile } from 'node:fs/promises';
 import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays } from './lib.mjs';
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
-import { refreshAccounts, refreshNames, refreshPrice, emptyBalances, refreshBalances } from './sources.mjs';
+import { refreshAccounts, refreshNames, refreshPrice, backfillPrices, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing, tokenArchiveDone } from './tokens.mjs';
 import { emptyApps, appsForward, appsBackfill, appDaysMissing, appArchiveDone, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
@@ -74,6 +74,7 @@ await step('price', async () => {
   await refreshPrice(price, nowSec);
   return `$${price.usd}`;
 });
+await step('price history', async () => `${await backfillPrices(price)}; ${Object.keys(price.days ?? {}).length} days kept`);
 const recent = proposersSince(S, addDays(today, -89));
 await step('accounts', () => refreshAccounts(accounts, recent, nowSec, 2500, 4 * 60_000));
 await step('names', async () => {
