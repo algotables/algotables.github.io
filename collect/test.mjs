@@ -125,6 +125,8 @@ const held = summarizeHolders(
 assert(held.circ === 600_000 && held.above === 3 && held.aboveSum === 599_000 && JSON.stringify(held.top.map(([a]) => a)) === JSON.stringify([A, B, C]), `holders summary: ${JSON.stringify(held)}`);
 const burned = summarizeHolders([{ address: BURN, amount: 100_000 }, { address: A, amount: 500_000 }, { address: B, amount: 400 }], { total: 1_000_000, reserve: RES, reserveAmount: 0, burnAmount: 100_000 });
 assert(burned.circ === 900_000 && burned.above === 1, `burned tokens are out of circulation: ${JSON.stringify(burned)}`);
+const pool = summarizeHolders([{ address: RES, amount: 18446744073709537000 }, { address: A, amount: 14_858 }], { total: 18446744073709552000, reserve: RES, reserveAmount: 18446744073709537000, burnAmount: 0 });
+assert(pool.circ === 14_858 && pool.above === 1 && pool.aboveSum <= pool.circ, `a supply past 2^53 is what the others hold: ${JSON.stringify(pool)}`);
 T.pages = { 100: { at: nowSec, d: 2, t: 1_000_000, c: A, m: A, r: RES, f: null, k: appAddress(600), df: false, cr: 1234, gone: false, names: { [B]: 'bob<i>.algo' }, res: 400_000, burn: 0, ...held } };
 verifyTokens(T, { fwd: null }, S.days);
 const tokens = buildTokens(T, today);

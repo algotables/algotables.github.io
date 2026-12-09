@@ -119,7 +119,10 @@ export async function refreshTokenMeta(T, ids, nowSec, maxRequests, reserveMs) {
 // follows ARC-54: the total minus what the reserve holds and what has been burned. Neither the reserve
 // nor the burn address is listed, since neither balance is in circulation.
 export function summarizeHolders(balances, { total, reserve, reserveAmount, burnAmount = 0 }) {
-  const circ = Math.max(0, total - reserveAmount - burnAmount);
+  // A supply past 2^53 (a Tinyman pool token has 2^64) can't be subtracted exactly in a number: take what
+  // everyone else holds instead.
+  const others = balances.filter((b) => b.address !== reserve && b.address !== BURN).reduce((sum, b) => sum + b.amount, 0);
+  const circ = Number.isSafeInteger(total) ? Math.max(0, total - reserveAmount - burnAmount) : others;
   const threshold = Math.floor(circ / 1000);
   const list = balances
     .filter((b) => b.address !== reserve && b.address !== BURN && b.amount > threshold)
