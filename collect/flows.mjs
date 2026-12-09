@@ -11,6 +11,7 @@ export const FLOW_DAYS = 90; // what account pages and the CSV cover
 export const FLOW_KEEP_DAYS = 365; // what's collected, for the 1y window
 const STEP = 31_000; // rounds a request: about a day
 const ARCHIVE_STEP = 62_000; // the archive reads two days a request,
+const ARCHIVE_MIN_STEP = 1000; // the least a step shrinks to when the indexer times out
 const ARCHIVE_STEPS = 200; // and this many a run for each asset, so ALGO doesn't use the whole run before USDC starts
 const UNIT = 1e6; // base units in one ALGO, and in one USDC
 
@@ -120,10 +121,24 @@ async function refreshMoves(store, asset, tip, floorRound, nowSec, reserveMs) {
   // Once the year is whole, the archive starts below it and walks back to the first block.
   if (!store.archive && store.back != null && floorRound != null && store.back <= floorRound) store.archive = { back: store.back, from: null, months: {} };
   const A = store.archive;
+  // The indexer gives up on a query that covers too many rounds ("statement timeout"), and older rounds
+  // are slower to search: on an error the step halves and is tried again, and the step that worked
+  // grows back a little. An archive that can't make progress this run waits for the next; it never
+  // fails the run.
   for (let steps = 0; A && A.back > 1 && steps < ARCHIVE_STEPS && !spent(reserveMs); steps++) {
-    const from = Math.max(1, A.back - ARCHIVE_STEP);
-    for (const m of await movesIn(asset, from, A.back - 1)) foldMove(A, m, asset);
+    A.step = Math.min(A.step ?? ARCHIVE_STEP, ARCHIVE_STEP);
+    const from = Math.max(1, A.back - A.step);
+    let got;
+    try {
+      got = await movesIn(asset, from, A.back - 1);
+    } catch (e) {
+      if (A.step <= ARCHIVE_MIN_STEP) break;
+      A.step = Math.max(ARCHIVE_MIN_STEP, Math.floor(A.step / 2));
+      continue;
+    }
+    for (const m of got) foldMove(A, m, asset);
     A.back = from;
+    A.step = Math.min(ARCHIVE_STEP, Math.ceil(A.step * 1.25));
   }
   pruneMoves(store, asset, nowSec - FLOW_KEEP_DAYS * DAY);
   return added;
