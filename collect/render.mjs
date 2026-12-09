@@ -62,7 +62,15 @@ const n4 = (v) => (ok(v) ? fmt(4).format(v) : '—');
 const compactFmt = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 const compact = (v) => (ok(v) ? compactFmt.format(v) : '—');
 const usd = (v) => (ok(v) ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(v) : '—');
-const pct = (v, digits = 1) => (ok(v) ? `${(v * 100).toFixed(digits)}%` : '—');
+// Near 100% a share gets two decimals, and anything short of the whole never rounds up to 100.
+const pct = (v, digits = 1) => {
+  if (!ok(v)) return '—';
+  if (v < 1 && v >= 0.99) {
+    const two = (v * 100).toFixed(2);
+    return `${Number(two) >= 100 ? '99.99' : two}%`;
+  }
+  return `${(v * 100).toFixed(digits)}%`;
+};
 // Shares of a total: one decimal, two when small, and "<0.01%" rather than a misleading zero.
 const share = (v) => (!ok(v) ? '—' : v >= 0.001 ? pct(v, 1) : v >= 0.0001 ? pct(v, 2) : v > 0 ? '<0.01%' : '0%');
 const short = (address) => `${address.slice(0, 5)}…${address.slice(-4)}`;

@@ -653,6 +653,7 @@ if (live) {
     const total = params.total;
     // A reserve holds what hasn't been issued; the circulating supply is what's left once that and the burn address are out.
     const circulating = Math.max(0, total - (params.reserve && params.reserve !== burn ? reserveHeld : 0) - burned);
+    const pctOf = (v) => (v < 1 && v >= 0.99 ? `${Math.min(99.99, v * 100).toFixed(2)}%` : `${(v * 100).toFixed(v >= 0.01 ? 1 : 2)}%`);
     const fmt = (raw) => (raw / scale).toLocaleString('en-US', { maximumFractionDigits: Math.min(decimals, 4) });
     const tile = (label, value, note) => el('div', { className: 'tile' }, el('div', { className: 'label', textContent: label }), el('div', { className: 'value', textContent: value }), ...(note ? [el('div', { className: 'note', textContent: note })] : []));
     const addr = (a) => (a && !/^A+Y5HFKQ$/.test(a) ? el('a', { className: 'addr', href: `${root}lookup/?address=${a}`, textContent: `${a.slice(0, 5)}…${a.slice(-4)}` }) : el('span', { className: 'muted', textContent: 'None' }));
@@ -670,9 +671,9 @@ if (live) {
     const parts = [
       ...(params.deleted ? [el('p', { className: 'finding', textContent: 'The creator deleted this token.' })] : []),
       el('div', { className: 'tiles' },
-        tile('Circulating', fmt(circulating), total ? `${((circulating / total) * 100).toFixed(1)}% of what was created` : ''),
+        tile('Circulating', fmt(circulating), total ? `${pctOf(circulating / total)} of what was created` : ''),
         tile('Total created', fmt(total)),
-        tile('Burned', fmt(burned), total ? `${((burned / total) * 100).toFixed(2)}% of the supply` : 'sent to the burn address')),
+        tile('Burned', fmt(burned), total ? `${pctOf(burned / total)} of the supply` : 'sent to the burn address')),
       el('h2', { textContent: 'The token' }),
       el('div', { className: 'card' }, el('table', { className: 'facts' }, el('tbody', {}, ...facts))),
       el('p', { className: 'links' }, 'Its full history is on ', el('a', { href: `https://lora.algokit.io/mainnet/asset/${id}`, textContent: 'Lora' }), '.'),
@@ -711,7 +712,7 @@ if (live) {
         el('tbody', {}, ...shown.map((b) => el('tr', {},
           el('td', { className: 'long' }, addr(b.address), ...(b.address === burn ? [el('span', { className: 'muted sub', textContent: 'Burn address (Bonfire)' })] : b.address === params.reserve ? [el('span', { className: 'muted sub', textContent: 'Reserve' })] : [])),
           el('td', { className: 'num', textContent: fmt(b.amount) }),
-          el('td', { className: 'num', textContent: total ? `${((b.amount / total) * 100).toFixed(2)}%` : '' })))))),
+          el('td', { className: 'num', textContent: total ? pctOf(b.amount / total) : '' })))))),
     );
   })();
 }
