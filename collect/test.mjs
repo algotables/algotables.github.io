@@ -7,7 +7,7 @@ import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { renderSite, table, barChart, accountHref } from './render.mjs';
 import { verify } from './verify.mjs';
-import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, BURN } from './tokens.mjs';
+import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, burnedOver, BURN } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
@@ -140,6 +140,10 @@ const held = summarizeHolders(
 );
 assert(held.circ === 600_000 && held.above === 3 && held.aboveSum === 599_000 && JSON.stringify(held.top.map(([a]) => a)) === JSON.stringify([A, B, C]), `holders summary: ${JSON.stringify(held)}`);
 const burned = summarizeHolders([{ address: BURN, amount: 100_000 }, { address: A, amount: 500_000 }, { address: B, amount: 400 }], { total: 1_000_000, reserve: RES, reserveAmount: 0, burnAmount: 100_000 });
+{
+  const bh = [[1000, 100], [1000 + 7 * 86_400, 160], [1000 + 14 * 86_400, 250]];
+  assert(burnedOver(bh, 0, 7) === 90 && burnedOver(bh, 0, 14) === 150 && burnedOver(bh, 0, 30) === null && burnedOver([], 0, 7) === null && burnedOver([[1000, 5]], 0, 7) === null, 'burned over a window compares readings a window apart');
+}
 assert(burned.circ === 900_000 && burned.above === 1, `burned tokens are out of circulation: ${JSON.stringify(burned)}`);
 const pool = summarizeHolders([{ address: RES, amount: 18446744073709537000 }, { address: A, amount: 14_858 }], { total: 18446744073709552000, reserve: RES, reserveAmount: 18446744073709537000, burnAmount: 0 });
 assert(pool.circ === 14_858 && pool.above === 1 && pool.aboveSum <= pool.circ, `a supply past 2^53 is what the others hold: ${JSON.stringify(pool)}`);

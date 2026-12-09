@@ -146,6 +146,16 @@ export function summarizeHolders(balances, { total, reserve, reserveAmount, burn
   return { circ, above: list.length, aboveSum: list.reduce((sum, b) => sum + b.amount, 0), top: list.slice(0, 10).map((b) => [b.address, b.amount]) };
 }
 
+// What was burned in the last `days`: the burn address's balance now less its balance at the reading from
+// `days` ago (the newest reading at least that old, no more than 8 days older). Null until there is one.
+export function burnedOver(bh, nowSec, days) {
+  if (!bh?.length) return null;
+  const [lastAt, last] = bh[bh.length - 1];
+  const want = lastAt - days * 86_400;
+  const from = [...bh].reverse().find(([at]) => at <= want);
+  return from && want - from[0] <= 8 * 86_400 ? Math.max(0, last - from[1]) : null;
+}
+
 export const DEEP_HOLDERS = 500;
 // Holders above a threshold, up to `maxPages` pages of 1,000; `complete` is false if there were more.
 async function balancesAbove(id, threshold, maxPages) {
@@ -197,6 +207,9 @@ export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs, de
       const threshold = BigInt(Math.floor(Math.max(0, entry.t - reserveAmount - burnAmount) / 1000));
       const { rows: balances } = await balancesAbove(id, threshold, 5);
       const summary = summarizeHolders(balances, { total: entry.t, reserve: entry.r, reserveAmount, burnAmount });
+      // A reading of the burn address each refresh, so the page can say how much was burned over 7, 30 and 90 days.
+      const seed = old?.bh ?? (old?.burn != null ? [[old.at, old.burn]] : []);
+      entry.bh = [...seed, [nowSec, burnAmount]].filter(([at]) => nowSec - at <= 400 * 86_400).slice(-60);
       Object.assign(entry, { res: reserveAmount, burn: burnAmount }, summary);
       delete entry.deep;
       if (deep.has(id) && summary.circ > 0) {
@@ -336,6 +349,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
             createdRound: e.cr,
             reserveHolds: e.res ?? null,
             burned: e.burn ?? null,
+            burnedOver: e.bh ? { 7: burnedOver(e.bh, nowSec, 7), 30: burnedOver(e.bh, nowSec, 30), 90: burnedOver(e.bh, nowSec, 90) } : null,
             circulating: e.circ ?? null,
             accountsOverTenthPercent: e.above ?? null,
             amountOverTenthPercent: e.aboveSum ?? null,

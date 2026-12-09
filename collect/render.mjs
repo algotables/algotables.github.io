@@ -1635,6 +1635,10 @@ const sig4 = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 });
 const amount = (v) => (!ok(v) ? '—' : Math.abs(v) >= 1000 ? n0(v) : sig4.format(v));
 const sharePct = (v) => (v > 0 && v < 0.00005 ? '<0.01%' : pct(v, v >= 0.01 ? 1 : 2)); // never a misleading 0.00%
 
+const burnedLine = (i, p) => {
+  const parts = [[7, '7 days'], [30, '30 days'], [90, '90 days']].filter(([d]) => i.burnedOver?.[d] != null).map(([d, label]) => `${amount(units(i.burnedOver[d], i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''} in the last ${label}`);
+  return parts.length ? ` Burned: ${parts.join(', ')}, from the weekly readings.` : '';
+};
 function holdersSection(p) {
   const i = p.info;
   const heading = '<h2>Largest holders</h2>';
@@ -1654,16 +1658,18 @@ function holdersSection(p) {
           : 'No account holds more than 0.1% of the circulating supply.';
   const role = (a) => (a === i.creator ? 'creator' : a === i.manager ? 'manager' : '');
   const rows = i.holders.map((h, k) => ({ ...h, rank: k + 1, units: units(h.amount, i.decimals), share: h.amount / i.circulating }));
+  // The burn address holds tokens too, though they're out of circulation: listed by amount, its share is of the total supply.
+  if (i.burned > 0 && i.total > 0) rows.push({ address: BURN, name: 'Burn address (Bonfire)', amount: i.burned, rank: null, units: units(i.burned, i.decimals), share: i.burned / i.total, burn: true });
   const columns = [
-    { key: 'rank', label: '#', num: true, fmt: n0 },
+    { key: 'rank', label: '#', num: true, fmt: (v) => (v == null ? '—' : n0(v)) },
     { key: 'address', label: 'Account', html: (r) => `${accountLink(r.address, r.name, '../../')}${role(r.address) ? `<span class="muted sub">${role(r.address)}</span>` : ''}` },
     { key: 'units', label: p.unit ? `Amount (${p.unit})` : 'Amount', num: true, fmt: amount },
-    { key: 'share', label: 'Share of circulating supply', num: true, fmt: sharePct },
+    { key: 'share', label: 'Share of circulating supply', num: true, html: (r) => (r.burn ? `${sharePct(r.share)}<span class="muted sub">of the total supply</span>` : sharePct(r.share)), value: (r) => r.share },
   ];
   return `${heading}
 <p>${sentence}${rows.length > 10 ? ` The ${n0(rows.length)} largest holders are listed below.` : ''}</p>
 ${rows.length ? table('holders', columns, rows, { sorted: { key: 'units', dir: 'descending' } }) : ''}
-${i.burned > 0 && i.total > 0 ? `<p class="burn-note">Not counted above: the <a href="${accountHref(BURN, '../../')}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's burned for good: ARC-54's burn address can never move what it receives.</p>` : ''}
+${i.burned > 0 && i.total > 0 ? `<p class="burn-note">The <a href="${accountHref(BURN, '../../')}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's listed above but isn't part of the circulating supply. It's burned for good: ARC-54's burn address can never move what it receives.${burnedLine(i, p)}</p>` : ''}
 <p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Circulating supply is the total minus what the reserve holds and what has been burned, and neither is listed here. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people.</p>`;
 }
 
@@ -1734,6 +1740,7 @@ ${tile('Active wallets, last 24 hours', n0(w24.wallets))}
 ${tile('Transfers, last 30 days', n0(w30.transfers), w30.rank ? `the ${mostActive(w30.rank)} of any token` : '')}
 ${holdersTile}
 ${i?.burned > 0 && i.total > 0 ? tile('Burned', `${sharePct(i.burned / i.total)} of the supply`, `${compact(units(i.burned, i.decimals))}${p.unit ? ` ${p.unit}` : ''} in the burn address`) : ''}
+${i?.burnedOver?.[30] != null ? tile('Burned, last 30 days', `${compact(units(i.burnedOver[30], i.decimals))}${p.unit ? ` ${p.unit}` : ''}`, i.burnedOver[7] != null ? `${compact(units(i.burnedOver[7], i.decimals))} in the last 7 days` : '') : ''}
 </div>
 ${dailyChart(p.daily)}
 <h2>Activity by window</h2>
