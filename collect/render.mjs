@@ -850,8 +850,8 @@ function liquidationsPage({ q, tokens, apps, meta }) {
     { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
     { key: 'loan', label: 'Loan', html: (x) => `<a href="${lora.account(x.escrow)}">Open on Lora</a>`, sort: (x) => x.escrow, phone: false },
     { key: 'owner', label: 'Owner', html: (x) => (x.owner ? `<a href="${accountHref(x.owner, r)}">${short(x.owner)}</a>` : `<a href="${accountHref(x.escrow, r)}">${short(x.escrow)}</a>`), phone: false },
-    { key: 'borrowed', label: 'Borrowed', num: true, html: (x) => `$${n0(x.borrowed)}<span class="muted sub">${inline(x.borList)}</span>`, value: (x) => x.borrowed },
-    { key: 'collateral', label: 'Collateral', num: true, html: (x) => `$${n0(x.collateral)}<span class="muted sub">${inline(x.colList)}</span>`, value: (x) => x.collateral },
+    { key: 'borrowed', label: 'Borrowed', num: true, html: (x) => `$${n0(x.borrowed)}<span class="muted sub">${inline(x.borList)}</span>`, value: (x) => x.borrowed, wrap: true },
+    { key: 'collateral', label: 'Collateral', num: true, html: (x) => `$${n0(x.collateral)}<span class="muted sub">${inline(x.colList)}</span>`, value: (x) => x.collateral, wrap: true },
   ];
   const posAppColumns = [
     { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },

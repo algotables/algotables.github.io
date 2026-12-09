@@ -69,6 +69,7 @@ h2 a { color: inherit; }
 .card thead th.pin, .card:not(.fits) thead th.pin { z-index: 3; }
 .card:not(.fits) .pin { box-shadow: inset -1px 0 0 var(--rule); }
 td.long { white-space: normal; }
+td.long .sub { max-width: 18rem; margin-left: auto; }
 /* Phones: each table's key columns, and a button under it for the rest. */
 /* Watchlists: a star beside each name, a button above the table that shows only starred rows, and the
    warning on a quiet node. */
