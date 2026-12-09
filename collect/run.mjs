@@ -15,6 +15,7 @@ import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs'
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
 import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, buildLiquidations, liquidationsDone } from './liquidations.mjs';
 import { emptyPositions, refreshPositions } from './positions.mjs';
+import { buildMovers } from './movers.mjs';
 import { verify } from './verify.mjs';
 
 const OUT = process.argv[2] || 'out';
@@ -147,6 +148,7 @@ const pools = retiPools(R);
 const usdcReserve = T.pages?.[USDC]?.r;
 const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
+const moversTable = buildMovers(tokens, apps);
 const liquidations = buildLiquidations(Q, nowSec, price, Pn);
 const manifest = {
   generatedAt: meta.generatedAt,
@@ -206,7 +208,7 @@ const manifest = {
 };
 
 await rm(`${OUT}/site`, { recursive: true, force: true });
-await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations });
+await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations, movers: moversTable });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);

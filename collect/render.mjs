@@ -7,6 +7,7 @@ import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf } from './accounts.mjs';
 import { LOAN_APPS } from './liquidations.mjs';
+import { MIN_BUSY, MIN_USUAL } from './movers.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
 import { XALGO_APP, TALGO_APP, USDC as USDC_ID, TARDLY_POOL, TARDLY_APP } from './staking.mjs';
 import { FLOW_ASSETS } from './flows.mjs';
@@ -110,6 +111,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['apps/index.html', 'Apps'],
     ['accounts/index.html', 'Accounts'],
     ['flows/index.html', 'Flows'],
+    ['movers/index.html', 'Movers'],
     ['liquidations/index.html', 'Liquidations'],
     ['methodology/index.html', 'Method'],
   ]
@@ -296,7 +298,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -339,6 +341,10 @@ ${flows.usdc ? `${moved(flows.usdc, '24h', 'Large USDC transfers')}
 ${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
 </div>
 <p class="downloads"><a href="flows/index.html">ALGO payments</a> · <a href="flows/usdc/index.html">USDC transfers</a></p>` : '<p class="muted">Collecting the first large payments.</p>'}
+<h2><a href="movers/index.html">Movers</a></h2>
+<p>What's busier or quieter than usual: wallets active in the last 24 hours against the average day of the last 30.</p>
+${movers && (movers.tokens.up.length || movers.projects.up.length) ? `${movers.tokens.up.length ? `<h3>Tokens</h3>\n${table('home-mv-tokens', moverColumns((x, root) => tokenLinker(root, pageSet(tokens))(x), '').filter((c) => c.key !== 'usual'), movers.tokens.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}${movers.projects.up.length ? `<h3>Projects</h3>\n${table('home-mv-projects', moverColumns((x, root) => projectLink(apps, x, '24h', root), '').filter((c) => c.key !== 'usual'), movers.projects.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}
+<p class="downloads"><a href="movers/index.html">All movers, up and down</a></p>` : '<p class="muted">Needs a month of token and app history.</p>'}
 <h2><a href="liquidations/index.html">Liquidations</a></h2>
 <p>Every loan liquidated on Folks Finance, the largest lender on Algorand: who was liquidated, who liquidated them and what was taken.</p>
 ${liquidations ? `<div class="tiles">
@@ -796,6 +802,35 @@ ${flowSwitcher(unit, usdc ? '../../' : '../')}`;
   return page({ title: `Flows${usdc ? ', USDC' : ''} · ALGO Tables`, description: `${FLOWS_WHAT}, over the last 90 days.`, depth: usdc ? 2 : 1, active: 'Flows', body, meta });
 }
 
+
+
+// Movers: tokens and projects busier or quieter than their usual.
+const moverColumns = (link, root) => [
+  { key: 'name', label: 'Name', html: (x) => link(x, root) },
+  { key: 'now', label: 'Wallets, last 24 hours', num: true, fmt: walletFmt('24h') },
+  { key: 'usual', label: 'Wallets, usual day', num: true, fmt: (v) => (v >= 10 ? n0(v) : n1(v)) },
+  { key: 'ratio', label: 'Compared with usual', num: true, html: (x) => (x.ratio == null ? 'New' : x.ratio >= 1 ? `${x.ratio.toFixed(1)}×` : `${Math.round(x.ratio * 100)}%`), value: (x) => x.ratio ?? 1e9, phone: false },
+];
+function moversPage({ mv, tokens, apps, meta }) {
+  const r = '../';
+  const tokenLink = (x, root) => tokenLinker(root, pageSet(tokens))(x);
+  const projectLinkCell = (x, root) => projectLink(apps, x, '24h', root);
+  const section = (title, rows, link, empty) => (rows.length ? `<h3>${title}</h3>\n${table(`mv-${title.replace(/\W+/g, '-').toLowerCase()}`, moverColumns(link, r), rows, { sorted: { key: 'now', dir: 'descending' } })}` : `<h3>${title}</h3>\n<p class="muted">${empty}</p>`);
+  const body = `
+<h1>Movers</h1>
+<p class="lede">Tokens and projects busier or quieter than usual: the wallets active in the last 24 hours against the average day of the last 30. Only those with enough traffic to mean something are listed: ${n0(MIN_BUSY)} wallets or more for a rise, and ${n0(MIN_USUAL)} on an average day for a fall.</p>
+<h2>Tokens</h2>
+${section('Busier than usual', mv.tokens.up, tokenLink, 'No token is at least twice as busy as usual.')}
+${section('Quieter than usual', mv.tokens.down, tokenLink, 'No token is down by half.')}
+<h2>Projects</h2>
+${section('Busier than usual', mv.projects.up, projectLinkCell, 'No project is at least twice as busy as usual.')}
+${section('Quieter than usual', mv.projects.down, projectLinkCell, 'No project is down by half.')}
+<p class="downloads">From the Tokens and Apps tables. A token or project not in their top 500 isn't covered. Download: <a href="${r}data/movers.json">JSON</a></p>`;
+  return page({ title: 'Movers · ALGO Tables', description: 'Algorand tokens and projects busier or quieter than usual: wallets active in the last 24 hours against the average day of the last 30.', depth: 1, active: 'Movers', body, meta });
+}
+function moversPendingPage({ meta }) {
+  return page({ title: 'Movers · ALGO Tables', description: 'Algorand tokens and projects busier or quieter than usual.', depth: 1, active: 'Movers', body: '<h1>Movers</h1>\n<p class="lede">Needs a month of token and app history. It appears when the tables have it.</p>', meta });
+}
 
 // Liquidations on Folks Finance: who was liquidated, who liquidated them and what moved.
 // A Folks Finance loan app, named as apps are on the Apps table: its name linking to its account, then who runs it and its ID.
@@ -1685,6 +1720,10 @@ function methodologyPage({ meta }) {
 <li><strong>No block or heartbeat:</strong> an account's page warns when its node has gone so long without either that a working node with its stake would do so less than 0.1% of the time. With <em>s</em> its share of online stake, the chance of no block in <em>r</em> rounds is (1 − <em>s</em>)<sup><em>r</em></sup>. The protocol counts a heartbeat like a block when it judges an account absent, and sets one just ahead when an account goes online, so a node that just came online isn't flagged.</li>
 <li>Other accounts have a page too: those in a move of 1M or more on Flows, the 10 largest holders of each token in the top ${HOLDER_PAGES_TOP} of any window, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Any other account opens the live lookup. Balances and full histories are on Lora.</li>
 </ul>
+<h2>Movers</h2>
+<ul>
+<li><strong>Busier or quieter</strong> compares a token's or project's wallets in the last 24 hours with its average day over the last 30 (the same wallet counts the Tokens and Apps tables show for those windows). A rise needs ${MIN_BUSY} wallets and at least double the usual; a fall needs ${MIN_USUAL} wallets on an average day and half or less today. The 24-hour window isn't a whole UTC day, so a token whose traffic is concentrated at certain hours can look busier or quieter than it is. Only the top 500 of each table are covered.</li>
+</ul>
 <h2>Liquidations</h2>
 <ul>
 <li><strong>What counts:</strong> a call to one of Folks Finance's six loan apps (${Object.keys(LOAN_APPS).join(', ')}) of its <code>liquidate</code> method, found by the method's 4-byte selector (4a5e7f23) in the call's first argument, read from Nodely's indexer a few hundred thousand rounds at a time, newest first, back one year. Other lenders aren't covered: Algofi Lend has wound down and DorkFi is not collected.</li>
@@ -1766,7 +1805,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -1784,7 +1823,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
@@ -1799,6 +1838,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   }
   if (!flows) await writeOut(`${dir}/flows/index.html`, flowsPendingPage({ meta }));
   if (!flows?.usdc) await writeOut(`${dir}/flows/usdc/index.html`, flowsPendingPage({ meta, unit: 'USDC' }));
+  await writeOut(`${dir}/movers/index.html`, mv ? moversPage({ mv, tokens, apps, meta }) : moversPendingPage({ meta }));
+  if (mv) await writeOut(`${dir}/data/movers.json`, { generatedAt: meta.generatedAt, tokens: mv.tokens, projects: mv.projects });
   await writeOut(`${dir}/liquidations/index.html`, liquidations ? liquidationsPage({ q: liquidations, tokens, apps, meta }) : liquidationsPendingPage({ meta }));
   if (liquidations) {
     await writeOut(`${dir}/data/liquidations.json`, { generatedAt: meta.generatedAt, windows: liquidations.windows, daily: liquidations.daily, rows: liquidations.rows, closestToLiquidation: liquidations.positions });

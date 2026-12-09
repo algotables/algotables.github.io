@@ -13,6 +13,7 @@ import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays } from './lib.mjs';
+import { movers as pickMovers, buildMovers } from './movers.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
 
@@ -437,7 +438,7 @@ const LIQ_CALL = {
   globalThis.__pos = { at: nowSec, apps: { 971389489: { loans: 3, borrowers: 4, unpriced: 1, borrowed: 500, collateral: 700, below1: 1, below105: 2, below11: 3 } }, ladder: [{ drop: 0.1, loans: 2, debt: 300 }, { drop: 0.2, loans: 5, debt: 900 }], rows: [{ drop: 0.12, app: 971389489, escrow: 'ESCROWBBBB', owner: 'OWNERCCCC', collateral: 148.9, borrowed: 122.3, health: loan.health, colAssets: [1134696561], borAssets: [0], stable: true }] };
   globalThis.__liq = buildLiquidations(QL, nowSec, { usd: 0.2 }, globalThis.__pos);
 }
-await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq });
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps) });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
@@ -492,6 +493,22 @@ const AZ = emptyApps();
 AZ.start = today;
 AZ.meta = { 600: { c: D1 } };
 applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
+{
+  const m = pickMovers([
+    { id: 1, now: 400, usual: 100 }, // four times as busy
+    { id: 2, now: 60, usual: 10 }, // six times, but a small base: still listed (60 wallets)
+    { id: 3, now: 30, usual: 1 }, // too few wallets
+    { id: 4, now: 90, usual: 60 }, // up, but not double
+    { id: 5, now: 20, usual: 400 }, // a fall
+    { id: 6, now: 5, usual: 50 }, // a fall, but too small a base
+    { id: 7, now: 80, usual: 0 }, // new
+  ]);
+  assert(m.up.map((x) => x.id).join() === '1,7,2' && m.down.map((x) => x.id).join() === '5' && m.up.find((x) => x.id === 7).ratio === null && m.up[0].change === 300, `movers pick: ${JSON.stringify(m)}`);
+}
+{
+  const moversHtml = await readFile(`${dir}/site/movers/index.html`, 'utf8');
+  assert(moversHtml.includes('<h1>Movers</h1>'), 'the Movers page renders');
+}
 {
   const liqHtml = await readFile(`${dir}/site/liquidations/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
