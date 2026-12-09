@@ -17,6 +17,7 @@ import { movers as pickMovers, buildMovers } from './movers.mjs';
 import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
+import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
@@ -522,7 +523,24 @@ const LIQ_CALL = {
   assert(changeFromDays({ [day(7)]: 2 }, 3, 7, nowSec) === 0.5 && changeFromDays({}, 3, 7, nowSec) === null, 'change from daily prices');
   globalThis.__mk = mk;
 }
-await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk });
+{
+  // Falcon logic signatures: a 1,793-byte public key in the program, a 1.2 KB signature as an argument.
+  const b64 = (n) => Buffer.alloc(n, 7).toString('base64');
+  const falcon = (sender, time, extra = {}) => ({ sender, 'round-time': time, 'tx-type': 'pay', signature: { logicsig: { logic: b64(1806), args: [b64(1233)] } }, ...extra });
+  const plain = { sender: 'P', 'round-time': nowSec, signature: { logicsig: { logic: b64(84), args: [b64(64)] } } };
+  const bigNoArg = { sender: 'B', 'round-time': nowSec, signature: { logicsig: { logic: b64(3489), args: [] } } };
+  const bigBadArg = { sender: 'C', 'round-time': nowSec, signature: { logicsig: { logic: b64(1806), args: [b64(64)] } } };
+  assert(isFalcon(falcon('F', nowSec)) && !isFalcon(plain) && !isFalcon(bigNoArg) && !isFalcon(bigBadArg) && !isFalcon({ signature: {} }) && !isFalcon({ signature: { sig: 'x' } }), 'a Falcon transaction is told apart by its program and signature sizes');
+  const Qq = emptyQuantum();
+  Qq.fwd = 100;
+  Qq.back = 30;
+  assert(addTxns(Qq, [falcon('F1', nowSec), falcon('F1', nowSec - 60), falcon('F2', nowSec - 2 * 86_400), plain, bigNoArg]) === 3, 'only Falcon transactions are counted');
+  const qm = buildQuantum(Qq, today, nowSec, 40);
+  assert(qm.windows['7d'].transactions === 3 && qm.windows['7d'].accounts === 2 && qm.accountsSeen === 2 && qm.accounts[0].address === 'F1' && qm.accounts[0].transactions === 2 && qm.complete === true && qm.series.length === 60 && qm.series.at(-1).transactions === 2, `quantum totals: ${JSON.stringify(qm.windows)} ${JSON.stringify(qm.accounts)}`);
+  assert(buildQuantum(emptyQuantum(), today, nowSec) === null && buildQuantum(Qq, today, nowSec, 10).complete === false, 'no quantum numbers until the first run; incomplete until history is read');
+  globalThis.__qm = qm;
+}
+await renderSite(`${dir}/site`, { sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, quantum: globalThis.__qm });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
@@ -598,6 +616,8 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
   assert(lendHtml.includes('Debt a 20% fall in ALGO would put at risk') && /lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
   assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
+  const quantumHtml = await readFile(`${dir}/site/quantum/index.html`, 'utf8');
+  assert(quantumHtml.includes('<h1>Quantum</h1>') && /quantum-accounts/.test(quantumHtml) && quantumHtml.includes('Falcon transactions each day') && homeHtml.includes('href="quantum/"'), 'the Quantum page and its home section render');
 }
 {
   const liqHtml = await readFile(`${dir}/site/liquidations/index.html`, 'utf8');

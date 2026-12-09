@@ -115,6 +115,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['movers/index.html', 'Movers'],
     ['markets/index.html', 'Markets'],
     ['lending/index.html', 'Lending'],
+    ['quantum/index.html', 'Quantum'],
     ['methodology/index.html', 'Method'],
   ]
     .map(([href, label]) => `<a href="${r}${href}"${label === active || (label === 'Lending' && active === 'Liquidations') ? ' aria-current="page"' : ''}>${label}</a>`)
@@ -357,7 +358,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, quantum, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -424,6 +425,13 @@ ${tile('Borrowed', usd(lending.totals.borrowed), pct(lending.totals.utilisation,
 ${tile('Open loans', n0(lending.loans), 'borrowing $10 or more')}
 </div>
 <p class="downloads"><a href="lending/index.html">Every pool, its rates and who owes the most</a></p>` : '<p class="muted">Collecting the first pools.</p>'}
+<h2><a href="quantum/index.html">Quantum</a></h2>
+<p>How much of Algorand is already signing with Falcon, a post-quantum signature scheme: transactions and accounts, counted from the chain.</p>
+${quantum ? `<div class="tiles">
+${tile('Falcon transactions', n0(quantum.windows['7d'].transactions), 'last 7 days')}
+${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the last 30 days')}
+</div>
+<p class="downloads"><a href="quantum/index.html">Daily counts and the busiest accounts</a></p>` : '<p class="muted">Collecting the first days.</p>'}
 <h2>Done well elsewhere</h2>
 <ul class="elsewhere">
 <li><a href="https://lora.algokit.io">Lora</a> for accounts, assets, apps and transactions</li>
@@ -451,6 +459,7 @@ export const DATA_FILES = [
   { page: 'Movers', href: 'movers/', what: 'Tokens and projects busier or quieter than usual.', files: ['movers.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 1y, in dollars and against BTC.", files: ['markets.json'] },
   { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans, the daily snapshots and USDC and USDt supply.", files: ['lending.json'] },
+  { page: 'Quantum', href: 'quantum/', what: 'Transactions and accounts signing with Falcon, a post-quantum scheme: daily counts and the busiest accounts.', files: ['quantum.json'] },
   { page: 'Liquidations', href: 'liquidations/', what: 'Every liquidation in the last year, the loans closest to liquidation and the ALGO-fall ladder.', files: ['liquidations.json', 'liquidations.csv', 'loans-at-risk.csv'] },
   { page: 'The site itself', href: 'methodology/', what: "The search index, the build's version, and the data status: whether the last run passed its checks and any problems it listed.", files: ['search.json', 'version.json', 'manifest.json'] },
 ];
@@ -1055,6 +1064,42 @@ ${g.topLoans.length ? `<h2>Who owes the most</h2>\n${table('lending-top', topCol
 }
 function lendingPendingPage({ meta }) {
   return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand.", depth: 1, active: 'Lending', body: '<h1>Lending</h1>\n<p class="lede">The first pools come in with the next collector run.</p>', meta });
+}
+
+// Quantum: Falcon (post-quantum) signatures in use on Algorand, counted from the chain.
+function quantumPage({ qm, meta }) {
+  const r = '../';
+  const days = qm.series;
+  const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
+  const w7 = qm.windows['7d'];
+  const w30 = qm.windows['30d'];
+  const columns = [
+    { key: 'address', label: 'Account', html: (x) => `<a href="${accountHref(x.address, r)}">${short(x.address)}</a>`, sort: (x) => x.address },
+    { key: 'transactions', label: 'Falcon transactions', num: true, fmt: n0 },
+    { key: 'first', label: 'First seen', fmt: (v) => utc(v), value: (x) => x.first, phone: false },
+    { key: 'last', label: 'Last seen', fmt: (v) => utc(v), value: (x) => x.last },
+  ];
+  const finding = qm.total60 > 0
+    ? `${n0(w7.transactions)} transactions signed with Falcon in the last 7 days, from ${n0(w7.accounts)} ${plural(w7.accounts, 'account')}.`
+    : 'No Falcon transactions found in the days read so far.';
+  const body = `
+<h1>Quantum</h1>
+<p class="lede">Algorand has accounts that sign with Falcon-1024, a signature scheme built to resist quantum computers. Falcon accounts are opt-in and exist alongside normal ones. This counts how many transactions and accounts use them. ${esc(finding)}</p>
+<div class="tiles">
+${tile('Transactions, last 7 days', n0(w7.transactions), `from ${n0(w7.accounts)} ${plural(w7.accounts, 'account')}`)}
+${tile('Transactions, last 30 days', n0(w30.transactions), `from ${n0(w30.accounts)} ${plural(w30.accounts, 'account')}`)}
+${tile('Accounts seen', n0(qm.accountsSeen), qm.complete ? 'in the last 60 days' : 'so far; older days are still being read')}
+${qm.accounts.length ? tile('Busiest accounts', pct(qm.top / Math.max(1, qm.total60), 0), `the ${n0(qm.accounts.length)} busiest, of the transactions`) : ''}
+</div>
+${qm.complete ? '' : '<p class="notice">Older days are still being read, so the totals can only rise.</p>'}
+<h2>Each day</h2>
+${barChart({ rows: days, value: (d) => d.transactions, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.transactions)} Falcon transactions from ${n0(d.accounts)} ${plural(d.accounts, 'account')}${d.partial ? ' so far' : ''}`, aria: 'Falcon transactions each day', labelLast: true, fmt: compact, caption: 'Transactions signed with a Falcon logic signature each UTC day.' })}
+${qm.accounts.length ? `<h2>Busiest accounts</h2>\n${table('quantum-accounts', columns, qm.accounts, { sorted: { key: 'transactions', dir: 'descending' } })}` : ''}
+<p class="downloads">A few accounts can make most of the transactions, so the transaction count shows use more than it shows adoption; the account count is the better measure of that. How this is counted is on <a href="${r}methodology/index.html">Method</a>. For how Algorand's post-quantum progress compares with other chains, see <a href="https://defillama.com/quantum-readiness">DefiLlama's Quantum Readiness</a>. Download: <a href="${r}data/quantum.json">JSON</a></p>`;
+  return page({ title: 'Quantum · ALGO Tables', description: 'Falcon post-quantum signatures in use on Algorand: transactions and accounts a day, counted from the chain.', depth: 1, active: 'Quantum', body, meta });
+}
+function quantumPendingPage({ meta }) {
+  return page({ title: 'Quantum · ALGO Tables', description: 'Falcon post-quantum signatures in use on Algorand.', depth: 1, active: 'Quantum', body: '<h1>Quantum</h1>\n<p class="lede">The first days come in with the next collector run.</p>', meta });
 }
 
 // Liquidations on Folks Finance: who was liquidated, who liquidated them and what moved.
@@ -1995,6 +2040,11 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Busier or quieter</strong> compares a token's or project's wallets in the last 24 hours with its average day over the last 30 (the same wallet counts the Tokens and Apps tables show for those windows). A rise needs ${MIN_BUSY} wallets and at least double the usual; a fall needs ${MIN_USUAL} wallets on an average day and half or less today. The 24-hour window isn't a whole UTC day, so a token whose traffic is concentrated at certain hours can look busier or quieter than it is. Only the top 500 of each table are covered.</li>
 </ul>
+<h2>Quantum</h2>
+<ul>
+<li><strong>Falcon transactions</strong> are found among the transactions signed by a logic signature (the indexer lists them, about 25,000 a day): one whose program is at least 1,700 bytes, enough to hold a Falcon-1024 public key of 1,793 bytes, and that has an argument between 1,000 and 1,400 bytes, the size of a Falcon-1024 signature. This is a rule of thumb from sizes, not a check of the signature, so an unrelated program of that shape would be counted too.</li>
+<li><strong>Accounts</strong> are the sender of those transactions. Days are UTC days; the first run reads back about 60 days, a few days at a time. Only transactions signed directly by the logic signature count: Falcon use inside an app call isn't seen.</li>
+</ul>
 <h2>Markets</h2>
 <ul>
 <li><strong>Coins</strong> are the ${MARKET_COUNT} largest by market cap on CoinGecko that have a price of their own: stablecoins (a price near $1 that hasn't moved more than 2% in a month or 6% in a year) and wrapped, staked or bridged copies of another coin are left out, and ALGO is added if it isn't among them. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
@@ -2090,7 +2140,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, quantum = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -2108,7 +2158,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, quantum, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
@@ -2127,6 +2177,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   if (mv) await writeOut(`${dir}/data/movers.json`, { generatedAt: meta.generatedAt, tokens: mv.tokens, projects: mv.projects });
   await writeOut(`${dir}/markets/index.html`, markets ? marketsPage({ mk: markets, meta }) : marketsPendingPage({ meta }));
   if (markets) await writeOut(`${dir}/data/markets.json`, { generatedAt: meta.generatedAt, source: 'CoinGecko', ...markets });
+  await writeOut(`${dir}/quantum/index.html`, quantum ? quantumPage({ qm: quantum, meta }) : quantumPendingPage({ meta }));
+  if (quantum) await writeOut(`${dir}/data/quantum.json`, { generatedAt: meta.generatedAt, ...quantum });
   await writeOut(`${dir}/lending/index.html`, lending ? lendingPage({ g: lending, tokens, meta }) : lendingPendingPage({ meta }));
   if (lending) await writeOut(`${dir}/data/lending.json`, { generatedAt: meta.generatedAt, ...lending });
   await writeOut(`${dir}/liquidations/index.html`, liquidations ? liquidationsPage({ q: liquidations, tokens, apps, meta }) : liquidationsPendingPage({ meta }));
