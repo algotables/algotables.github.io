@@ -4,7 +4,8 @@
 // decimals a year. The assets and prices come from the loan apps and the oracle, as in positions.mjs.
 import { LOAN_APPS } from './liquidations.mjs';
 import { globalState, loanPools, oraclePrices, ORACLE } from './positions.mjs';
-import { spent, getJSON, IDX } from './lib.mjs';
+import { spent, getJSON, IDX, ALGOD } from './lib.mjs';
+import { BURN } from './tokens.mjs';
 
 const u64 = (hex, i) => (typeof hex === 'string' && hex.length >= (i + 1) * 16 ? Number(BigInt(`0x${hex.slice(i * 16, i * 16 + 16)}`)) : 0);
 const KEY = { i: '69', v: '76', s: '73', co: '636f' };
@@ -12,7 +13,7 @@ const KEY = { i: '69', v: '76', s: '73', co: '636f' };
 export const emptyLending = () => ({ at: null, pools: {}, history: {}, stables: { at: null, now: {}, days: {} } });
 
 // The two big dollar stablecoins on Algorand. Circulating supply is what the issuer's reserve account
-// doesn't hold (the total, minus the reserve's balance), the way ARC-54 reads it.
+// doesn't hold (the total, minus the reserve's balance and the burn address's), the way ARC-54 reads it.
 export const STABLES = [{ id: 31566704, unit: 'USDC', name: 'USDC' }, { id: 312769, unit: 'USDt', name: 'Tether USDt' }];
 export const STABLE_DAYS = 400;
 
@@ -26,9 +27,10 @@ export async function refreshStables(G, nowSec, reserveMs) {
     const json = await getJSON(`${IDX}/v2/assets/${c.id}`, { allow: [404] });
     const p = json?.asset?.params;
     if (!p) continue;
-    const held = await getJSON(`${IDX}/v2/accounts/${p.reserve}/assets/${c.id}`, { allow: [404] });
-    const reserve = held?.['asset-holding']?.amount ?? 0;
-    const circ = Math.max(0, Number(BigInt(p.total) - BigInt(reserve))) / 10 ** (p.decimals ?? 6);
+    const held = async (a) => (await getJSON(`${ALGOD}/v2/accounts/${a}/assets/${c.id}`, { allow: [404] }))?.['asset-holding']?.amount ?? 0;
+    const reserve = p.reserve ? await held(p.reserve) : 0;
+    const burned = p.reserve === BURN ? 0 : await held(BURN);
+    const circ = Math.max(0, Number(BigInt(p.total) - BigInt(reserve) - BigInt(burned))) / 10 ** (p.decimals ?? 6);
     S.now[c.id] = circ;
     const day = new Date(nowSec * 1000).toISOString().slice(0, 10);
     (S.days[day] ??= {})[c.id] = circ;
