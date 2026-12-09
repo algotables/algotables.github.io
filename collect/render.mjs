@@ -815,16 +815,16 @@ function moversPage({ mv, tokens, apps, meta }) {
   const r = '../';
   const tokenLink = (x, root) => tokenLinker(root, pageSet(tokens))(x);
   const projectLinkCell = (x, root) => projectLink(apps, x, '24h', root);
-  const section = (title, rows, link, empty) => (rows.length ? `<h3>${title}</h3>\n${table(`mv-${title.replace(/\W+/g, '-').toLowerCase()}`, moverColumns(link, r), rows, { sorted: { key: 'now', dir: 'descending' } })}` : `<h3>${title}</h3>\n<p class="muted">${empty}</p>`);
+  const section = (kind, title, rows, link, empty) => (rows.length ? `<h3>${title}</h3>\n${table(`mv-${kind}-${title.startsWith('Busier') ? 'up' : 'down'}`, moverColumns(link, r), rows, { sorted: { key: 'now', dir: 'descending' } })}` : `<h3>${title}</h3>\n<p class="muted">${empty}</p>`);
   const body = `
 <h1>Movers</h1>
 <p class="lede">Tokens and projects busier or quieter than usual: the wallets active in the last 24 hours against the average day of the last 30. Only those with enough traffic to mean something are listed: ${n0(MIN_BUSY)} wallets or more for a rise, and ${n0(MIN_USUAL)} on an average day for a fall.</p>
 <h2>Tokens</h2>
-${section('Busier than usual', mv.tokens.up, tokenLink, 'No token is at least twice as busy as usual.')}
-${section('Quieter than usual', mv.tokens.down, tokenLink, 'No token is down by half.')}
+${section('tokens', 'Busier than usual', mv.tokens.up, tokenLink, 'No token is at least twice as busy as usual.')}
+${section('tokens', 'Quieter than usual', mv.tokens.down, tokenLink, 'No token is down by half.')}
 <h2>Projects</h2>
-${section('Busier than usual', mv.projects.up, projectLinkCell, 'No project is at least twice as busy as usual.')}
-${section('Quieter than usual', mv.projects.down, projectLinkCell, 'No project is down by half.')}
+${section('projects', 'Busier than usual', mv.projects.up, projectLinkCell, 'No project is at least twice as busy as usual.')}
+${section('projects', 'Quieter than usual', mv.projects.down, projectLinkCell, 'No project is down by half.')}
 <p class="downloads">From the Tokens and Apps tables. A token or project not in their top 500 isn't covered. Download: <a href="${r}data/movers.json">JSON</a></p>`;
   return page({ title: 'Movers · ALGO Tables', description: 'Algorand tokens and projects busier or quieter than usual: wallets active in the last 24 hours against the average day of the last 30.', depth: 1, active: 'Movers', body, meta });
 }
