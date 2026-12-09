@@ -81,7 +81,7 @@ await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
 await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
 await step('liquidations', async () => {
   liqBack = Q.back;
-  const result = await refreshLiquidations(Q, tip, nowSec, 60_000);
+  const result = await refreshLiquidations(Q, tip, nowSec, 60_000, Date.now() + 180_000);
   return `${result}; ${await refreshLiquidationAssets(Q, nowSec, 60, 45_000)}`;
 });
 const board = buildTokens(T, today);

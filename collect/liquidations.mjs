@@ -89,7 +89,7 @@ const add = (L, events) => {
 
 // New rounds each run, then history back to about a year before the tip, a few hundred thousand rounds at a
 // time, newest first.
-export async function refreshLiquidations(L, tip, nowSec, reserveMs) {
+export async function refreshLiquidations(L, tip, nowSec, reserveMs, until = Infinity) {
   const floor = Math.max(1, tip - Math.round((KEEP_DAYS * DAY) / ROUND_SEC));
   if (L.fwd == null) {
     L.fwd = tip;
@@ -101,7 +101,7 @@ export async function refreshLiquidations(L, tip, nowSec, reserveMs) {
     for (const app of Object.keys(LOAN_APPS)) add(L, await eventsIn(app, L.fwd + 1, to));
     L.fwd = to;
   }
-  while (L.back > floor && !spent(reserveMs)) {
+  while (L.back > floor && !spent(reserveMs) && Date.now() < until) {
     const from = Math.max(floor, L.back - CHUNK);
     for (const app of Object.keys(LOAN_APPS)) add(L, await eventsIn(app, from, L.back - 1));
     L.back = from;
