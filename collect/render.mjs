@@ -842,10 +842,8 @@ function liquidationsPage({ q, tokens, apps, meta }) {
     { key: 'health', label: 'Health', num: true, html: (x) => `${x.health.toFixed(3)}${x.health < 1 ? '<span class="muted sub">can be liquidated</span>' : ''}`, value: (x) => x.health },
     { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
     { key: 'owner', label: 'Owner', html: (x) => (x.owner ? `<a href="${accountHref(x.owner, r)}">${short(x.owner)}</a>` : `<a href="${accountHref(x.escrow, r)}">${short(x.escrow)}</a>`), phone: false },
-    { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` },
-    { key: 'collateral', label: 'Collateral', num: true, fmt: (v) => `$${n0(v)}`, phone: false },
-    { key: 'borList', label: 'Borrowed assets', html: (x) => inline(x.borList), phone: false },
-    { key: 'colList', label: 'Collateral assets', html: (x) => inline(x.colList), phone: false },
+    { key: 'borrowed', label: 'Borrowed', num: true, html: (x) => `$${n0(x.borrowed)}<span class="muted sub">${inline(x.borList)}</span>`, value: (x) => x.borrowed },
+    { key: 'collateral', label: 'Collateral', num: true, html: (x) => `$${n0(x.collateral)}<span class="muted sub">${inline(x.colList)}</span>`, value: (x) => x.collateral },
   ];
   const posAppColumns = [
     { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
