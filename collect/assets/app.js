@@ -590,7 +590,7 @@ if (lookup) {
         };
         input.addEventListener('input', draw);
         box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), head('amount', ''), head('price', ''), head('value', ''), head('pool', ''))), body)),
-          el('p', { className: 'downloads', textContent: `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price${list.priced ? `, and what they'd fetch together is about ${algo(list.valueAlgo)} ALGO` : ''}. Prices come from Tinyman's price list and, for tokens it doesn't price, the deepest Pact pool, read about twice a day; tokens with neither show a dash. Value is what the burned amount would fetch sold into that pool, not price times amount: a pool can only pay out the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth (the ALGO on one side of it). It's an estimate of liquidity, not a bid. }));
+          el('p', { className: 'downloads', textContent: `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price${list.priced ? `, and what they'd fetch together is about ${algo(list.valueAlgo)} ALGO` : ''}. Prices come from Tinyman's price list and, for tokens it doesn't price, the deepest Pact pool, read about twice a day; tokens with neither show a dash. Value is what the burned amount would fetch sold into that pool, not price times amount: a pool can only pay out the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth (the ALGO on one side of it). It's an estimate of liquidity, not a bid.` }));
         draw();
       };
       load();
