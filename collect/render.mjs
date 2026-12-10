@@ -416,7 +416,7 @@ ${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
 ${movers && (movers.tokens.up.length || movers.projects.up.length) ? `${movers.tokens.up.length ? `<h3>Tokens</h3>\n${table('home-mv-tokens', moverColumns((x, root) => tokenLinker(root, pageSet(tokens))(x), '').filter((c) => c.key !== 'usual'), movers.tokens.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}${movers.projects.up.length ? `<h3>Projects</h3>\n${table('home-mv-projects', moverColumns((x, root) => projectLink(apps, x, '24h', root), '').filter((c) => c.key !== 'usual'), movers.projects.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}
 <p class="downloads"><a href="movers/index.html">All movers, up and down</a></p>` : '<p class="muted">Needs a month of token and app history.</p>'}
 <h2><a href="markets/index.html">Markets</a></h2>
-<p>How ALGO's price has moved against the largest coins over a day, week, month, 90 days, 180 days and a year.</p>
+<p>How ALGO's price has moved against the largest coins over a day, week, month, 90 days, 180 days, a year and, for coins Coinbase trades, 2, 3 and 5 years.</p>
 ${markets ? `${table('home-markets', WHERE_COLUMNS.filter((c) => c.key !== 'vsBtc'), WHERE_ALGO(markets), { sortable: false })}
 <p class="downloads"><a href="markets/index.html">Every coin and window, and against BTC</a></p>` : '<p class="muted">Collecting the first prices.</p>'}
 <h2><a href="liquidations/index.html">Liquidations</a></h2>
@@ -474,7 +474,7 @@ export const DATA_FILES = [
   { page: 'Flows: ALGO', href: 'flows/', what: 'Payments of 100,000 ALGO or more, with who sent and received them, and the totals for each window.', files: ['flows.json', 'flows.csv'] },
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
   { page: 'Movers', href: 'movers/', what: 'Tokens and projects busier or quieter than usual.', files: ['movers.json'] },
-  { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 1y, in dollars and against BTC.", files: ['markets.json'] },
+  { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
   { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans, the daily snapshots and USDC and USDt supply.", files: ['lending.json'] },
   { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the amount burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
   { page: 'Portfolio values', href: 'lookup/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings.', files: ['portfolio.json'] },
@@ -996,7 +996,7 @@ function marketsPage({ mk, meta }) {
   const body = `
 <h1>Markets</h1>
 <p class="finding">${finding}</p>
-<p class="lede">ALGO's price change over a day, week, month, 90 days, 180 days and a year, next to the ${MARKET_COUNT} largest coins by market cap. Prices only: this says how a coin's price moved, not why, and nothing about what it will do.</p>
+<p class="lede">ALGO's price change over a day, week, month, 90 days, 180 days, a year, 2, 3 and 5 years, next to the ${MARKET_COUNT} largest coins by market cap. Prices only: this says how a coin's price moved, not why, and nothing about what it will do.</p>
 <h2>Where ALGO stands</h2>
 ${table('markets-algo', WHERE_COLUMNS, where, { sortable: false })}
 <h2>Price change</h2>
@@ -1005,7 +1005,7 @@ ${table('markets-usd', usdCols, rows, { sorted: { key: 'rank', dir: 'ascending' 
 <p class="muted">The same changes measured against Bitcoin's: whether a coin did better or worse than BTC over the window.</p>
 ${table('markets-btc', btcCols, rows, { sorted: { key: 'rank', dir: 'ascending' }, star: (x) => `m:${x.id}` })}
 <p class="downloads">Prices from <a href="https://www.coingecko.com/">CoinGecko</a>, as of ${utc(mk.asOf)}. Download: <a href="../data/markets.json">JSON</a></p>`;
-  return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change over 24 hours, 7 days, 30 days, 90 days, 180 days and a year against the largest coins by market cap.", depth: 1, active: 'Markets', body, meta });
+  return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change over 24 hours, 7 days, 30 days, 90 days, 180 days, a year, 2, 3 and 5 years against the largest coins by market cap.", depth: 1, active: 'Markets', body, meta });
 }
 function marketsPendingPage({ meta }) {
   return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change against the largest coins.", depth: 1, active: 'Markets', body: '<h1>Markets</h1>\n<p class="lede">The first comparison comes in with the next collector run.</p>', meta });
@@ -2122,6 +2122,7 @@ function methodologyPage({ meta }) {
 <h2>Markets</h2>
 <ul>
 <li><strong>Coins</strong> are the ${MARKET_COUNT} largest by market cap on CoinGecko that have a price of their own: stablecoins (a price near $1 that hasn't moved more than 2% in a month or 6% in a year), tokenised funds and wrapped, staked or bridged copies of another coin are left out. A fixed list of well-known coins (Chainlink, Cosmos, Kaspa, Pepe, Polkadot and others outside the top ${MARKET_COUNT}) is always added, and so is ALGO. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
+<li><strong>2, 3 and 5 years</strong> come from Coinbase's public daily candles (the day's opening price against today's price), for the coins with a USD market there and old enough; others show a dash. A coin is only used if Coinbase's price a year ago is within a third of CoinGecko's, in case two coins share a symbol. These are read a few coins per run, once, since old days don't change.</li>
 <li><strong>Changes</strong> are a coin's current price against its price 24 hours, 7, 30 and 365 days ago from CoinGecko's list, and against the start of the day 90 and 180 days back from its daily prices, which are read a few coins per collector run, so a coin's 90 and 180 day figures can be blank for the first hour. A window ends now, so the 24-hour figure is a rolling day. <strong>Against BTC</strong> divides a coin's change by Bitcoin's over the same window.</li>
 <li><strong>#</strong> is CoinGecko's market cap rank, so it skips the coins left out. <strong>Place</strong> is ALGO's rank by change among the coins with a figure for that window, shown once at least 20 have one: 1st had the best change. Prices only, from <a href="https://www.coingecko.com/">CoinGecko</a>; nothing here says what a price will do.</li>
 </ul>

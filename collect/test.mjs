@@ -525,7 +525,7 @@ const LIQ_CALL = {
   const algo = mk.rows.find((r) => r.id === 'algorand');
   assert(Math.abs(algo.usd['90d'] - (0.094 / 0.1 - 1)) < 1e-9 && Math.abs(algo.usd['180d'] - (0.094 / 0.08 - 1)) < 1e-9 && algo.usd['1y'] === -0.146 && mk.rows[2].usd['90d'] == null, `market changes: ${JSON.stringify(algo.usd)}`);
   assert(mk.standing['1y'].rank === 2 && mk.standing['1y'].of === 32 && mk.standing['1y'].beaten === 30 && Math.abs(algo.btc['1y'] - ((1 - 0.146) / (1 + 0.1) - 1)) < 1e-9, `ALGO's place: ${JSON.stringify(mk.standing['1y'])}`);
-  assert(changeFromDays({ [day(7)]: 2 }, 3, 7, nowSec) === 0.5 && changeFromDays({}, 3, 7, nowSec) === null, 'change from daily prices');
+  assert(buildMarkets({ at: nowSec, coins: [{ id: 'algorand', symbol: 'algo', name: 'Algorand', price: 3, cap: 1, rank: 1, change: {} }], series: {}, long: { algorand: { at: nowSec, days: { [day(730)]: 1.5 } } } }, nowSec).rows[0].usd['2y'] === 1 && changeFromDays({ [day(7)]: 2 }, 3, 7, nowSec) === 0.5 && changeFromDays({}, 3, 7, nowSec) === null, 'change from daily prices');
   globalThis.__mk = mk;
 }
 {

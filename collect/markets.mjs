@@ -1,7 +1,8 @@
 // Markets: how ALGO's price has moved against the other large coins over a day, week, month, 90 days, 180 days and a year.
 // The list is the largest coins by market cap on CoinGecko, minus stablecoins, tokenised funds and wrapped or staked
 // copies of other coins, plus a fixed list of coins always shown (WANTED), with ALGO always included. 24h, 7d, 30d and 1y come from CoinGecko's markets list in one request; 90d and
-// 180d from each coin's daily prices, a few coins per run so the free limits are kept.
+// 180d from each coin's daily prices, a few coins per run so the free limits are kept. 2y, 3y and 5y come from Coinbase's
+// public daily candles (the day's opening price), for the coins with a USD market there; the rest show a dash.
 import { getJSON, sleep, spent } from './lib.mjs';
 
 export const COUNT = 30; // coins shown, ALGO among them or added
@@ -12,7 +13,11 @@ export const WINDOWS = [
   ['90d', 90],
   ['180d', 180],
   ['1y', 365],
+  ['2y', 730],
+  ['3y', 1095],
+  ['5y', 1825],
 ];
+const LONG = new Set(['2y', '3y', '5y']); // from Coinbase's daily candles, for the coins it trades
 const FROM_LIST = { '24h': 'price_change_percentage_24h_in_currency', '7d': 'price_change_percentage_7d_in_currency', '30d': 'price_change_percentage_30d_in_currency', '1y': 'price_change_percentage_1y_in_currency' };
 export const HISTORY_PER_RUN = 4;
 export const MIN_RANKED = 20; // coins with a figure before ALGO's place in a window is shown
@@ -92,7 +97,49 @@ export async function refreshMarkets(M, nowSec, reserveMs) {
       console.log(`  ${id}: ${error.message}`);
     }
   }
-  return `${M.coins.length} coins listed, ${Object.values(M.series).filter((s) => Object.keys(s.days).length).length} with daily prices, ${read} read now`;
+  const long = await refreshLong(M, nowSec, reserveMs);
+  return `${long}; ${M.coins.length} coins listed, ${Object.values(M.series).filter((s) => Object.keys(s.days).length).length} with daily prices, ${read} read now`;
+}
+
+// Coinbase's daily candles for 2 to 5 years back, a few coins a run, once each (those days never change). A coin counts
+// as the same one only if Coinbase's price a year ago is within a third of CoinGecko's, since symbols can collide.
+const CB = 'https://api.exchange.coinbase.com';
+export const LONG_PER_RUN = 8;
+const LONG_FROM_DAYS = 1830; // a little past 5 years
+const LONG_TO_DAYS = 360; // a little short of a year, to compare with CoinGecko's price a year ago
+export async function refreshLong(M, nowSec, reserveMs) {
+  M.long ??= {};
+  if (!M.cb || nowSec - M.cb.at > 86400) {
+    const products = await getJSON(`${CB}/products`);
+    const bases = (Array.isArray(products) ? products : []).filter((x) => x.quote_currency === 'USD' && x.status === 'online' && !x.trading_disabled).map((x) => x.base_currency);
+    if (bases.length < 50) throw new Error(`Coinbase listed ${bases.length} USD markets`);
+    M.cb = { at: nowSec, bases };
+  }
+  const have = new Set(M.cb.bases);
+  const ids = M.coins.filter((c) => have.has(c.symbol.toUpperCase()) ? !M.long[c.id] || (M.long[c.id].none && nowSec - M.long[c.id].at > 30 * 86400) : false);
+  let read = 0;
+  for (const c of ids.slice(0, LONG_PER_RUN)) {
+    if (spent(reserveMs)) break;
+    read++;
+    const days = {};
+    try {
+      for (let from = LONG_FROM_DAYS; from > LONG_TO_DAYS; from -= 299) {
+        const start = new Date((nowSec - from * 86400) * 1000).toISOString().slice(0, 10);
+        const end = new Date((nowSec - Math.max(LONG_TO_DAYS, from - 299) * 86400) * 1000).toISOString().slice(0, 10);
+        const rows = await getJSON(`${CB}/products/${c.symbol.toUpperCase()}-USD/candles?granularity=86400&start=${start}T00:00:00Z&end=${end}T00:00:00Z`, { allow: [404] });
+        for (const r of Array.isArray(rows) ? rows : []) if (r[3] > 0) days[dayOf(r[0])] = r[3];
+        await sleep(200);
+      }
+    } catch (error) {
+      console.log(`  ${c.id} on Coinbase: ${error.message}`);
+      continue; // tried again next run
+    }
+    const check = M.series[c.id]?.days?.[dayOf(nowSec - 365 * 86400)];
+    const there = days[dayOf(nowSec - 365 * 86400)];
+    const same = !check || !there || (there / check > 0.75 && there / check < 1.33);
+    M.long[c.id] = Object.keys(days).length && same ? { at: nowSec, days } : { at: nowSec, days: {}, none: true };
+  }
+  return `${Object.values(M.long).filter((x) => !x.none).length} coins with long history on Coinbase (${read} read now)`;
 }
 
 // A coin's change over `n` days from its daily prices: now against the price at the start of the day n days back.
@@ -107,7 +154,7 @@ export function buildMarkets(M, nowSec) {
   const btc = M.coins.find((c) => c.id === 'bitcoin');
   const rows = M.coins.map((c) => {
     const usd = {};
-    for (const [w, n] of WINDOWS) usd[w] = c.change[w] ?? changeFromDays(M.series[c.id]?.days, c.price, n, nowSec);
+    for (const [w, n] of WINDOWS) usd[w] = c.change[w] ?? changeFromDays(LONG.has(w) ? M.long?.[c.id]?.days : M.series[c.id]?.days, c.price, n, nowSec);
     return { id: c.id, symbol: c.symbol.toUpperCase(), name: c.name, price: c.price, cap: c.cap, rank: c.rank, usd };
   });
   const btcRow = rows.find((r) => r.id === 'bitcoin');
