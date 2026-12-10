@@ -1154,7 +1154,12 @@ if (first) {
             }
           }
         }
-        if (note) note.textContent = `The two tables further down follow prices live, about once a minute while this page is open (last reading ${new Date().toLocaleTimeString()}); this table refreshes with the rest of the site every 15 minutes.`;
+        // A table sorted by a live column keeps its order as the numbers move.
+        for (const table of [usdTable, btcTable]) {
+          const th = table && [...table.tHead.rows[0].cells].find((h) => /^(ascending|descending)$/.test(h.getAttribute('aria-sort') ?? ''));
+          if (th && th.dataset.key !== 'rank' && th.dataset.key !== 'name') sortTable(table, th, th.getAttribute('aria-sort'));
+        }
+        if (note) note.textContent = `The two tables further down follow prices live, about once a minute while this page is open, and stay sorted as they move (last reading ${new Date().toLocaleTimeString()}); this table refreshes with the rest of the site every 15 minutes.`;
       } catch {
         // offline or rate limited: the next minute tries again
       }
