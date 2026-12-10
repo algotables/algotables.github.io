@@ -1,6 +1,15 @@
 // Click or press Enter on a column header to sort; type in a filter box to narrow a table.
 // The address bar keeps the sort, as ?sort=table.column.desc, so a copied link opens the table sorted the same
 // way, and the time-window links carry it to the other windows.
+// One run binds everything on the page. The first run also sets up what belongs to the whole site (the update bar,
+// the theme button, the resize listeners); a soft update calls it again, with first false, after swapping in the
+// new page's content.
+let stopPrevious = null;
+function run(first) {
+stopPrevious?.abort();
+const abort = new AbortController();
+stopPrevious = abort;
+const sig = abort.signal;
 function sortTable(table, th, direction) {
   const headers = [...table.tHead.rows[0].cells];
   const index = headers.indexOf(th);
@@ -64,8 +73,11 @@ const fit = () => {
   }
 };
 fit();
-addEventListener('resize', fit);
-addEventListener('toggle', fit, true); // a table inside <details> has no width until it opens
+if (first) {
+  addEventListener('resize', fit);
+  addEventListener('toggle', fit, true);
+}
+// // a table inside <details> has no width until it opens
 
 // Phones show each table's key columns; the button above a table shows the rest, which then scroll under
 // its name column. The choice is kept per table in this browser, so Stake opens the way it was left.
@@ -277,14 +289,14 @@ if (box) {
   });
   document.addEventListener('click', (event) => {
     if (!box.contains(event.target)) list.hidden = true;
-  });
+  }, { signal: sig });
   // "/" jumps to the search box from anywhere but another input.
   document.addEventListener('keydown', (event) => {
     if (event.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) {
       event.preventDefault();
       input.focus();
     }
-  });
+  }, { signal: sig });
 }
 
 // The burn address table: every token burned there with its price and value. Used on the Bonfire page and the address page.
@@ -896,14 +908,14 @@ document.addEventListener('click', (event) => {
   else watched.add(k);
   store.set('watch', watched.size ? JSON.stringify([...watched]) : null);
   showStars();
-});
+}, { signal: sig });
 showStars();
 
 // When a new version of the site goes live, say so, as Eden Pods does. Each page carries the commit it was
 // built from, and data/version.json names the one served now. The data refreshes every 15 minutes without
 // changing it, so only new code shows the notice. Checked 30 seconds after the page loads, every 5 minutes
 // while the tab is visible, and whenever the tab comes back into view.
-{
+if (first) {
   const build = document.body.dataset.build;
   const base = document.body.dataset.root ?? '';
   let timer = null;
@@ -955,11 +967,11 @@ showStars();
 // new data lands the page reloads itself (the sort in the address and the watchlist survive), unless the
 // person is typing, or switched Auto-update off, in which case it offers a button. The page says when its data
 // was made (data-generated); data/version.json says when the newest was.
-{
-  const generated = Date.parse(document.body.dataset.generated ?? '');
+if (first) {
+  const gen = () => Date.parse(document.body.dataset.generated ?? '');
   const base = document.body.dataset.root ?? '';
   const header = document.querySelector('header.top');
-  if (generated && header) {
+  if (gen() && header) {
     const EVERY = 15 * 60_000;
     const el = (tag, props = {}, ...children) => {
       const node = Object.assign(document.createElement(tag), props);
@@ -986,19 +998,51 @@ showStars();
       return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`;
     };
     const draw = () => {
-      const left = generated + EVERY - Date.now();
-      status.textContent = `Updated ${ago(Date.now() - generated)}.`;
+      const left = gen() + EVERY - Date.now();
+      status.textContent = `Updated ${ago(Date.now() - gen())}.`;
       clock.textContent = fresh ? ' New data is ready.' : left > 0 ? ` Next update in ${Math.floor(left / 60_000)}:${two(Math.floor((left % 60_000) / 1000))}.` : ` Updating now, checking every 20 seconds.`;
       toggle.textContent = auto ? 'Auto-update: on' : 'Auto-update: off';
       toggle.setAttribute('aria-pressed', String(auto));
       reload.hidden = !fresh || auto;
     };
     // Reload now, or a moment later if the person is typing in a box.
+    // Swap the new page's content in without a reload: the scroll position, filter boxes and open sections are put
+    // back, and the page's scripts run again on the new content. Anything unexpected falls back to a reload.
+    const swap = async () => {
+      try {
+        const res = await fetch(location.pathname + location.search, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+        const main = doc.querySelector('main');
+        if (!main || !doc.body.dataset.generated || Date.parse(doc.body.dataset.generated) <= gen()) throw new Error('no newer page');
+        const y = scrollY;
+        const filters = [...document.querySelectorAll('main input[data-filter]')].map((i) => i.value);
+        const opened = [...document.querySelectorAll('main details')].map((d) => d.open);
+        document.querySelector('main').replaceWith(document.adoptNode(main));
+        const foot = doc.querySelector('footer');
+        if (foot) document.querySelector('footer')?.replaceWith(document.adoptNode(foot));
+        document.title = doc.title;
+        for (const k of ['generated', 'build']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
+        [...document.querySelectorAll('main details')].forEach((d, i) => { if (opened[i]) d.open = true; });
+        run(false);
+        [...document.querySelectorAll('main input[data-filter]')].forEach((input, i) => {
+          if (filters[i]) {
+            input.value = filters[i];
+            input.dispatchEvent(new Event('input'));
+          }
+        });
+        scrollTo(0, y);
+        fresh = false;
+        draw();
+      } catch {
+        location.reload();
+      }
+    };
     const go = () => {
       if (!auto) return;
       const a = document.activeElement;
       if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.value) return setTimeout(go, 5_000);
-      location.reload();
+      swap();
     };
     let polling = false;
     const poll = async () => {
@@ -1007,7 +1051,7 @@ showStars();
       try {
         const res = await fetch(`${base}data/version.json?t=${Date.now()}`, { cache: 'no-store' });
         const latest = res.ok ? Date.parse((await res.json()).generatedAt ?? '') : 0;
-        if (latest > generated) {
+        if (latest > gen()) {
           fresh = true;
           draw();
           go();
@@ -1021,10 +1065,10 @@ showStars();
     setInterval(draw, 1000);
     // From a minute before the expected refresh, look every 20 seconds until it lands.
     setInterval(() => {
-      if (generated + EVERY - Date.now() < 60_000) poll();
+      if (gen() + EVERY - Date.now() < 60_000) poll();
     }, 20_000);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && generated + EVERY - Date.now() < 60_000) poll();
+      if (!document.hidden && gen() + EVERY - Date.now() < 60_000) poll();
     });
   }
 }
@@ -1068,7 +1112,7 @@ showStars();
 }
 
 // Light or dark: follows the device until the button is used, then the choice is kept in this browser.
-{
+if (first) {
   const bar = document.querySelector('.top .bar');
   if (bar) {
     const dark = () => (document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
@@ -1089,3 +1133,5 @@ showStars();
     bar.append(button);
   }
 }
+}
+run(true);
