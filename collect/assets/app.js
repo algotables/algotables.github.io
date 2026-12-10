@@ -931,7 +931,9 @@ showStars();
       if (now && now !== build) {
         found = true;
         clearInterval(timer);
-        show();
+        // With auto-update on, the next data refresh reloads the page and brings the new version with it; a popup
+        // as well only raced that reload.
+        if (store.get('autoupdate') === 'off') show();
       }
     } catch {
       // offline or mid-deploy: try again next time
