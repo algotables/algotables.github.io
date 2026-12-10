@@ -8,6 +8,7 @@ const PACT = 'https://api.pact.fi/api/pools';
 const TINYMAN = 'https://mainnet.analytics.tinyman.org/api/v1/current-asset-prices/';
 const PAGE = 500;
 const FRESH_SEC = 12 * 3600;
+export const PORTFOLIO_MIN_USD = 1000; // a token needs this much on one side of its pools to be valued in a portfolio
 export const MIN_TVL_USD = 10; // a pool with less than this in it doesn't set a price
 
 export const emptyDexPrices = () => ({ at: 0, pact: { at: 0, prices: {} }, tinyman: { at: 0, prices: {}, liq: {} } });
@@ -17,10 +18,10 @@ const TINYMAN_ASSET = 'https://mainnet.analytics.tinyman.org/api/v1/assets/';
 
 // The price comes from the deepest pool; the depth is every qualifying pool's added up, since a seller could draw on
 // all of them: best.get(id) = [price, depth, deepestPool].
-const keepDeepest = (best, id, price, depth, tvl) => {
+const keepDeepest = (best, id, price, depth, tvl, decimals = null, unit = '') => {
   if (!(price > 0) || !(tvl >= MIN_TVL_USD)) return;
   const have = best.get(id);
-  if (!have) best.set(id, [price, depth, depth]);
+  if (!have) best.set(id, [price, depth, depth, decimals, unit]);
   else {
     have[1] += depth;
     if (depth > have[2]) { have[0] = price; have[2] = depth; }
@@ -32,9 +33,9 @@ const keepDeepest = (best, id, price, depth, tvl) => {
 export function pactPrices(pools) {
   const best = new Map();
   for (const p of pools) {
-    for (const a of [p.primary_asset, p.secondary_asset]) if (a && !a.is_liquidity_token) keepDeepest(best, String(a.id), Number(a.price), Number(p.tvl_usd) / 2, Number(p.tvl_usd));
+    for (const a of [p.primary_asset, p.secondary_asset]) if (a && !a.is_liquidity_token) keepDeepest(best, String(a.id), Number(a.price), Number(p.tvl_usd) / 2, Number(p.tvl_usd), a.decimals ?? null, a.unit_name ?? '');
   }
-  return Object.fromEntries([...best].map(([id, [price, depth]]) => [id, [price, depth]]));
+  return Object.fromEntries([...best].map(([id, [price, depth, , decimals, unit]]) => [id, [price, depth, decimals, unit]]));
 }
 
 // The burned Pact liquidity tokens' pools: { lpId: [issued, tvlUsd, idA, priceA, decA, idB, priceB, decB] }, for the
@@ -43,7 +44,7 @@ export function pactLpShares(pools, want) {
   const out = {};
   for (const p of pools) {
     const lp = p.pool_asset;
-    if (!lp || !want?.has(String(lp.id)) || !(Number(p.tvl_usd) > 0) || !(Number(p.balance) > 0)) continue;
+    if (!lp || !(want?.has(String(lp.id)) || Number(p.tvl_usd) >= PORTFOLIO_MIN_USD) || !(Number(p.tvl_usd) > 0) || !(Number(p.balance) > 0)) continue;
     const [a, b] = [p.primary_asset, p.secondary_asset];
     out[String(lp.id)] = [Math.round(Number(p.balance) * 10 ** (lp.decimals ?? 6)), Number(p.tvl_usd), a.id, Number(a.price), a.decimals ?? 0, b.id, Number(b.price), b.decimals ?? 0];
   }
@@ -61,14 +62,15 @@ export function tinymanPrices(list) {
 // What Tinyman holds of each priced asset, in USD: the stalest few each run, so no run asks for many.
 async function readDepths(T, nowSec, reserveMs) {
   T.liq ??= {};
-  const ids = Object.keys(T.prices).filter((id) => id !== '0').sort((a, b) => (T.liq[a]?.[1] ?? 0) - (T.liq[b]?.[1] ?? 0));
+  const readAt = (id) => (T.liq[id]?.[2] === undefined ? 0 : T.liq[id][1]); // depths read before decimals were kept are read again
+  const ids = Object.keys(T.prices).filter((id) => id !== '0').sort((a, b) => readAt(a) - readAt(b));
   let read = 0;
   for (const id of ids) {
-    if (read >= LIQ_PER_RUN || spent(reserveMs) || nowSec - (T.liq[id]?.[1] ?? 0) < LIQ_FRESH_SEC) break;
+    if (read >= LIQ_PER_RUN || spent(reserveMs) || nowSec - readAt(id) < LIQ_FRESH_SEC) break;
     if (read++) await sleep(1000);
     try {
       const j = await getJSON(`${TINYMAN_ASSET}${id}/`, { allow: [404] });
-      T.liq[id] = [Number(j?.liquidity_in_usd) || 0, nowSec];
+      T.liq[id] = [Number(j?.liquidity_in_usd) || 0, nowSec, j?.decimals ?? null, j?.unit_name ?? ''];
     } catch { /* try again next run */ }
   }
   return read;
@@ -89,10 +91,10 @@ async function readAll(url, firstQuery, results, count, reserveMs) {
 
 // Each source is read on its own: if one is down or slow, its older prices stay and the other still updates.
 export async function refreshDexPrices(D, nowSec, reserveMs, want = null) {
-  if (D.v !== 4) {
+  if (D.v !== 5) {
     if ((D.v ?? 0) < 2) D.tinyman = { at: 0, prices: {} }; // Tinyman's list changed shape: read it again straight away
     D.pact.at = 0; // and Pact's list now also yields the burned liquidity tokens' pools
-    D.v = 4;
+    D.v = 5;
   }
   const out = {};
   const sources = [
@@ -126,9 +128,22 @@ export function mergedPrices(D) {
   for (const [id, [price]] of Object.entries(D.tinyman?.prices ?? {})) {
     const depth = D.tinyman.liq?.[id]?.[0];
     if (id === '0') prices[id] = [price, null];
-    else if (depth != null) prices[id] = [price, depth + (D.pact?.prices?.[id]?.[1] ?? 0)]; // both exchanges' pools
+    else if (depth != null) prices[id] = [price, depth + (D.pact?.prices?.[id]?.[1] ?? 0), D.tinyman.liq[id][2] ?? D.pact?.prices?.[id]?.[2] ?? null, D.tinyman.liq[id][3] || D.pact?.prices?.[id]?.[3] || '']; // both exchanges' pools
   }
   const algoUsd = prices['0']?.[0] ?? null;
   delete prices['0'];
   return { algoUsd, prices, at: D.at };
+}
+
+// The shared file the account pages value a portfolio from: every token with at least PORTFOLIO_MIN_USD of depth,
+// as { id: [priceAlgo, depthAlgo, decimals, unit] }, and the Pact liquidity tokens worth taking apart.
+export function portfolioData(D) {
+  const m = mergedPrices(D);
+  if (!m.algoUsd) return null;
+  const tokens = {};
+  for (const [id, [usd, depthUsd, decimals, unit]] of Object.entries(m.prices)) {
+    if (decimals == null || !(depthUsd >= PORTFOLIO_MIN_USD)) continue;
+    tokens[id] = [usd / m.algoUsd, depthUsd / m.algoUsd, decimals, unit];
+  }
+  return { asOf: m.at, minDepthUsd: PORTFOLIO_MIN_USD, algoUsd: m.algoUsd, tokens, pact: D.pact?.lps ?? {} };
 }

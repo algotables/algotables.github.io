@@ -483,6 +483,83 @@ if (lookup) {
     const moves = fixed ? null : el('div');
     const BURNADDR = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY';
     const isBurn = address === BURNADDR;
+    // The portfolio: every holding valued in ALGO from the collector's shared price file, liquidity tokens (Pact and
+    // Tinyman V2) taken apart into what they hold. A token needs some depth in its pools to be valued at all.
+    if (!isBurn) {
+      const status = el('p', { className: 'muted', textContent: 'Valuing holdings…' });
+      const box = el('div');
+      parts.push(el('h2', { textContent: 'Portfolio' }), status, box);
+      (async () => {
+        const fmt = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: n < 10 ? Math.max(d, 4) : d });
+        let P;
+        try { P = await (await fetch(`${root}data/portfolio.json`)).json(); } catch { status.textContent = "Couldn't load the price list just now."; return; }
+        const raw = new Map(held.map((h) => [h['asset-id'], h.amount]));
+        const inside = new Map(); // raw amounts of each token inside liquidity tokens held
+        const lps = new Set();
+        const add = (id, amount) => { if (amount > 0) inside.set(id, (inside.get(id) ?? 0) + amount); };
+        for (const [id, amount] of raw) {
+          const t = P.pact[id];
+          if (!t) continue;
+          const [issued, tvl, a, pa, da, b, pb, db] = t;
+          const half = (Math.min(1, amount / issued) * tvl) / 2;
+          if (pa > 0) add(a, (half / pa) * 10 ** da);
+          if (pb > 0) add(b, (half / pb) * 10 ** db);
+          lps.add(id);
+        }
+        // Tinyman V2 liquidity tokens have no list of their own: look at the holdings nothing else explains.
+        const unknown = [...raw.keys()].filter((id) => !P.tokens[id] && !lps.has(id)).slice(0, 150);
+        let next = 0;
+        let done = 0;
+        const get = async (url) => { try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; } };
+        const worker = async () => {
+          while (next < unknown.length) {
+            const id = unknown[next++];
+            status.textContent = `Valuing holdings… checking ${(++done).toLocaleString('en-US')} of ${unknown.length} unlisted tokens`;
+            const info = await get(`${lookup.dataset.indexer}/v2/assets/${id}`);
+            if (info?.asset?.params?.['unit-name'] !== 'TMPOOL2') continue;
+            const holders = await get(`${lookup.dataset.indexer}/v2/assets/${id}/balances?currency-greater-than=1000000000000000000&limit=1`);
+            const pool = holders?.balances?.[0]?.address;
+            const acc = pool && await get(`${lookup.dataset.algod}/v2/accounts/${pool}`);
+            const kv = acc?.['apps-local-state']?.find((x) => x.id === 1002541853)?.['key-value'];
+            if (!kv) continue;
+            const v = Object.fromEntries(kv.map((k) => [atob(k.key), k.value.uint]));
+            if (!(v.issued_pool_tokens > 0)) continue;
+            const share = Math.min(1, raw.get(id) / v.issued_pool_tokens);
+            add(v.asset_1_id, share * v.asset_1_reserves);
+            add(v.asset_2_id, share * v.asset_2_reserves);
+            lps.add(id);
+          }
+        };
+        await Promise.all(Array.from({ length: 6 }, worker));
+        const rows = [];
+        let unvalued = 0;
+        for (const id of new Set([...raw.keys(), ...inside.keys()])) {
+          if (lps.has(id)) continue;
+          const own = raw.get(id) ?? 0;
+          const algo = id === 0;
+          const t = algo ? [1, null, 6, 'ALGO'] : P.tokens[id];
+          if (!t) { if (own > 0) unvalued++; continue; }
+          const [price, depth, decimals, unit] = t;
+          const held = (algo ? account.amount : own) / 10 ** decimals;
+          const pools = (inside.get(id) ?? 0) / 10 ** decimals;
+          const amount = held + pools;
+          if (!(amount > 0)) continue;
+          const spot = price * amount;
+          const reserve = depth ? depth / price : 0;
+          const value = algo ? amount : (depth * amount) / (reserve + amount);
+          rows.push({ id, unit, held, pools, amount, price, value, spot });
+        }
+        rows.sort((a, b) => b.value - a.value || a.id - b.id);
+        const total = rows.reduce((n, r) => n + r.value, 0);
+        const spotTotal = rows.reduce((n, r) => n + r.spot, 0);
+        status.textContent = `${rows.length.toLocaleString('en-US')} valued ${rows.length === 1 ? 'holding' : 'holdings'}, worth about ${fmt(total)} ALGO if sold into their pools (${fmt(spotTotal)} ALGO at spot prices).`;
+        const num = (text) => el('td', { className: 'num', textContent: text });
+        box.append(el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }), el('th', { scope: 'col', className: 'num', textContent: 'Price (ALGO)' }), el('th', { scope: 'col', className: 'num', textContent: 'Value (ALGO)' }), el('th', { scope: 'col', className: 'num', textContent: 'Spot value (ALGO)' }))), el('tbody', {}, ...rows.map((r) => el('tr', {},
+          el('td', {}, r.id === 0 ? el('span', { className: 'tok', textContent: 'ALGO' }) : el('a', { className: 'tok', href: tokens.has(r.id) ? `${root}token/${r.id}/` : `${root}token/live/?id=${r.id}`, textContent: r.unit || `ASA ${r.id}` }), ...(r.pools > 0 ? [el('span', { className: 'muted sub', textContent: `${fmt(r.held, 2)} held, ${fmt(r.pools, 2)} inside liquidity tokens` })] : [])),
+          num(fmt(r.amount, 2)), num(r.id === 0 ? '1' : fmt(r.price)), num(fmt(r.value)), num(fmt(r.spot))))))),
+        el('p', { className: 'downloads', textContent: `Only tokens with at least $${P.minDepthUsd.toLocaleString('en-US')} of liquidity on one side of their pools are valued${unvalued ? `; ${unvalued.toLocaleString('en-US')} other ${unvalued === 1 ? 'token is' : 'tokens are'} left out` : ''}. Pact and Tinyman liquidity tokens are counted as the tokens inside them. Value is what the amount would fetch sold into the pools, so a large holding of a thinly traded token is worth less than price times amount (the spot value). It's an estimate of liquidity, not a bid. Prices read ${P.asOf ? new Date(P.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'recently'}.` }));
+      })();
+    }
     if (!isBurn && known.length) {
       known.sort((a, b) => b.amount / 10 ** (tokens.get(b['asset-id']).decimals ?? 0) - a.amount / 10 ** (tokens.get(a['asset-id']).decimals ?? 0));
       const rows = known.map((h) => {
