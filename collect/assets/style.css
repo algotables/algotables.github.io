@@ -12,6 +12,8 @@
   --link: #1b64be;
   --notice: #fff4dc;
   --row-hover: #f3f5f8;
+  --up: #19803a;
+  --down: #c8282f;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -30,6 +32,8 @@
     --link: #6aabf1;
     --notice: #2b2416;
     --row-hover: #25282d;
+    --up: #4cc26d;
+    --down: #f06a6a;
   }
 }
 :root[data-theme="dark"] {
@@ -46,6 +50,8 @@
   --link: #6aabf1;
   --notice: #2b2416;
   --row-hover: #25282d;
+  --up: #4cc26d;
+  --down: #f06a6a;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--plane); color: var(--ink); line-height: 1.5; }
@@ -244,3 +250,6 @@ tr.mark td { background: color-mix(in srgb, var(--series-1) 9%, transparent); fo
 
 .theme-toggle { margin-left: auto; flex: none; background: none; border: 1px solid var(--rule); color: var(--ink-2); border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
 .theme-toggle:hover { color: var(--ink); background: var(--plane); }
+
+td.up { color: var(--up); }
+td.down { color: var(--down); }

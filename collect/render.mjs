@@ -194,7 +194,8 @@ export function table(id, columns, rows, { rowKey, sorted, sortable = true, star
           const key = !sortable ? undefined : c.sort ? c.sort(row) : c.num ? (ok(value) ? value : '') : undefined;
           const sortValue = key === undefined ? '' : ` data-v="${esc(String(key))}"`;
           const starred = star && i === pin ? `<button class="star" aria-label="Star" data-w="${esc(star(row))}"></button>` : '';
-          return `<td${cls(c, i, true)}${sortValue}>${starred}${shown}</td>`;
+          const tone = c.tone && ok(value) && value !== 0 ? (value > 0 ? ' up' : ' down') : '';
+          return `<td${cls(c, i, true).replace(/^( class="[^"]*)?"?$/, (m) => (tone ? (m ? m.slice(0, -1) + tone + '"' : ` class="${tone.trim()}"`) : m))}${sortValue}>${starred}${shown}</td>`;
         })
         .join('');
       const key = rowKey ? ` data-k="${esc(rowKey(row))}"` : '';
@@ -865,7 +866,7 @@ function flowsPage({ f, w, meta }) {
     { key: 'address', label: 'Account', html: (a) => flowSide({ acct: a.address, acctWho: a.who, acctName: a.name }, 'acct', r) },
     { key: 'sent', label: `Sent (${f.unit})`, num: true, fmt: n0 },
     { key: 'received', label: `Received (${f.unit})`, num: true, fmt: n0 },
-    { key: 'net', label: 'Net', num: true, fmt: (v) => `${v > 0 ? '+' : ''}${n0(v)}`, phone: false },
+    { key: 'net', label: 'Net', num: true, tone: true, fmt: (v) => `${v > 0 ? '+' : ''}${n0(v)}`, phone: false },
     { key: 'count', label: `${Noun}s`, num: true, value: (a) => a.out + a.in, fmt: n0, phone: false },
   ];
   const labelColumns = [
@@ -986,7 +987,7 @@ function marketsPage({ mk, meta }) {
   const coinCell = (x) => `<span class="name">${esc(x.name)}</span><span class="muted sub">${esc(x.symbol)}</span>`;
   const price = (v) => (v >= 100 ? `$${n0(v)}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toPrecision(2)}`);
   const phoneShown = new Set(['24h', '30d', '1y']);
-  const changeCols = (of) => mk.windows.map((w) => ({ key: w, label: w, num: true, fmt: signed, value: (x) => x[of][w], phone: phoneShown.has(w) }));
+  const changeCols = (of) => mk.windows.map((w) => ({ key: w, label: w, num: true, fmt: signed, tone: true, value: (x) => x[of][w], phone: phoneShown.has(w) }));
   const rows = mk.rows.map((x) => ({ ...x, mark: x.id === 'algorand' }));
   const usdCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, { key: 'price', label: 'Price', num: true, fmt: price, phone: false }, ...changeCols('usd')];
   const btcCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, ...changeCols('btc')];
