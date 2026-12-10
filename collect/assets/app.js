@@ -1062,7 +1062,7 @@ showStars();
     };
     const status = el('p', { className: 'muted' });
     const box = el('div');
-    holder.append(status, box);
+    holder.replaceChildren(status, box);
     mountBurnTable(el, box, status);
   }
 }
