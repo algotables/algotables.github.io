@@ -15,10 +15,16 @@ const LIQ_PER_RUN = 25; // Tinyman asset depths read per run, a second apart
 const LIQ_FRESH_SEC = 24 * 3600;
 const TINYMAN_ASSET = 'https://mainnet.analytics.tinyman.org/api/v1/assets/';
 
+// The price comes from the deepest pool; the depth is every qualifying pool's added up, since a seller could draw on
+// all of them: best.get(id) = [price, depth, deepestPool].
 const keepDeepest = (best, id, price, depth, tvl) => {
   if (!(price > 0) || !(tvl >= MIN_TVL_USD)) return;
   const have = best.get(id);
-  if (!have || depth > have[1]) best.set(id, [price, depth]);
+  if (!have) best.set(id, [price, depth, depth]);
+  else {
+    have[1] += depth;
+    if (depth > have[2]) { have[0] = price; have[2] = depth; }
+  }
 };
 
 // Pact pools in, prices out: { assetId: [usdPrice, depthUsd] } (asset 0 is ALGO). Depth is what one side of the
@@ -28,7 +34,7 @@ export function pactPrices(pools) {
   for (const p of pools) {
     for (const a of [p.primary_asset, p.secondary_asset]) if (a && !a.is_liquidity_token) keepDeepest(best, String(a.id), Number(a.price), Number(p.tvl_usd) / 2, Number(p.tvl_usd));
   }
-  return Object.fromEntries(best);
+  return Object.fromEntries([...best].map(([id, [price, depth]]) => [id, [price, depth]]));
 }
 
 // The burned Pact liquidity tokens' pools: { lpId: [issued, tvlUsd, idA, priceA, decA, idB, priceB, decB] }, for the
@@ -83,10 +89,10 @@ async function readAll(url, firstQuery, results, count, reserveMs) {
 
 // Each source is read on its own: if one is down or slow, its older prices stay and the other still updates.
 export async function refreshDexPrices(D, nowSec, reserveMs, want = null) {
-  if (D.v !== 3) {
+  if (D.v !== 4) {
     if ((D.v ?? 0) < 2) D.tinyman = { at: 0, prices: {} }; // Tinyman's list changed shape: read it again straight away
     D.pact.at = 0; // and Pact's list now also yields the burned liquidity tokens' pools
-    D.v = 3;
+    D.v = 4;
   }
   const out = {};
   const sources = [
@@ -120,7 +126,7 @@ export function mergedPrices(D) {
   for (const [id, [price]] of Object.entries(D.tinyman?.prices ?? {})) {
     const depth = D.tinyman.liq?.[id]?.[0];
     if (id === '0') prices[id] = [price, null];
-    else if (depth != null) prices[id] = [price, depth];
+    else if (depth != null) prices[id] = [price, depth + (D.pact?.prices?.[id]?.[1] ?? 0)]; // both exchanges' pools
   }
   const algoUsd = prices['0']?.[0] ?? null;
   delete prices['0'];

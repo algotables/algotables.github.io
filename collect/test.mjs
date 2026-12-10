@@ -756,7 +756,7 @@ assert(token100.includes('<div class="site-search" role="search" data-root="../.
   const tiny = tinymanPrices({ 0: { price: 0.1 }, 5: { price: 3 }, 9: { price: 0 } });
   assert(tiny[5][0] === 3 && tiny[0][0] === 0.1 && tiny[9] === undefined, `Tinyman prices: ${JSON.stringify(tiny)}`);
   const merged = mergedPrices({ at: 7, pact: { at: 7, prices: { 0: [0.2, 500], 5: [2, 500], 6: [1, 50], 7: [1, 50] } }, tinyman: { at: 7, prices: { 0: [0.1, null], 5: [3, null], 7: [4, null] }, liq: { 5: [800, 1] } } });
-  assert(merged.algoUsd === 0.1 && merged.prices[5][0] === 3 && merged.prices[5][1] === 800 && merged.prices[6][0] === 1 && merged.prices[7][0] === 1 && merged.prices[0] === undefined, `merged prices: ${JSON.stringify(merged)}`);
+  assert(merged.algoUsd === 0.1 && merged.prices[5][0] === 3 && merged.prices[5][1] === 1300 && merged.prices[6][0] === 1 && merged.prices[7][0] === 1 && merged.prices[0] === undefined, `merged prices: ${JSON.stringify(merged)}`);
   {
     const kv = (o) => Object.entries(o).map(([k, v]) => ({ key: Buffer.from(k).toString('base64'), value: { type: 2, uint: v } }));
     const state = readPoolState({ 'apps-local-state': [{ id: VALIDATOR, 'key-value': kv({ asset_1_id: 9, asset_1_reserves: 4000, asset_2_id: 0, asset_2_reserves: 200_000_000, issued_pool_tokens: 1000 }) }] });
