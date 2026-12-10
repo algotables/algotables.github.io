@@ -33,9 +33,10 @@ const errors = [];
 const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...args);
 
 async function step(name, fn) {
+  const before = budget.bytes;
   try {
     const result = await fn();
-    log(`${name}:`, result ?? 'done');
+    log(`${name}:`, result ?? 'done', `[${Math.round((budget.bytes - before) / 1e6)} MB]`);
     return result;
   } catch (error) {
     errors.push({ step: name, error: error.message });
@@ -103,6 +104,10 @@ await step('stablecoins', () => refreshStables(Lg, nowSec, 60_000));
 await step('dex prices', () => refreshDexPrices(Dp, nowSec, 30_000, new Set(Object.keys(Bl.amounts))));
 await step('burn address tokens', () => refreshBurnList(Bl, nowSec, 45_000));
 await step('burn address pools', () => refreshBurnPools(Bp, Bl, nowSec, 45_000));
+// Block and token history come before the Falcon backfill: it can use the whole download allowance, which left them nothing.
+await step('history', () => ingestBackfill(S, trackFrom, 90_000));
+// Token days stop after four minutes, so app days get the rest of the run.
+await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000));
 await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 150_000));
 await step('liquidations', async () => {
   liqBack = Q.back;
@@ -115,9 +120,6 @@ await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p
 // App calls come after the cheap steps: catching up on its first days can take a whole run.
 if (S.fwd != null) await step('app calls', () => appsForward(A, S.days, S.fwd, today, Number(process.env.APPS_FWD_MB || 1000) * 1e6, 90_000, Number(process.env.APP_LOOKUPS || 2500)));
 await step('app names', () => refreshAppNames(A, projectKeys(buildApps(A, today)), nowSec, 25, 45_000));
-await step('history', () => ingestBackfill(S, trackFrom, 90_000));
-// Token days stop after four minutes, so app days get the rest of the run.
-await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000));
 // Last, so it gets whatever time is left: old days of app calls, and the makers of apps not seen lately.
 const makersBefore = Object.keys(A.meta).length;
 await step('app history', () => appsBackfill(A, S.days, today, 90_000, Number(process.env.APP_BACK_LOOKUPS || 6000)));
