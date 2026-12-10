@@ -1,11 +1,33 @@
 // Click or press Enter on a column header to sort; type in a filter box to narrow a table.
 // The address bar keeps the sort, as ?sort=table.column.desc, so a copied link opens the table sorted the same
 // way, and the time-window links carry it to the other windows.
+// Moving between the pages of one section (time windows, ALGO and USDC, Pools and Liquidations) swaps the new page's
+// content in and leaves the scroll where it is, instead of loading a whole new page.
+let loadedPath = location.pathname + location.search;
+async function softLoad(href, push = true) {
+  const res = await fetch(href, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+  const main = doc.querySelector('main');
+  if (!main || /^Not found/.test(doc.title)) throw new Error('not a page');
+  const y = scrollY;
+  document.querySelector('main').replaceWith(document.adoptNode(main));
+  const foot = doc.querySelector('footer');
+  if (foot) document.querySelector('footer')?.replaceWith(document.adoptNode(foot));
+  document.title = doc.title;
+  for (const k of ['generated', 'build']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
+  if (push) history.pushState(null, '', href);
+  loadedPath = location.pathname + location.search;
+  run(false, true);
+  scrollTo(0, y);
+  if (typeof gtag === 'function') gtag('event', 'page_view', { page_location: location.href, page_title: document.title });
+}
+
 // One run binds everything on the page. The first run also sets up what belongs to the whole site (the update bar,
 // the theme button, the resize listeners); a soft update calls it again, with first false, after swapping in the
 // new page's content.
 let stopPrevious = null;
-function run(first) {
+function run(first, soft) {
 stopPrevious?.abort();
 const abort = new AbortController();
 stopPrevious = abort;
@@ -1024,7 +1046,7 @@ if (first) {
         document.title = doc.title;
         for (const k of ['generated', 'build']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
         [...document.querySelectorAll('main details')].forEach((d, i) => { if (opened[i]) d.open = true; });
-        run(false);
+        run(false, true);
         [...document.querySelectorAll('main input[data-filter]')].forEach((input, i) => {
           if (filters[i]) {
             input.value = filters[i];
@@ -1091,7 +1113,7 @@ if (first) {
     }
     let top = table.closest('.card') ?? table;
     while (top.previousElementSibling?.matches('h2, h3, label, input, button')) top = top.previousElementSibling;
-    top.scrollIntoView({ block: 'start' });
+    if (!soft) top.scrollIntoView({ block: 'start' });
   }
 }
 
@@ -1229,6 +1251,21 @@ if (first) {
     holder.replaceChildren(status, box);
     mountBurnTable(el, box, status);
   }
+}
+
+// The section switchers (time windows, ALGO and USDC, Pools and Liquidations) load in place; anything unusual
+// (a modified click, another site, a failed load) behaves as an ordinary link.
+if (first) {
+  document.addEventListener('click', (event) => {
+    const a = event.target.closest?.('nav.windows a, nav.subnav a');
+    if (!a || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || a.origin !== location.origin || a.target) return;
+    event.preventDefault();
+    softLoad(a.href).catch(() => { location.href = a.href; });
+  });
+  addEventListener('popstate', () => {
+    if (location.pathname + location.search === loadedPath) return;
+    softLoad(location.href, false).catch(() => location.reload());
+  });
 }
 
 // Light or dark: follows the device until the button is used, then the choice is kept in this browser.
