@@ -42,9 +42,11 @@ export async function refreshBurnPools(P, L, nowSec, reserveMs) {
         addr = j.balances?.[0]?.address;
       }
       if (!addr) { P.pools[id] = { at: nowSec, addr: null }; continue; }
-      const state = readPoolState(await getJSON(`${ALGOD}/v2/accounts/${addr}?exclude=assets,created-assets`));
+      const state = readPoolState(await getJSON(`${ALGOD}/v2/accounts/${addr}`));
       P.pools[id] = state ? { at: nowSec, addr, ...state } : { at: nowSec, addr };
-    } catch { /* try again next run */ }
+    } catch (error) {
+      console.log(`  pool ${id}: ${error.message}`); // tried again next run
+    }
   }
   return { pools: Object.keys(P.pools).length, due: due.length, read };
 }
