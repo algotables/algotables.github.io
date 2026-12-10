@@ -43,11 +43,16 @@ export function buildBurnList(L, P = null) {
   const rows = ids.map((id) => {
     const [name, unit, decimals] = L.assets[id] ?? ['', '', 0];
     const amount = L.amounts[id] / 10 ** decimals;
-    const usd = P?.algoUsd ? P.prices?.[id]?.[0] : null;
+    const [usd, depthUsd] = P?.algoUsd ? P.prices?.[id] ?? [] : [];
     const price = usd ? usd / P.algoUsd : null;
-    return [Number(id), name, unit, decimals, amount, L.assets[id] ? 1 : 0, price, price != null ? price * amount : null];
+    // Spot price times amount would be absurd for a token with a little liquidity and a lot burned. What the amount
+    // could fetch is what the pool can pay: selling A tokens into a pool with R tokens and Q of ALGO yields Q*A/(R+A).
+    const depth = price != null && depthUsd > 0 ? depthUsd / P.algoUsd : null; // ALGO on one side of the pool
+    const reserve = depth != null ? depth / price : null; // the token on the other
+    const value = depth != null ? (depth * amount) / (reserve + amount) : null;
+    return [Number(id), name, unit, decimals, amount, L.assets[id] ? 1 : 0, price, value, depth];
   });
   // Most valuable first, the ones with no price after them by amount.
   rows.sort((a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0]);
-  return { asOf: L.at, count: rows.length, named: rows.filter((r) => r[5]).length, priced: rows.filter((r) => r[7] != null).length, valueAlgo: rows.reduce((t, r) => t + (r[7] ?? 0), 0), pricesAt: P?.at || null, columns: ['id', 'name', 'unit', 'decimals', 'amount', 'named', 'priceAlgo', 'valueAlgo'], rows };
+  return { asOf: L.at, count: rows.length, named: rows.filter((r) => r[5]).length, priced: rows.filter((r) => r[7] != null).length, valueAlgo: rows.reduce((t, r) => t + (r[7] ?? 0), 0), pricesAt: P?.at || null, columns: ['id', 'name', 'unit', 'decimals', 'amount', 'named', 'priceAlgo', 'valueAlgo', 'poolAlgo'], rows };
 }

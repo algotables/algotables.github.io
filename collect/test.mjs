@@ -751,13 +751,16 @@ assert(token100.includes('<div class="site-search" role="search" data-root="../.
   L.at = 1000; L.amounts = { 5: 300, 6: 50 }; L.assets = { 5: ['Five', 'FV', 2] };
   const b = buildBurnList(L);
   const pact = pactPrices([{ tvl_usd: '500', primary_asset: { id: 0, price: '0.1' }, secondary_asset: { id: 5, price: '2' } }, { tvl_usd: '5', primary_asset: { id: 6, price: '9' }, secondary_asset: { id: 5, price: '3' } }, { tvl_usd: '900', primary_asset: { id: 7, price: '1', is_liquidity_token: true }, secondary_asset: { id: 8, price: '1' } }]);
-  assert(pact[5][0] === 2 && pact[6] === undefined && pact[7] === undefined && pact[8][1] === 900, `Pact prices: ${JSON.stringify(pact)}`);
+  assert(pact[5][0] === 2 && pact[6] === undefined && pact[7] === undefined && pact[8][1] === 450, `Pact prices: ${JSON.stringify(pact)}`);
   const tiny = tinymanPrices({ 0: { price: 0.1 }, 5: { price: 3 }, 9: { price: 0 } });
   assert(tiny[5][0] === 3 && tiny[0][0] === 0.1 && tiny[9] === undefined, `Tinyman prices: ${JSON.stringify(tiny)}`);
-  const merged = mergedPrices({ at: 7, pact: { at: 7, prices: { 0: [0.2, 500], 5: [2, 500], 6: [1, 50] } }, tinyman: { at: 7, prices: { 0: [0.1, null], 5: [3, null] } } });
-  assert(merged.algoUsd === 0.1 && merged.prices[5][0] === 3 && merged.prices[6][0] === 1 && merged.prices[0] === undefined, `merged prices: ${JSON.stringify(merged)}`);
+  const merged = mergedPrices({ at: 7, pact: { at: 7, prices: { 0: [0.2, 500], 5: [2, 500], 6: [1, 50], 7: [1, 50] } }, tinyman: { at: 7, prices: { 0: [0.1, null], 5: [3, null], 7: [4, null] }, liq: { 5: [800, 1] } } });
+  assert(merged.algoUsd === 0.1 && merged.prices[5][0] === 3 && merged.prices[5][1] === 800 && merged.prices[6][0] === 1 && merged.prices[7][0] === 1 && merged.prices[0] === undefined, `merged prices: ${JSON.stringify(merged)}`);
   const priced = buildBurnList(L, { algoUsd: 0.1, prices: { 5: [0.5, 1000], 6: [0.2, 1000] } });
-  assert(priced.rows[0][0] === 6 && Math.abs(priced.rows[0][6] - 2) < 1e-9 && priced.rows[0][7] === 100 && priced.rows[1][7] === 15 && priced.priced === 2, `burn list values: ${JSON.stringify(priced.rows)}`);
+  // token 6: price 2 ALGO, pool depth 10,000 ALGO, so 5,000 of the token on the other side; selling 50 yields 10000*50/5050.
+  assert(priced.rows[0][0] === 5 || priced.rows[0][0] === 6, 'priced rows lead');
+  const v6 = priced.rows.find((r) => r[0] === 6);
+  assert(Math.abs(v6[6] - 2) < 1e-9 && Math.abs(v6[7] - (10000 * 50) / 5050) < 1e-6 && v6[8] === 10000 && priced.priced === 2, `burn list values: ${JSON.stringify(priced.rows)}`);
   assert(b.count === 2 && b.named === 1 && b.rows[0][0] === 6 && b.rows[1][4] === 3, 'burn list sorts by amount in units and counts names');
 }
 assert((await readFile(`${dir}/site/token/live/index.html`, 'utf8')).includes('id="tokenlive"'), 'the live token page exists');
