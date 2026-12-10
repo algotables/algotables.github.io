@@ -37,7 +37,7 @@ const CSP = [
 // as soon as a deploy changes it (GitHub Pages lets browsers cache files for 10 minutes).
 const assetUrl = (() => {
   const versions = {};
-  for (const name of ['style.css', 'app.js', 'ga.js']) {
+  for (const name of ['style.css', 'app.js', 'ga.js', 'theme.js']) {
     versions[name] = createHash('sha256').update(readFileSync(new URL(`./assets/${name}`, import.meta.url))).digest('hex').slice(0, 10);
   }
   return (root, name) => `${root}assets/${name}?v=${versions[name]}`;
@@ -141,6 +141,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="icon" href="${r}assets/favicon.svg" type="image/svg+xml">
+<script src="${assetUrl(r, 'theme.js')}"></script>
 <link rel="stylesheet" href="${assetUrl(r, 'style.css')}">
 <script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script>
 <script src="${assetUrl(r, 'ga.js')}"></script>

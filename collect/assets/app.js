@@ -1066,3 +1066,26 @@ showStars();
     mountBurnTable(el, box, status);
   }
 }
+
+// Light or dark: follows the device until the button is used, then the choice is kept in this browser.
+{
+  const bar = document.querySelector('.top .bar');
+  if (bar) {
+    const dark = () => (document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'theme-toggle';
+    const label = () => {
+      button.textContent = dark() ? 'Light mode' : 'Dark mode';
+      button.setAttribute('aria-label', dark() ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+    button.addEventListener('click', () => {
+      const next = dark() ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      store.set('theme', next);
+      label();
+    });
+    label();
+    bar.append(button);
+  }
+}

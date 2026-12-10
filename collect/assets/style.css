@@ -16,7 +16,7 @@
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --surface: #191919;
     --plane: #0b0b0b;
@@ -31,6 +31,21 @@
     --notice: #2b2416;
     --row-hover: #25282d;
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #191919;
+  --plane: #0b0b0b;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --rule: #303030;
+  --axis: #474747;
+  --series-1: #338ced;
+  --series-2: #e8864a;
+  --series-1-soft: #1757ac;
+  --link: #6aabf1;
+  --notice: #2b2416;
+  --row-hover: #25282d;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--plane); color: var(--ink); line-height: 1.5; }
@@ -227,3 +242,6 @@ tr.mark td { background: color-mix(in srgb, var(--series-1) 9%, transparent); fo
 
 /* An account page's live panel fills in after the page loads; hold its space so the content below doesn't jump. */
 #lookup[data-address]:not(.ready) #lookup-out { min-height: 28rem; }
+
+.theme-toggle { margin-left: auto; flex: none; background: none; border: 1px solid var(--rule); color: var(--ink-2); border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+.theme-toggle:hover { color: var(--ink); background: var(--plane); }
