@@ -1,7 +1,7 @@
 // Asset transfers -> per-token activity (see activity.mjs): transfers and active wallets per token,
 // for about a day in 5-minute buckets and per UTC day for a year. The busiest tokens also get a page:
 // their settings and largest holders, refreshed weekly.
-import { IDX, ALGOD, getJSON, spent, addDays } from './lib.mjs';
+import { IDX, ALGOD, getJSON, spent, addDays, budget } from './lib.mjs';
 import { nfdNames } from './sources.mjs';
 import { WINDOWS, NEAR_WINDOWS, GENESIS, foldDay, isFolded, monthlySeries, olderBounds, firstRoundOn, DAYS, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
 
@@ -56,11 +56,11 @@ export const partTotals = (P) => Object.fromEntries(Object.entries(P.count).map(
 // Whole days before forward collection began, newest first, back to a year ago. Then the years before that, back
 // to the first block: those days are folded into months as they finish. A day can take several runs; its progress
 // is kept in T.part.
-export async function tokensBackfill(T, chainDays, today, reserveMs, until = Infinity) {
+export async function tokensBackfill(T, chainDays, today, reserveMs, until = Infinity, byteLimit = Infinity) {
   if (T.start == null) return 'waiting for forward collection to start';
   const oldest = addDays(today, -TOKEN_DAYS);
   let finished = 0;
-  while (!spent(reserveMs) && Date.now() < until) {
+  while (!spent(reserveMs) && Date.now() < until && budget.bytes < byteLimit) {
     if (!T.part) {
       let day = addDays(T.start, -1);
       while (day >= oldest && T.days[day]) day = addDays(day, -1);

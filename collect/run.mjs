@@ -106,8 +106,8 @@ await step('burn address tokens', () => refreshBurnList(Bl, nowSec, 45_000));
 await step('burn address pools', () => refreshBurnPools(Bp, Bl, nowSec, 45_000));
 // Block and token history come before the Falcon backfill: it can use the whole download allowance, which left them nothing.
 await step('history', () => ingestBackfill(S, trackFrom, 90_000));
-// Token days stop after four minutes, so app days get the rest of the run.
-await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000));
+// Token days stop after four minutes or 800 MB, so the Falcon backfill and app days get the rest of the run.
+await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000, budget.bytes + 800e6));
 await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 150_000));
 await step('liquidations', async () => {
   liqBack = Q.back;
