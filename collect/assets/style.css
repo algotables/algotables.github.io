@@ -52,15 +52,14 @@ body { margin: 0; background: var(--plane); color: var(--ink); line-height: 1.5;
 a { color: var(--link); }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
 .top { background: var(--surface); border-bottom: 1px solid var(--rule); }
-.top .bar { display: flex; align-items: center; gap: 20px; min-height: 58px; }
+.top .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; min-height: 0; padding-top: 10px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; flex: none; font-size: 1.08rem; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .brand img { display: block; width: 24px; height: 24px; }
 nav { display: flex; gap: 18px; flex-wrap: wrap; }
 nav a { color: var(--ink-2); text-decoration: none; }
 nav a:hover { color: var(--ink); }
 nav a[aria-current="page"] { color: var(--ink); font-weight: 600; }
-.top nav { gap: 2px; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.top nav::-webkit-scrollbar { display: none; }
+.top nav { flex-basis: 100%; order: 3; gap: 2px; flex-wrap: wrap; min-width: 0; margin: 6px -11px 8px; }
 .top nav a { flex: none; padding: 7px 11px; border-radius: 8px; font-size: 0.94rem; white-space: nowrap; }
 .top nav a:hover { background: var(--plane); }
 .top nav a[aria-current="page"] { background: var(--plane); box-shadow: inset 0 0 0 1px var(--rule); font-weight: 600; }
