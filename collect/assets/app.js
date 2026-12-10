@@ -589,7 +589,7 @@ if (lookup) {
         };
         input.addEventListener('input', draw);
         box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), head('amount', ''), head('price', ''), head('value', ''))), body)),
-          el('p', { className: 'downloads', textContent: `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price${list.priced ? `, together worth about ${algo(list.valueAlgo)} ALGO` : ''}. Prices come from each token's deepest pool on Pact or Tinyman, read about twice a day; tokens with no pool show a dash. A thin pool can misprice a token, and a price is what one unit trades at, not what the whole amount would fetch.` }));
+          el('p', { className: 'downloads', textContent: `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price${list.priced ? `, together worth about ${algo(list.valueAlgo)} ALGO` : ''}. Prices come from Tinyman's price list and, for tokens it doesn't price, the deepest Pact pool, read about twice a day; tokens with neither show a dash. A thin pool can misprice a token, and a price is what one unit trades at, not what the whole amount would fetch.` }));
         draw();
       };
       load();
