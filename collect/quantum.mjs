@@ -50,6 +50,7 @@ export function addTxns(Q, txns) {
 }
 
 // Every pqsig transaction in rounds first..last (just who and when), or null if the run ran out of time part way.
+let pages = 0; // pages read this run, for the log
 async function scan(first, last, reserveMs) {
   const rows = [];
   let next = null;
@@ -57,6 +58,7 @@ async function scan(first, last, reserveMs) {
     if (spent(reserveMs)) return null;
     const j = await getJSON(`${IDX}/v2/transactions?sig-type=pqsig&min-round=${first}&max-round=${last}&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
     const page = j?.transactions ?? [];
+    pages++;
     for (const t of page) rows.push({ sender: t.sender, 'round-time': t['round-time'], signature: { pqsig: 1 } });
     if (page.length < 1000 || !j['next-token']) return rows;
     next = j['next-token'];
@@ -72,6 +74,8 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
     Q.back = tip + 1;
   }
   let chunks = 0;
+  let forward = 0;
+  const mbStart = budget.bytes;
   while (Q.fwd < tip && Date.now() < until && !spent(reserveMs)) {
     const last = Math.min(tip, Q.fwd + CHUNK_ROUNDS);
     const rows = await scan(Q.fwd + 1, last, reserveMs);
@@ -79,6 +83,7 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
     addTxns(Q, rows);
     Q.fwd = last;
     chunks++;
+    forward++;
   }
   const mb0 = budget.bytes;
   while (startRound && Q.back > startRound && Date.now() < until && !spent(reserveMs) && (budget.bytes - mb0) / 1e6 < BACKFILL_MB) {
@@ -93,7 +98,7 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
   for (const b of Object.keys(Q.recent ?? {})) if (Number(b) < oldest) delete Q.recent[b];
   const keep = addDays(today, -KEEP_DAYS);
   for (const d of Object.keys(Q.days)) if (d < keep) delete Q.days[d];
-  return `${chunks} chunks, ${Object.keys(Q.accounts).length} accounts, ${startRound && Q.back > startRound ? `${Q.back - startRound} rounds still to go back` : 'history complete'}`;
+  return `${chunks} chunks (${forward} forward), ${pages} pages, ${Math.round((budget.bytes - mbStart) / 1e6)} MB, ${Object.keys(Q.accounts).length} accounts, ${startRound && Q.back > startRound ? `${Q.back - startRound} rounds still to go back` : 'history complete'}`;
 }
 
 // Totals for whole UTC days ending today, the daily series, and the busiest accounts.
