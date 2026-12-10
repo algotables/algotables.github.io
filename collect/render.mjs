@@ -1381,7 +1381,7 @@ ${table('account-projects', columns, a.projects, { sortable: false })}
 ${table('account-holdings', columns, a.holdings, { sortable: false })}
 <p class="downloads">Tokens with a page here where this account is one of the 10 largest holders, with over 0.1% of the circulating supply. Holders are checked weekly.</p>`);
   }
-  if (a.roles.length) {
+  if (a.roles.length && a.address !== BURN) {
     const columns = [
       { key: 'id', label: 'Token', html: (t) => `<a class="tok" href="${r}token/${t.id}/index.html">${esc(tokenLabel(t))}</a><span class="muted sub">${t.unit && t.name ? `${esc(t.unit)} · ` : ''}${t.id}</span>` },
       { key: 'roles', label: 'Named as', fmt: (v) => joinAnd(v) },
@@ -1402,7 +1402,10 @@ function trackedPage(a, apps, meta) {
   const top = a.holdings[0];
   const b = a.balance;
   const roleNames = ['creator', 'manager', 'reserve', 'freeze', 'clawback'].filter((role) => a.roles.some((t) => t.roles.includes(role)));
-  const finding = lead
+  const bonfire = a.address === BURN;
+  const finding = bonfire
+    ? 'A communal bonfire for verifiably burning Algorand ASAs.'
+    : lead
     ? `${esc(label)} deploys ${lead.key === a.address ? 'apps' : `apps for ${esc(lead.name ?? short(lead.key))}`} that ${n0(lead.wallets_24h)} ${lead.wallets_24h === 1 ? 'wallet' : 'wallets'} used in the last 24 hours.`
     : b
       ? `${esc(label)} holds ${compact(b.algo)} ALGO, ${nthLargest(b.rank)} balance on Algorand.`
@@ -1419,10 +1422,10 @@ function trackedPage(a, apps, meta) {
     a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${a.label.from}` : null,
     b?.protocol ? 'Protocol account' : null,
     b ? `${nthLargest(b.rank).replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} ALGO balance` : null,
-    staker ? staker.note : a.app ? 'App account' : null,
+    bonfire ? 'Burn address (Bonfire)' : staker ? staker.note : a.app ? 'App account' : null,
     a.projects.length ? 'App deployer' : null,
     a.holdings.length ? `Large holder of ${n0(a.holdings.length)} ${a.holdings.length === 1 ? 'token' : 'tokens'}` : null,
-    roleNames.length ? `Token ${joinAnd(roleNames)}` : null,
+    roleNames.length && !bonfire ? `Token ${joinAnd(roleNames)}` : null,
     a.flow ? `In ${n0(a.flow.moves)} large ${plural(a.flow.moves, 'payment')}` : null,
     a.usdcFlow ? `In ${n0(a.usdcFlow.moves)} large USDC ${plural(a.usdcFlow.moves, 'transfer')}` : null,
   ].filter(Boolean);
