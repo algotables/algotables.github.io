@@ -40,9 +40,18 @@ export async function refreshBurnList(L, nowSec, reserveMs) {
 export function buildBurnList(L, P = null, BP = null) {
   const ids = Object.keys(L.amounts);
   if (!L.at || !ids.length) return null;
-  const rows = ids.map((id) => {
+  // What the burned liquidity tokens hold of each token, counted with the token (as AsaStats does): { id: raw }.
+  const inPools = {};
+  const poolCount = {};
+  const lpById = new Map((BP?.lps ?? []).map((x) => [x.id, x]));
+  for (const x of lpById.values()) {
+    for (const [a, raw] of x.sides) if (a !== 0 && raw > 0) { inPools[a] = (inPools[a] ?? 0) + raw; poolCount[a] = (poolCount[a] ?? 0) + 1; }
+  }
+  const row = (id, rawHeld) => {
     const [name, unit, decimals] = L.assets[id] ?? ['', '', 0];
-    const amount = L.amounts[id] / 10 ** decimals;
+    const held = rawHeld / 10 ** decimals;
+    const pools = (inPools[id] ?? 0) / 10 ** decimals;
+    const amount = held + pools;
     const [usd, depthUsd] = P?.algoUsd ? P.prices?.[id] ?? [] : [];
     const price = usd ? usd / P.algoUsd : null;
     // Spot price times amount would be absurd for a token with a little liquidity and a lot burned. What the amount
@@ -50,19 +59,20 @@ export function buildBurnList(L, P = null, BP = null) {
     const depth = price != null && depthUsd > 0 ? depthUsd / P.algoUsd : null; // ALGO on one side of the pool
     const reserve = depth != null ? depth / price : null; // the token on the other
     const value = depth != null ? (depth * amount) / (reserve + amount) : null;
-    return [Number(id), name, unit, decimals, amount, L.assets[id] ? 1 : 0, price, value, depth];
-  });
-  // ALGO itself: the address's balance plus the ALGO inside the ALGO-paired Tinyman liquidity tokens burned there. The
+    return [Number(id), name, unit, decimals, amount, L.assets[id] ? 1 : 0, price, value, depth, pools > 0 ? { held, pools, count: poolCount[id] } : undefined];
+  };
+  const rows = ids.map((id) => row(id, L.amounts[id]));
+  // Tokens that are only held inside burned liquidity tokens still get a row.
+  for (const id of Object.keys(inPools)) if (!(id in L.amounts) && L.assets[id]) rows.push(row(id, 0));
+  // ALGO itself: the address's balance plus the ALGO inside the burned liquidity tokens (Tinyman and Pact). The
   // liquidity tokens' own rows show the ALGO inside them but aren't added to the total again.
-  let poolRows = 0;
   if (BP) {
-    const lpById = new Map(BP.lps.map((x) => [x.id, x]));
     for (const r of rows) {
       const lp = lpById.get(r[0]);
-      if (lp) { r[6] = null; r[7] = lp.algo; r[8] = null; r[9] = 'pool'; poolRows++; }
+      if (lp) { r[6] = null; r[7] = lp.algo > 0 ? lp.algo : null; r[8] = null; r[9] = 'pool'; }
     }
     const total = BP.balanceAlgo + BP.inPools;
-    rows.push([0, 'Algorand', 'ALGO', 6, total, 1, 1, total, null, { held: BP.balanceAlgo, pools: BP.inPools, count: BP.lps.length }]);
+    rows.push([0, 'Algorand', 'ALGO', 6, total, 1, 1, total, null, { held: BP.balanceAlgo, pools: BP.inPools, count: BP.lps.filter((x) => x.algo > 0).length }]);
   }
   // Most valuable first, the ones with no price after them by amount.
   rows.sort((a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0]);

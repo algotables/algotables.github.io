@@ -31,6 +31,19 @@ export function pactPrices(pools) {
   return Object.fromEntries(best);
 }
 
+// The burned Pact liquidity tokens' pools: { lpId: [issued, tvlUsd, idA, priceA, decA, idB, priceB, decB] }, for the
+// liquidity tokens in `want` (ids as strings). Pact's `balance` is the liquidity tokens issued, in whole units.
+export function pactLpShares(pools, want) {
+  const out = {};
+  for (const p of pools) {
+    const lp = p.pool_asset;
+    if (!lp || !want?.has(String(lp.id)) || !(Number(p.tvl_usd) > 0) || !(Number(p.balance) > 0)) continue;
+    const [a, b] = [p.primary_asset, p.secondary_asset];
+    out[String(lp.id)] = [Math.round(Number(p.balance) * 10 ** (lp.decimals ?? 6)), Number(p.tvl_usd), a.id, Number(a.price), a.decimals ?? 0, b.id, Number(b.price), b.decimals ?? 0];
+  }
+  return out;
+}
+
 // Tinyman's price list in ({ assetId: { price } }), prices out as { assetId: [usdPrice, null] }: its list has no
 // depth, which is read per asset by readDepths and joined in by mergedPrices.
 export function tinymanPrices(list) {
@@ -69,22 +82,27 @@ async function readAll(url, firstQuery, results, count, reserveMs) {
 }
 
 // Each source is read on its own: if one is down or slow, its older prices stay and the other still updates.
-export async function refreshDexPrices(D, nowSec, reserveMs) {
-  if (D.v !== 2) {
-    D.v = 2; // Tinyman's list changed shape: read it again straight away
-    D.tinyman = { at: 0, prices: {} };
+export async function refreshDexPrices(D, nowSec, reserveMs, want = null) {
+  if (D.v !== 3) {
+    if ((D.v ?? 0) < 2) D.tinyman = { at: 0, prices: {} }; // Tinyman's list changed shape: read it again straight away
+    D.pact.at = 0; // and Pact's list now also yields the burned liquidity tokens' pools
+    D.v = 3;
   }
   const out = {};
   const sources = [
-    ['pact', async () => pactPrices(await readAll(PACT, '', (j) => j.results ?? [], (j) => j.count ?? 0, reserveMs))],
+    ['pact', async () => {
+      const pools = await readAll(PACT, '', (j) => j.results ?? [], (j) => j.count ?? 0, reserveMs);
+      return { prices: pactPrices(pools), lps: pactLpShares(pools, want) };
+    }],
     ['tinyman', async () => tinymanPrices(await getJSON(TINYMAN))],
   ];
   for (const [name, read] of sources) {
     if (nowSec - D[name].at < FRESH_SEC) { out[name] = 'fresh'; continue; }
     try {
-      const prices = await read();
+      const got = await read();
+      const prices = got.prices ?? got;
       if (Object.keys(prices).length < 20) throw new Error(`${Object.keys(prices).length} prices`);
-      D[name] = { at: nowSec, prices };
+      D[name] = { at: nowSec, prices, ...(got.lps ? { lps: got.lps } : {}) };
       out[name] = Object.keys(prices).length;
     } catch (error) {
       out[name] = `failed: ${error.message}`; // keep the older prices

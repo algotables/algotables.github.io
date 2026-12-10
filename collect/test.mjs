@@ -765,6 +765,13 @@ assert(token100.includes('<div class="site-search" role="search" data-root="../.
     const L2 = { at: 1000, amounts: { 5: 100, 6: 50 }, assets: { 5: ['TinymanPool2.0 TINA-ALGO', 'TMPOOL2', 0], 6: ['Six', 'SIX', 0] } };
     const BP = buildBurnPools({ algo: { at: 1, micro: 7_000_000 }, pools: { 5: { at: 1, addr: 'A', a1: 9, r1: 4000, a2: 0, r2: 200_000_000, issued: 1000 } } }, L2);
     assert(BP.balanceAlgo === 7 && Math.abs(BP.inPools - 20) < 1e-9 && BP.lps[0].share === 0.1, `burn pools: ${JSON.stringify(BP)}`);
+    // Pact: LP 8 (1000 issued, 400 burned, $200 in it): $80 share, half in ALGO at $0.1 = 400 ALGO and $40 of token 9 at $0.01 = 4000 (2 decimals)
+    const BP2 = buildBurnPools({ algo: { at: 1, micro: 7_000_000 }, pools: {} }, { amounts: { 8: 400 } }, { 8: [1000, 200, 0, 0.1, 6, 9, 0.01, 2] });
+    assert(Math.abs(BP2.inPools - 400) < 1e-9 && BP2.lps[0].sides[1][1] === 400_000 && BP2.lps[0].share === 0.4, `Pact burn pools: ${JSON.stringify(BP2)}`);
+    const L3 = { at: 1000, amounts: { 9: 100_00, 8: 400 }, assets: { 9: ['Nine', 'NN', 2], 8: ['Pact LP', 'PLP', 6] } };
+    const listP = buildBurnList(L3, null, BP2);
+    const nine = listP.rows.find((r) => r[0] === 9);
+    assert(Math.abs(nine[4] - 4100) < 1e-9 && nine[9].held === 100 && nine[9].pools === 4000 && listP.rows.find((r) => r[0] === 0)[4] === 407, `a token adds its share of burned pools: ${JSON.stringify(listP.rows)}`);
     const withAlgo = buildBurnList(L2, null, BP);
     const algoRow = withAlgo.rows.find((r) => r[0] === 0);
     const lpRow = withAlgo.rows.find((r) => r[0] === 5);

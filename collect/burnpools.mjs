@@ -1,5 +1,6 @@
-// ALGO in the burn address: its own balance plus the ALGO inside the Tinyman V2 liquidity tokens paired with ALGO
-// that were sent there (like AsaStats counts it). A V2 pool's account holds the unissued share of its liquidity token
+// What the liquidity tokens burned at the address hold, like AsaStats counts it: ALGO is its own balance plus the ALGO
+// inside the burned liquidity tokens paired with ALGO, and every other token adds what its shares of burned pools hold.
+// Tinyman V2 pools are read from chain (below); Pact's come from its pool list (dexprices.mjs). A V2 pool's account holds the unissued share of its liquidity token
 // and keeps the pool's state (both reserves, the issued liquidity tokens) in local state of Tinyman's validator app,
 // so a liquidity token's share of the pool is what was burned divided by what was issued.
 import { spent, getJSON, sleep, ALGOD, IDX } from './lib.mjs';
@@ -28,8 +29,9 @@ export async function refreshBurnPools(P, L, nowSec, reserveMs) {
     P.algo = { at: nowSec, micro: acc.amount };
   }
   const due = Object.keys(L.amounts)
-    .filter((id) => L.assets[id] && isAlgoPool(L.assets[id][0], L.assets[id][1]))
-    .sort((a, b) => (P.pools[a]?.at ?? 0) - (P.pools[b]?.at ?? 0));
+    .filter((id) => L.assets[id]?.[1] === 'TMPOOL2')
+    // never read first, then the stalest; the ones with ALGO in them (which feed the ALGO row) before the rest
+    .sort((a, b) => (P.pools[a]?.at ?? 0) - (P.pools[b]?.at ?? 0) || Number(isAlgoPool(L.assets[b][0], 'TMPOOL2')) - Number(isAlgoPool(L.assets[a][0], 'TMPOOL2')));
   let read = 0;
   for (const id of due) {
     if (read >= PER_RUN || spent(reserveMs) || nowSec - (P.pools[id]?.at ?? 0) < FRESH_SEC) break;
@@ -51,18 +53,26 @@ export async function refreshBurnPools(P, L, nowSec, reserveMs) {
   return { pools: Object.keys(P.pools).length, due: due.length, read };
 }
 
-// What the burned liquidity tokens hold: { balanceAlgo, inPools, lps: [{ id, algo, pairRaw, pairId }] }, the ALGO
-// side of each pool at its share (burned tokens over issued tokens).
-export function buildBurnPools(P, L) {
+// What the burned liquidity tokens hold: { balanceAlgo, inPools, lps: [{ id, src, share, algo, sides }] }, where sides
+// is [[assetId, rawAmount]] for both sides of the pool at the burned share, and algo is the ALGO among them.
+// pactLps: { lpId: [issued, tvlUsd, idA, priceA, decA, idB, priceB, decB] } from Pact's list. A Pact pool's two sides
+// are taken as half its value each (exact for its constant-product pools, close for the others).
+export function buildBurnPools(P, L, pactLps = null) {
   if (!P?.algo) return null;
   const lps = [];
   for (const [id, s] of Object.entries(P.pools)) {
     if (!(s.issued > 0) || !L.amounts[id]) continue;
-    const algoSide = s.a1 === 0 ? { reserve: s.r1, other: s.a2, otherReserve: s.r2 } : s.a2 === 0 ? { reserve: s.r2, other: s.a1, otherReserve: s.r1 } : null;
-    if (!algoSide) continue;
     const share = Math.min(1, L.amounts[id] / s.issued);
-    lps.push({ id: Number(id), share, algo: (share * algoSide.reserve) / 1e6, pairId: algoSide.other, pairRaw: share * algoSide.otherReserve });
+    lps.push({ id: Number(id), src: 'tinyman', share, sides: [[s.a1, share * s.r1], [s.a2, share * s.r2]] });
   }
+  for (const [id, [issued, tvl, idA, priceA, decA, idB, priceB, decB]] of Object.entries(pactLps ?? {})) {
+    if (!(issued > 0) || !(tvl > 0) || !L.amounts[id]) continue;
+    const share = Math.min(1, L.amounts[id] / issued);
+    const half = (share * tvl) / 2;
+    const sides = [[idA, priceA > 0 ? (half / priceA) * 10 ** decA : 0], [idB, priceB > 0 ? (half / priceB) * 10 ** decB : 0]];
+    lps.push({ id: Number(id), src: 'pact', share, sides });
+  }
+  for (const x of lps) x.algo = x.sides.filter(([a]) => a === 0).reduce((t, [, raw]) => t + raw, 0) / 1e6;
   const inPools = lps.reduce((t, x) => t + x.algo, 0);
   return { balanceAlgo: P.algo.micro / 1e6, inPools, lps };
 }
