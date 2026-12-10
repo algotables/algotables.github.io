@@ -569,16 +569,27 @@ if (lookup) {
         const input = el('input', { type: 'search', className: 'search', placeholder: 'Filter by name, unit or ID', ariaLabel: 'Filter the tokens' });
         const body = el('tbody');
         const LIMIT = 500;
+        const algo = (v) => (v == null ? '—' : v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : v >= 0.01 ? v.toFixed(3) : v > 0 ? '<0.01' : '0');
+        const price = (v) => (v == null ? '—' : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 3 }) : v.toPrecision(3).replace(/e-(\d+)$/, (_, n) => `e-${n}`));
+        // Most valuable first, which is how the list arrives; a click on a column heading sorts by it instead.
+        const SORTS = { value: (a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0], amount: (a, b) => b[4] - a[4] || a[0] - b[0], price: (a, b) => (b[6] ?? -1) - (a[6] ?? -1) || b[4] - a[4] };
+        let sortKey = 'value';
+        const heads = {};
+        const head = (key, text) => (heads[key] = el('th', { scope: 'col', className: 'num', textContent: text, onclick: () => { sortKey = key; draw(); }, style: 'cursor:pointer' }));
         const draw = () => {
           const q = input.value.trim().toLowerCase();
-          const hits = q ? rows.filter((r) => `${r[1]} ${r[2]} ${r[0]}`.toLowerCase().includes(q)) : rows;
+          const hits = (q ? rows.filter((r) => `${r[1]} ${r[2]} ${r[0]}`.toLowerCase().includes(q)) : [...rows]).sort(SORTS[sortKey]);
+          for (const [k, th] of Object.entries(heads)) th.textContent = `${{ value: 'Value (ALGO)', amount: 'Amount burned', price: 'Price (ALGO)' }[k]}${k === sortKey ? ' ▼' : ''}`;
           body.replaceChildren(...hits.slice(0, LIMIT).map((r) => el('tr', {},
             el('td', {}, el('a', { className: 'tok', href: pages.has(r[0]) ? `${root}token/${r[0]}/` : `${root}token/live/?id=${r[0]}`, textContent: r[1] || r[2] || `ASA ${r[0]}` }), el('span', { className: 'muted sub', textContent: `${r[2] && r[1] && r[2] !== r[1] ? `${r[2]} · ` : ''}${r[0]}` })),
-            el('td', { className: 'num', textContent: r[4].toLocaleString('en-US', { maximumFractionDigits: 4 }) }))));
-          status.textContent = `${hits.length.toLocaleString('en-US')} ${q ? 'matching ' : ''}${hits.length === 1 ? 'token' : 'tokens'}${hits.length > LIMIT ? `, the ${LIMIT} largest shown. Filter to find the rest` : ''}, most burned first. Amounts as of ${new Date(list.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC${list.named < list.count ? `; ${(list.count - list.named).toLocaleString('en-US')} names are still being read` : ''}.`;
+            el('td', { className: 'num', textContent: r[4].toLocaleString('en-US', { maximumFractionDigits: 4 }) }),
+            el('td', { className: 'num', textContent: price(r[6]) }),
+            el('td', { className: 'num', textContent: algo(r[7]) }))));
+          status.textContent = `${hits.length.toLocaleString('en-US')} ${q ? 'matching ' : ''}${hits.length === 1 ? 'token' : 'tokens'}${hits.length > LIMIT ? `, the ${LIMIT} first shown. Filter to find the rest` : ''}. Amounts as of ${new Date(list.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC${list.named < list.count ? `; ${(list.count - list.named).toLocaleString('en-US')} names are still being read` : ''}.`;
         };
         input.addEventListener('input', draw);
-        box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount burned' }))), body)));
+        box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), head('amount', ''), head('price', ''), head('value', ''))), body)),
+          el('p', { className: 'downloads', textContent: `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price${list.priced ? `, together worth about ${algo(list.valueAlgo)} ALGO` : ''}. Prices come from each token's deepest pool on Pact or Tinyman, read about twice a day; tokens with no pool show a dash. A thin pool can misprice a token, and a price is what one unit trades at, not what the whole amount would fetch.` }));
         draw();
       };
       load();

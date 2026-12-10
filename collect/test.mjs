@@ -19,6 +19,7 @@ import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';
 import { emptyBurnList, buildBurnList } from './burnlist.mjs';
+import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
@@ -749,6 +750,14 @@ assert(token100.includes('<div class="site-search" role="search" data-root="../.
   assert(buildBurnList(L) === null, 'no burn list until a reading exists');
   L.at = 1000; L.amounts = { 5: 300, 6: 50 }; L.assets = { 5: ['Five', 'FV', 2] };
   const b = buildBurnList(L);
+  const pact = pactPrices([{ tvl_usd: '500', primary_asset: { id: 0, price: '0.1' }, secondary_asset: { id: 5, price: '2' } }, { tvl_usd: '5', primary_asset: { id: 6, price: '9' }, secondary_asset: { id: 5, price: '3' } }, { tvl_usd: '900', primary_asset: { id: 7, price: '1', is_liquidity_token: true }, secondary_asset: { id: 8, price: '1' } }]);
+  assert(pact[5][0] === 2 && pact[6] === undefined && pact[7] === undefined && pact[8][1] === 900, `Pact prices: ${JSON.stringify(pact)}`);
+  const tiny = tinymanPrices([{ liquidity_in_usd: '2000', asset_1: { id: '5', decimals: 2 }, asset_2: { id: '0', decimals: 6 }, current_asset_1_reserves: '1000', current_asset_2_reserves: '10000000', current_asset_1_reserves_in_usd: '1000', current_asset_2_reserves_in_usd: '1000' }]);
+  assert(Math.abs(tiny[5][0] - 100) < 1e-9 && Math.abs(tiny[0][0] - 100) < 1e-9, `Tinyman prices: ${JSON.stringify(tiny)}`);
+  const merged = mergedPrices({ at: 7, pact: { at: 7, prices: { 0: [0.1, 500], 5: [2, 500] } }, tinyman: { at: 7, prices: { 5: [3, 2000], 6: [1, 50] } } });
+  assert(merged.algoUsd === 0.1 && merged.prices[5][0] === 3 && merged.prices[6][0] === 1 && merged.prices[0] === undefined, `merged prices: ${JSON.stringify(merged)}`);
+  const priced = buildBurnList(L, { algoUsd: 0.1, prices: { 5: [0.5, 1000], 6: [0.2, 1000] } });
+  assert(priced.rows[0][0] === 6 && Math.abs(priced.rows[0][6] - 2) < 1e-9 && priced.rows[0][7] === 100 && priced.rows[1][7] === 15 && priced.priced === 2, `burn list values: ${JSON.stringify(priced.rows)}`);
   assert(b.count === 2 && b.named === 1 && b.rows[0][0] === 6 && b.rows[1][4] === 3, 'burn list sorts by amount in units and counts names');
 }
 assert((await readFile(`${dir}/site/token/live/index.html`, 'utf8')).includes('id="tokenlive"'), 'the live token page exists');

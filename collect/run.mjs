@@ -17,6 +17,7 @@ import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, build
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { buildMovers } from './movers.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
+import { emptyDexPrices, refreshDexPrices, mergedPrices } from './dexprices.mjs';
 import { emptyBurnList, refreshBurnList, buildBurnList } from './burnlist.mjs';
 import { emptyQuantum, refreshQuantum, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
 import { emptyLending, refreshLending, refreshStables, buildLending } from './lending.mjs';
@@ -66,6 +67,7 @@ const Lg = (await readState(`${STATE}/lending.json.gz`, null)) ?? emptyLending()
 const Mk = (await readState(`${STATE}/markets.json.gz`, null)) ?? emptyMarkets();
 const Qm = (await readState(`${STATE}/quantum.json.gz`, null)) ?? emptyQuantum();
 const Bl = (await readState(`${STATE}/burnlist.json.gz`, null)) ?? emptyBurnList();
+const Dp = (await readState(`${STATE}/dexprices.json.gz`, null)) ?? emptyDexPrices();
 const Pn = (await readState(`${STATE}/positions.json.gz`, null)) ?? emptyPositions();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
@@ -96,6 +98,7 @@ await step('markets', () => refreshMarkets(Mk, nowSec, 60_000));
 const quantumStart = PQ_START_ROUND;
 await step('lending pools', () => refreshLending(Lg, nowSec, 60_000));
 await step('stablecoins', () => refreshStables(Lg, nowSec, 60_000));
+await step('dex prices', () => refreshDexPrices(Dp, nowSec, 30_000));
 await step('burn address tokens', () => refreshBurnList(Bl, nowSec, 45_000));
 await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 150_000));
 await step('liquidations', async () => {
@@ -165,7 +168,7 @@ const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
 const markets = buildMarkets(Mk, nowSec);
 const quantum = buildQuantum(Qm, today, nowSec, quantumStart);
-const burnList = buildBurnList(Bl);
+const burnList = buildBurnList(Bl, mergedPrices(Dp));
 const lending = buildLending(Lg, Pn, Q.names);
 const moversTable = buildMovers(tokens, apps);
 const liquidations = buildLiquidations(Q, nowSec, price, Pn);
@@ -242,6 +245,7 @@ await writeOut(`${STATE}/lending.json.gz`, Lg);
 await writeOut(`${STATE}/markets.json.gz`, Mk);
 await writeOut(`${STATE}/quantum.json.gz`, Qm);
 await writeOut(`${STATE}/burnlist.json.gz`, Bl);
+await writeOut(`${STATE}/dexprices.json.gz`, Dp);
 await writeOut(`${STATE}/price.json`, price);
 await writeOut(`${STATE}/tokens.json.gz`, T);
 await writeOut(`${STATE}/apps.json.gz`, A);

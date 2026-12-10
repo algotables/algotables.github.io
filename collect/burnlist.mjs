@@ -36,13 +36,18 @@ export async function refreshBurnList(L, nowSec, reserveMs) {
   return { tokens: Object.keys(L.amounts).length, named: Object.keys(L.assets).length, read };
 }
 
-export function buildBurnList(L) {
+// P: merged DEX prices (dexprices.mjs). A token's price in ALGO is its USD price over ALGO's; no pool, no price.
+export function buildBurnList(L, P = null) {
   const ids = Object.keys(L.amounts);
   if (!L.at || !ids.length) return null;
   const rows = ids.map((id) => {
     const [name, unit, decimals] = L.assets[id] ?? ['', '', 0];
-    return [Number(id), name, unit, decimals, L.amounts[id] / 10 ** decimals, L.assets[id] ? 1 : 0];
+    const amount = L.amounts[id] / 10 ** decimals;
+    const usd = P?.algoUsd ? P.prices?.[id]?.[0] : null;
+    const price = usd ? usd / P.algoUsd : null;
+    return [Number(id), name, unit, decimals, amount, L.assets[id] ? 1 : 0, price, price != null ? price * amount : null];
   });
-  rows.sort((a, b) => b[4] - a[4] || a[0] - b[0]);
-  return { asOf: L.at, count: rows.length, named: rows.filter((r) => r[5]).length, columns: ['id', 'name', 'unit', 'decimals', 'amount', 'named'], rows };
+  // Most valuable first, the ones with no price after them by amount.
+  rows.sort((a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0]);
+  return { asOf: L.at, count: rows.length, named: rows.filter((r) => r[5]).length, priced: rows.filter((r) => r[7] != null).length, valueAlgo: rows.reduce((t, r) => t + (r[7] ?? 0), 0), pricesAt: P?.at || null, columns: ['id', 'name', 'unit', 'decimals', 'amount', 'named', 'priceAlgo', 'valueAlgo'], rows };
 }
