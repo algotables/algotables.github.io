@@ -19,6 +19,7 @@ import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';
 import { emptyBurnList, buildBurnList } from './burnlist.mjs';
+import { isAlgoPool, readPoolState, buildBurnPools, VALIDATOR } from './burnpools.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
@@ -756,6 +757,19 @@ assert(token100.includes('<div class="site-search" role="search" data-root="../.
   assert(tiny[5][0] === 3 && tiny[0][0] === 0.1 && tiny[9] === undefined, `Tinyman prices: ${JSON.stringify(tiny)}`);
   const merged = mergedPrices({ at: 7, pact: { at: 7, prices: { 0: [0.2, 500], 5: [2, 500], 6: [1, 50], 7: [1, 50] } }, tinyman: { at: 7, prices: { 0: [0.1, null], 5: [3, null], 7: [4, null] }, liq: { 5: [800, 1] } } });
   assert(merged.algoUsd === 0.1 && merged.prices[5][0] === 3 && merged.prices[5][1] === 800 && merged.prices[6][0] === 1 && merged.prices[7][0] === 1 && merged.prices[0] === undefined, `merged prices: ${JSON.stringify(merged)}`);
+  {
+    const kv = (o) => Object.entries(o).map(([k, v]) => ({ key: Buffer.from(k).toString('base64'), value: { type: 2, uint: v } }));
+    const state = readPoolState({ 'apps-local-state': [{ id: VALIDATOR, 'key-value': kv({ asset_1_id: 9, asset_1_reserves: 4000, asset_2_id: 0, asset_2_reserves: 200_000_000, issued_pool_tokens: 1000 }) }] });
+    assert(state.a2 === 0 && state.r2 === 200_000_000 && state.issued === 1000 && readPoolState({ 'apps-local-state': [] }) === null, 'a Tinyman V2 pool state is read');
+    assert(isAlgoPool('TinymanPool2.0 TINA-ALGO', 'TMPOOL2') && isAlgoPool('TinymanPool2.0 ALGO-Fish', 'TMPOOL2') && !isAlgoPool('TinymanPool2.0 ICPALGO-LLAME', 'TMPOOL2') && !isAlgoPool('TinymanPool2.0 ALGO-X', 'TM1POOL'), 'ALGO-paired liquidity tokens are recognised');
+    const L2 = { at: 1000, amounts: { 5: 100, 6: 50 }, assets: { 5: ['TinymanPool2.0 TINA-ALGO', 'TMPOOL2', 0], 6: ['Six', 'SIX', 0] } };
+    const BP = buildBurnPools({ algo: { at: 1, micro: 7_000_000 }, pools: { 5: { at: 1, addr: 'A', a1: 9, r1: 4000, a2: 0, r2: 200_000_000, issued: 1000 } } }, L2);
+    assert(BP.balanceAlgo === 7 && Math.abs(BP.inPools - 20) < 1e-9 && BP.lps[0].share === 0.1, `burn pools: ${JSON.stringify(BP)}`);
+    const withAlgo = buildBurnList(L2, null, BP);
+    const algoRow = withAlgo.rows.find((r) => r[0] === 0);
+    const lpRow = withAlgo.rows.find((r) => r[0] === 5);
+    assert(algoRow[4] === 27 && algoRow[7] === 27 && lpRow[9] === 'pool' && lpRow[7] === 20 && withAlgo.valueAlgo === 27, `ALGO row counts its balance and the pools: ${JSON.stringify(withAlgo.rows)}`);
+  }
   const priced = buildBurnList(L, { algoUsd: 0.1, prices: { 5: [0.5, 1000], 6: [0.2, 1000] } });
   // token 6: price 2 ALGO, pool depth 10,000 ALGO, so 5,000 of the token on the other side; selling 50 yields 10000*50/5050.
   assert(priced.rows[0][0] === 5 || priced.rows[0][0] === 6, 'priced rows lead');

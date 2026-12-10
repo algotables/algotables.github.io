@@ -37,7 +37,7 @@ export async function refreshBurnList(L, nowSec, reserveMs) {
 }
 
 // P: merged DEX prices (dexprices.mjs). A token's price in ALGO is its USD price over ALGO's; no pool, no price.
-export function buildBurnList(L, P = null) {
+export function buildBurnList(L, P = null, BP = null) {
   const ids = Object.keys(L.amounts);
   if (!L.at || !ids.length) return null;
   const rows = ids.map((id) => {
@@ -52,7 +52,19 @@ export function buildBurnList(L, P = null) {
     const value = depth != null ? (depth * amount) / (reserve + amount) : null;
     return [Number(id), name, unit, decimals, amount, L.assets[id] ? 1 : 0, price, value, depth];
   });
+  // ALGO itself: the address's balance plus the ALGO inside the ALGO-paired Tinyman liquidity tokens burned there. The
+  // liquidity tokens' own rows show the ALGO inside them but aren't added to the total again.
+  let poolRows = 0;
+  if (BP) {
+    const lpById = new Map(BP.lps.map((x) => [x.id, x]));
+    for (const r of rows) {
+      const lp = lpById.get(r[0]);
+      if (lp) { r[6] = null; r[7] = lp.algo; r[8] = null; r[9] = 'pool'; poolRows++; }
+    }
+    const total = BP.balanceAlgo + BP.inPools;
+    rows.push([0, 'Algorand', 'ALGO', 6, total, 1, 1, total, null, { held: BP.balanceAlgo, pools: BP.inPools, count: BP.lps.length }]);
+  }
   // Most valuable first, the ones with no price after them by amount.
   rows.sort((a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0]);
-  return { asOf: L.at, count: rows.length, named: rows.filter((r) => r[5]).length, priced: rows.filter((r) => r[7] != null).length, valueAlgo: rows.reduce((t, r) => t + (r[7] ?? 0), 0), pricesAt: P?.at || null, columns: ['id', 'name', 'unit', 'decimals', 'amount', 'named', 'priceAlgo', 'valueAlgo', 'poolAlgo'], rows };
+  return { asOf: L.at, count: rows.length, named: rows.filter((r) => r[5]).length, priced: rows.filter((r) => r[7] != null && r[9] !== 'pool').length, valueAlgo: rows.reduce((t, r) => t + (r[9] === 'pool' ? 0 : r[7] ?? 0), 0), pricesAt: P?.at || null, columns: ['id', 'name', 'unit', 'decimals', 'amount', 'named', 'priceAlgo', 'valueAlgo', 'poolAlgo', 'note'], rows };
 }
