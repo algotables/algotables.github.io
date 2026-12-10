@@ -27,7 +27,7 @@ const lora = {
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://www.googletagmanager.com",
-  "connect-src 'self' https://mainnet-api.4160.nodely.dev https://mainnet-idx.4160.nodely.dev https://api.nf.domains https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+  "connect-src 'self' https://mainnet-api.4160.nodely.dev https://mainnet-idx.4160.nodely.dev https://api.nf.domains https://api.coingecko.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
   "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com",
   "style-src 'self'",
   "base-uri 'self'",
@@ -998,13 +998,14 @@ function marketsPage({ mk, meta }) {
 <h1>Markets</h1>
 <p class="finding">${finding}</p>
 <p class="lede">ALGO's price change over a day, week, month, 90 days, 180 days, a year, 2, 3 and 5 years, next to the ${MARKET_COUNT} largest coins by market cap. Prices only: this says how a coin's price moved, not why, and nothing about what it will do.</p>
+<p class="muted" id="markets-live">The two tables further down follow prices live, about once a minute while this page is open; this table refreshes with the rest of the site every 15 minutes.</p>
 <h2>Where ALGO stands</h2>
 ${table('markets-algo', WHERE_COLUMNS, where, { sortable: false })}
 <h2>Price change</h2>
-${table('markets-usd', usdCols, rows, { sorted: { key: 'rank', dir: 'ascending' }, star: (x) => `m:${x.id}` })}
+${table('markets-usd', usdCols, rows, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
 <h2>Against BTC</h2>
 <p class="muted">The same changes measured against Bitcoin's: whether a coin did better or worse than BTC over the window.</p>
-${table('markets-btc', btcCols, rows, { sorted: { key: 'rank', dir: 'ascending' }, star: (x) => `m:${x.id}` })}
+${table('markets-btc', btcCols, rows, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
 <p class="downloads">Prices from <a href="https://www.coingecko.com/">CoinGecko</a>, as of ${utc(mk.asOf)}. Download: <a href="../data/markets.json">JSON</a></p>`;
   return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change over 24 hours, 7 days, 30 days, 90 days, 180 days, a year, 2, 3 and 5 years against the largest coins by market cap.", depth: 1, active: 'Markets', body, meta });
 }

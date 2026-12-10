@@ -1095,6 +1095,76 @@ if (first) {
   }
 }
 
+// Markets: prices and changes in the two big tables follow CoinGecko's live prices about once a minute. Each coin's
+// price at the start of every window is worked out from the page's own data (price and change), so a new price
+// gives a new change without any history. The standings table above them stays with the 15-minute refresh.
+{
+  const usdTable = document.getElementById('markets-usd');
+  if (usdTable) {
+    const btcTable = document.getElementById('markets-btc');
+    const note = document.getElementById('markets-live');
+    const dollars = (v) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toPrecision(2)}`);
+    const signed = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
+    const put = (cell, value, text) => {
+      cell.textContent = text;
+      cell.dataset.v = String(value);
+      cell.classList.toggle('up', value > 0);
+      cell.classList.toggle('down', value < 0);
+    };
+    let ref = null;
+    let rows = [];
+    const load = async () => {
+      try {
+        const res = await fetch(`${root}data/markets.json`);
+        rows = res.ok ? (await res.json()).rows ?? [] : [];
+      } catch {
+        rows = [];
+      }
+      ref = {};
+      for (const r of rows) {
+        ref[r.id] = {};
+        for (const [w, c] of Object.entries(r.usd ?? {})) if (c != null && r.price > 0) ref[r.id][w] = r.price / (1 + c);
+      }
+    };
+    const columns = (table) => Object.fromEntries([...table.tHead.rows[0].cells].map((h, i) => [h.dataset.key, i]));
+    const pull = async () => {
+      if (document.hidden || !rows.length) return;
+      try {
+        const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${rows.map((r) => r.id).join(',')}&vs_currencies=usd`);
+        if (!res.ok) return;
+        const live = await res.json();
+        const btc = live.bitcoin?.usd;
+        for (const [table, vsBtc] of [[usdTable, false], [btcTable, true]]) {
+          if (!table) continue;
+          const col = columns(table);
+          for (const tr of table.tBodies[0].rows) {
+            const id = tr.dataset.k;
+            const now = live[id]?.usd;
+            if (!(now > 0) || !ref[id]) continue;
+            if (!vsBtc && col.price != null) put(tr.cells[col.price], now, dollars(now));
+            for (const [w, base] of Object.entries(ref[id])) {
+              if (col[w] == null) continue;
+              let change = now / base - 1;
+              if (vsBtc) {
+                const baseBtc = ref.bitcoin?.[w];
+                if (!(btc > 0 && baseBtc > 0)) continue;
+                change = now / base / (btc / baseBtc) - 1;
+              }
+              put(tr.cells[col[w]], change, signed(change));
+            }
+          }
+        }
+        if (note) note.textContent = `The two tables further down follow prices live, about once a minute while this page is open (last reading ${new Date().toLocaleTimeString()}); this table refreshes with the rest of the site every 15 minutes.`;
+      } catch {
+        // offline or rate limited: the next minute tries again
+      }
+    };
+    load().then(pull);
+    const timer = setInterval(pull, 60_000);
+    sig.addEventListener('abort', () => clearInterval(timer));
+  }
+}
+
 // The Bonfire page: the same table as the burn address's own page.
 {
   const holder = document.getElementById('bonfire-table');
