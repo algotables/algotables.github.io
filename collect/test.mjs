@@ -542,6 +542,12 @@ const LIQ_CALL = {
   assert(qm.windows['7d'].transactions === 3 && qm.windows['7d'].accounts === 2 && qm.accountsSeen === 2 && qm.accounts[0].address === 'F1' && qm.accounts[0].transactions === 2 && qm.complete === true && qm.series.length === 60 && qm.series.at(-1).transactions === 2, `quantum totals: ${JSON.stringify(qm.windows)} ${JSON.stringify(qm.accounts)}`);
   assert(qm.windows['1h'].transactions === 2 && qm.windows['24h'].transactions === 2 && qm.windows['1h'].accounts === 1 && qm.windows.all.transactions === 3 && qm.windows.all.accounts === 2 && qm.windowList[0].w === '1h' && qm.windowList.at(-1).w === 'all' && !qm.windows['5y'], `quantum windows: ${JSON.stringify(qm.windowList)}`);
   assert(buildQuantum(emptyQuantum(), today, nowSec) === null && buildQuantum(Qq, today, nowSec, 10).complete === false, 'no quantum numbers until the first run; incomplete until history is read');
+  {
+    const day = (n) => new Date((nowSec - n * 86_400) * 1000).toISOString().slice(0, 10);
+    const net = buildQuantum(Qq, today, nowSec, 40, { [day(2)]: 1000, [day(1)]: 1000 });
+    const f2 = net.adoption.find((d) => d.day === day(2));
+    assert(f2 && f2.newAccounts === 1 && f2.accounts === 1 && Math.abs(f2.share - 0.001) < 1e-9 && net.adoption.at(-1).accounts === 2 && net.adoption.every((d, i, a) => i === 0 || d.accounts >= a[i - 1].accounts) && net.adoptionStats.oneTime === 0.5, `adoption: ${JSON.stringify(net.adoption.slice(-3))} ${JSON.stringify(net.adoptionStats)}`);
+  }
   globalThis.__qm = qm;
 }
 await renderSite(`${dir}/site`, { portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, quantum: globalThis.__qm });

@@ -105,7 +105,7 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
 }
 
 // Totals for whole UTC days ending today, the daily series, and the busiest accounts.
-export function buildQuantum(Q, today, nowSec, startRound = null) {
+export function buildQuantum(Q, today, nowSec, startRound = null, network = {}) {
   if (Q?.fwd == null) return null;
   const dayList = (n) => Array.from({ length: n }, (_, i) => addDays(today, -(n - 1 - i)));
   const total = (n) => dayList(n).reduce((t, d) => t + (Q.days[d]?.tx ?? 0), 0);
@@ -150,5 +150,34 @@ export function buildQuantum(Q, today, nowSec, startRound = null) {
   const months = new Map();
   for (const d of daily) if (d.n != null) months.set(d.day.slice(0, 7), (months.get(d.day.slice(0, 7)) ?? 0) + d.n);
   const monthly = [...months].map(([month, n]) => ({ month, n }));
-  return { asOf: nowSec, complete, recent, daily, monthly, from: oldestRead, windows, windowList, series, accountsSeen: accounts.length, transactionsTotal: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
+  // Adoption: accounts by the day they were first seen (cumulative), and Falcon's share of every transaction on the chain
+  // that day, where the chain's own daily count is known.
+  const firstDay = {};
+  for (const [, [first]] of Object.entries(Q.accounts)) {
+    const d = new Date(first * 1000).toISOString().slice(0, 10);
+    firstDay[d] = (firstDay[d] ?? 0) + 1;
+  }
+  let running = 0;
+  const adoption = [];
+  for (let d = LAUNCH_DAY; d <= today; d = addDays(d, 1)) {
+    running += firstDay[d] ?? 0;
+    if (d < oldestRead) continue;
+    const net = network[d];
+    adoption.push({ day: d, newAccounts: firstDay[d] ?? 0, accounts: running, share: net > 0 ? (Q.days[d]?.tx ?? 0) / net : null, partial: d === today });
+  }
+  const share = (n) => {
+    const days = dayList(n).filter((d) => network[d] > 0 && d >= oldestRead && d < today);
+    const net = days.reduce((t, d) => t + network[d], 0);
+    return net > 0 ? days.reduce((t, d) => t + (Q.days[d]?.tx ?? 0), 0) / net : null;
+  };
+  const all = Object.values(Q.accounts);
+  const nowDay = nowSec;
+  const stats = {
+    share7: share(7),
+    share30: share(30),
+    stillActive: all.length ? all.filter((a) => nowDay - a[1] <= 30 * 86400).length / all.length : null,
+    oneTime: all.length ? all.filter((a) => a[2] === 1).length / all.length : null,
+    newLast7: adoption.slice(-8, -1).reduce((t, d) => t + d.newAccounts, 0),
+  };
+  return { asOf: nowSec, adoption, adoptionStats: stats, complete, recent, daily, monthly, from: oldestRead, windows, windowList, series, accountsSeen: accounts.length, transactionsTotal: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
 }

@@ -172,7 +172,7 @@ const usdcReserve = T.pages?.[USDC]?.r;
 const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
 const markets = buildMarkets(Mk, nowSec);
-const quantum = buildQuantum(Qm, today, nowSec, quantumStart);
+const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries(sb.daily.map((d) => [d.date, d.txns])));
 const burnList = buildBurnList(Bl, mergedPrices(Dp), buildBurnPools(Bp, Bl, Dp.pact?.lps));
 recordBurnDay(Bl, burnList, today, poolsComplete(Bp, Bl));
 if (burnList) burnList.history = Bl.history ?? [];
