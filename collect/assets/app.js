@@ -553,8 +553,7 @@ if (lookup) {
     if (isBurn) {
       const box = el('div');
       const status = el('p', { className: 'muted' });
-      const button = el('button', { type: 'button', className: 'show-all', textContent: `Show all ${held.length.toLocaleString('en-US')} tokens`, onclick: async () => {
-        button.disabled = true;
+      const load = async () => {
         status.textContent = 'Loading the list…';
         let list;
         try {
@@ -562,11 +561,9 @@ if (lookup) {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           list = await res.json();
         } catch {
-          button.disabled = false;
           status.textContent = "The list isn't ready yet. It comes in with the collector's next daily run.";
           return;
         }
-        button.remove();
         const rows = list.rows;
         const pages = new Set((index?.tokens ?? []).map((t) => t[0]));
         const input = el('input', { type: 'search', className: 'search', placeholder: 'Filter by name, unit or ID', ariaLabel: 'Filter the tokens' });
@@ -583,8 +580,9 @@ if (lookup) {
         input.addEventListener('input', draw);
         box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount burned' }))), body)));
         draw();
-      } });
-      parts.push(el('h2', { textContent: 'Tokens burned here' }), el('p', { className: 'muted', textContent: 'Everything sent to this address stays. The list is kept on this site and refreshed daily.' }), button, status, box);
+      };
+      load();
+      parts.push(el('h2', { textContent: 'Tokens burned here' }), el('p', { className: 'muted', textContent: 'Everything sent to this address stays. The list is kept on this site and refreshed daily.' }), status, box);
     }
     if (moves) parts.push(moves);
     parts.push(el('p', { className: 'downloads', textContent: fixed ? `Balance, status and tokens are live: your browser asked the chain at round ${Number(account.round).toLocaleString('en-US')}, through Nodely's public API.` : "This address doesn't have a page here, so your browser asked the chain for it directly, through Nodely's public API." }));
