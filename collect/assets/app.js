@@ -483,6 +483,15 @@ if (lookup) {
     const moves = fixed ? null : el('div');
     const BURNADDR = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY';
     const isBurn = address === BURNADDR;
+    // The balance sentences are a snapshot from the last 6-hourly listing. If the chain says otherwise, say what it says now.
+    for (const span of document.querySelectorAll('span.snap')) {
+      const was = Number(span.dataset.snap);
+      const now = account.amount / 1e6;
+      if (Math.abs(now - was) <= Math.max(1, was * 0.001)) continue;
+      const text = span.dataset.compact ? Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(now) : Math.round(now).toLocaleString('en-US');
+      const old = span.dataset.compact ? Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(was) : Math.round(was).toLocaleString('en-US');
+      span.textContent = `${text} ALGO right now (${old} ALGO, the ${span.dataset.rank} largest balance, as of ${span.dataset.asof})`;
+    }
     // The portfolio: every holding valued in ALGO from the collector's shared price file, liquidity tokens (Pact and
     // Tinyman V2) taken apart into what they hold. A token needs some depth in its pools to be valued at all.
     if (!isBurn) {

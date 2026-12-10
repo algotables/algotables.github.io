@@ -1258,6 +1258,9 @@ const PAY_MIN = 30_000;
 const PAY_MAX = 70_000_000;
 const outsidePay = (stake) => (stake < PAY_MIN ? 'under 30,000' : stake > PAY_MAX ? 'over 70 million' : null);
 const aboutDay = (sec) => utc(sec).slice(0, 10);
+// The balance sentences come from a snapshot taken every 6 hours; the account page swaps them for the live balance
+// when the chain disagrees (app.js reads these data attributes).
+const snap = (b, text, compactStyle = false) => `<span class="snap" data-snap="${b.algo}" data-asof="${utc(b.asOf)}" data-rank="${ordinal(b.rank)}"${compactStyle ? ' data-compact="1"' : ''}>${text}</span>`;
 const nthLargest = (rank) => (rank === 1 ? 'the largest' : `the ${ordinal(rank)} largest`);
 
 function accountChart(daily) {
@@ -1318,7 +1321,7 @@ function accountSections(a, apps, r) {
     const what = b.protocol === 'FeeSink' ? ' This is the FeeSink, the protocol account that pays block proposers.' : b.protocol === 'Rewards pool' ? ' This is the rewards pool, a protocol account.' : '';
     const status = b.status === 'Online' ? `Its ALGO is online${b.eligible ? ' and takes rewards' : ', without taking rewards'}.` : b.status === 'Offline' ? 'Its ALGO is offline.' : "Its ALGO doesn't take part in consensus.";
     out.push(`<h2>ALGO balance</h2>
-<p>It holds ${n0(b.algo)} ALGO, ${share(b.share)} of all ALGO: the ${b.rank === 1 ? 'largest' : `${ordinal(b.rank)} largest`} balance on Algorand.${what} ${status}${b.rekeyed ? ' Another account signs its transactions: it has been rekeyed.' : ''}</p>
+<p>It holds ${snap(b, `${n0(b.algo)} ALGO, ${share(b.share)} of all ALGO: the ${b.rank === 1 ? 'largest' : `${ordinal(b.rank)} largest`} balance on Algorand`)}.${what} ${status}${b.rekeyed ? ' Another account signs its transactions: it has been rekeyed.' : ''}</p>
 <p class="downloads">Balances over 1M ALGO are listed every 6 hours; this one is as of ${utc(b.asOf)}. <a href="${r}accounts/index.html">All the largest accounts</a></p>`);
   }
   const pool = RETI_POOLS.get(a.address);
@@ -1409,7 +1412,7 @@ function trackedPage(a, apps, meta) {
     : lead
     ? `${esc(label)} deploys ${lead.key === a.address ? 'apps' : `apps for ${esc(lead.name ?? short(lead.key))}`} that ${n0(lead.wallets_24h)} ${lead.wallets_24h === 1 ? 'wallet' : 'wallets'} used in the last 24 hours.`
     : b
-      ? `${esc(label)} holds ${compact(b.algo)} ALGO, ${nthLargest(b.rank)} balance on Algorand.`
+      ? `${esc(label)} holds ${snap(b, `${compact(b.algo)} ALGO, ${nthLargest(b.rank)} balance on Algorand`, true)}.`
       : top
         ? `${esc(label)} holds ${share(top.share)} of ${esc(tokenLabel(top))}'s circulating supply, ${nthLargest(top.rank)} holder.`
         : a.roles.length
