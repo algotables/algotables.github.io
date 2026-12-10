@@ -26,7 +26,7 @@ const lora = {
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://www.googletagmanager.com",
-  "connect-src 'self' https://mainnet-api.4160.nodely.dev https://mainnet-idx.4160.nodely.dev https://api.nf.domains https://api.coingecko.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+  "connect-src 'self' https://mainnet-api.4160.nodely.dev https://mainnet-idx.4160.nodely.dev https://api.nf.domains https://api.coingecko.com https://data-api.binance.vision https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
   "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com",
   "style-src 'self'",
   "base-uri 'self'",
@@ -997,7 +997,7 @@ function marketsPage({ mk, meta }) {
 <h1>Markets</h1>
 <p class="finding">${finding}</p>
 <p class="lede">ALGO's price change over a day, week, month, 90 days, 180 days, a year, 2, 3 and 5 years, next to the blockchains that compete with it and the largest as benchmarks. Prices only: this says how a coin's price moved, not why, and nothing about what it will do.</p>
-<p class="muted" id="markets-live">The two tables further down follow prices live, about once a minute while this page is open; this table refreshes with the rest of the site every 15 minutes.</p>
+<p class="muted" id="markets-live">The two tables further down follow prices live, every 15 seconds for coins on Binance and about once a minute for the rest, while this page is open; this table refreshes with the rest of the site every 15 minutes.</p>
 <h2>Where ALGO stands</h2>
 ${table('markets-algo', WHERE_COLUMNS, where, { sortable: false })}
 <h2>Price change</h2>
@@ -2141,7 +2141,7 @@ function methodologyPage({ meta }) {
 <li><strong>Coins</strong> are a list chosen by hand: Bitcoin and Ethereum as benchmarks and the blockchains that compete with Algorand or are often compared with it (Solana, Cardano, Stellar, Hedera, Avalanche, Aptos, Sui, NEAR and others), plus ALGO. Meme coins, exchange tokens, gold, stablecoins, tokenised funds and wrapped, staked or bridged copies of another coin are left out on purpose. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
 <li><strong>2, 3 and 5 years</strong> come from Coinbase's public daily candles (the day's opening price against today's price), for the coins with a USD market there and old enough; others show a dash. A coin is only used if Coinbase's price a year ago is within a third of CoinGecko's, in case two coins share a symbol. These are read a few coins per run, once, since old days don't change.</li>
 <li><strong>Changes</strong> are a coin's current price against its price 24 hours, 7, 30 and 365 days ago from CoinGecko's list, and against the start of the day 90 and 180 days back from its daily prices, which are read a few coins per collector run, so a coin's 90 and 180 day figures can be blank for the first hour. A window ends now, so the 24-hour figure is a rolling day. <strong>Against BTC</strong> divides a coin's change by Bitcoin's over the same window.</li>
-<li><strong>Live prices:</strong> while the Markets page is open, the Price change and Against BTC tables ask CoinGecko for current prices about once a minute (your browser asks directly, only while the tab is visible) and recompute each change from the page's own numbers: a coin's price at the start of a window is its price divided by one plus its change, so a new price gives a new change. A table sorted by one of those columns stays sorted as they move. Green is a rise and red a fall, with the sign always shown. The Where ALGO stands table and its places refresh with the rest of the site, not live. Prices under $1 show four significant digits.</li>
+<li><strong>Live prices:</strong> while the Markets page is open, the Price change and Against BTC tables ask for current prices (your browser asks directly, only while the tab is visible): CoinGecko about once a minute for every coin, and Binance's public market-data endpoint every 15 seconds for the coins it lists against USDT, which is treated as a dollar. A Binance price is used only if it is within 3% of CoinGecko's latest, in case two coins share a symbol. Each change is recomputed from the page's own numbers: a coin's price at the start of a window is its price divided by one plus its change, so a new price gives a new change. A table sorted by one of those columns stays sorted as they move. Green is a rise and red a fall, with the sign always shown. The Where ALGO stands table and its places refresh with the rest of the site, not live. Prices under $1 show four significant digits.</li>
 <li><strong>#</strong> is CoinGecko's market cap rank, so it skips the coins left out. <strong>Place</strong> is ALGO's rank by change among the coins with a figure for that window, shown once at least 20 have one: 1st had the best change. Prices only, from <a href="https://www.coingecko.com/">CoinGecko</a>; nothing here says what a price will do.</li>
 </ul>
 <h2>Lending</h2>

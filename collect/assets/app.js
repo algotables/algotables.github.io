@@ -1127,46 +1127,91 @@ if (first) {
       }
     };
     const columns = (table) => Object.fromEntries([...table.tHead.rows[0].cells].map((h, i) => [h.dataset.key, i]));
-    const pull = async () => {
+    // Two sources: CoinGecko once a minute for every coin, and Binance's public market-data endpoint every 15 seconds for
+    // the coins it lists against USDT (about a dollar). A Binance price is only used if it is within 3% of the latest
+    // CoinGecko one, in case two coins share a symbol.
+    const BINANCE = 'https://data-api.binance.vision/api/v3/ticker/price';
+    const gecko = {};
+    const fast = {};
+    let pairs = null; // id -> Binance symbol
+    let stamp = '';
+    const priceOf = (id) => {
+      const a = gecko[id];
+      const f = fast[id];
+      const base = a ?? rows.find((r) => r.id === id)?.price;
+      return f > 0 && base > 0 && Math.abs(f / base - 1) < (a ? 0.03 : 0.3) ? f : a;
+    };
+    const apply = () => {
+      const btc = priceOf('bitcoin');
+      for (const [table, vsBtc] of [[usdTable, false], [btcTable, true]]) {
+        if (!table) continue;
+        const col = columns(table);
+        for (const tr of table.tBodies[0].rows) {
+          const id = tr.dataset.k;
+          const now = priceOf(id);
+          if (!(now > 0) || !ref[id]) continue;
+          if (!vsBtc && col.price != null) put(tr.cells[col.price], now, dollars(now));
+          for (const [w, base] of Object.entries(ref[id])) {
+            if (col[w] == null) continue;
+            let change = now / base - 1;
+            if (vsBtc) {
+              const baseBtc = ref.bitcoin?.[w];
+              if (!(btc > 0 && baseBtc > 0)) continue;
+              change = now / base / (btc / baseBtc) - 1;
+            }
+            put(tr.cells[col[w]], change, signed(change));
+          }
+        }
+      }
+      // A table sorted by a live column keeps its order as the numbers move.
+      for (const table of [usdTable, btcTable]) {
+        const th = table && [...table.tHead.rows[0].cells].find((h) => /^(ascending|descending)$/.test(h.getAttribute('aria-sort') ?? ''));
+        if (th && th.dataset.key !== 'rank' && th.dataset.key !== 'name') sortTable(table, th, th.getAttribute('aria-sort'));
+      }
+      if (note) note.textContent = `The two tables further down follow prices live, every 15 seconds for coins on Binance and about once a minute for the rest, while this page is open, and stay sorted as they move (last reading ${stamp}); this table refreshes with the rest of the site every 15 minutes.`;
+    };
+    const pullGecko = async () => {
       if (document.hidden || !rows.length) return;
       try {
         const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${rows.map((r) => r.id).join(',')}&vs_currencies=usd`);
         if (!res.ok) return;
         const live = await res.json();
-        const btc = live.bitcoin?.usd;
-        for (const [table, vsBtc] of [[usdTable, false], [btcTable, true]]) {
-          if (!table) continue;
-          const col = columns(table);
-          for (const tr of table.tBodies[0].rows) {
-            const id = tr.dataset.k;
-            const now = live[id]?.usd;
-            if (!(now > 0) || !ref[id]) continue;
-            if (!vsBtc && col.price != null) put(tr.cells[col.price], now, dollars(now));
-            for (const [w, base] of Object.entries(ref[id])) {
-              if (col[w] == null) continue;
-              let change = now / base - 1;
-              if (vsBtc) {
-                const baseBtc = ref.bitcoin?.[w];
-                if (!(btc > 0 && baseBtc > 0)) continue;
-                change = now / base / (btc / baseBtc) - 1;
-              }
-              put(tr.cells[col[w]], change, signed(change));
-            }
-          }
-        }
-        // A table sorted by a live column keeps its order as the numbers move.
-        for (const table of [usdTable, btcTable]) {
-          const th = table && [...table.tHead.rows[0].cells].find((h) => /^(ascending|descending)$/.test(h.getAttribute('aria-sort') ?? ''));
-          if (th && th.dataset.key !== 'rank' && th.dataset.key !== 'name') sortTable(table, th, th.getAttribute('aria-sort'));
-        }
-        if (note) note.textContent = `The two tables further down follow prices live, about once a minute while this page is open, and stay sorted as they move (last reading ${new Date().toLocaleTimeString()}); this table refreshes with the rest of the site every 15 minutes.`;
+        for (const r of rows) if (live[r.id]?.usd > 0) gecko[r.id] = live[r.id].usd;
+        stamp = new Date().toLocaleTimeString();
+        apply();
       } catch {
         // offline or rate limited: the next minute tries again
       }
     };
-    load().then(pull);
-    const timer = setInterval(pull, 60_000);
-    sig.addEventListener('abort', () => clearInterval(timer));
+    const pullBinance = async () => {
+      if (document.hidden || !rows.length) return;
+      try {
+        if (!pairs) {
+          // Once: which of our coins Binance lists, from its whole price list.
+          const res = await fetch(BINANCE);
+          if (!res.ok) return;
+          const have = new Set((await res.json()).map((x) => x.symbol));
+          pairs = {};
+          for (const r of rows) if (have.has(`${r.symbol}USDT`)) pairs[r.id] = `${r.symbol}USDT`;
+        }
+        const ids = Object.keys(pairs);
+        if (!ids.length) return;
+        const res = await fetch(`${BINANCE}?symbols=${encodeURIComponent(JSON.stringify(ids.map((id) => pairs[id])))}`);
+        if (!res.ok) return;
+        const bySymbol = Object.fromEntries((await res.json()).map((x) => [x.symbol, Number(x.price)]));
+        for (const id of ids) if (bySymbol[pairs[id]] > 0) fast[id] = bySymbol[pairs[id]];
+        stamp = new Date().toLocaleTimeString();
+        apply();
+      } catch {
+        // blocked or offline: CoinGecko keeps the numbers moving
+      }
+    };
+    load().then(async () => {
+      await pullGecko();
+      pullBinance();
+    });
+    const timers = [setInterval(pullGecko, 60_000), setInterval(pullBinance, 15_000)];
+    sig.addEventListener('abort', () => timers.forEach(clearInterval));
   }
 }
 
