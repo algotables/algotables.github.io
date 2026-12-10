@@ -142,5 +142,13 @@ export function buildQuantum(Q, today, nowSec, startRound = null) {
   const accounts = Object.entries(Q.accounts)
     .map(([address, [first, last, tx]]) => ({ address, first, last, transactions: tx }))
     .sort((a, b) => b.transactions - a.transactions || (a.address < b.address ? -1 : 1));
-  return { asOf: nowSec, complete, windows, windowList, series, accountsSeen: accounts.length, transactionsTotal: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
+  // For the window charts: the last day in 5-minute buckets, every day since launch (days not read yet are null, so they
+  // leave a gap instead of a false zero), and each month.
+  const recent = Object.entries(Q.recent ?? {}).map(([b, R]) => ({ t: Number(b) * BUCKET, n: R.tx })).sort((a, b) => a.t - b.t).slice(-288);
+  const daily = [];
+  for (let d = LAUNCH_DAY; d <= today; d = addDays(d, 1)) daily.push({ day: d, n: d < oldestRead ? null : Q.days[d]?.tx ?? 0, accounts: Object.keys(Q.days[d]?.accts ?? {}).length });
+  const months = new Map();
+  for (const d of daily) if (d.n != null) months.set(d.day.slice(0, 7), (months.get(d.day.slice(0, 7)) ?? 0) + d.n);
+  const monthly = [...months].map(([month, n]) => ({ month, n }));
+  return { asOf: nowSec, complete, recent, daily, monthly, from: oldestRead, windows, windowList, series, accountsSeen: accounts.length, transactionsTotal: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
 }

@@ -1077,12 +1077,11 @@ function lendingPendingPage({ meta }) {
 }
 
 // Quantum: Falcon (post-quantum) signatures in use on Algorand, counted from the chain.
-function quantumPage({ qm, meta }) {
-  const r = '../';
-  const days = qm.series;
-  const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
-  const w7 = qm.windows['7d'];
-  const w30 = qm.windows['30d'];
+const quantumPath = (w) => (w === '24h' ? 'quantum/index.html' : `quantum/${w}/index.html`);
+function quantumPage({ qm, w, meta }) {
+  const r = '../'.repeat(w === '24h' ? 1 : 2);
+  const W = qm.windows[w];
+  const switcher = `<nav class="windows" aria-label="Time window">${Object.keys(qm.windows).map((x) => `<a href="${r}${quantumPath(x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
   const columns = [
     { key: 'address', label: 'Account', html: (x) => `<a href="${accountHref(x.address, r)}">${short(x.address)}</a>`, sort: (x) => x.address },
     { key: 'transactions', label: 'Falcon transactions', num: true, fmt: n0 },
@@ -1090,14 +1089,13 @@ function quantumPage({ qm, meta }) {
     { key: 'last', label: 'Last seen', fmt: (v) => utc(v), value: (x) => x.last },
   ];
   const finding = qm.total60 > 0
-    ? `${n0(w7.transactions)} transactions signed with Falcon in the last 7 days, from ${n0(w7.accounts)} ${plural(w7.accounts, 'account')}.`
+    ? `${n0(W.transactions)} transactions signed with Falcon ${WINDOW_PHRASE[w]}${W.partial ? ' so far' : ''}, from ${n0(W.accounts)} ${plural(W.accounts, 'account')}.`
     : 'No Falcon transactions found in the days read so far.';
   const body = `
 <h1>Quantum</h1>
 <p class="lede">Since August 20, 2026 Algorand accounts can sign with Falcon-1024, a signature scheme built to resist quantum computers. These accounts are opt-in and exist alongside normal ones. This counts the transactions they sign and the accounts behind them, straight from the chain. ${esc(finding)}</p>
 <div class="tiles">
-${tile('Transactions, last 7 days', n0(w7.transactions), `from ${n0(w7.accounts)} ${plural(w7.accounts, 'account')}`)}
-${tile('Transactions, last 30 days', n0(w30.transactions), `from ${n0(w30.accounts)} ${plural(w30.accounts, 'account')}`)}
+${tile(`Transactions ${WINDOW_PHRASE[w]}`, `${n0(W.transactions)}${W.partial ? '+' : ''}`, `from ${n0(W.accounts)} ${plural(W.accounts, 'account')}`)}
 ${tile('Transactions in total', n0(qm.transactionsTotal), qm.complete ? 'since August 20, 2026' : 'so far; older days are still being read')}
 ${tile('Accounts seen', n0(qm.accountsSeen), qm.complete ? 'since August 20, 2026' : 'so far')}
 ${qm.accounts.length ? tile('Busiest accounts', pct(qm.top / Math.max(1, qm.transactionsTotal), 0), `the ${n0(qm.accounts.length)} busiest accounts' share of all transactions`) : ''}
@@ -1105,11 +1103,12 @@ ${qm.accounts.length ? tile('Busiest accounts', pct(qm.top / Math.max(1, qm.tran
 ${qm.complete ? '' : '<p class="notice">Older days are still being read, so the totals can only rise.</p>'}
 <h2>Activity by window</h2>
 ${table('quantum-windows', [{ key: 'w', label: 'Window', fmt: (v) => (v === 'all' ? 'Since launch' : WINDOW_LABEL[v] ?? v) }, { key: 'transactions', label: 'Falcon transactions', num: true, fmt: (v, row) => `${n0(v)}${row.partial ? ' so far' : ''}` }, { key: 'accounts', label: 'Active accounts', num: true, fmt: n0 }], qm.windowList, { sortable: false })}
-<h2>Each day</h2>
-${barChart({ rows: days, value: (d) => d.transactions, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.transactions)} Falcon transactions from ${n0(d.accounts)} ${plural(d.accounts, 'account')}${d.partial ? ' so far' : ''}`, aria: 'Falcon transactions each day', labelLast: true, fmt: compact, caption: 'Transactions signed with a Falcon logic signature each UTC day.' })}
+<h2>Falcon transactions, ${WINDOW_LABEL[w].toLowerCase()}</h2>
+${switcher}
+${windowChart({ w, recent: qm.recent, daily: qm.daily, monthly: monthsFor(w, qm.monthly, qm.from), meta, aria: `Falcon transactions, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} Falcon transactions`, what: 'Falcon transactions' })}
 ${qm.accounts.length ? `<h2>Busiest accounts</h2>\n${table('quantum-accounts', columns, qm.accounts, { sorted: { key: 'transactions', dir: 'descending' } })}` : ''}
 <p class="downloads">A few accounts can make most of the transactions (a minting or airdrop campaign can add hundreds of thousands), so the account count is the better measure of adoption. How this is counted is on <a href="${r}methodology/index.html">Method</a>. For how Algorand's post-quantum progress compares with other chains, see <a href="https://defillama.com/quantum-readiness">DefiLlama's Quantum Readiness</a>. Download: <a href="${r}data/quantum.json">JSON</a></p>`;
-  return page({ title: 'Quantum · ALGO Tables', description: 'Falcon post-quantum signatures in use on Algorand: transactions and accounts a day, counted from the chain.', depth: 1, active: 'Quantum', body, meta });
+  return page({ title: `Quantum, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `Falcon post-quantum signatures in use on Algorand ${WINDOW_PHRASE[w]}: transactions and accounts, counted from the chain.`, depth: w === '24h' ? 1 : 2, active: 'Quantum', body, meta });
 }
 function quantumPendingPage({ meta }) {
   return page({ title: 'Quantum · ALGO Tables', description: 'Falcon post-quantum signatures in use on Algorand.', depth: 1, active: 'Quantum', body: '<h1>Quantum</h1>\n<p class="lede">The first days come in with the next collector run.</p>', meta });
@@ -2209,7 +2208,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   if (mv) await writeOut(`${dir}/data/movers.json`, { generatedAt: meta.generatedAt, tokens: mv.tokens, projects: mv.projects });
   await writeOut(`${dir}/markets/index.html`, markets ? marketsPage({ mk: markets, meta }) : marketsPendingPage({ meta }));
   if (markets) await writeOut(`${dir}/data/markets.json`, { generatedAt: meta.generatedAt, source: 'CoinGecko', ...markets });
-  await writeOut(`${dir}/quantum/index.html`, quantum ? quantumPage({ qm: quantum, meta }) : quantumPendingPage({ meta }));
+  if (quantum) for (const w of Object.keys(quantum.windows)) await writeOut(`${dir}/${quantumPath(w)}`, quantumPage({ qm: quantum, w, meta }));
+  else await writeOut(`${dir}/quantum/index.html`, quantumPendingPage({ meta }));
   if (burnList) await writeOut(`${dir}/data/burn-tokens.json`, { generatedAt: meta.generatedAt, ...burnList });
   if (portfolio) await writeOut(`${dir}/data/portfolio.json`, { generatedAt: meta.generatedAt, ...portfolio });
   if (quantum) await writeOut(`${dir}/data/quantum.json`, { generatedAt: meta.generatedAt, ...quantum });
