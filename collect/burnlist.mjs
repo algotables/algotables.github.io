@@ -36,6 +36,18 @@ export async function refreshBurnList(L, nowSec, reserveMs) {
   return { tokens: Object.keys(L.amounts).length, named: Object.keys(L.assets).length, read };
 }
 
+// One reading a day for the chart on the Bonfire page: the ALGO in and under the address, and what everything
+// burned there is worth in ALGO. Recorded only once every Tinyman pool has been read at least once, or the first
+// days would show a climb that is really the pools being found. Today's entry is replaced by each run.
+export const poolsComplete = (P, L) => Object.keys(L.amounts).filter((id) => L.assets[id]?.[1] === 'TMPOOL2').every((id) => P.pools[id]);
+export function recordBurnDay(L, list, today, complete) {
+  if (!list || !complete) return;
+  const entry = { day: today, algo: Math.round(list.rows.find((r) => r[0] === 0)?.[4] ?? 0), value: Math.round(list.valueAlgo), tokens: list.count, priced: list.priced };
+  const h = (L.history ??= []);
+  if (h.at(-1)?.day === today) h[h.length - 1] = entry;
+  else h.push(entry);
+}
+
 // P: merged DEX prices (dexprices.mjs). A token's price in ALGO is its USD price over ALGO's; no pool, no price.
 export function buildBurnList(L, P = null, BP = null) {
   const ids = Object.keys(L.amounts);

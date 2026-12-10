@@ -287,6 +287,49 @@ if (box) {
   });
 }
 
+// The burn address table: every token burned there with its price and value. Used on the Bonfire page and the address page.
+async function mountBurnTable(el, box, status) {
+  const index = await loadIndex();
+    status.textContent = 'Loading the list…';
+    let list;
+    try {
+      const res = await fetch(`${root}data/burn-tokens.json`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      list = await res.json();
+    } catch {
+      status.textContent = "The list isn't ready yet. It comes in with the collector's next daily run.";
+      return;
+    }
+    const rows = list.rows;
+    const pages = new Set((index?.tokens ?? []).map((t) => t[0]));
+    const input = el('input', { type: 'search', className: 'search', placeholder: 'Filter by name, unit or ID', ariaLabel: 'Filter the tokens' });
+    const body = el('tbody');
+    const LIMIT = 500;
+    const algo = (v) => (v == null ? '—' : v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : v >= 0.01 ? v.toFixed(3) : v > 0 ? '<0.01' : '0');
+    const price = (v) => (v == null ? '—' : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 3 }) : v.toPrecision(3).replace(/e-(\d+)$/, (_, n) => `e-${n}`));
+    // Most valuable first, which is how the list arrives; a click on a column heading sorts by it instead.
+    const SORTS = { value: (a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0], amount: (a, b) => b[4] - a[4] || a[0] - b[0], price: (a, b) => (b[6] ?? -1) - (a[6] ?? -1) || b[4] - a[4], pool: (a, b) => (b[8] ?? -1) - (a[8] ?? -1) || b[4] - a[4] };
+    let sortKey = 'value';
+    const heads = {};
+    const head = (key, text) => (heads[key] = el('th', { scope: 'col', className: 'num', textContent: text, onclick: () => { sortKey = key; draw(); }, style: 'cursor:pointer' }));
+    const draw = () => {
+      const q = input.value.trim().toLowerCase();
+      const hits = (q ? rows.filter((r) => `${r[1]} ${r[2]} ${r[0]}`.toLowerCase().includes(q)) : [...rows]).sort(SORTS[sortKey]);
+      for (const [k, th] of Object.entries(heads)) th.textContent = `${{ value: 'Value (ALGO)', amount: 'Amount burned', price: 'Price (ALGO)', pool: 'Pool depth (ALGO)' }[k]}${k === sortKey ? ' ▼' : ''}`;
+      body.replaceChildren(...hits.slice(0, LIMIT).map((r) => el('tr', {},
+        el('td', {}, r[0] === 0 ? el('span', { className: 'tok', textContent: 'ALGO' }) : el('a', { className: 'tok', href: pages.has(r[0]) ? `${root}token/${r[0]}/` : `${root}token/live/?id=${r[0]}`, textContent: r[1] || r[2] || `ASA ${r[0]}` }), el('span', { className: 'muted sub', textContent: r[9]?.pools ? `${r[9].held.toLocaleString('en-US', { maximumFractionDigits: 2 })} held, ${r[9].pools.toLocaleString('en-US', { maximumFractionDigits: 2 })} inside ${r[9].count.toLocaleString('en-US')} burned liquidity ${r[9].count === 1 ? 'token' : 'tokens'}` : r[9] === 'pool' ? 'Liquidity token; what is inside it is counted in the ALGO and token rows' : `${r[2] && r[1] && r[2] !== r[1] ? `${r[2]} · ` : ''}${r[0]}` })),
+        el('td', { className: 'num', textContent: r[4].toLocaleString('en-US', { maximumFractionDigits: 4 }) }),
+        el('td', { className: 'num', textContent: price(r[6]) }),
+        el('td', { className: 'num', textContent: algo(r[7]) }),
+        el('td', { className: 'num', textContent: algo(r[8]) }))));
+      status.textContent = `${hits.length.toLocaleString('en-US')} ${q ? 'matching ' : ''}${hits.length === 1 ? 'token' : 'tokens'}${hits.length > LIMIT ? `, the ${LIMIT} first shown. Filter to find the rest` : ''}. Amounts as of ${new Date(list.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC${list.named < list.count ? `; ${(list.count - list.named).toLocaleString('en-US')} names are still being read` : ''}.`;
+    };
+    input.addEventListener('input', draw);
+    box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), head('amount', ''), head('price', ''), head('value', ''), head('pool', ''))), body)),
+      el('p', { className: 'downloads', textContent: `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price (each token counts what it holds plus its share of the Tinyman and Pact liquidity tokens burned here, ALGO included)${list.priced ? `, and what they'd fetch together is about ${algo(list.valueAlgo)} ALGO` : ''}. Prices come from Tinyman's price list and, for tokens it doesn't price, the deepest Pact pool, read about twice a day; tokens with neither show a dash. Value is what the burned amount would fetch sold into that pool, not price times amount: a pool can only pay out the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth (the ALGO on one side of it). It's an estimate of liquidity, not a bid.` }));
+    draw();
+}
+
 // The live lookup: any address's balance, status and tokens, asked of Nodely by this browser.
 const lookup = document.getElementById('lookup');
 if (lookup) {
@@ -639,47 +682,7 @@ if (lookup) {
     if (isBurn) {
       const box = el('div');
       const status = el('p', { className: 'muted' });
-      const load = async () => {
-        status.textContent = 'Loading the list…';
-        let list;
-        try {
-          const res = await fetch(`${root}data/burn-tokens.json`);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          list = await res.json();
-        } catch {
-          status.textContent = "The list isn't ready yet. It comes in with the collector's next daily run.";
-          return;
-        }
-        const rows = list.rows;
-        const pages = new Set((index?.tokens ?? []).map((t) => t[0]));
-        const input = el('input', { type: 'search', className: 'search', placeholder: 'Filter by name, unit or ID', ariaLabel: 'Filter the tokens' });
-        const body = el('tbody');
-        const LIMIT = 500;
-        const algo = (v) => (v == null ? '—' : v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : v >= 0.01 ? v.toFixed(3) : v > 0 ? '<0.01' : '0');
-        const price = (v) => (v == null ? '—' : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 3 }) : v.toPrecision(3).replace(/e-(\d+)$/, (_, n) => `e-${n}`));
-        // Most valuable first, which is how the list arrives; a click on a column heading sorts by it instead.
-        const SORTS = { value: (a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0], amount: (a, b) => b[4] - a[4] || a[0] - b[0], price: (a, b) => (b[6] ?? -1) - (a[6] ?? -1) || b[4] - a[4], pool: (a, b) => (b[8] ?? -1) - (a[8] ?? -1) || b[4] - a[4] };
-        let sortKey = 'value';
-        const heads = {};
-        const head = (key, text) => (heads[key] = el('th', { scope: 'col', className: 'num', textContent: text, onclick: () => { sortKey = key; draw(); }, style: 'cursor:pointer' }));
-        const draw = () => {
-          const q = input.value.trim().toLowerCase();
-          const hits = (q ? rows.filter((r) => `${r[1]} ${r[2]} ${r[0]}`.toLowerCase().includes(q)) : [...rows]).sort(SORTS[sortKey]);
-          for (const [k, th] of Object.entries(heads)) th.textContent = `${{ value: 'Value (ALGO)', amount: 'Amount burned', price: 'Price (ALGO)', pool: 'Pool depth (ALGO)' }[k]}${k === sortKey ? ' ▼' : ''}`;
-          body.replaceChildren(...hits.slice(0, LIMIT).map((r) => el('tr', {},
-            el('td', {}, r[0] === 0 ? el('span', { className: 'tok', textContent: 'ALGO' }) : el('a', { className: 'tok', href: pages.has(r[0]) ? `${root}token/${r[0]}/` : `${root}token/live/?id=${r[0]}`, textContent: r[1] || r[2] || `ASA ${r[0]}` }), el('span', { className: 'muted sub', textContent: r[9]?.pools ? `${r[9].held.toLocaleString('en-US', { maximumFractionDigits: 2 })} held, ${r[9].pools.toLocaleString('en-US', { maximumFractionDigits: 2 })} inside ${r[9].count.toLocaleString('en-US')} burned liquidity ${r[9].count === 1 ? 'token' : 'tokens'}` : r[9] === 'pool' ? 'Liquidity token; what is inside it is counted in the ALGO and token rows' : `${r[2] && r[1] && r[2] !== r[1] ? `${r[2]} · ` : ''}${r[0]}` })),
-            el('td', { className: 'num', textContent: r[4].toLocaleString('en-US', { maximumFractionDigits: 4 }) }),
-            el('td', { className: 'num', textContent: price(r[6]) }),
-            el('td', { className: 'num', textContent: algo(r[7]) }),
-            el('td', { className: 'num', textContent: algo(r[8]) }))));
-          status.textContent = `${hits.length.toLocaleString('en-US')} ${q ? 'matching ' : ''}${hits.length === 1 ? 'token' : 'tokens'}${hits.length > LIMIT ? `, the ${LIMIT} first shown. Filter to find the rest` : ''}. Amounts as of ${new Date(list.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC${list.named < list.count ? `; ${(list.count - list.named).toLocaleString('en-US')} names are still being read` : ''}.`;
-        };
-        input.addEventListener('input', draw);
-        box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), head('amount', ''), head('price', ''), head('value', ''), head('pool', ''))), body)),
-          el('p', { className: 'downloads', textContent: `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price (each token counts what it holds plus its share of the Tinyman and Pact liquidity tokens burned here, ALGO included)${list.priced ? `, and what they'd fetch together is about ${algo(list.valueAlgo)} ALGO` : ''}. Prices come from Tinyman's price list and, for tokens it doesn't price, the deepest Pact pool, read about twice a day; tokens with neither show a dash. Value is what the burned amount would fetch sold into that pool, not price times amount: a pool can only pay out the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth (the ALGO on one side of it). It's an estimate of liquidity, not a bid.` }));
-        draw();
-      };
-      load();
+      mountBurnTable(el, box, status);
       parts.push(el('h2', { textContent: 'Tokens burned here' }), el('p', { className: 'muted', textContent: 'Everything sent to this address stays. The list is kept on this site and refreshed daily.' }), status, box);
     }
     if (moves) parts.push(moves);
@@ -1045,5 +1048,21 @@ showStars();
     let top = table.closest('.card') ?? table;
     while (top.previousElementSibling?.matches('h2, h3, label, input, button')) top = top.previousElementSibling;
     top.scrollIntoView({ block: 'start' });
+  }
+}
+
+// The Bonfire page: the same table as the burn address's own page.
+{
+  const holder = document.getElementById('bonfire-table');
+  if (holder) {
+    const el = (tag, props = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    };
+    const status = el('p', { className: 'muted' });
+    const box = el('div');
+    holder.append(status, box);
+    mountBurnTable(el, box, status);
   }
 }

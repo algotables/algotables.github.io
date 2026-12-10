@@ -19,7 +19,7 @@ import { buildMovers } from './movers.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
 import { emptyBurnPools, refreshBurnPools, buildBurnPools } from './burnpools.mjs';
 import { emptyDexPrices, refreshDexPrices, mergedPrices, portfolioData } from './dexprices.mjs';
-import { emptyBurnList, refreshBurnList, buildBurnList } from './burnlist.mjs';
+import { emptyBurnList, refreshBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
 import { emptyQuantum, refreshQuantum, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
 import { emptyLending, refreshLending, refreshStables, buildLending } from './lending.mjs';
 import { verify } from './verify.mjs';
@@ -174,6 +174,8 @@ const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds,
 const markets = buildMarkets(Mk, nowSec);
 const quantum = buildQuantum(Qm, today, nowSec, quantumStart);
 const burnList = buildBurnList(Bl, mergedPrices(Dp), buildBurnPools(Bp, Bl, Dp.pact?.lps));
+recordBurnDay(Bl, burnList, today, poolsComplete(Bp, Bl));
+if (burnList) burnList.history = Bl.history ?? [];
 const lending = buildLending(Lg, Pn, Q.names);
 const moversTable = buildMovers(tokens, apps);
 const liquidations = buildLiquidations(Q, nowSec, price, Pn);

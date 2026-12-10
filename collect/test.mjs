@@ -18,7 +18,7 @@ import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';
-import { emptyBurnList, buildBurnList } from './burnlist.mjs';
+import { emptyBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
 import { isAlgoPool, readPoolState, buildBurnPools, VALIDATOR } from './burnpools.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
@@ -620,6 +620,8 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
   assert(lendHtml.includes('Debt a 20% fall in ALGO would put at risk') && /lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
   assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
+  const bonfireHtml = await readFile(`${dir}/site/bonfire/index.html`, 'utf8');
+  assert(bonfireHtml.includes('id="bonfire-table"') && bonfireHtml.includes('aria-current="page">Bonfire') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="bonfire/"'), 'the Bonfire page, its nav entry and its home section are built');
   const quantumHtml = await readFile(`${dir}/site/quantum/index.html`, 'utf8');
   assert(quantumHtml.includes('<h1>Quantum</h1>') && /quantum-accounts/.test(quantumHtml) && quantumHtml.includes('Falcon transactions, last 24 hours') && /aria-label="Time window"/.test(quantumHtml) && /quantum-windows/.test(quantumHtml) && quantumHtml.includes('Last 24 hours') && quantumHtml.includes('Since launch') && homeHtml.includes('href="quantum/"'), 'the Quantum page and its home section render');
 }
@@ -776,6 +778,18 @@ assert(token100.includes('<div class="site-search" role="search" data-root="../.
     const algoRow = withAlgo.rows.find((r) => r[0] === 0);
     const lpRow = withAlgo.rows.find((r) => r[0] === 5);
     assert(algoRow[4] === 27 && algoRow[7] === 27 && lpRow[9] === 'pool' && lpRow[7] === 20 && withAlgo.valueAlgo === 27, `ALGO row counts its balance and the pools: ${JSON.stringify(withAlgo.rows)}`);
+  }
+  {
+    // daily history: nothing until every Tinyman pool has been read, then one entry a day, replaced within the day
+    const H = { amounts: { 5: 10 }, assets: { 5: ['LP', 'TMPOOL2', 6] } };
+    assert(!poolsComplete({ pools: {} }, H) && poolsComplete({ pools: { 5: { at: 1 } } }, H), 'pools are complete once each Tinyman pool has a reading');
+    const snap = { rows: [[0, 'Algorand', 'ALGO', 6, 1000.4]], valueAlgo: 1500.6, count: 3, priced: 2 };
+    recordBurnDay(H, snap, '2026-12-10', false);
+    assert(!H.history, 'no history before the pools are read');
+    recordBurnDay(H, snap, '2026-12-10', true);
+    recordBurnDay(H, { ...snap, valueAlgo: 1600 }, '2026-12-10', true);
+    recordBurnDay(H, snap, '2026-12-11', true);
+    assert(H.history.length === 2 && H.history[0].value === 1600 && H.history[0].algo === 1000, `burn history: ${JSON.stringify(H.history)}`);
   }
   const priced = buildBurnList(L, { algoUsd: 0.1, prices: { 5: [0.5, 1000], 6: [0.2, 1000] } });
   // token 6: price 2 ALGO, pool depth 10,000 ALGO, so 5,000 of the token on the other side; selling 50 yields 10000*50/5050.

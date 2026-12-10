@@ -124,6 +124,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['markets/index.html', 'Markets'],
     ['lending/index.html', 'Lending'],
     ['quantum/index.html', 'Quantum'],
+    ['bonfire/index.html', 'Bonfire'],
     ['methodology/index.html', 'Method'],
   ]
     .map(([href, label]) => `<a href="${r}${href}"${label === active || (label === 'Lending' && active === 'Liquidations') ? ' aria-current="page"' : ''}>${label}</a>`)
@@ -366,7 +367,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, quantum, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -440,6 +441,13 @@ ${tile('Falcon transactions', n0(quantum.windows['7d'].transactions), 'last 7 da
 ${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the last 30 days')}
 </div>
 <p class="downloads"><a href="quantum/index.html">Daily counts and the busiest accounts</a></p>` : '<p class="muted">Collecting the first days.</p>'}
+<h2><a href="bonfire/index.html">Bonfire</a></h2>
+<p>What has been burned at the ARC-54 burn address, ALGO and tokens, valued, with a daily history.</p>
+${burnList ? `<div class="tiles">
+${tile('Burned, in ALGO', n0(burnList.valueAlgo), 'about, all tokens valued')}
+${tile('Tokens burned', n0(burnList.count), `${n0(burnList.priced)} have a price`)}
+</div>
+<p class="downloads"><a href="bonfire/index.html">Every token burned and what it is worth</a></p>` : '<p class="muted">Collecting the first readings.</p>'}
 <h2>Done well elsewhere</h2>
 <ul class="elsewhere">
 <li><a href="https://lora.algokit.io">Lora</a> for accounts, assets, apps and transactions</li>
@@ -467,7 +475,7 @@ export const DATA_FILES = [
   { page: 'Movers', href: 'movers/', what: 'Tokens and projects busier or quieter than usual.', files: ['movers.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 1y, in dollars and against BTC.", files: ['markets.json'] },
   { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans, the daily snapshots and USDC and USDt supply.", files: ['lending.json'] },
-  { page: 'Burn address tokens', href: 'account/BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY/', what: 'Every token the Bonfire burn address holds, with the amount burned of each.', files: ['burn-tokens.json'] },
+  { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the amount burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
   { page: 'Portfolio values', href: 'lookup/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings.', files: ['portfolio.json'] },
   { page: 'Quantum', href: 'quantum/', what: 'Transactions and accounts signing with Falcon, a post-quantum scheme: daily counts and the busiest accounts.', files: ['quantum.json'] },
   { page: 'Liquidations', href: 'liquidations/', what: 'Every liquidation in the last year, the loans closest to liquidation and the ALGO-fall ladder.', files: ['liquidations.json', 'liquidations.csv', 'loans-at-risk.csv'] },
@@ -1112,6 +1120,34 @@ ${qm.accounts.length ? `<h2>Busiest accounts</h2>\n${table('quantum-accounts', c
 }
 function quantumPendingPage({ meta }) {
   return page({ title: 'Quantum · ALGO Tables', description: 'Falcon post-quantum signatures in use on Algorand.', depth: 1, active: 'Quantum', body: '<h1>Quantum</h1>\n<p class="lede">The first days come in with the next collector run.</p>', meta });
+}
+
+// Bonfire: everything burned at the ARC-54 burn address, valued.
+function bonfirePage({ bl, meta }) {
+  const r = '../';
+  const algoRow = bl.rows.find((x) => x[0] === 0);
+  const days = (bl.history ?? []).slice(-365);
+  const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
+  const chart = days.length >= 2
+    ? `<h2>Over time</h2>
+${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(days[0].day)}. It moves with prices and pool depth as well as with new burns.` })}`
+    : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
+  const body = `
+<h1>Bonfire</h1>
+<p class="lede">Bonfire is the ARC-54 burn address: anything sent there can never move again. This adds up what has been burned there, ALGO and tokens, including what sits inside the Tinyman and Pact liquidity tokens burned with it.</p>
+<div class="tiles">
+${tile('Burned, in ALGO', n0(bl.valueAlgo), `about, across ${n0(bl.priced)} priced tokens and ALGO`)}
+${algoRow ? tile('ALGO burned', n0(algoRow[4]), `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} inside burned liquidity tokens`) : ''}
+${tile('Tokens burned', n0(bl.count), `${n0(bl.priced)} have a price`)}
+</div>
+${chart}
+<h2>Everything burned</h2>
+<div id="bonfire-table" data-root="${r}"><p class="muted">Loading the list…</p></div>
+<p class="downloads">As of ${utc(bl.asOf)}. How the value is worked out is on <a href="${r}methodology/index.html">Method</a>; the address itself is <a href="${accountHref(BURN, r)}">here</a>.</p>`;
+  return page({ title: 'Bonfire · ALGO Tables', description: 'Everything burned at the Algorand Bonfire burn address, in ALGO and tokens, with what it is worth.', depth: 1, active: 'Bonfire', body, meta });
+}
+function bonfirePendingPage({ meta }) {
+  return page({ title: 'Bonfire · ALGO Tables', description: 'Everything burned at the Algorand Bonfire burn address.', depth: 1, active: 'Bonfire', body: '<h1>Bonfire</h1>\n<p class="lede">The first readings come in with the next collector run.</p>', meta });
 }
 
 // Liquidations on Folks Finance: who was liquidated, who liquidated them and what moved.
@@ -2076,6 +2112,12 @@ function methodologyPage({ meta }) {
 <li><strong>Windows:</strong> the last hour and 24 hours are counted from 5-minute buckets of the last two days; the longer windows are whole UTC days ending today, so they include today so far. A window only appears once the chain has been live that long, and Since launch is everything from August 20, 2026. Active accounts are different senders in the window.</li>
 <li><strong>Accounts</strong> are the sender of those transactions. Days are UTC days. A page of the indexer's answers is about 5 MB, so the first collection reads the history backwards from today a few days at a time and takes about a day; the page says so until it has reached the start.</li>
 </ul>
+<h2>Bonfire</h2>
+<ul>
+<li><strong>Burned</strong> is everything at the ARC-54 burn address, read from the indexer once a day: its ALGO balance and its tokens. Tinyman V2 and Pact liquidity tokens burned there count for what is inside them (their share of each pool's reserves), added to the ALGO and to each token. Tinyman V1 and Algofi liquidity tokens aren't opened and show only as tokens.</li>
+<li><strong>Value in ALGO</strong> is what the amount would fetch sold into the pools, not price times amount: a pool can only pay the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth. Depth sums every Tinyman and Pact pool for the token; tokens with no pool have no value. It's an estimate of liquidity, not a bid.</li>
+<li><strong>Over time</strong> is one reading a day, starting from the first day every pool had been read; days before that aren't rebuilt. Today's reading is replaced by each run.</li>
+</ul>
 <h2>Markets</h2>
 <ul>
 <li><strong>Coins</strong> are the ${MARKET_COUNT} largest by market cap on CoinGecko that have a price of their own: stablecoins (a price near $1 that hasn't moved more than 2% in a month or 6% in a year), tokenised funds and wrapped, staked or bridged copies of another coin are left out. A fixed list of well-known coins (Chainlink, Cosmos, Kaspa, Pepe, Polkadot and others outside the top ${MARKET_COUNT}) is always added, and so is ALGO. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
@@ -2189,7 +2231,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, quantum, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
@@ -2210,6 +2252,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   if (markets) await writeOut(`${dir}/data/markets.json`, { generatedAt: meta.generatedAt, source: 'CoinGecko', ...markets });
   if (quantum) for (const w of Object.keys(quantum.windows)) await writeOut(`${dir}/${quantumPath(w)}`, quantumPage({ qm: quantum, w, meta }));
   else await writeOut(`${dir}/quantum/index.html`, quantumPendingPage({ meta }));
+  await writeOut(`${dir}/bonfire/index.html`, burnList ? bonfirePage({ bl: burnList, meta }) : bonfirePendingPage({ meta }));
   if (burnList) await writeOut(`${dir}/data/burn-tokens.json`, { generatedAt: meta.generatedAt, ...burnList });
   if (portfolio) await writeOut(`${dir}/data/portfolio.json`, { generatedAt: meta.generatedAt, ...portfolio });
   if (quantum) await writeOut(`${dir}/data/quantum.json`, { generatedAt: meta.generatedAt, ...quantum });
