@@ -224,3 +224,6 @@ tr.mark td { background: color-mix(in srgb, var(--series-1) 9%, transparent); fo
 .subnav a[aria-current="page"] { background: var(--surface); color: var(--ink); border: 1px solid var(--rule); font-weight: 600; padding: 4px 11px; }
 
 .card.scroll { max-height: 34rem; overflow: auto; }
+
+/* An account page's live panel fills in after the page loads; hold its space so the content below doesn't jump. */
+#lookup[data-address]:not(.ready) #lookup-out { min-height: 28rem; }

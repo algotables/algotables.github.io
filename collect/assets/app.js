@@ -299,7 +299,7 @@ if (lookup) {
     return node;
   };
   const algo = (micro) => (micro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  const say = (text) => out.replaceChildren(el('p', { className: 'muted', textContent: text }));
+  const say = (text) => { out.replaceChildren(el('p', { className: 'muted', textContent: text })); if (!text.startsWith('Asking')) lookup.classList.add('ready'); };
   const params = new URLSearchParams(location.search);
   // An account page names its own address; the lookup page reads one from the link.
   const fixed = lookup.dataset.address || null;
@@ -542,7 +542,7 @@ if (lookup) {
         await Promise.all(Array.from({ length: 6 }, worker));
         const rows = [];
         let unvalued = 0;
-        for (const id of new Set([...raw.keys(), ...inside.keys()])) {
+        for (const id of new Set([0, ...raw.keys(), ...inside.keys()])) {
           if (lps.has(id)) continue;
           const own = raw.get(id) ?? 0;
           const algo = id === 0;
@@ -685,6 +685,7 @@ if (lookup) {
     if (moves) parts.push(moves);
     parts.push(el('p', { className: 'downloads', textContent: fixed ? `Balance, status and tokens are live: your browser asked the chain at round ${Number(account.round).toLocaleString('en-US')}, through Nodely's public API.` : "This address doesn't have a page here, so your browser asked the chain for it directly, through Nodely's public API." }));
     out.replaceChildren(...parts);
+    lookup.classList.add('ready');
     if (moves) fillMoves(moves, index);
   })();
 }
