@@ -978,10 +978,10 @@ const WHERE_ALGO = (mk) => {
 };
 const WHERE_COLUMNS = [
   { key: 'window', label: 'Window' },
-  { key: 'change', label: 'ALGO', num: true, fmt: signed },
+  { key: 'change', label: 'ALGO', num: true, fmt: signed, tone: true },
   { key: 'rank', label: 'Place among the coins', num: true, fmt: (v, x) => (v ? `${placeOf(v)} of ${x.of}` : '—') },
   { key: 'beaten', label: 'Coins it beat', num: true, fmt: (v) => (v == null ? '—' : n0(v)) },
-  { key: 'vsBtc', label: 'Against BTC', num: true, fmt: signed, phone: false },
+  { key: 'vsBtc', label: 'Against BTC', num: true, fmt: signed, tone: true, phone: false },
 ];
 function marketsPage({ mk, meta }) {
   const coinCell = (x) => `<span class="name">${esc(x.name)}</span><span class="muted sub">${esc(x.symbol)}</span>`;
