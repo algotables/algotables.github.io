@@ -1103,7 +1103,7 @@ if (first) {
   if (usdTable) {
     const btcTable = document.getElementById('markets-btc');
     const note = document.getElementById('markets-live');
-    const dollars = (v) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toPrecision(2)}`);
+    const dollars = (v) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
     const signed = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
     const put = (cell, value, text) => {
       cell.textContent = text;
