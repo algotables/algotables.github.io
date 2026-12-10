@@ -5,7 +5,7 @@
 // public daily candles (the day's opening price), for the coins with a USD market there; the rest show a dash.
 import { getJSON, sleep, spent } from './lib.mjs';
 
-export const COUNT = 30; // coins shown, ALGO among them or added
+export const COUNT = 0; // coins taken from the top by market cap, before the chosen list (none: the list is chosen by hand)
 export const WINDOWS = [
   ['24h', 1],
   ['7d', 7],
@@ -36,14 +36,19 @@ export function isCopy(c) {
 const FUND = /treasury|yield|overnight|money market|tokenized|tokenised|\bfund\b/i;
 export const isFund = (c) => FUND.test(c.name ?? '') || FUND.test(c.id ?? '') || ['hashnote-usyc', 'ondo-us-dollar-yield'].includes(c.id);
 
-// Coins always shown, whatever their rank: [symbol, a word of the name]. The largest coin that matches both is used.
+// The coins shown: blockchains that compete with Algorand or serve as benchmarks, chosen by hand ([symbol, a word of the
+// name]; the largest coin that matches both is used), plus ALGO. Meme coins, exchange tokens, gold and tokenised funds are
+// left out on purpose.
 export const WANTED = [
-  ['link', 'chainlink'], ['atom', 'cosmos'], ['cro', 'cronos'], ['doge', 'dogecoin'], ['eth', 'ethereum'], ['etc', 'ethereum classic'],
-  ['flr', 'flare'], ['hbar', 'hedera'], ['hype', 'hyperliquid'], ['icp', 'internet computer'], ['kas', 'kaspa'], ['kcs', 'kucoin'],
-  ['ltc', 'litecoin'], ['night', 'midnight'], ['mog', 'mog'], ['mon', 'monad'], ['xmr', 'monero'], ['near', 'near'], ['nexo', 'nexo'],
-  ['pepe', 'pepe'], ['dot', 'polkadot'], ['pol', ''], ['pump', 'pump'], ['sei', 'sei'], ['sol', 'solana'], ['xlm', 'stellar'],
-  ['sui', 'sui'], ['xtz', 'tezos'], ['trx', 'tron'], ['uni', 'uniswap'], ['vet', 'vechain'], ['wld', 'worldcoin'], ['xrp', 'xrp'], ['zec', 'zcash'],
+  ['btc', 'bitcoin'], ['eth', 'ethereum'], ['bnb', 'bnb'], ['sol', 'solana'], ['xrp', 'xrp'], ['trx', 'tron'], ['ada', 'cardano'],
+  ['avax', 'avalanche'], ['sui', 'sui'], ['xlm', 'stellar'], ['hbar', 'hedera'], ['near', 'near'], ['dot', 'polkadot'], ['atom', 'cosmos'],
+  ['xtz', 'tezos'], ['icp', 'internet computer'], ['vet', 'vechain'], ['flr', 'flare'], ['kas', 'kaspa'], ['sei', 'sei'], ['zec', 'zcash'],
+  ['xmr', 'monero'], ['ltc', 'litecoin'], ['bch', 'bitcoin cash'], ['etc', 'ethereum classic'], ['cro', 'cronos'], ['kcs', 'kucoin'],
+  ['hype', 'hyperliquid'], ['wld', 'worldcoin'], ['pol', ''], ['doge', 'dogecoin'], ['cc', 'canton'], ['gram', 'gram'], ['night', 'midnight'],
+  ['mon', 'monad'], ['apt', 'aptos'], ['egld', 'multiversx'], ['flow', 'flow'], ['inj', 'injective'], ['s', 'sonic'], ['mnt', 'mantle'],
 ];
+// Coins that can sit below CoinGecko's top 250, asked for by id.
+const EXTRA_IDS = ['elrond-erd-2', 'multiversx', 'flow'];
 const wantedCoins = (own) => WANTED.map(([symbol, word]) => own.find((c) => c.symbol?.toLowerCase() === symbol && (c.name ?? '').toLowerCase().includes(word))).filter(Boolean);
 
 // The first COUNT coins that are their own, in market cap order (funds dropped, not replaced), then the coins we always
@@ -63,17 +68,15 @@ const dayOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
 
 export async function refreshMarkets(M, nowSec, reserveMs) {
   // The list is read about hourly; the daily prices a few coins every run until they are all fresh.
-  if (!M.at || nowSec - M.at >= 50 * 60 || !M.coins.length || M.v !== 3) {
-    M.v = 3; // the list of coins changed: read it again straight away
+  if (!M.at || nowSec - M.at >= 50 * 60 || !M.coins.length || M.v !== 4) {
+    M.v = 4; // the list of coins changed: read it again straight away
     const list = await getJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=24h,7d,30d,1y');
     const all = Array.isArray(list) ? [...list] : [];
-    // A coin we always show can sit below the top 250: ask for it by its CoinGecko id.
-    if (all.length && !all.some((c) => c.symbol?.toLowerCase() === 'mog')) {
-      try {
-        const extra = await getJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=mog-coin&price_change_percentage=24h,7d,30d,1y');
-        if (Array.isArray(extra)) all.push(...extra);
-      } catch { /* the rest of the list is still good */ }
-    }
+    // A coin we show can sit below the top 250: ask for it by its CoinGecko id.
+    try {
+      const extra = await getJSON(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${EXTRA_IDS.join(',')}&price_change_percentage=24h,7d,30d,1y`);
+      if (Array.isArray(extra)) all.push(...extra.filter((c) => !all.some((x) => x.id === c.id)));
+    } catch { /* the rest of the list is still good */ }
     const coins = pickCoins(all);
     if (coins.length < 20 || !coins.some((c) => c.id === 'algorand')) throw new Error(`CoinGecko's list gave ${coins.length} usable coins`);
     M.at = nowSec;
@@ -82,6 +85,7 @@ export async function refreshMarkets(M, nowSec, reserveMs) {
   // Daily prices for 90d and 180d: the stalest few coins each run.
   const ids = new Set(M.coins.map((c) => c.id));
   for (const id of Object.keys(M.series)) if (!ids.has(id)) delete M.series[id];
+  for (const id of Object.keys(M.long ?? {})) if (!ids.has(id)) delete M.long[id];
   const due = M.coins.map((c) => c.id).filter((id) => !M.series[id] || nowSec - M.series[id].at > FRESH_SEC).sort((a, b) => (M.series[a]?.at ?? 0) - (M.series[b]?.at ?? 0));
   let read = 0;
   for (const id of due.slice(0, HISTORY_PER_RUN)) {

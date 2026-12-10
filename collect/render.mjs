@@ -6,7 +6,6 @@ import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf, MIN_CHANGE } from './accounts.mjs';
-import { COUNT as MARKET_COUNT } from './markets.mjs';
 import { LOAN_APPS } from './liquidations.mjs';
 import { MIN_BUSY, MIN_USUAL } from './movers.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
@@ -997,7 +996,7 @@ function marketsPage({ mk, meta }) {
   const body = `
 <h1>Markets</h1>
 <p class="finding">${finding}</p>
-<p class="lede">ALGO's price change over a day, week, month, 90 days, 180 days, a year, 2, 3 and 5 years, next to the ${MARKET_COUNT} largest coins by market cap. Prices only: this says how a coin's price moved, not why, and nothing about what it will do.</p>
+<p class="lede">ALGO's price change over a day, week, month, 90 days, 180 days, a year, 2, 3 and 5 years, next to the blockchains that compete with it and the largest as benchmarks. Prices only: this says how a coin's price moved, not why, and nothing about what it will do.</p>
 <p class="muted" id="markets-live">The two tables further down follow prices live, about once a minute while this page is open; this table refreshes with the rest of the site every 15 minutes.</p>
 <h2>Where ALGO stands</h2>
 ${table('markets-algo', WHERE_COLUMNS, where, { sortable: false })}
@@ -2139,7 +2138,7 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Markets</h2>
 <ul>
-<li><strong>Coins</strong> are the ${MARKET_COUNT} largest by market cap on CoinGecko that have a price of their own: stablecoins (a price near $1 that hasn't moved more than 2% in a month or 6% in a year), tokenised funds and wrapped, staked or bridged copies of another coin are left out. A fixed list of well-known coins (Chainlink, Cosmos, Kaspa, Pepe, Polkadot and others outside the top ${MARKET_COUNT}) is always added, and so is ALGO. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
+<li><strong>Coins</strong> are a list chosen by hand: Bitcoin and Ethereum as benchmarks and the blockchains that compete with Algorand or are often compared with it (Solana, Cardano, Stellar, Hedera, Avalanche, Aptos, Sui, NEAR and others), plus ALGO. Meme coins, exchange tokens, gold, stablecoins, tokenised funds and wrapped, staked or bridged copies of another coin are left out on purpose. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
 <li><strong>2, 3 and 5 years</strong> come from Coinbase's public daily candles (the day's opening price against today's price), for the coins with a USD market there and old enough; others show a dash. A coin is only used if Coinbase's price a year ago is within a third of CoinGecko's, in case two coins share a symbol. These are read a few coins per run, once, since old days don't change.</li>
 <li><strong>Changes</strong> are a coin's current price against its price 24 hours, 7, 30 and 365 days ago from CoinGecko's list, and against the start of the day 90 and 180 days back from its daily prices, which are read a few coins per collector run, so a coin's 90 and 180 day figures can be blank for the first hour. A window ends now, so the 24-hour figure is a rolling day. <strong>Against BTC</strong> divides a coin's change by Bitcoin's over the same window.</li>
 <li><strong>#</strong> is CoinGecko's market cap rank, so it skips the coins left out. <strong>Place</strong> is ALGO's rank by change among the coins with a figure for that window, shown once at least 20 have one: 1st had the best change. Prices only, from <a href="https://www.coingecko.com/">CoinGecko</a>; nothing here says what a price will do.</li>
