@@ -234,3 +234,8 @@ tr.mark td { background: color-mix(in srgb, var(--series-1) 9%, transparent); fo
 
 td.up { color: var(--up); }
 td.down { color: var(--down); }
+td.flash-up { animation: flash-up 1.6s ease-out; }
+td.flash-down { animation: flash-down 1.6s ease-out; }
+@keyframes flash-up { from { color: var(--up); background: color-mix(in srgb, var(--up) 22%, transparent); } to { color: var(--ink); background: transparent; } }
+@keyframes flash-down { from { color: var(--down); background: color-mix(in srgb, var(--down) 22%, transparent); } to { color: var(--ink); background: transparent; } }
+@media (prefers-reduced-motion: reduce) { td.flash-up, td.flash-down { animation: none; } }

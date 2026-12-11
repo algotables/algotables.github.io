@@ -1140,6 +1140,16 @@ if (first) {
       cell.classList.toggle('up', value > 0);
       cell.classList.toggle('down', value < 0);
     };
+    // The price itself stays in the normal text color; when it moves it flashes green or red and fades back.
+    const putPrice = (cell, value, text) => {
+      const before = Number(cell.dataset.v);
+      cell.textContent = text;
+      cell.dataset.v = String(value);
+      if (!(before > 0) || value === before) return;
+      cell.classList.remove('flash-up', 'flash-down');
+      void cell.offsetWidth;
+      cell.classList.add(value > before ? 'flash-up' : 'flash-down');
+    };
     let ref = null;
     let rows = [];
     const load = async () => {
@@ -1179,7 +1189,7 @@ if (first) {
           const id = tr.dataset.k;
           const now = priceOf(id);
           if (!(now > 0) || !ref[id]) continue;
-          if (!vsBtc && col.price != null) put(tr.cells[col.price], now, dollars(now));
+          if (!vsBtc && col.price != null) putPrice(tr.cells[col.price], now, dollars(now));
           for (const [w, base] of Object.entries(ref[id])) {
             if (col[w] == null) continue;
             let change = now / base - 1;
