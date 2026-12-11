@@ -1,28 +1,51 @@
 # ALGO Tables
 
-Independent tables built straight from the Algorand chain, live at https://algotables.github.io.
+Independent, open tables built straight from the Algorand chain, live at https://algotables.github.io.
 
+No accounts, no ads, no tracking beyond basic analytics. Every number is computed from chain data, and each page has a Method section saying exactly how.
+
+## What's on the site
+
+- **Quantum**: Falcon-signed transactions and accounts, over several time windows.
 - **Security Budget**: who pays Algorand's validators, how much fees cover, and how long the FeeSink lasts.
-- **Stake**: every account that proposed a block in the last 90 days, with its blocks against what its stake predicts.
+- **Stake**: every account that proposed a block, with its blocks against what its stake predicts, plus staking pools and liquid staking.
+- **Tokens** and **Apps**: activity per asset and per project, with daily charts and window tables.
+- **Accounts**: look up any address for balances, tokens, block proposals, Folks Finance loans and Haystack staking, read live in your browser.
+- **Flows**: where ALGO and USDC moved, by window.
+- **Movers**, **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins.
+- **Lending** and **Liquidations**: Folks Finance pools and at-risk loans.
+- **Bonfire**: burn pools and burn lists.
+- **Data status**: what's fresh, what's paused and why.
 
-Each page explains how its numbers are made, and every table downloads as CSV or JSON from `/data` (see `/data/manifest.json` for freshness).
+Every table downloads as CSV or JSON from `/data` (see `/data/manifest.json` for freshness).
 
 ## How it works
 
-`collect/` is a Node 22 collector with no dependencies. A GitHub Actions job (`.github/workflows/collect.yml`) runs it about every 15 minutes:
+`collect/` is a Node 22 collector with no dependencies. A GitHub Actions job (`.github/workflows/collect.yml`) runs it about every 15 minutes, and also on every push to `collect/**` or `registry/**`:
 
-1. Read new block headers, online stake, the FeeSink balance, proposer accounts and NFD names from Nodely's free API, NFD and CoinGecko.
-2. Spend whatever budget is left filling in history back to January 2025.
+1. Read new blocks, transactions, app state and accounts from [Nodely's](https://nodely.io) public Algorand API, plus prices from CoinGecko, Binance, Coinbase and DEX pools.
+2. Spend whatever request budget is left filling in history. A per-run allowance and a circuit breaker keep the job inside Nodely's daily free quota, and steps that don't need Nodely (markets, technicals, prices) keep running if it runs out.
 3. Check that every round is counted exactly once; if anything fails, nothing is published.
-4. Render static pages plus CSV and JSON, push the output and the collector's state to the `site` branch, and deploy it to GitHub Pages.
+4. Render static pages plus CSV and JSON, push the output and the collector's state (`state/*.json.gz`) to the `site` branch, and deploy to GitHub Pages.
 
-`registry/foundation.json` holds figures copied by hand from the Algorand Foundation's reports (holdings and published reward totals).
+The site itself is static HTML with one small script (`collect/assets/app.js`) and a strict Content-Security-Policy. The script handles live prices over Binance's WebSocket, sorting, search, watchlists, range buttons and the account lookup, which asks Nodely directly from your browser.
+
+## Repo layout
+
+- `collect/`: the collector (`run.mjs`), one module per data area (`activity`, `tokens`, `apps`, `flows`, `lending`, `liquidations`, `markets`, `technicals`, `quantum`, ...), the renderer (`render.mjs`) and the assets (`collect/assets/`).
+- `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), the Algorand Foundation's published figures (`foundation.json`) and the promo bar (`promos.json`).
 
 ## Running it
 
 ```sh
-node collect/test.mjs        # offline smoke test with synthetic blocks
+node collect/test.mjs        # offline smoke test with synthetic data; also checks the rendered site
 node collect/run.mjs out     # one real run (needs network); state in out/state, pages in out/site
 ```
 
-The old tabbed site lives in the git history before this commit.
+## Contributing
+
+Corrections to names, labels and registry entries are the easiest way to help: open an issue or a pull request. If a number looks wrong, say which page and what you expected.
+
+## License
+
+MIT, see `LICENSE.md`.
