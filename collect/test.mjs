@@ -554,10 +554,13 @@ const LIQ_CALL = {
   for (let i = 0; i < n; i++) { const p = 1 + i * 0.01; d.l.push(p * 0.95); d.h.push(p * 1.05); d.c.push(p); }
   d.h[100] = 50; // an old peak
   const T = { v: 1, coins: { algorand: { at: nowT, src: { kind: 'binance', sym: 'ALGOUSDT' }, done: true, d, intra: { at: nowT, price: 8, w: { '1h': [8.1, 7.9], '24h': [8.5, 7.5], '7d': null }, h: indicators(Array.from({ length: 300 }, (_, i) => 7 + i * 0.001)) } } } };
-  const M2 = { coins: [{ id: 'algorand', symbol: 'algo', name: 'Algorand', price: 8, rank: 1 }, { id: 'bitcoin', symbol: 'btc', name: 'Bitcoin', price: 9, rank: 2 }] };
+  const clone = (price) => ({ at: nowT, src: { kind: 'binance', sym: 'X' }, done: true, d: { ...d, c: d.c.map((v) => v * price / 8), l: d.l.map((v) => v * price / 8), h: d.h.map((v) => v * price / 8) }, intra: { at: nowT, price, w: { '1h': [price, price * 0.99], '24h': [price * 1.02, price * 0.97], '7d': null }, h: null } });
+  T.coins.bitcoin = clone(9);
+  T.coins.ethereum = clone(7);
+  const M2 = { coins: [{ id: 'algorand', symbol: 'algo', name: 'Algorand', price: 8, rank: 1 }, { id: 'bitcoin', symbol: 'btc', name: 'Bitcoin', price: 9, rank: 2 }, { id: 'ethereum', symbol: 'eth', name: 'Ethereum', price: 7, rank: 3 }] };
   const tk = buildTech(T, M2, nowT);
   const ta = tk?.rows[0];
-  assert(tk.rows.length === 1 && ta.price === 8 && ta.win['1h'][0] === 8.1 && ta.win['7d'] === null && ta.win['5y'] === null && ta.win.All[0] === 50 && ta.win['1y'][1] < 8 && ta.win['30d'][0] >= 8, `technicals windows: ${JSON.stringify(ta?.win)}`);
+  assert(tk.rows.length === 3 && tk.charts.algo.c.at(-1) === 8 && tk.charts.algo.sma200.at(-1) > 0 && tk.charts.algo.sma50[10] === null && Object.keys(tk.charts.peers).length === 2 && ta.price === 8 && ta.win['1h'][0] === 8.1 && ta.win['7d'] === null && ta.win['5y'] === null && ta.win.All[0] === 50 && ta.win['1y'][1] < 8 && ta.win['30d'][0] >= 8, `technicals windows: ${JSON.stringify(ta?.win)}`);
   assert(ta.ind.d.sma[200] > 0 && ta.ind.d.rsi > 0 && ta.ind.d.rsi < 100 && ta.ind.h.rsi != null && buildTech(emptyTech(), M2, nowT) === null, 'technicals indicators');
   globalThis.__tk = tk;
 }

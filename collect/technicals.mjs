@@ -186,5 +186,25 @@ export function buildTech(T, M, nowSec) {
     });
   }
   if (!rows.some((r) => r.id === 'algorand')) return null;
-  return { asOf: Math.max(...Object.values(T.coins).map((x) => x.at ?? 0)), windows: TECH_WINDOWS, rows };
+  // Daily closes for the charts: ALGO's whole history with its 50 and 200 day averages, and Bitcoin and Ethereum for comparison.
+  const daily = (id) => {
+    const e = T.coins[id];
+    const row = rows.find((r) => r.id === id);
+    if (!e?.d || !row) return null;
+    const c = e.d.c.slice();
+    c[c.length - 1] = row.price;
+    return { t0: e.d.t0, c };
+  };
+  const algoD = daily('algorand');
+  const avg = (c, n) => c.map((_, i) => {
+    if (i < n - 1) return null;
+    let s = 0;
+    for (let k = i - n + 1; k <= i; k++) {
+      if (c[k] == null) return null;
+      s += c[k];
+    }
+    return sig(s / n);
+  });
+  const charts = { algo: { ...algoD, sma50: avg(algoD.c, 50), sma200: avg(algoD.c, 200) }, peers: Object.fromEntries(['bitcoin', 'ethereum'].map((id) => [id, daily(id)]).filter(([, v]) => v)) };
+  return { asOf: Math.max(...Object.values(T.coins).map((x) => x.at ?? 0)), windows: TECH_WINDOWS, rows, charts };
 }

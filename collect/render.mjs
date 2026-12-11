@@ -482,7 +482,7 @@ export const DATA_FILES = [
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
   { page: 'Movers', href: 'movers/', what: 'Tokens and projects busier or quieter than usual.', files: ['movers.json'] },
   { page: 'Data status', href: 'status/', what: 'Whether each part of the collector is working, when it last did, how much of Nodely\'s daily quota is used, and how much history is still filling.', files: ['health.json'] },
-  { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json'] },
+  { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json', 'technicals-charts.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
   { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans, the daily snapshots and USDC and USDt supply.", files: ['lending.json'] },
   { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the amount burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
@@ -1107,6 +1107,122 @@ export function techRange(row, w) {
   const [hi, lo] = hl;
   return { window: w, hi, lo, fromHigh: row.price / hi - 1, fromLow: row.price / lo - 1, pos: hi > lo ? (row.price - lo) / (hi - lo) : null };
 }
+
+// Technicals charts: pre-drawn for each range and switched by the range buttons (app.js).
+const CHART_DAY = 86400;
+function thin(series, from, to) {
+  // [day, value] pairs from `from` to `to`, one per bucket (the bucket's last value) so a long range stays near 360 points.
+  const n = to - from + 1;
+  const stepDays = Math.max(1, Math.ceil(n / 360));
+  const out = [];
+  for (let d = to; d >= from; d -= stepDays) out.push(d);
+  return out.reverse().map((d) => [d, series.map((s) => s(d))]);
+}
+function logTicks(lo, hi) {
+  const out = [];
+  for (let p = Math.floor(Math.log10(lo)); p <= Math.ceil(Math.log10(hi)); p++) for (const m of [1, 2, 5]) {
+    const v = m * 10 ** p;
+    if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v);
+  }
+  return out.length >= 2 ? out : [lo, hi];
+}
+function dayLabelAt(d, spanDays) {
+  const date = new Date(d * CHART_DAY * 1000);
+  const mon = date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
+  return spanDays > 400 ? `${mon} ${String(date.getUTCFullYear()).slice(2)}` : `${mon} ${date.getUTCDate()}`;
+}
+// lines: [{ cls, get(day) -> value|null, name, fmt }]; log: log-scaled y axis.
+function techLine({ from, to, lines, log, format, aria, endLabels }) {
+  const W = 720;
+  const H = 260;
+  const L = 60;
+  const R = endLabels ? 70 : 16;
+  const T = 14;
+  const B = 28;
+  const pts = thin(lines.map((l) => l.get), from, to);
+  const all = pts.flatMap(([, vs]) => vs).filter((v) => v > 0);
+  if (all.length < 2) return '';
+  let lo = Math.min(...all);
+  let hi = Math.max(...all);
+  const f = log ? Math.log : (v) => v;
+  let ticks;
+  if (log) {
+    ticks = logTicks(lo, hi);
+    lo = Math.min(lo, ticks[0]);
+    hi = Math.max(hi, ticks.at(-1));
+  } else {
+    const step = niceStep((hi - lo || hi) / 4);
+    lo = Math.max(0, Math.floor(lo / step) * step);
+    hi = Math.ceil(hi / step) * step;
+    ticks = [];
+    for (let v = lo; v <= hi + step / 2; v += step) ticks.push(v);
+  }
+  const y = (v) => T + (H - T - B) * (1 - (f(v) - f(lo)) / (f(hi) - f(lo) || 1));
+  const x = (d) => L + ((d - from) / Math.max(1, to - from)) * (W - L - R);
+  const grid = ticks.map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${format(v)}</text>`).join('');
+  const span = to - from;
+  const xl = [0, 0.25, 0.5, 0.75, 1].map((p) => Math.round(from + span * p));
+  const xs = xl.map((d, i) => `<text class="tick" x="${x(d).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === xl.length - 1 ? 'end' : 'middle'}">${dayLabelAt(d, span)}</text>`).join('');
+  const paths = lines.map((l, k) => {
+    let d = '';
+    let pen = false;
+    for (const [day, vs] of pts) {
+      const v = vs[k];
+      if (!(v > 0)) { pen = false; continue; }
+      d += `${pen ? 'L' : 'M'}${x(day).toFixed(1)},${y(v).toFixed(1)}`;
+      pen = true;
+    }
+    return d ? `<path class="line ${l.cls}" d="${d}"/>` : '';
+  }).join('');
+  const labels = endLabels ? lines.map((l, k) => {
+    const last = pts.at(-1)?.[1][k];
+    return last > 0 ? `<text class="label end ${l.cls}" x="${(W - R + 6).toFixed(1)}" y="${(y(last) + 4).toFixed(1)}">${esc(l.short)} ${format(last)}</text>` : '';
+  }).join('') : '';
+  const every = Math.ceil(pts.length / 150);
+  const hp = pts.filter((_, i) => i % every === 0);
+  const band = (W - L - R) / Math.max(1, hp.length);
+  const hits = hp.map(([day, vs]) => `<g class="bar"><title>${esc(`${new Date(day * CHART_DAY * 1000).toISOString().slice(0, 10)}: ${lines.map((l, k) => (vs[k] > 0 ? `${l.name} ${l.fmt(vs[k])}` : null)).filter(Boolean).join(', ')}`)}</title><path class="hit" d="M${(x(day) - band / 2).toFixed(1)},${T}h${band.toFixed(1)}v${H - T - B}h-${band.toFixed(1)}z"/></g>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${xs}${paths}${labels}${hits}</svg>`;
+}
+function rangeSet(group, ranges, def, draw, caption, legend) {
+  const buttons = ranges.map((r) => `<button type="button" data-group="${group}" data-r="${esc(r.key)}"${r.key === def ? ' aria-pressed="true"' : ''}>${esc(r.label)}</button>`).join('');
+  const figs = ranges.map((r) => `<figure class="chart range" data-group="${group}" data-r="${esc(r.key)}"${r.key === def ? '' : ' hidden'}>${draw(r)}<figcaption>${caption}</figcaption></figure>`).join('');
+  return `<div class="range-tabs" role="group" aria-label="Range">${buttons}</div>\n<p class="legend">${legend}</p>\n${figs}`;
+}
+function technicalsCharts(ch, now) {
+  const today = Math.floor(now / CHART_DAY);
+  const A = ch.algo;
+  const at = (arr, t0) => (d) => arr[d - t0] ?? null;
+  const day0 = A.t0;
+  const last = day0 + A.c.length - 1;
+  const priceRanges = [['90', '3 months', 90], ['365', '1 year', 365], ['1095', '3 years', 1095], ['1825', '5 years', 1825], ['all', 'All', null]].map(([key, label, n]) => ({ key, label, from: n ? Math.max(day0, last - n + 1) : day0, to: last }));
+  const usd = (v) => techPrice(v);
+  const price = rangeSet('price', priceRanges, '365', (r) => techLine({
+    from: r.from, to: r.to, log: true, format: usd, aria: "ALGO's price with its 50 and 200 day averages",
+    lines: [
+      { cls: 'l1', get: at(A.c, day0), name: 'Price', short: '', fmt: usd },
+      { cls: 'l2', get: at(A.sma50, day0), name: '50-day average', short: '', fmt: usd },
+      { cls: 'l3', get: at(A.sma200, day0), name: '200-day average', short: '', fmt: usd },
+    ],
+  }), "ALGO's daily closing price on a log scale, so equal distances are equal percentage moves, with the average of its last 50 and 200 closes. Hover for the numbers. Long ranges show one point per few days.",
+  '<span class="key l1"></span> Price <span class="key l2"></span> 50-day average <span class="key l3"></span> 200-day average');
+  const peers = ch.peers;
+  let compare = '';
+  if (peers.bitcoin && peers.ethereum) {
+    const cmpRanges = [['30', '30 days', 30], ['90', '3 months', 90], ['365', '1 year', 365], ['1095', '3 years', 1095]].map(([key, label, n]) => ({ key, label, n, from: Math.max(day0, peers.bitcoin.t0, peers.ethereum.t0, last - n + 1), to: last }));
+    const rebased = (arr, t0, from) => { const base = arr[from - t0]; return (d) => (base > 0 && arr[d - t0] > 0 ? (arr[d - t0] / base) * 100 : null); };
+    compare = rangeSet('compare', cmpRanges, '365', (r) => techLine({
+      from: r.from, to: r.to, log: false, endLabels: true, format: (v) => v.toFixed(0), aria: 'ALGO, Bitcoin and Ethereum rebased to 100 at the start of the range',
+      lines: [
+        { cls: 'l1', get: rebased(A.c, day0, r.from), name: 'ALGO', short: 'ALGO', fmt: (v) => v.toFixed(1) },
+        { cls: 'l2', get: rebased(peers.bitcoin.c, peers.bitcoin.t0, r.from), name: 'Bitcoin', short: 'BTC', fmt: (v) => v.toFixed(1) },
+        { cls: 'l3', get: rebased(peers.ethereum.c, peers.ethereum.t0, r.from), name: 'Ethereum', short: 'ETH', fmt: (v) => v.toFixed(1) },
+      ],
+    }), 'Each coin\'s daily closing price as a percentage of its price on the first day shown, so 100 is where it started: above is a gain, below a loss. Hover for the numbers.',
+    '<span class="key l1"></span> ALGO <span class="key l2"></span> Bitcoin <span class="key l3"></span> Ethereum');
+  }
+  return `<h2>ALGO's price</h2>\n${price}${compare ? `\n<h2>ALGO against Bitcoin and Ethereum</h2>\n${compare}` : ''}`;
+}
 function technicalsPage({ tk, meta }) {
   const algo = tk.rows.find((x) => x.id === 'algorand');
   const winRows = tk.windows.map((w) => techRange(algo, w));
@@ -1156,6 +1272,7 @@ function technicalsPage({ tk, meta }) {
 <p class="finding">${finding}</p>
 <p class="lede">Where ALGO's price sits in its range over every window from the last hour to all time, and plain readings from its price history: RSI and moving averages on hourly and daily candles. These are measurements, not buy or sell signals, and nothing here says what a price will do.</p>
 <p class="muted" id="technicals-live">The ranges follow ALGO's price live, every 15 seconds while this page is open; highs, lows and indicators refresh with the rest of the site every 15 minutes.</p>
+${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 <h2>ALGO's range</h2>
 ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
 <h2>ALGO's indicators</h2>
@@ -1163,7 +1280,7 @@ ${table('tech-indicators', indCols, indRows, { sortable: false })}
 <p class="downloads">RSI is Wilder's 14-period reading from 0 to 100 on closing prices; an average is the plain mean of the last 20, 50, 100 or 200 closes, hourly on the left and daily on the right. "Price against it" is how far the price is above (▲) or below (▼) that average.</p>
 <h2>Every coin</h2>
 ${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
-<p class="downloads">Candles from Binance's public market-data endpoint (USDT treated as a dollar) or, for coins it doesn't list, Coinbase's. ALGO's history starts ${esc(algo.since)} from ${esc(algo.source)}${algo.complete ? '' : ' (older candles are still being read, so "All time" can only widen)'}. Download: <a href="../data/technicals.json">JSON</a></p>`;
+<p class="downloads">Candles from Binance's public market-data endpoint (USDT treated as a dollar) or, for coins it doesn't list, Coinbase's. ALGO's history starts ${esc(algo.since)} from ${esc(algo.source)}${algo.complete ? '' : ' (older candles are still being read, so "All time" can only widen)'}. Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
   return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows from the last hour to all time, with RSI and moving averages.", depth: 1, active: 'Technicals', body, meta });
 }
 function technicalsPendingPage({ meta }) {
@@ -2305,6 +2422,7 @@ function methodologyPage({ meta }) {
 <li><strong>Candles</strong> come from Binance's public market-data endpoint (ALGO against USDT, which is treated as a dollar) or, for coins it doesn't list, from Coinbase's public candles. Each coin uses the first source whose latest price is within about a fifth of CoinGecko's, in case a symbol belongs to two coins. Daily candles are kept for the coin's whole history, with a few older pages read every run until they reach its first day; 5-minute and hourly candles are read each run for the last day and the last 12 days.</li>
 <li><strong>Range:</strong> the high and low over a window, from 5-minute candles for the last hour and day, hourly candles for 7 days and daily candles for 30 days to 5 years and all time. A coin shows a dash for a window longer than its history. <strong>From high</strong> and <strong>from low</strong> are the price against each; <strong>where in the range</strong> is 0% at the low and 100% at the high. The price is the latest candle's close, so a new high or low is counted at once. All time is the coin's history on that exchange, which can begin after the coin's very first trades.</li>
 <li><strong>RSI</strong> is Wilder's 14-period relative strength index of closing prices, from 0 to 100, and an <strong>average</strong> is the plain mean of the last 20, 50, 100 or 200 closes: hourly candles for the 1 hour readings, daily for the 1 day readings. These describe what the price has done; they are not buy or sell signals, and this site gives none.</li>
+<li><strong>Charts:</strong> ALGO's price is its daily close (today's is the latest price) on a log scale, with the plain average of its last 50 and 200 closes; the comparison rebases ALGO, Bitcoin and Ethereum to 100 on the first day of the range. Long ranges thin to about one point per few days so the page stays light. The charts are drawn when the site is built, so they move with the collector, not live.</li>
 <li><strong>Live:</strong> on the Technicals page, ALGO's range table is recomputed from the header price every 15 seconds. The indicators and the other coins refresh with the collector.</li>
 </ul>
 <h2>Markets</h2>
@@ -2450,7 +2568,11 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
     await writeOut(`${dir}/data/health.json`, health);
   }
   await writeOut(`${dir}/technicals/index.html`, technicals ? technicalsPage({ tk: technicals, meta }) : technicalsPendingPage({ meta }));
-  if (technicals) await writeOut(`${dir}/data/technicals.json`, { generatedAt: meta.generatedAt, source: 'Binance and Coinbase candles', ...technicals });
+  if (technicals) {
+    const { charts, ...rest } = technicals;
+    await writeOut(`${dir}/data/technicals.json`, { generatedAt: meta.generatedAt, source: 'Binance and Coinbase candles', ...rest });
+    if (charts) await writeOut(`${dir}/data/technicals-charts.json`, { generatedAt: meta.generatedAt, note: 'Daily closes from t0 (a day number: days since 1970-01-01); ALGO with its 50 and 200 day averages, Bitcoin and Ethereum.', ...charts });
+  }
   if (quantum) for (const w of Object.keys(quantum.windows)) await writeOut(`${dir}/${quantumPath(w)}`, quantumPage({ qm: quantum, w, meta }));
   else await writeOut(`${dir}/quantum/index.html`, quantumPendingPage({ meta }));
   await writeOut(`${dir}/bonfire/index.html`, burnList ? bonfirePage({ bl: burnList, meta }) : bonfirePendingPage({ meta }));

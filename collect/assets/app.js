@@ -1271,6 +1271,17 @@ if (first) {
   }
 }
 
+// Range buttons above the Technicals charts: show one pre-drawn range at a time.
+{
+  for (const btn of document.querySelectorAll('.range-tabs button')) {
+    btn.addEventListener('click', () => {
+      const group = btn.dataset.group;
+      for (const b of document.querySelectorAll(`.range-tabs button[data-group="${group}"]`)) b.setAttribute('aria-pressed', String(b === btn));
+      for (const f of document.querySelectorAll(`figure.range[data-group="${group}"]`)) f.hidden = f.dataset.r !== btn.dataset.r;
+    });
+  }
+}
+
 // Technicals: ALGO's range table follows the header price, recomputing from the page's own highs and lows.
 {
   const winTable = document.getElementById('tech-windows');
