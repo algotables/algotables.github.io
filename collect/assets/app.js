@@ -4,7 +4,7 @@
 // Moving between the pages of one section (time windows, ALGO and USDC, Pools and Liquidations) swaps the new page's
 // content in and leaves the scroll where it is, instead of loading a whole new page.
 let loadedPath = location.pathname + location.search;
-async function softLoad(href, push = true) {
+async function softLoad(href, push = true, top = false) {
   const res = await fetch(href, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
@@ -15,11 +15,18 @@ async function softLoad(href, push = true) {
   const foot = doc.querySelector('footer');
   if (foot) document.querySelector('footer')?.replaceWith(document.adoptNode(foot));
   document.title = doc.title;
-  for (const k of ['generated', 'build']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
+  // The header's links are relative to the page they came from, so it is swapped too (the theme button carried over).
+  const head = doc.querySelector('header.top');
+  const toggle = document.querySelector('.theme-toggle');
+  if (head) {
+    document.querySelector('header.top').replaceWith(document.adoptNode(head));
+    if (toggle) document.querySelector('header.top .bar')?.append(toggle);
+  }
+  for (const k of ['generated', 'build', 'root']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
   if (push) history.pushState(null, '', href);
   loadedPath = location.pathname + location.search;
   run(false, true);
-  scrollTo(0, y);
+  scrollTo(0, top ? 0 : y);
   if (typeof gtag === 'function') gtag('event', 'page_view', { page_location: location.href, page_title: document.title });
 }
 
@@ -962,7 +969,7 @@ if (first) {
   const check = async () => {
     if (found || document.hidden) return;
     try {
-      const res = await fetch(`${base}data/version.json?t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch(`/data/version.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return;
       const now = (await res.json()).build;
       if (now && now !== build) {
@@ -1071,7 +1078,7 @@ if (first) {
       if (fresh || polling || document.hidden) return;
       polling = true;
       try {
-        const res = await fetch(`${base}data/version.json?t=${Date.now()}`, { cache: 'no-store' });
+        const res = await fetch(`/data/version.json?t=${Date.now()}`, { cache: 'no-store' });
         const latest = res.ok ? Date.parse((await res.json()).generatedAt ?? '') : 0;
         if (latest > gen()) {
           fresh = true;
@@ -1253,18 +1260,18 @@ if (first) {
   }
 }
 
-// The section switchers (time windows, ALGO and USDC, Pools and Liquidations) load in place; anything unusual
+// The section switchers (time windows, ALGO and USDC, Pools and Liquidations) and the menu load in place; anything unusual
 // (a modified click, another site, a failed load) behaves as an ordinary link.
 if (first) {
   document.addEventListener('click', (event) => {
-    const a = event.target.closest?.('nav.windows a, nav.subnav a');
+    const a = event.target.closest?.('nav.windows a, nav.subnav a, header.top nav a, header.top a.brand');
     if (!a || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || a.origin !== location.origin || a.target) return;
     event.preventDefault();
-    softLoad(a.href).catch(() => { location.href = a.href; });
+    softLoad(a.href, true, Boolean(a.closest('header.top'))).catch(() => { location.href = a.href; });
   });
   addEventListener('popstate', () => {
     if (location.pathname + location.search === loadedPath) return;
-    softLoad(location.href, false).catch(() => location.reload());
+    softLoad(location.href, false, true).catch(() => location.reload());
   });
 }
 
