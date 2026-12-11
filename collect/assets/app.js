@@ -1133,7 +1133,7 @@ if (first) {
     const btcTable = document.getElementById('markets-btc');
     const note = document.getElementById('markets-live');
     const dollars = (v) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
-    const signed = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
+    const signed = (v, digits = 1) => `${v > 0 ? '▲ ' : v < 0 ? '▼ ' : ''}${Math.abs(v * 100).toFixed(digits)}%`;
     const put = (cell, value, text) => {
       cell.textContent = text;
       cell.dataset.v = String(value);
@@ -1198,7 +1198,7 @@ if (first) {
               if (!(btc > 0 && baseBtc > 0)) continue;
               change = now / base / (btc / baseBtc) - 1;
             }
-            put(tr.cells[col[w]], change, signed(change));
+            put(tr.cells[col[w]], change, signed(change, w === '1h' ? 2 : 1));
           }
         }
       }

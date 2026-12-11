@@ -970,6 +970,8 @@ function moversPendingPage({ meta }) {
 
 // Markets: ALGO's price against the other large coins over several windows.
 const signed = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`);
+// In the tables: a small triangle for the direction and the size without a sign, two decimals for the hour.
+const arrowed = (digits) => (v) => (v == null ? '—' : `${v > 0 ? '▲ ' : v < 0 ? '▼ ' : ''}${Math.abs(v * 100).toFixed(digits)}%`);
 const placeOf = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] ?? 'th'}`;
 const WHERE_ALGO = (mk) => {
   const algo = mk.rows.find((r) => r.id === 'algorand');
@@ -977,16 +979,16 @@ const WHERE_ALGO = (mk) => {
 };
 const WHERE_COLUMNS = [
   { key: 'window', label: 'Window' },
-  { key: 'change', label: 'ALGO', num: true, fmt: signed, tone: true },
+  { key: 'change', label: 'ALGO', num: true, fmt: arrowed(1), tone: true },
   { key: 'rank', label: 'Place among the coins', num: true, fmt: (v, x) => (v ? `${placeOf(v)} of ${x.of}` : '—') },
   { key: 'beaten', label: 'Coins it beat', num: true, fmt: (v) => (v == null ? '—' : n0(v)) },
-  { key: 'vsBtc', label: 'Against BTC', num: true, fmt: signed, tone: true, phone: false },
+  { key: 'vsBtc', label: 'Against BTC', num: true, fmt: arrowed(1), tone: true, phone: false },
 ];
 function marketsPage({ mk, meta }) {
   const coinCell = (x) => `<span class="name">${esc(x.name)}</span><span class="muted sub">${esc(x.symbol)}</span>`;
   const price = (v) => (v >= 100 ? `$${n0(v)}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
   const phoneShown = new Set(['24h', '30d', '1y']);
-  const changeCols = (of) => mk.windows.map((w) => ({ key: w, label: w, num: true, fmt: signed, tone: true, value: (x) => x[of][w], phone: phoneShown.has(w) }));
+  const changeCols = (of) => mk.windows.map((w) => ({ key: w, label: w, num: true, fmt: arrowed(w === '1h' ? 2 : 1), tone: true, value: (x) => x[of][w], phone: phoneShown.has(w) }));
   const rows = mk.rows.map((x) => ({ ...x, mark: x.id === 'algorand' }));
   const usdCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, { key: 'price', label: 'Price', num: true, fmt: price, phone: false }, ...changeCols('usd')];
   const btcCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, ...changeCols('btc')];
@@ -2141,7 +2143,7 @@ function methodologyPage({ meta }) {
 <li><strong>Coins</strong> are a list chosen by hand: Bitcoin and Ethereum as benchmarks and the blockchains that compete with Algorand or are often compared with it (Solana, Cardano, Stellar, Hedera, Avalanche, Aptos, Sui, NEAR and others), plus ALGO. Meme coins, exchange tokens, gold, stablecoins, tokenised funds and wrapped, staked or bridged copies of another coin are left out on purpose. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
 <li><strong>2, 3 and 5 years</strong> come from Coinbase's public daily candles (the day's opening price against today's price), for the coins with a USD market there and old enough; others show a dash. A coin is only used if Coinbase's price a year ago is within a third of CoinGecko's, in case two coins share a symbol. These are read a few coins per run, once, since old days don't change.</li>
 <li><strong>Changes</strong> are a coin's current price against its price 1 hour, 24 hours, 7, 30 and 365 days ago from CoinGecko's list, and against the start of the day 90 and 180 days back from its daily prices, which are read a few coins per collector run, so a coin's 90 and 180 day figures can be blank for the first hour. A window ends now, so the 24-hour figure is a rolling day. <strong>Against BTC</strong> divides a coin's change by Bitcoin's over the same window.</li>
-<li><strong>Live prices:</strong> while the Markets page is open, the Price change and Against BTC tables ask for current prices (your browser asks directly, only while the tab is visible): CoinGecko about once a minute for every coin (one call that also gives the exact 1-hour and 24-hour changes, so those two windows are worked out fresh each minute), and Binance's public market-data endpoint every 15 seconds for the coins it lists against USDT, which is treated as a dollar. A Binance price is used only if it is within 3% of CoinGecko's latest, in case two coins share a symbol. Each change is recomputed from the page's own numbers: a coin's price at the start of a window is its price divided by one plus its change, so a new price gives a new change. A table sorted by one of those columns stays sorted as they move. Green is a rise and red a fall, with the sign always shown; the price itself stays plain and flashes green or red for a moment when it ticks up or down. The Where ALGO stands table and its places refresh with the rest of the site, not live. Prices under $1 show four significant digits.</li>
+<li><strong>Live prices:</strong> while the Markets page is open, the Price change and Against BTC tables ask for current prices (your browser asks directly, only while the tab is visible): CoinGecko about once a minute for every coin (one call that also gives the exact 1-hour and 24-hour changes, so those two windows are worked out fresh each minute), and Binance's public market-data endpoint every 15 seconds for the coins it lists against USDT, which is treated as a dollar. A Binance price is used only if it is within 3% of CoinGecko's latest, in case two coins share a symbol. Each change is recomputed from the page's own numbers: a coin's price at the start of a window is its price divided by one plus its change, so a new price gives a new change. A table sorted by one of those columns stays sorted as they move. Green is a rise and red a fall, with a triangle for the direction and no sign (two decimals for the hour, one for the rest); the price itself stays plain and flashes green or red for a moment when it ticks up or down. The Where ALGO stands table and its places refresh with the rest of the site, not live. Prices under $1 show four significant digits.</li>
 <li><strong>#</strong> is CoinGecko's market cap rank, so it skips the coins left out. <strong>Place</strong> is ALGO's rank by change among the coins with a figure for that window, shown once at least 20 have one: 1st had the best change. Prices only, from <a href="https://www.coingecko.com/">CoinGecko</a>; nothing here says what a price will do.</li>
 </ul>
 <h2>Lending</h2>
