@@ -1510,6 +1510,28 @@ if (first) {
     pull();
     setInterval(pull, 15_000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+    // Binance's public stream pushes ALGO's price about once a second, and a browser doesn't slow a page's open
+    // connection the way it slows a hidden tab's timers, so the title keeps moving in a background tab. The 15 second
+    // poll above stays as the fallback while the stream is down.
+    {
+      let wait = 1000;
+      const open = () => {
+        let ws;
+        try { ws = new WebSocket('wss://data-stream.binance.vision/ws/algousdt@miniTicker'); } catch { return; }
+        ws.onopen = () => { wait = 1000; };
+        ws.onmessage = (e) => {
+          try {
+            const t = JSON.parse(e.data);
+            const price = Number(t.c);
+            const o = Number(t.o);
+            if (price > 0 && o > 0) show(price, (price / o - 1) * 100, o);
+          } catch { /* ignore a bad frame */ }
+        };
+        ws.onclose = () => { setTimeout(open, wait); wait = Math.min(wait * 2, 60_000); };
+        ws.onerror = () => ws.close();
+      };
+      open();
+    }
     // A page swap changes the title; put the reading back in front of it.
     new MutationObserver(() => { if (prefix && !document.title.startsWith(prefix)) paintTitle(); }).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
   }
