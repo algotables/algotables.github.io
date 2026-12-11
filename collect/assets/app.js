@@ -1531,6 +1531,8 @@ if (first) {
         ws.onerror = () => ws.close();
       };
       open();
+      // Holding a Web Lock asks the browser not to freeze this page while it's in the background.
+      try { navigator.locks?.request('algotables-ticker', () => new Promise(() => {})); } catch { /* not supported */ }
     }
     // A page swap changes the title; put the reading back in front of it.
     new MutationObserver(() => { if (prefix && !document.title.startsWith(prefix)) paintTitle(); }).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
