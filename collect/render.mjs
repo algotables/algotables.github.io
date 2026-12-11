@@ -504,6 +504,7 @@ export const DATA_FILES = [
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
   { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans, the daily snapshots and USDC and USDt supply.", files: ['lending.json'] },
   { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the amount burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
+  { page: 'Account pages: Folks Finance loans', href: 'lookup/', what: "What each account has deposited as collateral and borrowed in Folks Finance loans, read from the loan apps' own records.", files: ['folks-loans.json'] },
   { page: 'Portfolio values', href: 'lookup/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings.', files: ['portfolio.json'] },
   { page: 'Quantum', href: 'quantum/', what: 'Transactions and accounts signing with Falcon, a post-quantum scheme: daily counts and the busiest accounts.', files: ['quantum.json'] },
   { page: 'Liquidations', href: 'liquidations/', what: 'Every liquidation in the last year, the loans closest to liquidation and the ALGO-fall ladder.', files: ['liquidations.json', 'liquidations.csv', 'loans-at-risk.csv'] },
@@ -2523,6 +2524,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Balances</strong> come from Nodely's indexer: every account holding over 1 million ALGO, listed every 6 hours. Shares are of all ALGO in accounts, from algod's ledger supply.</li>
 <li><strong>Biggest changes</strong> compare today's balances with a snapshot of the same list kept once a day (the last listing of each UTC day, in whole ALGO, 35 days back), so a comparison appears once a snapshot that old exists. Only accounts over the threshold at both times are ranked, so an account that crossed it, or fell below it, isn't, and a balance moving between one owner's accounts shows as both a rise and a fall.</li>
+<li><strong>Folks Finance loans</strong> on an account page list the collateral an account has deposited and what it has borrowed, from the loan apps' records (a loan lives in its own account, which names its owner). They are read about every run with the loans near liquidation (<code>data/folks-loans.json</code>), so they can be a few minutes old; a loan holding under $1 is left out, and so is one with an asset the oracle doesn't price, such as a liquidity token. Amounts include interest to the read time and are valued in ALGO like the holdings above, at spot prices. Collateral isn't in the account's wallet, so it is not in the holdings total.</li>
 <li><strong>Holdings</strong> on an account page are valued in ALGO the way the Bonfire page values what is burned: what the amount would fetch sold into the Tinyman and Pact pools for that token, not price times amount, with the Tinyman and Pact liquidity tokens the account holds opened up into their share of each pool. Tokens whose pools hold under $1,000 on one side are left out and counted as a number. Prices and depths are read about twice a day (<code>data/portfolio.json</code>). The balance in the opening sentence follows the live chain balance when it differs from the six-hourly snapshot, with the snapshot's figure beside it.</li>
 <li><strong>Online</strong> is the account's participation status, and <strong>takes rewards</strong> its incentive eligibility, as on Stake.</li>
 <li><strong>What it is</strong> comes from the chain where it can: the FeeSink and the rewards pool are protocol accounts, and an app's own account is named by its app and project. Exchanges and the Algorand Foundation can't be named from the chain, so their labels come from <a href="${REPO}/blob/main/registry/labels.json">a file in the repo</a> that cites a source for each, today Haystack's ALGO holders list. The site shows the source wherever it shows a label. ALGO Tables doesn't label private individuals.</li>
@@ -2549,7 +2551,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -2600,6 +2602,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   else await writeOut(`${dir}/quantum/index.html`, quantumPendingPage({ meta }));
   await writeOut(`${dir}/bonfire/index.html`, burnList ? bonfirePage({ bl: burnList, meta }) : bonfirePendingPage({ meta }));
   if (burnList) await writeOut(`${dir}/data/burn-tokens.json`, { generatedAt: meta.generatedAt, ...burnList });
+  if (folks && Object.keys(folks.owners).length) await writeOut(`${dir}/data/folks-loans.json`, { generatedAt: meta.generatedAt, asOf: folks.at, note: 'Every Folks Finance loan holding anything, by the account that owns it: [loan app, [[asset ID, collateral in the asset\'s base units]], [[asset ID, borrowed in base units]]]. Collateral and borrows include interest to the read time.', apps: LOAN_APPS, loans: folks.owners });
   if (portfolio) await writeOut(`${dir}/data/portfolio.json`, { generatedAt: meta.generatedAt, ...portfolio });
   if (quantum) await writeOut(`${dir}/data/quantum.json`, { generatedAt: meta.generatedAt, ...quantum });
   await writeOut(`${dir}/lending/index.html`, lending ? lendingPage({ g: lending, tokens, meta }) : lendingPendingPage({ meta }));

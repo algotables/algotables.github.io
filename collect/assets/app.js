@@ -656,6 +656,50 @@ if (lookup) {
         el('p', { className: 'downloads', textContent: `Only tokens with at least $${P.minDepthUsd.toLocaleString('en-US')} of liquidity on one side of their pools are valued${unvalued ? `; ${unvalued.toLocaleString('en-US')} other ${unvalued === 1 ? 'token is' : 'tokens are'} left out` : ''}. Pact and Tinyman liquidity tokens are counted as the tokens inside them. Value is what the amount would fetch sold into the pools, so a large holding of a thinly traded token is worth less than price times amount (the spot value). It's an estimate of liquidity, not a bid. Prices read ${P.asOf ? new Date(P.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'recently'}.` }));
       })();
     }
+    // Folks Finance loans: collateral and borrows live in a loan account, so they are not among the wallet's holdings.
+    if (!isBurn) {
+      const folksBox = el('div');
+      parts.push(folksBox);
+      (async () => {
+        let F;
+        let P;
+        try {
+          [F, P] = await Promise.all([fetch(`${root}data/folks-loans.json`).then((r) => r.json()), fetch(`${root}data/portfolio.json`).then((r) => r.json())]);
+        } catch { return; }
+        const loans = F.loans?.[address];
+        if (!loans?.length) return;
+        const fmt = (n) => n.toLocaleString('en-US', { maximumFractionDigits: n < 10 ? 4 : n < 1000 ? 2 : 0 });
+        const side = (list) => {
+          const cell = el('td');
+          let algo = 0;
+          let unpriced = 0;
+          list.forEach(([id, raw], i) => {
+            const t = id === 0 ? [1, null, 6, 'ALGO'] : P.tokens[id];
+            const amount = raw / 10 ** (t ? t[2] : 0);
+            if (i) cell.append(document.createElement('br'));
+            cell.append(`${fmt(amount)} `, id === 0 ? 'ALGO' : el('a', { className: 'tok', href: `${root}token/live/?id=${id}`, textContent: t?.[3] || `ASA ${id}` }));
+            if (t) algo += amount * t[0]; else unpriced++;
+          });
+          return { cell, algo, unpriced };
+        };
+        let coll = 0;
+        let debt = 0;
+        const rows = loans.map(([app, c, b]) => {
+          const cs = side(c);
+          const bs = side(b);
+          coll += cs.algo;
+          debt += bs.algo;
+          return el('tr', {}, el('td', { textContent: F.apps[app] ?? `App ${app}` }), cs.cell, bs.cell);
+        });
+        const section = [
+          el('h2', { textContent: 'Folks Finance loans' }),
+          el('p', { className: 'muted', textContent: `${loans.length.toLocaleString('en-US')} ${loans.length === 1 ? 'loan' : 'loans'}: about ${fmt(coll)} ALGO deposited as collateral${debt > 0 ? ` and ${fmt(debt)} ALGO borrowed` : ''}, at spot prices (tokens without a price here are left out of these totals).` }),
+          el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Loan' }), el('th', { scope: 'col', textContent: 'Collateral' }), el('th', { scope: 'col', textContent: 'Borrowed' }))), el('tbody', {}, ...rows))),
+          el('p', { className: 'downloads', textContent: `Read from the loan apps ${new Date(F.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC. Collateral sits in the loan, not the wallet, so it isn't in the holdings above.` }),
+        ];
+        folksBox.append(...section);
+      })();
+    }
     if (!isBurn && known.length) {
       known.sort((a, b) => b.amount / 10 ** (tokens.get(b['asset-id']).decimals ?? 0) - a.amount / 10 ** (tokens.get(a['asset-id']).decimals ?? 0));
       const rows = known.map((h) => {

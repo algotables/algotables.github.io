@@ -82,7 +82,7 @@ export function valueLoan(kv, pools, indexes, prices, now) {
       coll += value;
       eColl += value * pool.cf;
       fx[ALGO_LINKED.has(pool.asset) ? 'collAlgo' : 'collOther'] += value * pool.cf;
-      colAssets.push([pool.asset, value]);
+      colAssets.push([pool.asset, value, Math.round((Number(cb) * ix.dii * (1 + (ix.dir / 1e16) * (dt / YEAR))) / 1e14)]);
     }
     const bp = Number(u64(kv.b ?? '', i));
     const bb = u64(kv.bb ?? '', i);
@@ -98,7 +98,7 @@ export function valueLoan(kv, pools, indexes, prices, now) {
       borrow += value;
       eBorrow += value * pool.bf;
       fx[ALGO_LINKED.has(pool.asset) ? 'borAlgo' : 'borOther'] += value * pool.bf;
-      borAssets.push([pool.asset, value]);
+      borAssets.push([pool.asset, value, Math.round((Number(bb) * index) / last)]);
     }
   }
   return { coll, borrow, health: eBorrow > 0 ? eColl / eBorrow : null, colAssets, borAssets, fx };
@@ -118,7 +118,8 @@ export function dropToLiquidation(v) {
 }
 
 export const LADDER = [0.05, 0.1, 0.2, 0.3, 0.5];
-export const emptyPositions = () => ({ at: null, apps: {}, rows: [], ladder: [], top: [], debt: 0 });
+export const emptyPositions = () => ({ at: null, apps: {}, rows: [], ladder: [], top: [], debt: 0, owners: {} });
+export const MIN_OWNED = 1; // dollars of collateral plus borrows before a loan is kept for its owner's account page
 
 // Every loan of every loan app, valued now: about twenty requests. The loans worth listing (borrowing at
 // least $10, with health under 1.25) are kept, closest to liquidation first.
@@ -127,6 +128,8 @@ export async function refreshPositions(P, nowSec, reserveMs) {
   const prices = oraclePrices(oracle);
   const indexes = poolIndexes(manager);
   const rows = [];
+  const owners = {};
+  let cut = false;
   const apps = {};
   const loans = []; // every loan borrowing $10 or more, for who owes the most
   const ladder = LADDER.map((drop) => ({ drop, loans: 0, debt: 0 }));
@@ -142,9 +145,15 @@ export async function refreshPositions(P, nowSec, reserveMs) {
         if (!s) continue;
         const kv = {};
         for (const k of s['key-value'] ?? []) kv[Buffer.from(k.key, 'base64').toString('latin1')] = k.value.bytes ? hexOf(k.value.bytes) : k.value.uint;
-        if (!kv.bb || /^0*$/.test(kv.bb)) continue;
-        A.borrowers++;
+        const hasBorrow = kv.bb && !/^0*$/.test(kv.bb);
+        const hasColl = kv.cb && !/^0*$/.test(kv.cb);
+        if (!hasBorrow && !hasColl) continue;
         const v = valueLoan(kv, pools, indexes, prices, nowSec);
+        const who = typeof kv.u === 'string' && kv.u.length === 64 ? encodeAddress(Buffer.from(kv.u, 'hex')) : null;
+        // Every loan with something in it, collateral only or borrowing, is kept under its owner for the account pages.
+        if (v && who && v.coll + v.borrow >= MIN_OWNED) (owners[who] ??= []).push([Number(app), v.colAssets.map(([id, , amount]) => [id, amount]), v.borAssets.map(([id, , amount]) => [id, amount])]);
+        if (!hasBorrow) continue;
+        A.borrowers++;
         if (!v) {
           A.unpriced++;
           continue;
@@ -162,8 +171,9 @@ export async function refreshPositions(P, nowSec, reserveMs) {
         if (v.health < SHOW_BELOW || (drop != null && drop < 0.2)) rows.push({ drop, app: Number(app), escrow: a.address, owner: typeof kv.u === 'string' && kv.u.length === 64 ? encodeAddress(Buffer.from(kv.u, 'hex')) : null, collateral: v.coll, borrowed: v.borrow, health: v.health, colAssets: v.colAssets.map(([id]) => id), borAssets: v.borAssets.map(([id]) => id), stable: Number(u64(kv.t ?? '', 0)) > 0 });
       }
       next = (j.accounts ?? []).length === 1000 ? j['next-token'] : null;
-    } while (next && !spent(reserveMs));
+    } while (next && !(cut = spent(reserveMs)));
   }
+  if (!cut) P.owners = owners;
   P.at = nowSec;
   P.apps = apps;
   P.ladder = ladder;

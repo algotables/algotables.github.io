@@ -586,7 +586,7 @@ const LIQ_CALL = {
   }
   globalThis.__qm = qm;
 }
-await renderSite(`${dir}/site`, { portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm });
+await renderSite(`${dir}/site`, { portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
@@ -930,4 +930,14 @@ console.log('all checks passed; output in', dir);
 {
   const home = await readFile(`${dir}/site/index.html`, 'utf8');
   assert(home.includes('<h2>Today</h2>') && /Large ALGO payments/.test(home.split('<h2>Today</h2>')[1].split('<h2>')[0]), 'the home page has a Today block with the large payments tile');
+}
+
+{
+  const f = JSON.parse(await readFile(`${dir}/site/data/folks-loans.json`, 'utf8'));
+  assert(f.loans.AAAA[0][0] === 971388781 && f.apps[971388781] === 'General', 'the Folks loans file is written by owner');
+  const kv = { u: '00', c: '0'.repeat(16 * 14) + (1).toString(16).padStart(16, '0'), cb: '0'.repeat(16 * 14) + (1_000_000).toString(16).padStart(16, '0'), b: '0'.repeat(240), bb: '0'.repeat(240), l: '0'.repeat(240) };
+  const pools = { 1: { asset: 0, cf: 0.8, bf: 1 } };
+  const ix = { 1: { vbir: 0, vbii: 1e14, dir: 0, dii: 2e14, lu: 100 } };
+  const v = valueLoan(kv, pools, ix, { 0: 1e10 }, 100);
+  assert(v && v.colAssets[0][0] === 0 && v.colAssets[0][2] === 2_000_000 && v.borAssets.length === 0 && v.borrow === 0, 'a collateral-only loan is valued, with the amount of the underlying asset');
 }
