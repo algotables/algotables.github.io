@@ -1315,6 +1315,35 @@ if (first) {
         // offline or rate limited: the next minute tries again
       }
     };
+    // Binance's price stream for the same coins: a new price about once a second, so rows keep flashing between the polls.
+    let stream = null;
+    let streamWait = 1000;
+    let pending = false;
+    const openStream = () => {
+      if (stream || sig.aborted || !pairs) return;
+      const bySym = Object.fromEntries(Object.entries(pairs).map(([id, s]) => [s, id]));
+      let ws;
+      try { ws = new WebSocket(`wss://data-stream.binance.vision/stream?streams=${Object.values(pairs).map((s) => `${s.toLowerCase()}@miniTicker`).join('/')}`); } catch { return; }
+      stream = ws;
+      ws.onopen = () => { streamWait = 1000; };
+      ws.onmessage = (e) => {
+        try {
+          const d = JSON.parse(e.data).data;
+          const price = Number(d?.c);
+          const id = bySym[d?.s];
+          if (!id || !(price > 0)) return;
+          fast[id] = price;
+          if (!pending) { pending = true; setTimeout(() => { pending = false; apply(); }, 400); }
+        } catch { /* ignore a bad frame */ }
+      };
+      ws.onclose = () => {
+        stream = null;
+        if (!sig.aborted) setTimeout(openStream, streamWait);
+        streamWait = Math.min(streamWait * 2, 60_000);
+      };
+      ws.onerror = () => ws.close();
+      sig.addEventListener('abort', () => ws.close());
+    };
     const pullBinance = async () => {
       if (document.hidden || !rows.length) return;
       try {
@@ -1328,6 +1357,7 @@ if (first) {
         }
         const ids = Object.keys(pairs);
         if (!ids.length) return;
+        openStream();
         const res = await fetch(`${BINANCE}?symbols=${encodeURIComponent(JSON.stringify(ids.map((id) => pairs[id])))}`);
         if (!res.ok) return;
         const bySymbol = Object.fromEntries((await res.json()).map((x) => [x.symbol, Number(x.price)]));
