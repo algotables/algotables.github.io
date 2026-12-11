@@ -174,7 +174,7 @@ assert(JSON.stringify(tokens.pages.map((p) => p.id).sort()) === JSON.stringify([
   assert(made.has('TOP') && !made.has('LOW') && made.get('KEPT').holdings[0]?.id === 3 && made.get('KEPT').roles[0]?.roles.join() === 'creator', 'a token outside the top adds to pages its holders already have, without making new ones');
 }
 const daily100 = tokenPageData(100).daily;
-assert(daily100.length === 91 && daily100.at(-1).partial && daily100.at(-1).transfers === 2 && daily100.at(-1).wallets === 4, `today is partial: ${JSON.stringify(daily100.at(-1))}`);
+assert(daily100.length === 366 && daily100.at(-1).partial && daily100.at(-1).transfers === 2 && daily100.at(-1).wallets === 4, `today is partial: ${JSON.stringify(daily100.at(-1))}`);
 assert(JSON.stringify(daily100.at(-2)) === JSON.stringify({ day: yesterday, transfers: 2, wallets: 4 }) && daily100.at(-3).transfers === 1 && daily100[0].transfers === null, 'whole days, and gaps where nothing was collected');
 assert(tokenPageData(100).windows['24h'].rank === 1 && tokenPageData(200).info === null, 'page ranks and missing info');
 assert(tokenPageData(100).info.holders[1].name === 'bob<i>.algo' && tokenPageData(100).info.circulating === 600_000, 'holders carry names and circulating supply');
@@ -621,7 +621,7 @@ assert(token200.includes('Not collected yet'), 'a page without holders yet says 
 assert(tokensHtml.includes('href="../token/100/"') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="token/100/"') && (await readFile(`${dir}/site/tokens/7d/index.html`, 'utf8')).includes('href="../../token/100/"'), 'leaderboards link to token pages from every depth');
 const tokenJson = JSON.parse(await readFile(`${dir}/site/data/token/100.json`, 'utf8'));
 const boardJson = JSON.parse(await readFile(`${dir}/site/data/tokens.json`, 'utf8'));
-assert(tokenJson.daily.day.length === 91 && tokenJson.daily.lastDayPartial && JSON.stringify(boardJson.pages.sort()) === JSON.stringify([100, 200]), 'page data downloads');
+assert(tokenJson.daily.day.length === 366 && tokenJson.daily.lastDayPartial && JSON.stringify(boardJson.pages.sort()) === JSON.stringify([100, 200]), 'page data downloads');
 const holdersHtml = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
 assert(holdersHtml.indexOf('Burn address (Bonfire)') < holdersHtml.indexOf('HOLD3') && holdersHtml.includes('Burn address (Bonfire)') && holdersHtml.includes('of the total supply') && holdersHtml.includes('Burned: ') && holdersHtml.includes('The 12 largest holders are listed below') && holdersHtml.includes(`/${pad('HOLD3')}/`) || holdersHtml.includes(`lookup/?address=${pad('HOLD3')}`), 'a token page lists its deep holders, each linked to its account');
 const appsHtml = await readFile(`${dir}/site/apps/index.html`, 'utf8');

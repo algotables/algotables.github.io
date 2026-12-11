@@ -303,7 +303,8 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
 
   const pageIds = [...new Set(NEAR_WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, pageTop).map((r) => String(r.id))))];
   const holderIds = new Set(NEAR_WINDOWS.flatMap((w) => out.windows[w].rows.slice(0, holderTop).map((r) => String(r.id))));
-  const series = daysBack(yesterday, 90).reverse(); // a token's own page charts its last 90 days
+  const series = daysBack(yesterday, DAYS).reverse(); // a token's own page charts up to its last year by day, and older months
+  const archMonths = Object.entries(T.arch?.months ?? {});
   const walletsSince = (id, day) => {
     const from = dayStartBucket(day);
     let k = 0;
@@ -321,6 +322,11 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
       return { day, transfers: null, wallets: null };
     });
     if (T.cur === today) daily.push({ day: today, transfers: T.curCount[id] ?? 0, wallets: walletsSince(id, today), partial: true });
+    // Older months from the archive, the last year's days added up by month: a token the archive trimmed out of a month counts 0 there.
+    const months = {};
+    for (const [m, M] of archMonths) months[m] = M.c[id]?.[0] ?? 0;
+    for (const [day, items] of Object.entries(T.days)) months[day.slice(0, 7)] = (months[day.slice(0, 7)] ?? 0) + (items[id]?.[0] ?? 0);
+    const monthly = Object.entries(months).sort(([a], [b]) => (a < b ? -1 : 1)).map(([month, n]) => ({ month, n }));
     const e = T.pages?.[id];
     return {
       id: Number(id),
@@ -334,6 +340,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
         }),
       ),
       daily,
+      monthly,
       info: e
         ? {
             asOf: e.at,

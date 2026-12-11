@@ -350,19 +350,43 @@ function monthlyChart(monthly) {
 
 const dayLabel = (day) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
 
-// A token's transfers each day for 90 days, labelled at the start of each month.
-function dailyChart(daily) {
-  if (daily.filter((r) => ok(r.transfers)).length < 2) return '';
-  return barChart({
-    rows: daily,
-    value: (r) => r.transfers,
-    xLabel: (r) => (r.day.endsWith('-01') ? dayLabel(r.day) : ''),
-    tip: (r) => (ok(r.transfers) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.transfers)} transfers, ${n0(r.wallets)} active wallets` : `${dayLabel(r.day)}: not collected yet`),
-    aria: 'Transfers each day',
-    labelLast: false, // its label would sit against today's column
-    caption: 'Transfers each UTC day for the last 90 days. The lighter column is today so far; hover a column for its active wallets. The day-by-day table below has every value.',
-  });
+// A token's transfers with range buttons: days for up to a year, months for All. Each range is drawn when the site is built.
+function dailyChart(daily, monthly) {
+  const days = daily.filter((r) => ok(r.transfers)).length;
+  if (days < 2) return '';
+  const ranges = [['7', '7 days', 7], ['30', '30 days', 30], ['60', '60 days', 60], ['90', '90 days', 90], ['180', '180 days', 180], ['365', '1 year', 365], ['all', 'All', null]];
+  const draw = ([key, , n]) => {
+    if (n == null) {
+      if ((monthly ?? []).length < 2) return '';
+      const last = monthly.at(-1).month;
+      return barChart({
+        rows: monthly,
+        value: (r) => r.n,
+        xLabel: (r) => (r.month.endsWith('-01') && (monthly.length <= 48 || r.month.slice(5) === '01') ? r.month.slice(0, 4) : ''),
+        tip: (r) => `${MONTHS[Number(r.month.slice(5)) - 1]} ${r.month.slice(0, 4)}${r.month === last ? ' so far' : ''}: ${n0(r.n)} transfers`,
+        aria: 'Transfers each month',
+        labelLast: false,
+        caption: 'Transfers each month since the first one collected. A month with days not collected yet adds up only the days we have. Hover a column for its number.',
+      });
+    }
+    const rows = daily.slice(-(n + (daily.at(-1)?.partial ? 1 : 0)));
+    if (rows.filter((r) => ok(r.transfers)).length < 2) return '';
+    return barChart({
+      rows,
+      value: (r) => r.transfers,
+      xLabel: (r, i) => (n <= 7 ? dayLabel(r.day) : n <= 31 ? (i % 7 === 0 ? dayLabel(r.day) : '') : r.day.endsWith('-01') || (n <= 60 && r.day.endsWith('-15')) ? dayLabel(r.day) : ''),
+      tip: (r) => (ok(r.transfers) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.transfers)} transfers, ${n0(r.wallets)} active wallets` : `${dayLabel(r.day)}: not collected yet`),
+      aria: `Transfers each day, last ${n} days`,
+      labelLast: false, // its label would sit against today's column
+      caption: `Transfers each UTC day for the last ${n} days. The lighter column is today so far; hover a column for its active wallets. Days not collected yet are blank.`,
+    });
+  };
+  const figs = ranges.map((x) => [x, draw(x)]).filter(([, h]) => h);
+  const def = figs.some(([x]) => x[0] === '90') ? '90' : figs.at(-1)[0][0];
+  const buttons = figs.map(([[key, label]]) => `<button type="button" data-group="tok" data-r="${key}"${key === def ? ' aria-pressed="true"' : ''}>${label}</button>`).join('');
+  return `<div class="range-tabs" role="group" aria-label="Range">${buttons}</div>\n${figs.map(([[key], h]) => `<div class="range" data-group="tok" data-r="${key}"${key === def ? '' : ' hidden'}>${h}</div>`).join('\n')}`;
 }
+
 
 function coverageNote(meta) {
   if (meta.historyDone) return '';
@@ -1191,7 +1215,7 @@ function techLine({ from, to, lines, log, format, aria, endLabels }) {
 function rangeSet(group, ranges, def, draw, caption, legend) {
   const buttons = ranges.map((r) => `<button type="button" data-group="${group}" data-r="${esc(r.key)}"${r.key === def ? ' aria-pressed="true"' : ''}>${esc(r.label)}</button>`).join('');
   const figs = ranges.map((r) => `<figure class="chart range" data-group="${group}" data-r="${esc(r.key)}"${r.key === def ? '' : ' hidden'}>${draw(r)}<figcaption>${caption}</figcaption></figure>`).join('');
-  return `<div class="range-tabs" role="group" aria-label="Range">${buttons}</div>\n<p class="legend">${legend}</p>\n${figs}`;
+  return `<div class="range-tabs" role="group" aria-label="Range">${buttons}</div>\n${legend ? `<p class="legend">${legend}</p>\n` : ''}${figs}`;
 }
 function technicalsCharts(ch, now) {
   const today = Math.floor(now / CHART_DAY);
@@ -2150,13 +2174,13 @@ ${holdersTile}
 ${i && !i.deleted && i.burned != null && i.total > 0 ? (i.burned > 0 ? tile('Burned', `${sharePct(i.burned / i.total)} of the supply`, `${amount(units(i.burned, i.decimals))}${p.unit ? ` ${p.unit}` : ''} in the burn address`) : tile('Burned', 'None', 'nothing in the burn address')) : ''}
 ${i?.burnedOver?.[30] != null ? tile('Burned, last 30 days', `${compact(units(i.burnedOver[30], i.decimals))}${p.unit ? ` ${p.unit}` : ''}`, i.burnedOver[7] != null ? `${compact(units(i.burnedOver[7], i.decimals))} in the last 7 days` : '') : ''}
 </div>
-${dailyChart(p.daily)}
+${dailyChart(p.daily, p.monthly)}
 <h2>Activity by window</h2>
 ${table('windows', windowColumns, WINDOWS.map((w) => ({ w, ...p.windows[w] })), { sortable: false })}
 ${holdersSection(p)}
 ${factsSection(p)}
 <details class="more"><summary>Day by day</summary>
-${table('days', dayColumns, [...p.daily].reverse(), { sortable: false })}
+${table('days', dayColumns, p.daily.slice(-91).reverse(), { sortable: false })}
 </details>
 <p class="downloads">Download this page's data: <a href="${r}data/token/${p.id}.json">JSON</a></p>`;
   return page({
@@ -2487,6 +2511,7 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Token pages</h2>
 <ul>
+<li><strong>The transfers chart</strong> on a token's page has buttons for 7, 30, 60, 90 and 180 days and a year, drawn one column a day from the same daily counts as the table below it (days not collected yet are blank), and All, one column a month since the first collected. A month adds up only the days we have, and a token the archive trimmed out of an old month counts 0 there, so early months can read low until the history is complete. There is no 1 hour or 24 hour chart: those windows keep totals, not a series. Each range is drawn when the site is built, so the buttons only switch between them.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
 <li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>

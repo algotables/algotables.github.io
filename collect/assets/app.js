@@ -1354,7 +1354,7 @@ if (first) {
     btn.addEventListener('click', () => {
       const group = btn.dataset.group;
       for (const b of document.querySelectorAll(`.range-tabs button[data-group="${group}"]`)) b.setAttribute('aria-pressed', String(b === btn));
-      for (const f of document.querySelectorAll(`figure.range[data-group="${group}"]`)) f.hidden = f.dataset.r !== btn.dataset.r;
+      for (const f of document.querySelectorAll(`.range[data-group="${group}"]`)) f.hidden = f.dataset.r !== btn.dataset.r;
     });
   }
 }
