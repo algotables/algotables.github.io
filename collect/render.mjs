@@ -369,16 +369,6 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-// "Today": the last 24 hours at a glance, from the same tables further down. A tile appears only when its data exists.
-function todayBlock({ flows, liquidations }) {
-  const tiles = [];
-  const f = flows?.algo?.windows['24h'];
-  if (f) tiles.push(tile('Large ALGO payments', n0(f.moves), `${compact(f.amount)} ALGO moved, last 24 hours`));
-  const l = liquidations?.windows['24h'];
-  if (l) tiles.push(tile('Liquidations', n0(l.count), `${n0(l.escrows)} loans, last 24 hours`));
-  return tiles.length ? `<h2>Today</h2>\n<div class="tiles">\n${tiles.join('\n')}\n</div>` : '';
-}
-
 function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, technicals, health, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
@@ -396,7 +386,6 @@ ${tile('Falcon accounts', n0(quantum.windows['24h'].accounts), 'active in the la
 ${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the last 30 days')}
 </div>
 <p class="downloads"><a href="quantum/index.html">Daily counts and the busiest accounts</a></p>` : '<p class="muted">Collecting the first days.</p>'}
-${todayBlock({ flows, liquidations })}
 <h2><a href="security-budget/index.html">Security Budget</a></h2>
 <p>Who pays Algorand's validators, how much, and for how long.</p>
 <div class="tiles">
@@ -2426,10 +2415,6 @@ function methodologyPage({ meta }) {
 <li><strong>Burned</strong> is everything at the ARC-54 burn address, read from the indexer once a day: its ALGO balance and its tokens. Tinyman V2 and Pact liquidity tokens burned there count for what is inside them (their share of each pool's reserves), added to the ALGO and to each token. Tinyman V1 and Algofi liquidity tokens aren't opened and show only as tokens.</li>
 <li><strong>Value in ALGO</strong> is what the amount would fetch sold into the pools, not price times amount: a pool can only pay the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth. Depth sums every Tinyman and Pact pool for the token; tokens with no pool have no value. It's an estimate of liquidity, not a bid.</li>
 <li><strong>Over time</strong> is one reading a day, starting from the first day every pool had been read; days before that aren't rebuilt. Today's reading is replaced by each run.</li>
-</ul>
-<h2>Today</h2>
-<ul>
-<li>On the home page, Quantum comes first, with Falcon transactions and accounts over the last 24 hours, 7 days and 30 days, made as described under Quantum. Under it, "Today" repeats two figures from pages further down: large ALGO payments from <a href="../flows/index.html">Flows</a> and liquidations from <a href="../liquidations/index.html">Liquidations</a>, both for the last 24 hours. A tile is left out when its data isn't there yet. It has no files of its own.</li>
 </ul>
 <h2>Data status</h2>
 <ul>

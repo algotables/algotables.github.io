@@ -929,7 +929,7 @@ console.log('all checks passed; output in', dir);
 
 {
   const home = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(home.includes('<h2>Today</h2>') && /Large ALGO payments/.test(home.split('<h2>Today</h2>')[1].split('<h2>')[0]), 'the home page has a Today block with the large payments tile');
+  assert(home.indexOf('<h2><a href="quantum/') < home.indexOf('<h2><a href="security-budget/'), 'Quantum is the first section on the home page');
 }
 
 {
