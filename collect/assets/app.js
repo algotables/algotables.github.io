@@ -1372,8 +1372,7 @@ if (first) {
     const paintTitle = () => {
       const t = document.title;
       const base = prefix && t.startsWith(prefix) ? t.slice(prefix.length) : t;
-      // The tab is short on room, so the site's name leaves the title (the header keeps it).
-      document.title = (prefix = box.hidden ? '' : `ALGO ${priceEl.textContent} ${changeEl.textContent} · `) + (box.hidden ? base : base.replace(/ · ALGO Tables$/, '').replace(/^ALGO Tables: ?/, ''));
+      document.title = (prefix = box.hidden ? '' : `ALGO ${priceEl.textContent} ${changeEl.textContent} · `) + base;
     };
     const show = (price, pct) => {
       if (!(price > 0) || !Number.isFinite(pct)) return;
