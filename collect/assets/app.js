@@ -1140,6 +1140,7 @@ if (first) {
       cell.classList.toggle('up', value > 0);
       cell.classList.toggle('down', value < 0);
     };
+    const inBtc = (v) => (v >= 1 ? v.toFixed(4) : v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v))))));
     // The price itself stays in the normal text color; when it moves it flashes green or red and fades back.
     const putPrice = (cell, value, text) => {
       const before = Number(cell.dataset.v);
@@ -1190,6 +1191,7 @@ if (first) {
           const now = priceOf(id);
           if (!(now > 0) || !ref[id]) continue;
           if (!vsBtc && col.price != null) putPrice(tr.cells[col.price], now, dollars(now));
+          if (vsBtc && col.priceBtc != null && btc > 0) putPrice(tr.cells[col.priceBtc], now / btc, inBtc(now / btc));
           for (const [w, base] of Object.entries(ref[id])) {
             if (col[w] == null) continue;
             let change = now / base - 1;
