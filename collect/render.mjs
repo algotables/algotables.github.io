@@ -460,6 +460,7 @@ ${tile('Tokens burned', n0(burnList.count), `${n0(burnList.priced)} have a price
 <ul class="elsewhere">
 <li><a href="https://lora.algokit.io">Lora</a> for accounts, assets, apps and transactions</li>
 <li><a href="https://hay.app">Haystack</a> for prices, charts and swaps</li>
+<li><a href="https://perawallet.app/">Pera Wallet</a> for a wallet to hold, send and swap ALGO and tokens</li>
 <li><a href="https://defillama.com/chain/algorand">DefiLlama</a> for DeFi TVL and fees</li>
 <li><a href="https://app.nf.domains">NFDomains</a> for .algo names</li>
 <li><a href="https://reti.nodely.io">Réti Pooling</a> for staking with a validator's pool</li>
