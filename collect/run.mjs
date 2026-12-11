@@ -37,11 +37,13 @@ const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...
 const Hs = (await readState(`${STATE}/health.json`, null)) ?? { steps: {} };
 async function step(name, fn) {
   const before = budget.bytes;
+  const readBefore = budget.nodely;
   const rec = (Hs.steps[name] ??= {});
   try {
     const result = await fn();
     log(`${name}:`, result ?? 'done', `[${Math.round((budget.bytes - before) / 1e6)} MB]`);
     Object.assign(rec, { ok: nowSec, error: null, note: typeof result === 'string' ? result.slice(0, 200) : null });
+    if (budget.nodely > readBefore) rec.read = nowSec; // it read from Nodely this run, as opposed to having nothing due
     return result;
   } catch (error) {
     errors.push({ step: name, error: error.message });

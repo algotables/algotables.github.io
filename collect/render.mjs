@@ -1035,6 +1035,7 @@ const STEP_INFO = {
   'burn address tokens': ['Burn address tokens', 'Bonfire'], 'burn address pools': ['Burned liquidity pools', 'Bonfire'], history: ['Block history', 'Chain'], 'token history': ['Token history', 'Tokens'], 'token names': ['Token names', 'Tokens'], 'token pages': ['Token holders', 'Tokens'], 'token checks': ['Token checks', 'Tokens'],
   'falcon transactions': ['Falcon transactions', 'Quantum'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
 };
+const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'loans near liquidation', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'liquidations', 'app calls', 'app names', 'app history']);
 const agoShort = (sec, now) => {
   const d = Math.max(0, now - sec);
   return d < 90 ? 'just now' : d < 5400 ? `${Math.round(d / 60)} min ago` : d < 172800 ? `${Math.round(d / 3600)} h ago` : `${Math.round(d / 86400)} days ago`;
@@ -1048,7 +1049,12 @@ function statusPage({ health, meta }) {
   const now = meta.now;
   const rows = Object.entries(health.steps)
     .filter(([name]) => STEP_INFO[name])
-    .map(([name, rec]) => ({ name: STEP_INFO[name][0], group: STEP_INFO[name][1], status: stepStatus(rec, now), ok: rec.ok ?? null, error: rec.error ?? null, note: rec.note ?? null }));
+    .map(([name, rec]) => {
+      const chain = NODELY_STEPS.has(name);
+      // A chain step has "worked" when it last read something; with the quota used up it is paused, not working.
+      const status = chain && health.nodely.out ? 'Paused' : stepStatus(rec, now);
+      return { name: STEP_INFO[name][0], group: STEP_INFO[name][1], status, ok: chain ? rec.read ?? null : rec.ok ?? null, error: status === 'Paused' ? 'Waiting for the daily quota to reset' : rec.error ?? null };
+    });
   const failing = rows.filter((x) => x.status === 'Failing').length;
   const n = health.nodely;
   const lag = health.chain.tip != null && health.chain.round != null ? health.chain.tip - health.chain.round : null;
@@ -1056,13 +1062,14 @@ function statusPage({ health, meta }) {
   const quota = n.out
     ? `<p class="notice">Nodely's free daily quota is used up, so anything read from the chain is paused until ${utc(n.resetsAt)}. Prices and candles come from other sources and keep updating.</p>`
     : '';
-  const line = failing ? `${failing} ${failing === 1 ? 'part is' : 'parts are'} failing right now.` : 'Every part of the collector is working.';
+  const paused = rows.filter((x) => x.status === 'Paused').length;
+  const line = paused ? `${paused} parts that read the chain are paused until the quota resets.${failing ? ` ${failing} are failing.` : ''}` : failing ? `${failing} ${failing === 1 ? 'part is' : 'parts are'} failing right now.` : 'Every part of the collector is working.';
   const cols = [
     { key: 'group', label: 'Area' },
     { key: 'name', label: 'Part' },
     { key: 'status', label: 'Status' },
-    { key: 'ok', label: 'Last worked', num: true, html: (x) => (x.ok ? `${esc(agoShort(x.ok, now))}<span class="muted sub">${esc(utc(x.ok))}</span>` : '—'), value: (x) => x.ok ?? 0 },
-    { key: 'error', label: 'Last problem', wrap: true, phone: false, html: (x) => (x.status === 'Working' ? '' : esc(x.error ?? '')) },
+    { key: 'ok', label: 'Last read', num: true, html: (x) => (x.ok ? `${esc(agoShort(x.ok, now))}<span class="muted sub">${esc(utc(x.ok))}</span>` : '—'), value: (x) => x.ok ?? 0 },
+    { key: 'error', label: 'Note', wrap: true, phone: false, html: (x) => (x.status === 'Working' ? '' : esc(x.error ?? '')) },
   ];
   const p = health.progress;
   const todo = [
@@ -1083,7 +1090,7 @@ ${tile('Last run', esc(agoShort(Date.parse(health.generatedAt) / 1000, now)), es
 </div>
 <h2>Each part of the collector</h2>
 ${table('status-steps', cols, rows, { sorted: { key: 'group', dir: 'ascending' }, sortable: false })}
-<p class="downloads">A run starts about every 15 minutes, sooner while history is filling. Failing means its latest attempt failed and it hasn't worked in the last hour; Retrying means it failed but worked within the hour. Download: <a href="../data/health.json">JSON</a> · <a href="../data/manifest.json">the last run's checks</a></p>
+<p class="downloads">A run starts about every 15 minutes, sooner while history is filling. Failing means its latest attempt failed and it hasn't worked in the last hour; Retrying means it failed but worked within the hour; Paused means it reads from Nodely and today's quota is used up. For parts that read from Nodely, last read is when one last downloaded something, so a quiet part with nothing due keeps its older time. Download: <a href="../data/health.json">JSON</a> · <a href="../data/manifest.json">the last run's checks</a></p>
 <h2>History still filling</h2>
 ${table('status-history', [{ key: 'what', label: 'Dataset' }, { key: 'state', label: 'Progress', num: true }], todo.map(([what, state]) => ({ what, state })), { sortable: false })}
 <p class="downloads">Older days fill in a little each run, within what Nodely's free quota allows. Tables built on them say when their early days are still partial.</p>`;
@@ -2289,7 +2296,7 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Data status</h2>
 <ul>
-<li>The <a href="../status/index.html">status page</a> lists each part of the collector with when it last worked and, if its latest attempt failed, why. <strong>Failing</strong> means the latest attempt failed and it hasn't worked in the last hour; <strong>Retrying</strong> means it failed but worked within the hour. The failure notes are the first line of the error the collector got.</li>
+<li>The <a href="../status/index.html">status page</a> lists each part of the collector with when it last worked and, if its latest attempt failed, why. <strong>Failing</strong> means the latest attempt failed and it hasn't worked in the last hour; <strong>Retrying</strong> means it failed but worked within the hour; <strong>Paused</strong> means it reads from Nodely and the day's quota is used up. The failure notes are the first line of the error the collector got.</li>
 <li><strong>Nodely quota:</strong> chain data comes from Nodely's free API, which allows a fixed amount of responses per UTC day (5 GB until 1 January 2027, 2 GB after). Each run takes an even share of what is left of the day, so the day's quota lasts and chain data keeps updating; if Nodely says it is used up, chain data waits for the reset at 00:00 UTC while prices and candles carry on. The usage shown is what this collector has read, so it can sit a little under Nodely's own count.</li>
 <li><strong>History still filling</strong> shows how much older data the collector still has to read, a little per run.</li>
 </ul>
