@@ -700,6 +700,39 @@ if (lookup) {
         folksBox.append(...section);
       })();
     }
+    // Haystack staking: each staker has a box in the staking app named by the account's public key, whose first
+    // 8 bytes are the HAY staked (6 decimals). Staked HAY has left the wallet, so it isn't among the holdings.
+    if (!isBurn) {
+      const stakeBox = el('div');
+      parts.push(stakeBox);
+      (async () => {
+        let key;
+        try {
+          const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+          let bits = '';
+          for (const ch of address) bits += chars.indexOf(ch).toString(2).padStart(5, '0');
+          key = Uint8Array.from({ length: 32 }, (_, i) => parseInt(bits.slice(i * 8, i * 8 + 8), 2));
+        } catch { return; }
+        const name = `b64:${btoa(String.fromCharCode(...key))}`;
+        let res;
+        try { res = await fetch(`${lookup.dataset.algod}/v2/applications/3321763884/box?name=${encodeURIComponent(name)}`); } catch { return; }
+        if (!res.ok) return;
+        const bytes = Uint8Array.from(atob((await res.json()).value), (c) => c.charCodeAt(0));
+        if (bytes.length < 8) return;
+        const staked = Number(new DataView(bytes.buffer).getBigUint64(0)) / 1e6;
+        if (!(staked > 0)) return;
+        let worth = '';
+        try {
+          const P = await (await fetch(`${root}data/portfolio.json`)).json();
+          const t = P.tokens[3160000000];
+          if (t) worth = ` (about ${(staked * t[0]).toLocaleString('en-US', { maximumFractionDigits: 0 })} ALGO at spot)`;
+        } catch { /* no price list: leave the value out */ }
+        stakeBox.append(
+          el('h2', { textContent: 'Staked in Haystack' }),
+          el('p', {}, `${staked.toLocaleString('en-US', { maximumFractionDigits: 2 })} `, el('a', { className: 'tok', href: `${root}token/live/?id=3160000000`, textContent: 'HAY' }), ` staked${worth}. Staked HAY sits in the staking app, not the wallet, so it isn't among the holdings above. It doesn't include rewards waiting to be claimed.`),
+        );
+      })();
+    }
     if (!isBurn && known.length) {
       known.sort((a, b) => b.amount / 10 ** (tokens.get(b['asset-id']).decimals ?? 0) - a.amount / 10 ** (tokens.get(a['asset-id']).decimals ?? 0));
       const rows = known.map((h) => {
