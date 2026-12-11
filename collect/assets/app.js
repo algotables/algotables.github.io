@@ -3,9 +3,9 @@
 // way, and the time-window links carry it to the other windows.
 // Moving between the pages of one section (time windows, ALGO and USDC, Pools and Liquidations) swaps the new page's
 // content in and leaves the scroll where it is, instead of loading a whole new page.
-// A price's colour flash: green or red against the price at the last flash, fading to plain over about 6 seconds, and
-// at most once every 15 seconds for each price, so it is plain again before the next. The number itself updates freely.
-const FLASH_GAP = 15_000;
+// A price's colour flash: green or red against the price at the last flash, fading to plain over about 6 seconds.
+const CYCLE = 15_000; // a price is redrawn once per cycle: flash and fade for about 6 seconds, then plain and still
+const FLASH_GAP = 10_000; // a guard so two flashes never overlap
 function flashPrice(el, price) {
   const base = Number(el.dataset.fp);
   const now = Date.now();
@@ -1279,6 +1279,7 @@ if (first) {
     };
     const apply = () => {
       if (!ref) return;
+      lastApply = Date.now();
       const open = Number(document.documentElement.dataset.algoOpen);
       if (open > 0) (ref.algorand ??= {})['24h'] = open; // the header's own 24-hour reference
       const btc = priceOf('bitcoin');
@@ -1324,7 +1325,7 @@ if (first) {
           for (const [w, k] of [['1h', 'price_change_percentage_1h_in_currency'], ['24h', 'price_change_percentage_24h_in_currency']]) if (typeof c[k] === 'number') ref[c.id][w] = c.current_price / (1 + c[k] / 100);
         }
         stamp = new Date().toLocaleTimeString();
-        apply();
+        if (Date.now() - lastApply >= CYCLE) apply();
       } catch {
         // offline or rate limited: the next minute tries again
       }
@@ -1332,7 +1333,7 @@ if (first) {
     // Binance's price stream for the same coins: a new price about once a second, so rows keep flashing between the polls.
     let stream = null;
     let streamWait = 1000;
-    let pending = false;
+    let lastApply = 0;
     const openStream = () => {
       if (stream || sig.aborted || !pairs) return;
       const bySym = Object.fromEntries(Object.entries(pairs).map(([id, s]) => [s, id]));
@@ -1347,7 +1348,7 @@ if (first) {
           const id = bySym[d?.s];
           if (!id || !(price > 0)) return;
           fast[id] = price;
-          if (!pending) { pending = true; setTimeout(() => { pending = false; apply(); }, 400); }
+          if (Date.now() - lastApply >= CYCLE) apply();
         } catch { /* ignore a bad frame */ }
       };
       ws.onclose = () => {
@@ -1377,7 +1378,7 @@ if (first) {
         const bySymbol = Object.fromEntries((await res.json()).map((x) => [x.symbol, Number(x.price)]));
         for (const id of ids) if (bySymbol[pairs[id]] > 0) fast[id] = bySymbol[pairs[id]];
         stamp = new Date().toLocaleTimeString();
-        apply();
+        if (Date.now() - lastApply >= CYCLE) apply();
       } catch {
         // blocked or offline: CoinGecko keeps the numbers moving
       }
@@ -1387,7 +1388,7 @@ if (first) {
       pullBinance();
     });
     const timers = [setInterval(pullGecko, 60_000), setInterval(pullBinance, 15_000)];
-    document.addEventListener('algo-price', apply, { signal: sig });
+    document.addEventListener('algo-price', () => { if (Date.now() - lastApply >= CYCLE) apply(); }, { signal: sig });
     sig.addEventListener('abort', () => timers.forEach(clearInterval));
   }
 }
@@ -1469,7 +1470,7 @@ if (first) {
       const all = r.win?.All;
       if (all) set('fromAll', price / Math.max(all[0], price) - 1, arrow(price / Math.max(all[0], price) - 1));
     };
-    let pending = false;
+    let lastPaint = 0;
     const resort = () => {
       const th = [...coinTable.tHead.rows[0].cells].find((h) => /^(ascending|descending)$/.test(h.getAttribute('aria-sort') ?? ''));
       if (th && th.dataset.key !== 'rank' && th.dataset.key !== 'name') sortTable(coinTable, th, th.getAttribute('aria-sort'));
@@ -1488,7 +1489,6 @@ if (first) {
         if (sig.aborted) return;
         let ws;
         try { ws = new WebSocket(`wss://data-stream.binance.vision/stream?streams=${syms.map((s) => `${s.toLowerCase()}@miniTicker`).join('/')}`); } catch { return; }
-        const dirty = new Set();
         ws.onopen = () => { wait = 1000; };
         ws.onmessage = (e) => {
           try {
@@ -1497,10 +1497,10 @@ if (first) {
             const price = Number(d?.c);
             if (!id || !(price > 0) || (by[id].price > 0 && Math.abs(price / by[id].price - 1) > 0.5)) return;
             live[id] = price;
-            dirty.add(id);
-            if (!pending) {
-              pending = true;
-              setTimeout(() => { pending = false; for (const k of dirty) paintCoin(k); dirty.clear(); resort(); }, 400);
+            if (Date.now() - lastPaint >= CYCLE) {
+              lastPaint = Date.now();
+              for (const k of Object.keys(live)) paintCoin(k);
+              resort();
             }
           } catch { /* ignore a bad frame */ }
         };
@@ -1589,8 +1589,11 @@ if (first) {
       const base = prefix && t.startsWith(prefix) ? t.slice(prefix.length) : t;
       document.title = (prefix = box.hidden ? '' : `ALGO ${priceEl.textContent} ${changeEl.textContent} · `) + base;
     };
+    let shownAt = 0;
     const show = (price, pct, open) => {
       if (!(price > 0) || !Number.isFinite(pct)) return;
+      if (Date.now() - shownAt < CYCLE) return; // redrawn once per cycle
+      shownAt = Date.now();
       priceEl.textContent = `$${price.toFixed(digits(price))}`;
       changeEl.textContent = `${pct > 0 ? '▲ +' : pct < 0 ? '▼ −' : ''}${Math.abs(pct).toFixed(2)}%`;
       changeEl.className = `tk-change ${pct > 0 ? 'up' : pct < 0 ? 'down' : ''}`;
