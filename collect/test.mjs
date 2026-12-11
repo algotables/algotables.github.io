@@ -926,3 +926,8 @@ console.log('all checks passed; output in', dir);
   assert(all.appRows.find((r) => r.id === 500)?.calls === 10 + 40 + 5 && two.appRows.find((r) => r.id === 500)?.calls === 50, `an app's calls add up across the months: ${JSON.stringify(all.appRows)}`);
   assert(all.projects >= 2 && built.monthly.length >= 2 && all.coverage.days === 3 && !all.coverage.complete, `its projects, months and coverage: ${JSON.stringify([all.projects, built.monthly, all.coverage])}`);
 }
+
+{
+  const home = await readFile(`${dir}/site/index.html`, 'utf8');
+  assert(home.includes('<h2>Today</h2>') && /Large ALGO payments/.test(home.split('<h2>Today</h2>')[1].split('<h2>')[0]), 'the home page has a Today block with the large payments tile');
+}
