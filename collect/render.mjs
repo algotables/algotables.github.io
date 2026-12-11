@@ -1300,7 +1300,7 @@ function technicalsPage({ tk, meta }) {
 <h1>Technicals</h1>
 <p class="finding">${finding}</p>
 <p class="lede">Where ALGO's price sits in its range over every window from the last hour to all time, and plain readings from its price history: RSI and moving averages on hourly and daily candles. These are measurements, not buy or sell signals, and nothing here says what a price will do.</p>
-<p class="muted" id="technicals-live">The ranges follow ALGO's price live, about every second while this page is open; highs, lows and indicators refresh with the rest of the site every 15 minutes.</p>
+<p class="muted" id="technicals-live">The ranges follow ALGO's price live, and the all-coins table follows each coin's price, about every second while this page is open; highs, lows and indicators refresh with the rest of the site every 15 minutes.</p>
 ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 <h2>ALGO's range</h2>
 ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
@@ -2461,7 +2461,7 @@ function methodologyPage({ meta }) {
 <li><strong>Range:</strong> the high and low over a window, from 5-minute candles for the last hour and day, hourly candles for 7 days and daily candles for 30 days to 5 years and all time. A coin shows a dash for a window longer than its history. <strong>From high</strong> and <strong>from low</strong> are the price against each; <strong>where in the range</strong> is 0% at the low and 100% at the high. The price is the latest candle's close, so a new high or low is counted at once. All time is the coin's history on that exchange, which can begin after the coin's very first trades.</li>
 <li><strong>RSI</strong> is Wilder's 14-period relative strength index of closing prices, from 0 to 100, and an <strong>average</strong> is the plain mean of the last 20, 50, 100 or 200 closes: hourly candles for the 1 hour readings, daily for the 1 day readings. These describe what the price has done; they are not buy or sell signals, and this site gives none.</li>
 <li><strong>Charts:</strong> ALGO's price is its daily close (today's is the latest price) on a log scale, with the plain average of its last 50 and 200 closes; the comparison rebases ALGO, Bitcoin, Ethereum and Solana to 100 on the first day of the range. Long ranges thin to about one point per few days so the page stays light. The charts are drawn when the site is built, so they move with the collector, not live.</li>
-<li><strong>Live:</strong> on the Technicals page, ALGO's range table is recomputed from the header price as it ticks, about once a second. The indicators and the other coins refresh with the collector.</li>
+<li><strong>Live:</strong> on the Technicals page, ALGO's range table is recomputed from the header price as it ticks, about once a second. In the all-coins table, the price and the columns worked out from it (against the 50 and 200-day averages, from the 1-year and all-time highs, where in the 1-year range) follow Binance's price stream the same way for the coins it lists, with the price flashing green or red as on Markets; RSI, the averages themselves and the coins Binance doesn't list refresh with the collector.</li>
 </ul>
 <h2>Markets</h2>
 <ul>

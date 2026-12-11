@@ -1420,6 +1420,88 @@ if (first) {
     }).catch(() => {});
     document.addEventListener('algo-price', (e) => paint(e.detail), { signal: sig });
   }
+  // The all-coins table follows Binance's price stream for the coins it lists; the rest (and RSI) stay as the collector left them.
+  const coinTable = document.getElementById('tech-coins');
+  if (coinTable) {
+    const money = (v) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
+    const arrow = (v) => `${v > 0 ? '▲ ' : v < 0 ? '▼ ' : ''}${Math.abs(v * 100).toFixed(1)}%`;
+    const tone = (cell, v) => { cell.classList.toggle('up', v > 0); cell.classList.toggle('down', v < 0); };
+    const idx = Object.fromEntries([...coinTable.tHead.rows[0].cells].map((h, i) => [h.dataset.key, i]));
+    const by = {};
+    const live = {};
+    const paintCoin = (id) => {
+      const r = by[id];
+      const price = live[id];
+      const tr = coinTable.tBodies[0].querySelector(`tr[data-k="${id}"]`);
+      if (!r || !tr || !(price > 0)) return;
+      const c = tr.cells;
+      const d = r.ind?.d;
+      const cell = idx.price != null ? c[idx.price] : null;
+      if (cell) {
+        const before = Number(cell.dataset.v);
+        cell.textContent = money(price);
+        cell.dataset.v = String(price);
+        if (before > 0 && price !== before) {
+          cell.classList.remove('flash-up', 'flash-down');
+          void cell.offsetWidth;
+          cell.classList.add(price > before ? 'flash-up' : 'flash-down');
+        }
+      }
+      const set = (key, v, text) => { if (idx[key] != null) { c[idx[key]].textContent = text; if (text !== '—') tone(c[idx[key]], v); } };
+      if (d?.sma?.[50] > 0) set('vs50', price / d.sma[50] - 1, arrow(price / d.sma[50] - 1));
+      if (d?.sma?.[200] > 0) set('vs200', price / d.sma[200] - 1, arrow(price / d.sma[200] - 1));
+      const y = r.win?.['1y'];
+      if (y) {
+        const hi = Math.max(y[0], price);
+        const lo = Math.min(y[1], price);
+        set('from1y', price / hi - 1, arrow(price / hi - 1));
+        if (idx.pos1y != null) c[idx.pos1y].textContent = hi > lo ? `${Math.round(((price - lo) / (hi - lo)) * 100)}%` : '—';
+      }
+      const all = r.win?.All;
+      if (all) set('fromAll', price / Math.max(all[0], price) - 1, arrow(price / Math.max(all[0], price) - 1));
+    };
+    let pending = false;
+    const resort = () => {
+      const th = [...coinTable.tHead.rows[0].cells].find((h) => /^(ascending|descending)$/.test(h.getAttribute('aria-sort') ?? ''));
+      if (th && th.dataset.key !== 'rank' && th.dataset.key !== 'name') sortTable(coinTable, th, th.getAttribute('aria-sort'));
+    };
+    fetch(`${root}data/technicals.json`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j || sig.aborted) return;
+      const bySym = {};
+      for (const r of j.rows) {
+        by[r.id] = r;
+        if (r.source === 'Binance') bySym[`${r.symbol}USDT`] = r.id;
+      }
+      const syms = Object.keys(bySym);
+      if (!syms.length) return;
+      let wait = 1000;
+      const open = () => {
+        if (sig.aborted) return;
+        let ws;
+        try { ws = new WebSocket(`wss://data-stream.binance.vision/stream?streams=${syms.map((s) => `${s.toLowerCase()}@miniTicker`).join('/')}`); } catch { return; }
+        const dirty = new Set();
+        ws.onopen = () => { wait = 1000; };
+        ws.onmessage = (e) => {
+          try {
+            const d = JSON.parse(e.data).data;
+            const id = bySym[d?.s];
+            const price = Number(d?.c);
+            if (!id || !(price > 0) || (by[id].price > 0 && Math.abs(price / by[id].price - 1) > 0.5)) return;
+            live[id] = price;
+            dirty.add(id);
+            if (!pending) {
+              pending = true;
+              setTimeout(() => { pending = false; for (const k of dirty) paintCoin(k); dirty.clear(); resort(); }, 400);
+            }
+          } catch { /* ignore a bad frame */ }
+        };
+        ws.onclose = () => { if (!sig.aborted) setTimeout(open, wait); wait = Math.min(wait * 2, 60_000); };
+        ws.onerror = () => ws.close();
+        sig.addEventListener('abort', () => ws.close());
+      };
+      open();
+    }).catch(() => {});
+  }
 }
 
 // The Bonfire page: the same table as the burn address's own page.
