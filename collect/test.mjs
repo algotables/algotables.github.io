@@ -930,6 +930,7 @@ console.log('all checks passed; output in', dir);
 {
   const home = await readFile(`${dir}/site/index.html`, 'utf8');
   assert(home.indexOf('<h2><a href="quantum/') < home.indexOf('<h2><a href="security-budget/'), 'Quantum is the first section on the home page');
+  assert(home.indexOf('<h2><a href="bonfire/') < home.indexOf('<h2><a href="status/') && home.indexOf('<h2><a href="status/') < home.indexOf('Done well elsewhere'), 'Data status is the last data section on the home page');
 }
 
 {

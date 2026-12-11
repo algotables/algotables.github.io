@@ -429,8 +429,6 @@ ${movers && (movers.tokens.up.length || movers.projects.up.length) ? `${movers.t
 <p>How ALGO's price has moved against the largest coins over a day, week, month, 90 days, 180 days, a year and, for coins Coinbase trades, 2, 3 and 5 years.</p>
 ${markets ? `${table('home-markets', WHERE_COLUMNS.filter((c) => c.key !== 'vsBtc'), WHERE_ALGO(markets), { sortable: false })}
 <p class="downloads"><a href="markets/index.html">Every coin and window, and against BTC</a></p>` : '<p class="muted">Collecting the first prices.</p>'}
-<h2><a href="status/index.html">Data status</a></h2>
-<p>${health ? (health.nodely.out ? "Chain data is paused until Nodely's daily quota resets; prices and candles are still updating." : 'Every part of the collector, and when it last worked.') : 'Whether each part of the collector is working.'} <a href="status/index.html">See the status page</a>.</p>
 <h2><a href="technicals/index.html">Technicals</a></h2>
 <p>Where ALGO's price sits between its highs and lows from the last hour to all time, with RSI and moving averages. Measurements, not signals.</p>
 ${technicals ? `${table('home-technicals', [{ key: 'window', label: 'Window', html: (x) => esc(TECH_LABEL[x.window]) }, { key: 'fromHigh', label: 'From high', num: true, fmt: arrowed(1), tone: true }, { key: 'fromLow', label: 'From low', num: true, fmt: arrowed(1), tone: true }, { key: 'pos', label: 'Where in the range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) }], technicals.windows.filter((w) => ['24h', '30d', '1y', 'All'].includes(w)).map((w) => techRange(technicals.rows.find((x) => x.id === 'algorand'), w)), { sortable: false })}
@@ -458,6 +456,8 @@ ${tile('Burned, in ALGO', n0(burnList.valueAlgo), 'about, all tokens valued')}
 ${tile('Tokens burned', n0(burnList.count), `${n0(burnList.priced)} have a price`)}
 </div>
 <p class="downloads"><a href="bonfire/index.html">Every token burned and what it is worth</a></p>` : '<p class="muted">Collecting the first readings.</p>'}
+<h2><a href="status/index.html">Data status</a></h2>
+<p>${health ? (health.nodely.out ? "Chain data is paused until Nodely's daily quota resets; prices and candles are still updating." : 'Every part of the collector, and when it last worked.') : 'Whether each part of the collector is working.'} <a href="status/index.html">See the status page</a>.</p>
 <h2>Done well elsewhere</h2>
 <ul class="elsewhere">
 <li><a href="https://lora.algokit.io">Lora</a> for accounts, assets, apps and transactions</li>
