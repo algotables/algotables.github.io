@@ -23,7 +23,7 @@
   color-scheme: dark;
   --surface: #191919;
   --plane: #0b0b0b;
-  --ink: #efefef;
+  --ink: #ffffff;
   --ink-2: #9c9c9c;
   --rule: #303030;
   --axis: #474747;
@@ -35,8 +35,8 @@
   --link: #6aabf1;
   --notice: #2b2416;
   --row-hover: #25282d;
-  --up: #4cc26d;
-  --down: #f06a6a;
+  --up: #16c784;
+  --down: #ea3943;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--plane); color: var(--ink); line-height: 1.5; }
@@ -121,7 +121,7 @@ table.collapsed:not(.watching):not(.searching) tbody tr:nth-child(n+101) { displ
   .all-cols { display: inline-block; margin: 8px 0 -4px; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
   .all-cols:hover { color: var(--ink); }
 }
-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.85rem; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.9rem; }
 th, td { padding: 7px 8px; border-bottom: 1px solid var(--rule); text-align: left; }
 th:first-child, td:first-child { padding-left: 12px; }
 th:last-child, td:last-child { padding-right: 12px; }
@@ -137,7 +137,7 @@ th { color: var(--ink-2); font-weight: 600; background: var(--surface); vertical
 th:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
 th[aria-sort="ascending"]::after { content: "\00a0▲"; }
 th[aria-sort="descending"]::after { content: "\00a0▼"; }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
+.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 tr.partial td { color: var(--ink-2); font-style: italic; }
 /* The row under the pointer is tinted, its pinned cell too, so a long row is easy to follow across. Only where
    there's a pointer: on a phone a tap would leave a row lit. */
