@@ -18,9 +18,12 @@ async function softLoad(href, push = true, top = false) {
   // The header's links are relative to the page they came from, so it is swapped too (the theme button carried over).
   const head = doc.querySelector('header.top');
   const toggle = document.querySelector('.theme-toggle');
+  const ticker = document.querySelector('.ticker');
   if (head) {
     document.querySelector('header.top').replaceWith(document.adoptNode(head));
-    if (toggle) document.querySelector('header.top .bar')?.append(toggle);
+    const bar = document.querySelector('header.top .bar');
+    if (ticker && bar) bar.append(ticker);
+    if (toggle && bar) bar.append(toggle);
   }
   for (const k of ['generated', 'build', 'root']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
   if (push) history.pushState(null, '', href);
@@ -1314,6 +1317,112 @@ if (first) {
     label();
     bar.append(button);
   }
+}
+
+// ALGO's price beside the brand on every page and in the tab's title, like a trading screen: refreshed every 15 seconds
+// from Binance's public ticker (price and rolling 24-hour change in one call), with CoinGecko as the fallback.
+if (first) {
+  const bar = document.querySelector('.top .bar');
+  if (bar) {
+    const box = document.createElement('span');
+    box.className = 'ticker';
+    box.hidden = true;
+    const priceEl = document.createElement('span');
+    priceEl.className = 'tk-price';
+    const changeEl = document.createElement('span');
+    changeEl.className = 'tk-change';
+    box.append(document.createTextNode('ALGO '), priceEl, document.createTextNode(' '), changeEl);
+    bar.querySelector('.theme-toggle') ? bar.insertBefore(box, bar.querySelector('.theme-toggle')) : bar.append(box);
+    const digits = (v) => Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v))));
+    let last = 0;
+    let prefix = '';
+    const paintTitle = () => {
+      const t = document.title;
+      const base = prefix && t.startsWith(prefix) ? t.slice(prefix.length) : t;
+      document.title = (prefix = box.hidden ? '' : `ALGO ${priceEl.textContent} ${changeEl.textContent} · `) + base;
+    };
+    const show = (price, pct) => {
+      if (!(price > 0) || !Number.isFinite(pct)) return;
+      priceEl.textContent = `$${price.toFixed(digits(price))}`;
+      changeEl.textContent = `${pct > 0 ? '▲ +' : pct < 0 ? '▼ −' : ''}${Math.abs(pct).toFixed(2)}%`;
+      changeEl.className = `tk-change ${pct > 0 ? 'up' : pct < 0 ? 'down' : ''}`;
+      box.hidden = false;
+      if (last > 0 && price !== last) {
+        priceEl.classList.remove('flash-up', 'flash-down');
+        void priceEl.offsetWidth;
+        priceEl.classList.add(price > last ? 'flash-up' : 'flash-down');
+      }
+      last = price;
+      paintTitle();
+    };
+    const pull = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=ALGOUSDT&type=MINI');
+        if (res.ok) {
+          const t = await res.json();
+          const price = Number(t.lastPrice);
+          const open = Number(t.openPrice);
+          if (price > 0 && open > 0) return show(price, (price / open - 1) * 100);
+        }
+        throw new Error('binance');
+      } catch {
+        try {
+          const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=algorand&vs_currencies=usd&include_24hr_change=true');
+          if (!res.ok) return;
+          const t = (await res.json()).algorand;
+          show(t.usd, t.usd_24h_change);
+        } catch {
+          // offline: the last reading stays
+        }
+      }
+    };
+    pull();
+    setInterval(pull, 15_000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+    // A page swap changes the title; put the reading back in front of it.
+    new MutationObserver(() => { if (prefix && !document.title.startsWith(prefix)) paintTitle(); }).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
+  }
+}
+
+// Leaving the site: links to other sites ask first, with a reminder about phishing, and the question can be switched off.
+if (first) {
+  const KEY = 'leave-warning-off';
+  let open = null;
+  const close = () => { open?.remove(); open = null; };
+  const ask = (a, newTab) => {
+    close();
+    const url = a.href;
+    const go = () => { if (newTab) window.open(url, '_blank', 'noopener'); else location.href = url; };
+    const make = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+    const skip = make('input', { type: 'checkbox', id: 'leave-skip' });
+    const ok = make('button', { type: 'button', className: 'leave-go', textContent: 'I understand, continue' });
+    const x = make('button', { type: 'button', className: 'close', textContent: '×', ariaLabel: 'Close' });
+    const card = make('div', { className: 'leave-card', role: 'dialog', ariaModal: 'true', ariaLabel: 'Leaving ALGO Tables' },
+      x,
+      make('p', { className: 'leave-badge', textContent: '⚠ Stay safe' }),
+      make('p', { className: 'leave-h', textContent: 'You are leaving ALGO Tables' }),
+      make('p', { className: 'leave-t', textContent: "Anyone can copy a site's look. Never type your seed phrase, and never share your Discord or Telegram login to prove you are not a bot." }),
+      make('p', { className: 'leave-h', textContent: 'Protect your wallet' }),
+      make('p', { className: 'leave-t', textContent: "Only connect your wallet or approve a transaction when you are completely sure of where it is coming from. If something feels off, stop." }),
+      make('div', { className: 'leave-url' }, make('span', { className: 'muted', textContent: 'Destination' }), make('code', { textContent: url })),
+      ok,
+      make('label', { className: 'leave-skip' }, skip, " Don't show this warning again"));
+    const veil = make('div', { className: 'leave-veil' }, card);
+    veil.addEventListener('click', (e) => { if (e.target === veil) close(); });
+    x.addEventListener('click', close);
+    ok.addEventListener('click', () => { if (skip.checked) store.set(KEY, '1'); close(); go(); });
+    document.body.append(veil);
+    open = veil;
+    ok.focus();
+  };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || !/^https?:$/.test(a.protocol) || a.origin === location.origin || store.get(KEY)) return;
+    e.preventDefault();
+    ask(a, a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey);
+  }, true);
 }
 }
 run(true);

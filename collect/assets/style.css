@@ -238,3 +238,22 @@ td.flash-up { animation: flash-up 1.6s ease-out; }
 td.flash-down { animation: flash-down 1.6s ease-out; }
 @keyframes flash-up { from { color: var(--up); background: color-mix(in srgb, var(--up) 22%, transparent); } to { color: var(--ink); background: transparent; } }
 @keyframes flash-down { from { color: var(--down); background: color-mix(in srgb, var(--down) 22%, transparent); } to { color: var(--ink); background: transparent; } }
+.ticker { display: inline-flex; align-items: baseline; gap: 0.35em; font-size: 0.95rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ticker[hidden] { display: none; }
+.ticker .tk-price { padding: 1px 5px; border-radius: 5px; font-weight: 600; }
+.ticker .tk-change.up { color: var(--up); }
+.ticker .tk-change.down { color: var(--down); }
+.ticker .flash-up { animation: flash-up 1.6s ease-out; }
+.ticker .flash-down { animation: flash-down 1.6s ease-out; }
+@media (max-width: 520px) { .ticker { font-size: 0.85rem; } }
+.leave-veil { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(3px); }
+.leave-card { position: relative; width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 22px 22px 18px; text-align: center; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.4); }
+.leave-card .close { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--plane); color: var(--ink-2); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.leave-badge { display: inline-block; margin: 0 0 14px; padding: 6px 18px; border-radius: 999px; background: #d93a3a; color: #fff; font-weight: 700; }
+.leave-h { margin: 12px 0 2px; font-weight: 700; }
+.leave-t { margin: 0; font-size: 0.92rem; color: var(--ink-2); }
+.leave-url { margin: 16px 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; font-size: 0.8rem; }
+.leave-url code { display: block; margin-top: 2px; font-family: var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.leave-go { width: 100%; padding: 12px; border: 0; border-radius: 10px; background: #2563eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.leave-go:hover { background: #1d4fd8; }
+.leave-skip { display: block; margin-top: 12px; font-size: 0.85rem; color: var(--ink-2); cursor: pointer; }
