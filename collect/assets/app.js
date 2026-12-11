@@ -3,6 +3,24 @@
 // way, and the time-window links carry it to the other windows.
 // Moving between the pages of one section (time windows, ALGO and USDC, Pools and Liquidations) swaps the new page's
 // content in and leaves the scroll where it is, instead of loading a whole new page.
+// A price's colour flash: green or red against the price at the last flash, fading to plain over about 6 seconds, and
+// at most once every 15 seconds for each price, so it is plain again before the next. The number itself updates freely.
+const FLASH_GAP = 15_000;
+function flashPrice(el, price) {
+  const base = Number(el.dataset.fp);
+  const now = Date.now();
+  if (!(base > 0)) {
+    el.dataset.fp = String(price);
+    el.dataset.ft = String(now);
+    return;
+  }
+  if (price === base || now - Number(el.dataset.ft) < FLASH_GAP) return;
+  el.classList.remove('flash-up', 'flash-down');
+  void el.offsetWidth;
+  el.classList.add(price > base ? 'flash-up' : 'flash-down');
+  el.dataset.fp = String(price);
+  el.dataset.ft = String(now);
+}
 let loadedPath = location.pathname + location.search;
 async function softLoad(href, push = true, top = false) {
   const res = await fetch(href, { cache: 'no-store' });
@@ -1223,13 +1241,9 @@ if (first) {
     const inBtc = (v) => (v >= 1 ? v.toFixed(4) : v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v))))));
     // The price itself stays in the normal text color; when it moves it flashes green or red and fades back.
     const putPrice = (cell, value, text) => {
-      const before = Number(cell.dataset.v);
       cell.textContent = text;
       cell.dataset.v = String(value);
-      if (!(before > 0) || value === before) return;
-      cell.classList.remove('flash-up', 'flash-down');
-      void cell.offsetWidth;
-      cell.classList.add(value > before ? 'flash-up' : 'flash-down');
+      flashPrice(cell, value);
     };
     let ref = null;
     let rows = [];
@@ -1438,14 +1452,9 @@ if (first) {
       const d = r.ind?.d;
       const cell = idx.price != null ? c[idx.price] : null;
       if (cell) {
-        const before = Number(cell.dataset.v);
         cell.textContent = money(price);
         cell.dataset.v = String(price);
-        if (before > 0 && price !== before) {
-          cell.classList.remove('flash-up', 'flash-down');
-          void cell.offsetWidth;
-          cell.classList.add(price > before ? 'flash-up' : 'flash-down');
-        }
+        flashPrice(cell, price);
       }
       const set = (key, v, text) => { if (idx[key] != null) { c[idx[key]].textContent = text; if (text !== '—') tone(c[idx[key]], v); } };
       if (d?.sma?.[50] > 0) set('vs50', price / d.sma[50] - 1, arrow(price / d.sma[50] - 1));
@@ -1586,11 +1595,7 @@ if (first) {
       changeEl.textContent = `${pct > 0 ? '▲ +' : pct < 0 ? '▼ −' : ''}${Math.abs(pct).toFixed(2)}%`;
       changeEl.className = `tk-change ${pct > 0 ? 'up' : pct < 0 ? 'down' : ''}`;
       box.hidden = false;
-      if (last > 0 && price !== last) {
-        priceEl.classList.remove('flash-up', 'flash-down');
-        void priceEl.offsetWidth;
-        priceEl.classList.add(price > last ? 'flash-up' : 'flash-down');
-      }
+      flashPrice(priceEl, price);
       last = price;
       document.documentElement.dataset.algo = String(price);
       document.documentElement.dataset.algoOpen = String(open > 0 ? open : price / (1 + pct / 100));
