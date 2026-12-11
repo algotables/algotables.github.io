@@ -7,6 +7,7 @@ import { getJSON, sleep, spent } from './lib.mjs';
 
 export const COUNT = 0; // coins taken from the top by market cap, before the chosen list (none: the list is chosen by hand)
 export const WINDOWS = [
+  ['1h', 1 / 24],
   ['24h', 1],
   ['7d', 7],
   ['30d', 30],
@@ -18,7 +19,7 @@ export const WINDOWS = [
   ['5y', 1825],
 ];
 const LONG = new Set(['2y', '3y', '5y']); // from Coinbase's daily candles, for the coins it trades
-const FROM_LIST = { '24h': 'price_change_percentage_24h_in_currency', '7d': 'price_change_percentage_7d_in_currency', '30d': 'price_change_percentage_30d_in_currency', '1y': 'price_change_percentage_1y_in_currency' };
+const FROM_LIST = { '1h': 'price_change_percentage_1h_in_currency', '24h': 'price_change_percentage_24h_in_currency', '7d': 'price_change_percentage_7d_in_currency', '30d': 'price_change_percentage_30d_in_currency', '1y': 'price_change_percentage_1y_in_currency' };
 export const HISTORY_PER_RUN = 4;
 export const MIN_RANKED = 20; // coins with a figure before ALGO's place in a window is shown
 const HISTORY_GAP_MS = 7000; // CoinGecko's public limit is a few requests a minute
@@ -70,11 +71,11 @@ export async function refreshMarkets(M, nowSec, reserveMs) {
   // The list is read about hourly; the daily prices a few coins every run until they are all fresh.
   if (!M.at || nowSec - M.at >= 50 * 60 || !M.coins.length || M.v !== 4) {
     M.v = 4; // the list of coins changed: read it again straight away
-    const list = await getJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=24h,7d,30d,1y');
+    const list = await getJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=1h,24h,7d,30d,1y');
     const all = Array.isArray(list) ? [...list] : [];
     // A coin we show can sit below the top 250: ask for it by its CoinGecko id.
     try {
-      const extra = await getJSON(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${EXTRA_IDS.join(',')}&price_change_percentage=24h,7d,30d,1y`);
+      const extra = await getJSON(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${EXTRA_IDS.join(',')}&price_change_percentage=1h,24h,7d,30d,1y`);
       if (Array.isArray(extra)) all.push(...extra.filter((c) => !all.some((x) => x.id === c.id)));
     } catch { /* the rest of the list is still good */ }
     const coins = pickCoins(all);
@@ -148,6 +149,7 @@ export async function refreshLong(M, nowSec, reserveMs) {
 
 // A coin's change over `n` days from its daily prices: now against the price at the start of the day n days back.
 export function changeFromDays(days, price, n, nowSec) {
+  if (n < 1) return null; // an hour isn't in a daily series
   const then = days?.[dayOf(nowSec - n * 86400)];
   return then > 0 && price > 0 ? price / then - 1 : null;
 }

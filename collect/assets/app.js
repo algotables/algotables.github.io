@@ -1212,10 +1212,16 @@ if (first) {
     const pullGecko = async () => {
       if (document.hidden || !rows.length) return;
       try {
-        const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${rows.map((r) => r.id).join(',')}&vs_currencies=usd`);
+        // One call gives the current price and the exact rolling 1-hour and 24-hour changes; from those the price an
+        // hour and a day ago is worked out fresh each minute, so the live figures between readings stay true.
+        const res = await fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${rows.map((r) => r.id).join(',')}&per_page=250&price_change_percentage=1h,24h`);
         if (!res.ok) return;
-        const live = await res.json();
-        for (const r of rows) if (live[r.id]?.usd > 0) gecko[r.id] = live[r.id].usd;
+        for (const c of await res.json()) {
+          if (!(c.current_price > 0)) continue;
+          gecko[c.id] = c.current_price;
+          ref[c.id] ??= {};
+          for (const [w, k] of [['1h', 'price_change_percentage_1h_in_currency'], ['24h', 'price_change_percentage_24h_in_currency']]) if (typeof c[k] === 'number') ref[c.id][w] = c.current_price / (1 + c[k] / 100);
+        }
         stamp = new Date().toLocaleTimeString();
         apply();
       } catch {
