@@ -1265,6 +1265,39 @@ if (first) {
   }
 }
 
+// Technicals: ALGO's range table follows the header price, recomputing from the page's own highs and lows.
+{
+  const winTable = document.getElementById('tech-windows');
+  if (winTable) {
+    let algo = null;
+    const money = (v) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
+    const arrow = (v) => `${v > 0 ? '▲ ' : v < 0 ? '▼ ' : ''}${Math.abs(v * 100).toFixed(1)}%`;
+    const tone = (cell, v) => { cell.classList.toggle('up', v > 0); cell.classList.toggle('down', v < 0); };
+    const paint = (price) => {
+      if (!algo || !(price > 0)) return;
+      for (const tr of winTable.tBodies[0].rows) {
+        const hl = algo.win[tr.dataset.k];
+        if (!hl) continue;
+        const hi = Math.max(hl[0], price);
+        const lo = Math.min(hl[1], price);
+        const c = tr.cells;
+        c[1].textContent = money(lo);
+        c[2].textContent = money(hi);
+        c[3].textContent = arrow(price / hi - 1);
+        c[4].textContent = arrow(price / lo - 1);
+        tone(c[3], price / hi - 1);
+        tone(c[4], price / lo - 1);
+        c[5].textContent = hi > lo ? `${Math.round(((price - lo) / (hi - lo)) * 100)}%` : '—';
+      }
+    };
+    fetch(`${root}data/technicals.json`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      algo = j?.rows?.find((x) => x.id === 'algorand') ?? null;
+      paint(Number(document.documentElement.dataset.algo));
+    }).catch(() => {});
+    document.addEventListener('algo-price', (e) => paint(e.detail), { signal: sig });
+  }
+}
+
 // The Bonfire page: the same table as the burn address's own page.
 {
   const holder = document.getElementById('bonfire-table');
@@ -1354,6 +1387,8 @@ if (first) {
         priceEl.classList.add(price > last ? 'flash-up' : 'flash-down');
       }
       last = price;
+      document.documentElement.dataset.algo = String(price);
+      document.dispatchEvent(new CustomEvent('algo-price', { detail: price }));
       paintTitle();
     };
     const pull = async () => {

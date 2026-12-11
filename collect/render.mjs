@@ -121,6 +121,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['flows/index.html', 'Flows'],
     ['movers/index.html', 'Movers'],
     ['markets/index.html', 'Markets'],
+    ['technicals/index.html', 'Technicals'],
     ['lending/index.html', 'Lending'],
     ['quantum/index.html', 'Quantum'],
     ['bonfire/index.html', 'Bonfire'],
@@ -368,7 +369,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, quantum, burnList, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, technicals, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -419,6 +420,10 @@ ${movers && (movers.tokens.up.length || movers.projects.up.length) ? `${movers.t
 <p>How ALGO's price has moved against the largest coins over a day, week, month, 90 days, 180 days, a year and, for coins Coinbase trades, 2, 3 and 5 years.</p>
 ${markets ? `${table('home-markets', WHERE_COLUMNS.filter((c) => c.key !== 'vsBtc'), WHERE_ALGO(markets), { sortable: false })}
 <p class="downloads"><a href="markets/index.html">Every coin and window, and against BTC</a></p>` : '<p class="muted">Collecting the first prices.</p>'}
+<h2><a href="technicals/index.html">Technicals</a></h2>
+<p>Where ALGO's price sits between its highs and lows from the last hour to all time, with RSI and moving averages. Measurements, not signals.</p>
+${technicals ? `${table('home-technicals', [{ key: 'window', label: 'Window', html: (x) => esc(TECH_LABEL[x.window]) }, { key: 'fromHigh', label: 'From high', num: true, fmt: arrowed(1), tone: true }, { key: 'fromLow', label: 'From low', num: true, fmt: arrowed(1), tone: true }, { key: 'pos', label: 'Where in the range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) }], technicals.windows.filter((w) => ['24h', '30d', '1y', 'All'].includes(w)).map((w) => techRange(technicals.rows.find((x) => x.id === 'algorand'), w)), { sortable: false })}
+<p class="downloads"><a href="technicals/index.html">Every window, the indicators and every coin</a></p>` : '<p class="muted">Reading the first candles.</p>'}
 <h2><a href="liquidations/index.html">Liquidations</a></h2>
 <p>Every loan liquidated on Folks Finance, the largest lender on Algorand: who was liquidated, who liquidated them and what was taken.</p>
 ${liquidations ? `<div class="tiles">
@@ -474,6 +479,7 @@ export const DATA_FILES = [
   { page: 'Flows: ALGO', href: 'flows/', what: 'Payments of 100,000 ALGO or more, with who sent and received them, and the totals for each window.', files: ['flows.json', 'flows.csv'] },
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
   { page: 'Movers', href: 'movers/', what: 'Tokens and projects busier or quieter than usual.', files: ['movers.json'] },
+  { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
   { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans, the daily snapshots and USDC and USDt supply.", files: ['lending.json'] },
   { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the amount burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
@@ -1014,6 +1020,79 @@ ${table('markets-btc', btcCols, rows, { sorted: { key: 'rank', dir: 'ascending' 
 }
 function marketsPendingPage({ meta }) {
   return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change against the largest coins.", depth: 1, active: 'Markets', body: '<h1>Markets</h1>\n<p class="lede">The first comparison comes in with the next collector run.</p>', meta });
+}
+
+// Technicals: ranges and plain indicator readings from candles. No signals, no verdicts.
+const techPrice = (v) => (v == null ? '—' : v >= 100 ? `$${n0(v)}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
+const techNum = (v) => (v == null ? '—' : v >= 100 ? n0(v) : v >= 1 ? v.toFixed(2) : v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v))))));
+const TECH_LABEL = { '1h': 'Last hour', '24h': 'Last 24 hours', '7d': '7 days', '30d': '30 days', '60d': '60 days', '90d': '90 days', '1y': '1 year', '2y': '2 years', '3y': '3 years', '5y': '5 years', All: 'All time' };
+export function techRange(row, w) {
+  const hl = row.win[w];
+  if (!hl) return { window: w, hi: null, lo: null, fromHigh: null, fromLow: null, pos: null };
+  const [hi, lo] = hl;
+  return { window: w, hi, lo, fromHigh: row.price / hi - 1, fromLow: row.price / lo - 1, pos: hi > lo ? (row.price - lo) / (hi - lo) : null };
+}
+function technicalsPage({ tk, meta }) {
+  const algo = tk.rows.find((x) => x.id === 'algorand');
+  const winRows = tk.windows.map((w) => techRange(algo, w));
+  const winCols = [
+    { key: 'window', label: 'Window', html: (x) => esc(TECH_LABEL[x.window]), sort: (x) => tk.windows.indexOf(x.window) },
+    { key: 'lo', label: 'Low', num: true, fmt: techPrice },
+    { key: 'hi', label: 'High', num: true, fmt: techPrice },
+    { key: 'fromHigh', label: 'From high', num: true, fmt: arrowed(1), tone: true },
+    { key: 'fromLow', label: 'From low', num: true, fmt: arrowed(1), tone: true },
+    { key: 'pos', label: 'Where in the range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) },
+  ];
+  const ind = (tf) => algo.ind[tf];
+  const against = (v) => (v > 0 ? algo.price / v - 1 : null);
+  const indRows = [
+    { name: 'RSI (14)', h: ind('h')?.rsi ?? null, hv: null, d: ind('d')?.rsi ?? null, dv: null, rsi: true },
+    ...[20, 50, 100, 200].map((n) => ({ name: `Average of the last ${n} closes`, h: ind('h')?.sma?.[n] ?? null, hv: against(ind('h')?.sma?.[n]), d: ind('d')?.sma?.[n] ?? null, dv: against(ind('d')?.sma?.[n]) })),
+  ];
+  const indCols = [
+    { key: 'name', label: 'Indicator' },
+    { key: 'h', label: '1 hour', num: true, fmt: (v, x) => (v == null ? '—' : x.rsi ? v.toFixed(1) : techPrice(v)) },
+    { key: 'hv', label: 'Price against it', num: true, fmt: arrowed(1), tone: true, phone: false },
+    { key: 'd', label: '1 day', num: true, fmt: (v, x) => (v == null ? '—' : x.rsi ? v.toFixed(1) : techPrice(v)) },
+    { key: 'dv', label: 'Price against it', num: true, fmt: arrowed(1), tone: true, phone: false },
+  ];
+  const coinCell = (x) => `<span class="name">${esc(x.name)}</span><span class="muted sub">${esc(x.symbol)}</span>`;
+  const peer = tk.rows.map((x) => {
+    const y = techRange(x, '1y');
+    const a = techRange(x, 'All');
+    return { ...x, rsiH: x.ind.h?.rsi ?? null, rsiD: x.ind.d?.rsi ?? null, vs50: x.ind.d?.sma?.[50] > 0 ? x.price / x.ind.d.sma[50] - 1 : null, vs200: x.ind.d?.sma?.[200] > 0 ? x.price / x.ind.d.sma[200] - 1 : null, from1y: y.fromHigh, pos1y: y.pos, fromAll: a.fromHigh, mark: x.id === 'algorand' };
+  });
+  const peerCols = [
+    { key: 'rank', label: '#', num: true, fmt: n0 },
+    { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name },
+    { key: 'price', label: 'Price', num: true, fmt: techPrice, phone: false },
+    { key: 'rsiH', label: 'RSI 1h', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)), phone: false },
+    { key: 'rsiD', label: 'RSI 1d', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)) },
+    { key: 'vs50', label: 'Against 50-day average', num: true, fmt: arrowed(1), tone: true },
+    { key: 'vs200', label: 'Against 200-day average', num: true, fmt: arrowed(1), tone: true, phone: false },
+    { key: 'from1y', label: 'From 1-year high', num: true, fmt: arrowed(1), tone: true },
+    { key: 'pos1y', label: 'Where in the 1-year range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)), phone: false },
+    { key: 'fromAll', label: 'From all-time high', num: true, fmt: arrowed(1), tone: true, phone: false },
+  ];
+  const y = techRange(algo, '1y');
+  const finding = y.pos != null ? `ALGO is ${pct(y.pos, 0)} of the way up its 1-year range, ${pct(Math.abs(y.fromHigh), 0)} below its 1-year high.` : 'ALGO against its own highs and lows.';
+  const body = `
+<h1>Technicals</h1>
+<p class="finding">${finding}</p>
+<p class="lede">Where ALGO's price sits in its range over every window from the last hour to all time, and plain readings from its price history: RSI and moving averages on hourly and daily candles. These are measurements, not buy or sell signals, and nothing here says what a price will do.</p>
+<p class="muted" id="technicals-live">The ranges follow ALGO's price live, every 15 seconds while this page is open; highs, lows and indicators refresh with the rest of the site every 15 minutes.</p>
+<h2>ALGO's range</h2>
+${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
+<h2>ALGO's indicators</h2>
+${table('tech-indicators', indCols, indRows, { sortable: false })}
+<p class="downloads">RSI is Wilder's 14-period reading from 0 to 100 on closing prices; an average is the plain mean of the last 20, 50, 100 or 200 closes, hourly on the left and daily on the right. "Price against it" is how far the price is above (▲) or below (▼) that average.</p>
+<h2>Every coin</h2>
+${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
+<p class="downloads">Candles from Binance's public market-data endpoint (USDT treated as a dollar) or, for coins it doesn't list, Coinbase's. ALGO's history starts ${esc(algo.since)} from ${esc(algo.source)}${algo.complete ? '' : ' (older candles are still being read, so "All time" can only widen)'}. Download: <a href="../data/technicals.json">JSON</a></p>`;
+  return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows from the last hour to all time, with RSI and moving averages.", depth: 1, active: 'Technicals', body, meta });
+}
+function technicalsPendingPage({ meta }) {
+  return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows.", depth: 1, active: 'Technicals', body: '<h1>Technicals</h1>\n<p class="lede">The first candles are being read; this page fills in over the next few collector runs.</p>', meta });
 }
 
 // Lending and Liquidations share one tab; this row switches between them.
@@ -2140,6 +2219,13 @@ function methodologyPage({ meta }) {
 <li><strong>Value in ALGO</strong> is what the amount would fetch sold into the pools, not price times amount: a pool can only pay the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth. Depth sums every Tinyman and Pact pool for the token; tokens with no pool have no value. It's an estimate of liquidity, not a bid.</li>
 <li><strong>Over time</strong> is one reading a day, starting from the first day every pool had been read; days before that aren't rebuilt. Today's reading is replaced by each run.</li>
 </ul>
+<h2>Technicals</h2>
+<ul>
+<li><strong>Candles</strong> come from Binance's public market-data endpoint (ALGO against USDT, which is treated as a dollar) or, for coins it doesn't list, from Coinbase's public candles. Each coin uses the first source whose latest price is within about a fifth of CoinGecko's, in case a symbol belongs to two coins. Daily candles are kept for the coin's whole history, with a few older pages read every run until they reach its first day; 5-minute and hourly candles are read each run for the last day and the last 12 days.</li>
+<li><strong>Range:</strong> the high and low over a window, from 5-minute candles for the last hour and day, hourly candles for 7 days and daily candles for 30 days to 5 years and all time. A coin shows a dash for a window longer than its history. <strong>From high</strong> and <strong>from low</strong> are the price against each; <strong>where in the range</strong> is 0% at the low and 100% at the high. The price is the latest candle's close, so a new high or low is counted at once. All time is the coin's history on that exchange, which can begin after the coin's very first trades.</li>
+<li><strong>RSI</strong> is Wilder's 14-period relative strength index of closing prices, from 0 to 100, and an <strong>average</strong> is the plain mean of the last 20, 50, 100 or 200 closes: hourly candles for the 1 hour readings, daily for the 1 day readings. These describe what the price has done; they are not buy or sell signals, and this site gives none.</li>
+<li><strong>Live:</strong> on the Technicals page, ALGO's range table is recomputed from the header price every 15 seconds. The indicators and the other coins refresh with the collector.</li>
+</ul>
 <h2>Markets</h2>
 <ul>
 <li><strong>Coins</strong> are a list chosen by hand: Bitcoin and Ethereum as benchmarks and the blockchains that compete with Algorand or are often compared with it (Solana, Cardano, Stellar, Hedera, Avalanche, Aptos, Sui, NEAR and others), plus ALGO. Meme coins, exchange tokens, gold, stablecoins, tokenised funds and wrapped, staked or bridged copies of another coin are left out on purpose. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
@@ -2241,7 +2327,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, quantum = null, burnList = null, portfolio = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -2259,7 +2345,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, quantum, burnList, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, technicals, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
@@ -2278,6 +2364,8 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   if (mv) await writeOut(`${dir}/data/movers.json`, { generatedAt: meta.generatedAt, tokens: mv.tokens, projects: mv.projects });
   await writeOut(`${dir}/markets/index.html`, markets ? marketsPage({ mk: markets, meta }) : marketsPendingPage({ meta }));
   if (markets) await writeOut(`${dir}/data/markets.json`, { generatedAt: meta.generatedAt, source: 'CoinGecko', ...markets });
+  await writeOut(`${dir}/technicals/index.html`, technicals ? technicalsPage({ tk: technicals, meta }) : technicalsPendingPage({ meta }));
+  if (technicals) await writeOut(`${dir}/data/technicals.json`, { generatedAt: meta.generatedAt, source: 'Binance and Coinbase candles', ...technicals });
   if (quantum) for (const w of Object.keys(quantum.windows)) await writeOut(`${dir}/${quantumPath(w)}`, quantumPage({ qm: quantum, w, meta }));
   else await writeOut(`${dir}/quantum/index.html`, quantumPendingPage({ meta }));
   await writeOut(`${dir}/bonfire/index.html`, burnList ? bonfirePage({ bl: burnList, meta }) : bonfirePendingPage({ meta }));

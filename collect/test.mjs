@@ -22,6 +22,7 @@ import { emptyBurnList, buildBurnList, recordBurnDay, poolsComplete } from './bu
 import { isAlgoPool, readPoolState, buildBurnPools, VALIDATOR } from './burnpools.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
+import { rsi, sma, indicators, buildTech, emptyTech } from './technicals.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
 
@@ -529,6 +530,24 @@ const LIQ_CALL = {
   globalThis.__mk = mk;
 }
 {
+  // Technicals: indicators and ranges from candles.
+  assert(rsi(Array.from({ length: 30 }, (_, i) => i + 1)) === 100 && Math.abs(rsi([1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]) - 50) < 8 && rsi([1, 2]) === null, 'RSI');
+  assert(sma([1, 2, 3, 4], 2) === 3.5 && sma([1], 2) === null && indicators(Array.from({ length: 250 }, (_, i) => i + 1)).sma[200] === 150.5, 'average of closes');
+  const nowT = Math.floor(Date.now() / 1000);
+  const todayN = Math.floor(nowT / 86400);
+  const n = 800;
+  const d = { t0: todayN - n + 1, l: [], h: [], c: [] };
+  for (let i = 0; i < n; i++) { const p = 1 + i * 0.01; d.l.push(p * 0.95); d.h.push(p * 1.05); d.c.push(p); }
+  d.h[100] = 50; // an old peak
+  const T = { v: 1, coins: { algorand: { at: nowT, src: { kind: 'binance', sym: 'ALGOUSDT' }, done: true, d, intra: { at: nowT, price: 8, w: { '1h': [8.1, 7.9], '24h': [8.5, 7.5], '7d': null }, h: indicators(Array.from({ length: 300 }, (_, i) => 7 + i * 0.001)) } } } };
+  const M2 = { coins: [{ id: 'algorand', symbol: 'algo', name: 'Algorand', price: 8, rank: 1 }, { id: 'bitcoin', symbol: 'btc', name: 'Bitcoin', price: 9, rank: 2 }] };
+  const tk = buildTech(T, M2, nowT);
+  const ta = tk?.rows[0];
+  assert(tk.rows.length === 1 && ta.price === 8 && ta.win['1h'][0] === 8.1 && ta.win['7d'] === null && ta.win['5y'] === null && ta.win.All[0] === 50 && ta.win['1y'][1] < 8 && ta.win['30d'][0] >= 8, `technicals windows: ${JSON.stringify(ta?.win)}`);
+  assert(ta.ind.d.sma[200] > 0 && ta.ind.d.rsi > 0 && ta.ind.d.rsi < 100 && ta.ind.h.rsi != null && buildTech(emptyTech(), M2, nowT) === null, 'technicals indicators');
+  globalThis.__tk = tk;
+}
+{
   // Native Falcon-1024 accounts: the transaction carries a pqsig in place of a signature.
   const falcon = (sender, time) => ({ sender, 'round-time': time, 'tx-type': 'pay', signature: { pqsig: { scheme: 'f1' } } });
   const plain = { sender: 'P', 'round-time': nowSec, signature: { sig: 'x' } };
@@ -550,7 +569,7 @@ const LIQ_CALL = {
   }
   globalThis.__qm = qm;
 }
-await renderSite(`${dir}/site`, { portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, quantum: globalThis.__qm });
+await renderSite(`${dir}/site`, { portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, quantum: globalThis.__qm });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
