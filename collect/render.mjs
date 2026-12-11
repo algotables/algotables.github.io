@@ -113,6 +113,7 @@ const cleanLinks = (html) => html.replace(/href="([^"]*?)index\.html(?=[?#"])/g,
 function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
   const links = [
+    ['quantum/index.html', 'Quantum'],
     ['security-budget/index.html', 'Security Budget'],
     ['stake/index.html', 'Stake'],
     ['tokens/index.html', 'Tokens'],
@@ -123,7 +124,6 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['markets/index.html', 'Markets'],
     ['technicals/index.html', 'Technicals'],
     ['lending/index.html', 'Lending'],
-    ['quantum/index.html', 'Quantum'],
     ['bonfire/index.html', 'Bonfire'],
     ['methodology/index.html', 'Method'],
   ]
@@ -370,18 +370,12 @@ function coverageNote(meta) {
 }
 
 // "Today": the last 24 hours at a glance, from the same tables further down. A tile appears only when its data exists.
-function todayBlock({ tokens, apps, flows, liquidations, movers, quantum }) {
+function todayBlock({ flows, liquidations }) {
   const tiles = [];
-  const t = movers?.tokens.up[0];
-  if (t) tiles.push(tile('Busiest token against its usual day', tokenLinker('', pageSet(tokens))(t), `${n0(t.now)} wallets, ${t.ratio == null ? 'new' : `${t.ratio.toFixed(1)}× usual`}`));
-  const p = movers?.projects.up[0];
-  if (p) tiles.push(tile('Busiest project against its usual day', projectLink(apps, p, '24h', ''), `${n0(p.now)} wallets, ${p.ratio == null ? 'new' : `${p.ratio.toFixed(1)}× usual`}`));
   const f = flows?.algo?.windows['24h'];
   if (f) tiles.push(tile('Large ALGO payments', n0(f.moves), `${compact(f.amount)} ALGO moved, last 24 hours`));
   const l = liquidations?.windows['24h'];
   if (l) tiles.push(tile('Liquidations', n0(l.count), `${n0(l.escrows)} loans, last 24 hours`));
-  const q = quantum?.windows['24h'];
-  if (q) tiles.push(tile('Falcon transactions', n0(q.transactions), `${n0(q.accounts)} accounts, last 24 hours`));
   return tiles.length ? `<h2>Today</h2>\n<div class="tiles">\n${tiles.join('\n')}\n</div>` : '';
 }
 
@@ -393,7 +387,16 @@ function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquida
   const body = `
 <h1>ALGO Tables</h1>
 <p class="lede">Independent tables built straight from the Algorand chain and refreshed every 15 minutes. Each page says how its numbers are made, and every table downloads as CSV or JSON.</p>
-${todayBlock({ tokens, apps, flows, liquidations, movers, quantum })}
+<h2><a href="quantum/index.html">Quantum</a></h2>
+<p>How much of Algorand is already signing with Falcon, a post-quantum signature scheme: transactions and accounts, counted from the chain.</p>
+${quantum ? `<div class="tiles">
+${tile('Falcon transactions', n0(quantum.windows['24h'].transactions), 'last 24 hours')}
+${tile('Falcon transactions', n0(quantum.windows['7d'].transactions), 'last 7 days')}
+${tile('Falcon accounts', n0(quantum.windows['24h'].accounts), 'active in the last 24 hours')}
+${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the last 30 days')}
+</div>
+<p class="downloads"><a href="quantum/index.html">Daily counts and the busiest accounts</a></p>` : '<p class="muted">Collecting the first days.</p>'}
+${todayBlock({ flows, liquidations })}
 <h2><a href="security-budget/index.html">Security Budget</a></h2>
 <p>Who pays Algorand's validators, how much, and for how long.</p>
 <div class="tiles">
@@ -459,13 +462,6 @@ ${tile('Borrowed', usd(lending.totals.borrowed), pct(lending.totals.utilisation,
 ${tile('Open loans', n0(lending.loans), 'borrowing $10 or more')}
 </div>
 <p class="downloads"><a href="lending/index.html">Every pool, its rates and who owes the most</a></p>` : '<p class="muted">Collecting the first pools.</p>'}
-<h2><a href="quantum/index.html">Quantum</a></h2>
-<p>How much of Algorand is already signing with Falcon, a post-quantum signature scheme: transactions and accounts, counted from the chain.</p>
-${quantum ? `<div class="tiles">
-${tile('Falcon transactions', n0(quantum.windows['7d'].transactions), 'last 7 days')}
-${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the last 30 days')}
-</div>
-<p class="downloads"><a href="quantum/index.html">Daily counts and the busiest accounts</a></p>` : '<p class="muted">Collecting the first days.</p>'}
 <h2><a href="bonfire/index.html">Bonfire</a></h2>
 <p>What has been burned at the ARC-54 burn address, ALGO and tokens, valued, with a daily history.</p>
 ${burnList ? `<div class="tiles">
@@ -2433,7 +2429,7 @@ function methodologyPage({ meta }) {
 </ul>
 <h2>Today</h2>
 <ul>
-<li>The block at the top of the home page repeats figures from the pages below, so each number is made as described there: the busiest token and project are the first row of <a href="../movers/index.html">Movers</a> (the largest rise in wallets over its usual day), and the payments, liquidations and Falcon counts are the last 24 hours on <a href="../flows/index.html">Flows</a>, <a href="../liquidations/index.html">Liquidations</a> and <a href="../quantum/index.html">Quantum</a>. A tile is left out when its data isn't there yet. It has no files of its own.</li>
+<li>On the home page, Quantum comes first, with Falcon transactions and accounts over the last 24 hours, 7 days and 30 days, made as described under Quantum. Under it, "Today" repeats two figures from pages further down: large ALGO payments from <a href="../flows/index.html">Flows</a> and liquidations from <a href="../liquidations/index.html">Liquidations</a>, both for the last 24 hours. A tile is left out when its data isn't there yet. It has no files of its own.</li>
 </ul>
 <h2>Data status</h2>
 <ul>
