@@ -1275,11 +1275,11 @@ if (first) {
   });
 }
 
-// Light or dark: follows the device until the button is used, then the choice is kept in this browser.
+// Dark by default; the button switches to light and the choice is kept in this browser.
 if (first) {
   const bar = document.querySelector('.top .bar');
   if (bar) {
-    const dark = () => (document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+    const dark = () => (document.documentElement.dataset.theme ?? 'dark') === 'dark';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'theme-toggle';

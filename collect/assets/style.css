@@ -17,26 +17,7 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --surface: #191919;
-    --plane: #0b0b0b;
-    --ink: #efefef;
-    --ink-2: #9c9c9c;
-    --rule: #303030;
-    --axis: #474747;
-    --series-1: #338ced;
-    --series-2: #e8864a;
-    --series-1-soft: #1757ac;
-    --link: #6aabf1;
-    --notice: #2b2416;
-    --row-hover: #25282d;
-    --up: #4cc26d;
-    --down: #f06a6a;
-  }
-}
-:root[data-theme="dark"] {
+:root:not([data-theme="light"]) {
   color-scheme: dark;
   --surface: #191919;
   --plane: #0b0b0b;
