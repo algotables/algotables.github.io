@@ -1179,12 +1179,17 @@ if (first) {
     let pairs = null; // id -> Binance symbol
     let stamp = '';
     const priceOf = (id) => {
+      // ALGO is the header's price, so the two always agree.
+      if (id === 'algorand' && Number(document.documentElement.dataset.algo) > 0) return Number(document.documentElement.dataset.algo);
       const a = gecko[id];
       const f = fast[id];
       const base = a ?? rows.find((r) => r.id === id)?.price;
       return f > 0 && base > 0 && Math.abs(f / base - 1) < (a ? 0.03 : 0.3) ? f : a;
     };
     const apply = () => {
+      if (!ref) return;
+      const open = Number(document.documentElement.dataset.algoOpen);
+      if (open > 0) (ref.algorand ??= {})['24h'] = open; // the header's own 24-hour reference
       const btc = priceOf('bitcoin');
       for (const [table, vsBtc] of [[usdTable, false], [btcTable, true]]) {
         if (!table) continue;
@@ -1261,6 +1266,7 @@ if (first) {
       pullBinance();
     });
     const timers = [setInterval(pullGecko, 60_000), setInterval(pullBinance, 15_000)];
+    document.addEventListener('algo-price', apply, { signal: sig });
     sig.addEventListener('abort', () => timers.forEach(clearInterval));
   }
 }
@@ -1374,7 +1380,7 @@ if (first) {
       const base = prefix && t.startsWith(prefix) ? t.slice(prefix.length) : t;
       document.title = (prefix = box.hidden ? '' : `ALGO ${priceEl.textContent} ${changeEl.textContent} · `) + base;
     };
-    const show = (price, pct) => {
+    const show = (price, pct, open) => {
       if (!(price > 0) || !Number.isFinite(pct)) return;
       priceEl.textContent = `$${price.toFixed(digits(price))}`;
       changeEl.textContent = `${pct > 0 ? '▲ +' : pct < 0 ? '▼ −' : ''}${Math.abs(pct).toFixed(2)}%`;
@@ -1387,6 +1393,7 @@ if (first) {
       }
       last = price;
       document.documentElement.dataset.algo = String(price);
+      document.documentElement.dataset.algoOpen = String(open > 0 ? open : price / (1 + pct / 100));
       document.dispatchEvent(new CustomEvent('algo-price', { detail: price }));
       paintTitle();
     };
@@ -1398,7 +1405,7 @@ if (first) {
           const t = await res.json();
           const price = Number(t.lastPrice);
           const open = Number(t.openPrice);
-          if (price > 0 && open > 0) return show(price, (price / open - 1) * 100);
+          if (price > 0 && open > 0) return show(price, (price / open - 1) * 100, open);
         }
         throw new Error('binance');
       } catch {
