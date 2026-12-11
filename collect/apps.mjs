@@ -514,7 +514,7 @@ export function buildApps(A, today, { top = 500 } = {}) {
       for (const [wallet, b] of Object.entries(A.seen[id] ?? {})) if (b >= from) p.wallets.add(wallet);
     }
   }
-  const series = daysBack(yesterday, 90).reverse().filter((d) => firstDay && d >= firstDay);
+  const series = daysBack(yesterday, DAYS).reverse().filter((d) => firstDay && d >= firstDay); // a project's page charts up to its last year
   if (A.cur && A.cur > (series.at(-1) ?? '')) series.push(A.cur);
   out.projectPages = [...pageKeys].map((key) => {
     const list = [...(appsOf.get(key)?.values() ?? [])].sort((a, b) => (b.wallets_24h ?? 0) - (a.wallets_24h ?? 0) || (b.wallets_30d ?? 0) - (a.wallets_30d ?? 0) || (b.calls_30d ?? 0) - (a.calls_30d ?? 0));

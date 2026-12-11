@@ -2293,15 +2293,24 @@ ${table('app-table', appColumns(apps, w, r), W.appRows.slice(0, 250), { sorted: 
 const mostUsed = (rank) => (rank === 1 ? 'most' : `${ordinal(rank)} most`);
 function projectChart(daily) {
   if (daily.filter((r) => ok(r.wallets)).length < 2) return '';
-  return barChart({
-    rows: daily,
-    value: (r) => r.wallets,
-    xLabel: (r, i) => (r.day.endsWith('-01') || (daily.length <= 31 && i % 7 === 0) ? dayLabel(r.day) : ''),
-    tip: (r) => (ok(r.wallets) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.wallets)} wallets, ${n0(r.calls)} calls to ${n0(r.apps)} ${r.apps === 1 ? 'app' : 'apps'}` : `${dayLabel(r.day)}: not collected yet`),
-    aria: 'Wallets each day',
-    labelLast: false,
-    caption: 'Wallets that used the project each UTC day collected so far, up to the last 90. The lighter column is the day still being collected; hover a column for its calls and apps. The day-by-day table below has every value.',
-  });
+  const ranges = [['7', '7 days', 7], ['30', '30 days', 30], ['60', '60 days', 60], ['90', '90 days', 90], ['180', '180 days', 180], ['365', '1 year', 365]];
+  const figs = ranges.map(([key, , n]) => {
+    const rows = daily.slice(-(n + (daily.at(-1)?.partial ? 1 : 0)));
+    if (rows.filter((r) => ok(r.wallets)).length < 2) return null;
+    return [key, barChart({
+      rows,
+      value: (r) => r.wallets,
+      xLabel: (r, i) => (n <= 7 ? dayLabel(r.day) : n <= 31 ? (i % 7 === 0 ? dayLabel(r.day) : '') : r.day.endsWith('-01') || (n <= 60 && r.day.endsWith('-15')) ? dayLabel(r.day) : ''),
+      tip: (r) => (ok(r.wallets) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.wallets)} wallets, ${n0(r.calls)} calls to ${n0(r.apps)} ${r.apps === 1 ? 'app' : 'apps'}` : `${dayLabel(r.day)}: not collected yet`),
+      aria: `Wallets each day, last ${n} days`,
+      labelLast: false,
+      caption: `Wallets that used the project each UTC day for the last ${n} days. The lighter column is the day still being collected; hover a column for its calls and apps. Days not collected yet are blank.`,
+    })];
+  }).filter(Boolean);
+  const def = figs.some(([k]) => k === '90') ? '90' : figs.at(-1)[0];
+  const labels = Object.fromEntries(ranges.map(([k, l]) => [k, l]));
+  const buttons = figs.map(([k]) => `<button type="button" data-group="proj" data-r="${k}"${k === def ? ' aria-pressed="true"' : ''}>${labels[k]}</button>`).join('');
+  return `<div class="range-tabs" role="group" aria-label="Range">${buttons}</div>\n${figs.map(([k, h]) => `<div class="range" data-group="proj" data-r="${k}"${k === def ? '' : ' hidden'}>${h}</div>`).join('\n')}`;
 }
 
 function projectPage({ p, apps, meta }) {
@@ -2374,7 +2383,7 @@ ${p.apps.length ? table('project-apps', appColumns, p.apps, { sorted: { key: 'wa
 ${accounts}
 ${sources}
 <details class="more"><summary>Day by day</summary>
-${table('days', dayColumns, [...p.daily].reverse(), { sortable: false })}
+${table('days', dayColumns, p.daily.slice(-91).reverse(), { sortable: false })}
 </details>
 <p class="downloads">Download this page's data: <a href="${r}data/project/${p.slug}.json">JSON</a></p>`;
   return page({ title: `${name} · Apps · ALGO Tables`, description: `How many wallets use ${name}'s apps on Algorand, and which apps.`, depth: 2, active: 'Apps', body, meta });
@@ -2523,7 +2532,7 @@ function methodologyPage({ meta }) {
 <li><strong>Active wallets</strong> are the accounts that signed the outer transactions behind the calls. A swap through a router counts for the router and for each pool it touched, with the swapper as the wallet. Longer windows average each day's count, like Tokens.</li>
 <li><strong>Projects</strong> group every app one account deployed, directly or through apps it made, such as a factory that creates a pool or market for each pair. When a team's published app IDs show it deploys from several accounts, those accounts count as one project. Otherwise a project is a deploying account, not a company.</li>
 <li><strong>Names</strong> come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a> that maps published app IDs to projects, each entry with the source it came from, or else from the deployer's NFD. Anyone can add one by pull request. Days collected before an entry joined a deployer to a project count for the project too; on those days, a wallet that used apps from both of its accounts counts twice.</li>
-<li><strong>Project pages</strong> exist for every project in the top ${APP_PAGE_TOP} of any window and every named project. They count wallets per day for the whole project, and list its most used apps; per-app numbers for longer windows cover each day's 1,000 most used apps.</li>
+<li><strong>Project pages</strong> exist for every project in the top ${APP_PAGE_TOP} of any window and every named project. They count wallets per day for the whole project, charted with buttons for 7, 30, 60, 90 and 180 days and a year (one column a day; days not collected yet are blank; there is no All, since a project's daily wallets are kept for a year), and list its most used apps; per-app numbers for longer windows cover each day's 1,000 most used apps.</li>
 <li><strong>Collection</strong> reads new blocks every run, and fills in the rest of the last year, newest first, then the years before it back to the first block of June 2019. A day collected late counts the same calls and wallets it would have on the day. App calls take 500 to 900 MB a day from Nodely's indexer.</li>
 </ul>
 <h2>Accounts</h2>
