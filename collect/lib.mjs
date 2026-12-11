@@ -17,17 +17,34 @@ export const budget = {
   started: Date.now(),
   maxMs: Number(process.env.MAX_MINUTES || 14) * 60_000,
   maxBytes: Number(process.env.MAX_MB || 1200) * 1e6,
-  bytes: 0,
+  bytes: 0, // everything downloaded, for the log
+  nodely: 0, // what came from Nodely: the part the daily quota counts
   requests: 0,
+  quotaOut: false, // Nodely has said today's quota is used up
+  quotaGB: 0,
 };
+// Nodely's free quota counts per UTC day for this runner's address: 5 GB or 200k requests until 1 January 2027, then 2 GB.
+// Once it is used up every request is refused until 00:00 UTC (and the refused ones count), so each run is given an even
+// share of what is left of the day instead of the whole of it.
+export const dailyNodelyBytes = (day) => (day < '2027-01-01' ? 4.2e9 : 1.6e9);
+export function runAllowance(usage, day, nowSec) {
+  const used = usage?.day === day ? usage.bytes ?? 0 : 0;
+  const left = Math.max(0, dailyNodelyBytes(day) - used);
+  const runsLeft = Math.max(1, (86400 - (nowSec % 86400)) / 420);
+  return Math.floor(Math.min(left, Math.max(left > 30e6 ? 10e6 : 0, left / runsLeft)));
+}
 export const msLeft = () => budget.maxMs - (Date.now() - budget.started);
 // True once the run has used its download allowance or is inside the time reserve.
-export const spent = (reserveMs = 0) => budget.bytes >= budget.maxBytes || msLeft() <= reserveMs;
+// Time only, for work that doesn't touch Nodely (CoinGecko, Binance, Coinbase, the DEXs' own price lists).
+export const outOfTime = (reserveMs = 0) => msLeft() <= reserveMs;
+export const spent = (reserveMs = 0) => budget.nodely >= budget.maxBytes || budget.quotaOut || msLeft() <= reserveMs;
 
 let nextSlot = 0;
 export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000 } = {}) {
   let lastError;
+  const isNodely = url.includes('nodely.dev');
   for (let attempt = 0; attempt < tries; attempt++) {
+    if (isNodely && budget.quotaOut) throw new Error("Nodely's daily quota is used up");
     const wait = nextSlot - Date.now();
     if (wait > 0) await sleep(wait);
     nextSlot = Date.now() + GAP_MS;
@@ -39,6 +56,11 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000 } =
       });
       const text = await res.text();
       budget.bytes += text.length;
+      if (isNodely) budget.nodely += text.length;
+      if (res.status === 403 && /quota exceeded/i.test(text)) {
+        budget.quotaOut = true;
+        budget.quotaGB = Number(/([\d.]+) GB/.exec(text)?.[1]) || budget.quotaGB;
+      }
       if (res.ok) return JSON.parse(text);
       if (allow.includes(res.status)) return null;
       lastError = new Error(`HTTP ${res.status} ${text.slice(0, 160)}`);

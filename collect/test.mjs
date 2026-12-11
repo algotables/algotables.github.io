@@ -12,7 +12,7 @@ import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysM
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
-import { utcDay, addDays } from './lib.mjs';
+import { utcDay, addDays, runAllowance } from './lib.mjs';
 import { movers as pickMovers, buildMovers } from './movers.mjs';
 import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
@@ -528,6 +528,14 @@ const LIQ_CALL = {
   assert(mk.standing['1y'] === null && Math.abs(algo.btc['1y'] - ((1 - 0.146) / (1 + 0.1) - 1)) < 1e-9, `ALGO's place: ${JSON.stringify(mk.standing['1y'])}`);
   assert(buildMarkets({ at: nowSec, coins: [{ id: 'algorand', symbol: 'algo', name: 'Algorand', price: 3, cap: 1, rank: 1, change: {} }], series: {}, long: { algorand: { at: nowSec, days: { [day(730)]: 1.5 } } } }, nowSec).rows[0].usd['2y'] === 1 && changeFromDays({ [day(7)]: 2 }, 3, 7, nowSec) === 0.5 && changeFromDays({}, 3, 7, nowSec) === null, 'change from daily prices');
   globalThis.__mk = mk;
+}
+{
+  // Nodely's daily quota: an even share of what is left, nothing once it is gone.
+  const noon = Date.parse('2026-12-10T12:00:00Z') / 1000;
+  const fresh = runAllowance({ day: '2026-12-10', bytes: 0 }, '2026-12-10', noon);
+  assert(fresh > 30e6 && fresh < 400e6, `an even share: ${fresh}`);
+  assert(runAllowance({ day: '2026-12-10', bytes: 4.19e9 }, '2026-12-10', noon) === 0 || runAllowance({ day: '2026-12-10', bytes: 4.19e9 }, '2026-12-10', noon) <= 10e6, 'almost used up');
+  assert(runAllowance({ day: '2026-12-09', bytes: 9e9 }, '2026-12-10', noon) === fresh && runAllowance({ day: '2026-12-10', bytes: 5e9 }, '2026-12-10', noon) === 0, 'a new day starts over; a spent one gives nothing');
 }
 {
   // Technicals: indicators and ranges from candles.

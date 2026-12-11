@@ -3,7 +3,7 @@
 // copies of other coins, plus a fixed list of coins always shown (WANTED), with ALGO always included. 24h, 7d, 30d and 1y come from CoinGecko's markets list in one request; 90d and
 // 180d from each coin's daily prices, a few coins per run so the free limits are kept. 2y, 3y and 5y come from Coinbase's
 // public daily candles (the day's opening price), for the coins with a USD market there; the rest show a dash.
-import { getJSON, sleep, spent } from './lib.mjs';
+import { getJSON, sleep, outOfTime } from './lib.mjs';
 
 export const COUNT = 0; // coins taken from the top by market cap, before the chosen list (none: the list is chosen by hand)
 export const WINDOWS = [
@@ -90,7 +90,7 @@ export async function refreshMarkets(M, nowSec, reserveMs) {
   const due = M.coins.map((c) => c.id).filter((id) => !M.series[id] || nowSec - M.series[id].at > FRESH_SEC).sort((a, b) => (M.series[a]?.at ?? 0) - (M.series[b]?.at ?? 0));
   let read = 0;
   for (const id of due.slice(0, HISTORY_PER_RUN)) {
-    if (spent(reserveMs)) break;
+    if (outOfTime(reserveMs)) break;
     if (read++) await sleep(HISTORY_GAP_MS);
     try {
       const j = await getJSON(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=usd&days=365&interval=daily`);
@@ -124,7 +124,7 @@ export async function refreshLong(M, nowSec, reserveMs) {
   const ids = M.coins.filter((c) => have.has(c.symbol.toUpperCase()) ? !M.long[c.id] || (M.long[c.id].none && nowSec - M.long[c.id].at > 30 * 86400) : false);
   let read = 0;
   for (const c of ids.slice(0, LONG_PER_RUN)) {
-    if (spent(reserveMs)) break;
+    if (outOfTime(reserveMs)) break;
     read++;
     const days = {};
     try {

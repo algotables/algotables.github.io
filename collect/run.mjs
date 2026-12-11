@@ -2,7 +2,7 @@
 // spend what's left on history, check everything, then render the site.
 // Usage: node collect/run.mjs <output dir>   (state lives in <dir>/state, the site in <dir>/site)
 import { readFile, rm, appendFile } from 'node:fs/promises';
-import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays } from './lib.mjs';
+import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance } from './lib.mjs';
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
 import { refreshAccounts, refreshNames, refreshPrice, backfillPrices, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
@@ -68,6 +68,13 @@ const F = (await readState(`${STATE}/flows.json.gz`, null)) ?? emptyFlows();
 const Q = (await readState(`${STATE}/liquidations.json.gz`, null)) ?? emptyLiquidations();
 const Lg = (await readState(`${STATE}/lending.json.gz`, null)) ?? emptyLending();
 const Mk = (await readState(`${STATE}/markets.json.gz`, null)) ?? emptyMarkets();
+// Nodely's daily quota: what this UTC day has used, so a run takes an even share of what is left and a day that has
+// run out is skipped instead of failing step by step.
+const U = await readState(`${STATE}/usage.json`, { day: '', bytes: 0, out: false });
+if (U.day !== today) Object.assign(U, { day: today, bytes: 0, out: false });
+if (U.out) budget.quotaOut = true;
+budget.maxBytes = Math.min(budget.maxBytes, runAllowance(U, today, nowSec));
+console.log(`Nodely today: ${(U.bytes / 1e6).toFixed(0)} MB used${U.out ? ', quota used up' : ''}; this run may read ${(budget.maxBytes / 1e6).toFixed(0)} MB`);
 const Tk = (await readState(`${STATE}/technicals.json.gz`, null)) ?? emptyTech();
 const Qm = (await readState(`${STATE}/quantum.json.gz`, null)) ?? emptyQuantum();
 const Bl = (await readState(`${STATE}/burnlist.json.gz`, null)) ?? emptyBurnList();
@@ -254,6 +261,9 @@ await writeOut(`${STATE}/liquidations.json.gz`, Q);
 await writeOut(`${STATE}/positions.json.gz`, Pn);
 await writeOut(`${STATE}/lending.json.gz`, Lg);
 await writeOut(`${STATE}/markets.json.gz`, Mk);
+U.bytes += budget.nodely;
+if (budget.quotaOut) { U.out = true; U.bytes = Math.max(U.bytes, budget.quotaGB * 1e9); }
+await writeOut(`${STATE}/usage.json`, U);
 await writeOut(`${STATE}/technicals.json.gz`, Tk);
 await writeOut(`${STATE}/quantum.json.gz`, Qm);
 await writeOut(`${STATE}/burnlist.json.gz`, Bl);
@@ -276,5 +286,5 @@ const more =
   (tip != null && !liquidationsDone(Q, tip) && Q.back < (liqBack ?? Infinity)) ||
   (appsBehind && A.fwd !== appsBefore.fwd) ||
   ((appsMissing > 0 || !appArchiveDone(A, today)) && (appsMissing < appsBefore.missing || (A.part ? `${A.part.day}:${A.part.next}` : null) !== appsBefore.part || makersFound));
-if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `more=${more}\n`);
+if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `more=${more && !budget.quotaOut}\n`);
 log(`done: rounds ${S.back}-${S.fwd}, ${days.length} days, ${budget.requests} requests, ${(budget.bytes / 1e6).toFixed(0)} MB, ${errors.length} problems; tokens at round ${T.fwd}, ${Object.keys(T.days).length} days, ${missing} to backfill; apps at round ${A.fwd}, ${Object.keys(A.days).length} days, ${appsMissing} to backfill; another run: ${more}`);

@@ -2,7 +2,7 @@
 // endpoint (the longest history, USDT treated as a dollar) or, for coins it doesn't list, Coinbase's public candles.
 // Daily candles are kept (the full history, a few older pages each run); 5-minute and hourly candles are read each run
 // and only their results kept. Everything here is arithmetic on those candles.
-import { getJSON, spent } from './lib.mjs';
+import { getJSON, outOfTime } from './lib.mjs';
 
 const BN = 'https://data-api.binance.vision/api/v3';
 const CB = 'https://api.exchange.coinbase.com';
@@ -79,7 +79,7 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
     return list;
   };
   for (const c of M.coins) {
-    if (spent(reserveMs)) break;
+    if (outOfTime(reserveMs)) break;
     const e = (T.coins[c.id] ??= { at: 0 });
     try {
       if (!e.src) {
@@ -100,7 +100,7 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
       const src = e.src;
       // The newest days (the last few can still change), then one older page of history if it isn't all here.
       e.d = mergeDaily(e.d, await candles(src, '1d', { limit: 30 }));
-      if (!e.done && !spent(reserveMs)) {
+      if (!e.done && !outOfTime(reserveMs)) {
         const size = src.kind === 'binance' ? 1000 : 300;
         const rows = await candles(src, '1d', { limit: size, before: e.d.t0 * DAY });
         pages++;

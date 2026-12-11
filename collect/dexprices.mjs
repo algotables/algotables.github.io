@@ -2,7 +2,7 @@
 // Tinyman's analytics API gives a USD price for each asset it prices, in one request; Pact (api.pact.fi) gives each
 // pool's assets a USD price, read 500 pools a request (about 9 requests) a second apart. Each is read at most every
 // 12 hours. A token takes Tinyman's price when it has one, and otherwise the price from its deepest Pact pool.
-import { spent, getJSON, sleep } from './lib.mjs';
+import { outOfTime, getJSON, sleep } from './lib.mjs';
 
 const PACT = 'https://api.pact.fi/api/pools';
 const TINYMAN = 'https://mainnet.analytics.tinyman.org/api/v1/current-asset-prices/';
@@ -66,7 +66,7 @@ async function readDepths(T, nowSec, reserveMs) {
   const ids = Object.keys(T.prices).filter((id) => id !== '0').sort((a, b) => readAt(a) - readAt(b));
   let read = 0;
   for (const id of ids) {
-    if (read >= LIQ_PER_RUN || spent(reserveMs) || nowSec - readAt(id) < LIQ_FRESH_SEC) break;
+    if (read >= LIQ_PER_RUN || outOfTime(reserveMs) || nowSec - readAt(id) < LIQ_FRESH_SEC) break;
     if (read++) await sleep(1000);
     try {
       const j = await getJSON(`${TINYMAN_ASSET}${id}/`, { allow: [404] });
@@ -79,7 +79,7 @@ async function readDepths(T, nowSec, reserveMs) {
 async function readAll(url, firstQuery, results, count, reserveMs) {
   const rows = [];
   for (let offset = 0; offset < 30_000; offset += PAGE) {
-    if (spent(reserveMs)) throw new Error('out of time');
+    if (outOfTime(reserveMs)) throw new Error('out of time');
     const j = await getJSON(`${url}?${firstQuery}limit=${PAGE}&offset=${offset}`);
     const page = results(j);
     rows.push(...page);
