@@ -5,7 +5,7 @@ import { buildLargest, useLabels, buildAccountPages } from './accounts.mjs';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
-import { renderSite, table, barChart, accountHref } from './render.mjs';
+import { renderSite, table, barChart, accountHref, stepStatus } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, burnedOver, BURN } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
@@ -538,6 +538,12 @@ const LIQ_CALL = {
   assert(runAllowance({ day: '2026-12-09', bytes: 9e9 }, '2026-12-10', noon) === fresh && runAllowance({ day: '2026-12-10', bytes: 5e9 }, '2026-12-10', noon) === 0, 'a new day starts over; a spent one gives nothing');
 }
 {
+  // The status page: a step that failed after working a while ago is failing; one that worked this hour is retrying.
+  const nowH = Math.floor(Date.now() / 1000);
+  assert(stepStatus({ ok: nowH - 60 }, nowH) === 'Working' && stepStatus({ ok: nowH - 600, failed: nowH - 60, error: 'x' }, nowH) === 'Retrying' && stepStatus({ ok: nowH - 7200, failed: nowH - 60 }, nowH) === 'Failing' && stepStatus({ failed: nowH }, nowH) === 'Failing' && stepStatus(undefined, nowH) === 'Waiting' && stepStatus({ ok: nowH - 10, failed: nowH - 900 }, nowH) === 'Working', 'step statuses');
+  globalThis.__health = { generatedAt: new Date().toISOString(), steps: { markets: { ok: nowH - 60 }, 'new blocks': { ok: nowH - 9000, failed: nowH - 30, error: 'HTTP 403 Daily free API quota exceeded.' } }, nodely: { usedBytes: 4.3e9, capBytes: 4.2e9, out: true, resetsAt: (Math.floor(nowH / 86400) + 1) * 86400, runBytes: 0 }, chain: { round: 100, tip: 160, lastTime: nowH - 7200 }, progress: { historyProgress: 0.4, historyDone: false, tokenDaysMissing: 12, appDaysMissing: 3, tokenArchiveDone: false, appArchiveDone: false, liquidationsDone: true, quantumRoundsToGo: 5000 } };
+}
+{
   // Technicals: indicators and ranges from candles.
   assert(rsi(Array.from({ length: 30 }, (_, i) => i + 1)) === 100 && Math.abs(rsi([1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]) - 50) < 8 && rsi([1, 2]) === null, 'RSI');
   assert(sma([1, 2, 3, 4], 2) === 3.5 && sma([1], 2) === null && indicators(Array.from({ length: 250 }, (_, i) => i + 1)).sma[200] === 150.5, 'average of closes');
@@ -577,7 +583,7 @@ const LIQ_CALL = {
   }
   globalThis.__qm = qm;
 }
-await renderSite(`${dir}/site`, { portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, quantum: globalThis.__qm });
+await renderSite(`${dir}/site`, { portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {

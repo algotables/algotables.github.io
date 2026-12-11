@@ -157,7 +157,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 ${stale}${body}
 </main>
 <footer class="wrap foot">
-<p>Chain data through round ${n0(meta.round)}${meta.lastTime ? ` (${utc(meta.lastTime)})` : ''}, refreshed about every 15 minutes from Algorand blocks, asset transfers and app calls via Nodely's free API. <a href="${r}methodology/index.html">How the numbers are made</a> · <a href="${r}data/index.html">Data</a> · <a href="${r}data/manifest.json">Data status</a> · <a href="${REPO}">Code</a></p>
+<p>Chain data through round ${n0(meta.round)}${meta.lastTime ? ` (${utc(meta.lastTime)})` : ''}, refreshed about every 15 minutes from Algorand blocks, asset transfers and app calls via Nodely's free API. <a href="${r}methodology/index.html">How the numbers are made</a> · <a href="${r}data/index.html">Data</a> · <a href="${r}status/index.html">Data status</a> · <a href="${REPO}">Code</a></p>
 <p>ALGO Tables is independent and free. Tips go to <a href="https://app.nf.domains/name/algotables.algo">algotables.algo</a>.</p>
 </footer>
 </body>
@@ -369,7 +369,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, technicals, quantum, burnList, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, technicals, health, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -420,6 +420,8 @@ ${movers && (movers.tokens.up.length || movers.projects.up.length) ? `${movers.t
 <p>How ALGO's price has moved against the largest coins over a day, week, month, 90 days, 180 days, a year and, for coins Coinbase trades, 2, 3 and 5 years.</p>
 ${markets ? `${table('home-markets', WHERE_COLUMNS.filter((c) => c.key !== 'vsBtc'), WHERE_ALGO(markets), { sortable: false })}
 <p class="downloads"><a href="markets/index.html">Every coin and window, and against BTC</a></p>` : '<p class="muted">Collecting the first prices.</p>'}
+<h2><a href="status/index.html">Data status</a></h2>
+<p>${health ? (health.nodely.out ? "Chain data is paused until Nodely's daily quota resets; prices and candles are still updating." : 'Every part of the collector, and when it last worked.') : 'Whether each part of the collector is working.'} <a href="status/index.html">See the status page</a>.</p>
 <h2><a href="technicals/index.html">Technicals</a></h2>
 <p>Where ALGO's price sits between its highs and lows from the last hour to all time, with RSI and moving averages. Measurements, not signals.</p>
 ${technicals ? `${table('home-technicals', [{ key: 'window', label: 'Window', html: (x) => esc(TECH_LABEL[x.window]) }, { key: 'fromHigh', label: 'From high', num: true, fmt: arrowed(1), tone: true }, { key: 'fromLow', label: 'From low', num: true, fmt: arrowed(1), tone: true }, { key: 'pos', label: 'Where in the range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) }], technicals.windows.filter((w) => ['24h', '30d', '1y', 'All'].includes(w)).map((w) => techRange(technicals.rows.find((x) => x.id === 'algorand'), w)), { sortable: false })}
@@ -479,6 +481,7 @@ export const DATA_FILES = [
   { page: 'Flows: ALGO', href: 'flows/', what: 'Payments of 100,000 ALGO or more, with who sent and received them, and the totals for each window.', files: ['flows.json', 'flows.csv'] },
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
   { page: 'Movers', href: 'movers/', what: 'Tokens and projects busier or quieter than usual.', files: ['movers.json'] },
+  { page: 'Data status', href: 'status/', what: 'Whether each part of the collector is working, when it last did, how much of Nodely\'s daily quota is used, and how much history is still filling.', files: ['health.json'] },
   { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
   { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans, the daily snapshots and USDC and USDt supply.", files: ['lending.json'] },
@@ -1020,6 +1023,71 @@ ${table('markets-btc', btcCols, rows, { sorted: { key: 'rank', dir: 'ascending' 
 }
 function marketsPendingPage({ meta }) {
   return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change against the largest coins.", depth: 1, active: 'Markets', body: '<h1>Markets</h1>\n<p class="lede">The first comparison comes in with the next collector run.</p>', meta });
+}
+
+
+// Data status: what each part of the collector last did, so a stale number can be explained.
+const STEP_INFO = {
+  'chain tip': ['Chain tip', 'Chain'], 'new blocks': ['New blocks', 'Chain'], 'token transfers': ['Token transfers', 'Chain'], 'network sample': ['Network sample', 'Chain'],
+  price: ['ALGO price', 'Prices'], 'price history': ['Price history', 'Prices'], markets: ['Coin prices', 'Prices'], technicals: ['Candles', 'Prices'], 'dex prices': ['Token prices (Pact, Tinyman)', 'Prices'],
+  accounts: ['Account balances', 'Accounts'], names: ['Account names', 'Accounts'], 'largest accounts': ['Largest accounts', 'Accounts'], reti: ['Réti validators', 'Stake'], 'ways to stake': ['Ways to stake', 'Stake'],
+  flows: ['Large payments', 'Flows'], 'loans near liquidation': ['Loans near liquidation', 'Lending'], 'lending pools': ['Lending pools', 'Lending'], stablecoins: ['Stablecoin supply', 'Lending'], liquidations: ['Liquidations', 'Lending'],
+  'burn address tokens': ['Burn address tokens', 'Bonfire'], 'burn address pools': ['Burned liquidity pools', 'Bonfire'], history: ['Block history', 'Chain'], 'token history': ['Token history', 'Tokens'], 'token names': ['Token names', 'Tokens'], 'token pages': ['Token holders', 'Tokens'], 'token checks': ['Token checks', 'Tokens'],
+  'falcon transactions': ['Falcon transactions', 'Quantum'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
+};
+const agoShort = (sec, now) => {
+  const d = Math.max(0, now - sec);
+  return d < 90 ? 'just now' : d < 5400 ? `${Math.round(d / 60)} min ago` : d < 172800 ? `${Math.round(d / 3600)} h ago` : `${Math.round(d / 86400)} days ago`;
+};
+export function stepStatus(rec, now) {
+  if (!rec) return 'Waiting';
+  if (rec.failed && (!rec.ok || rec.failed >= rec.ok)) return rec.ok && now - rec.ok < 3600 ? 'Retrying' : 'Failing';
+  return rec.ok ? 'Working' : 'Waiting';
+}
+function statusPage({ health, meta }) {
+  const now = meta.now;
+  const rows = Object.entries(health.steps)
+    .filter(([name]) => STEP_INFO[name])
+    .map(([name, rec]) => ({ name: STEP_INFO[name][0], group: STEP_INFO[name][1], status: stepStatus(rec, now), ok: rec.ok ?? null, error: rec.error ?? null, note: rec.note ?? null }));
+  const failing = rows.filter((x) => x.status === 'Failing').length;
+  const n = health.nodely;
+  const lag = health.chain.tip != null && health.chain.round != null ? health.chain.tip - health.chain.round : null;
+  const behind = meta.lastTime ? now - meta.lastTime : null;
+  const quota = n.out
+    ? `<p class="notice">Nodely's free daily quota is used up, so anything read from the chain is paused until ${utc(n.resetsAt)}. Prices and candles come from other sources and keep updating.</p>`
+    : '';
+  const line = failing ? `${failing} ${failing === 1 ? 'part is' : 'parts are'} failing right now.` : 'Every part of the collector is working.';
+  const cols = [
+    { key: 'group', label: 'Area' },
+    { key: 'name', label: 'Part' },
+    { key: 'status', label: 'Status' },
+    { key: 'ok', label: 'Last worked', num: true, html: (x) => (x.ok ? `${esc(agoShort(x.ok, now))}<span class="muted sub">${esc(utc(x.ok))}</span>` : '—'), value: (x) => x.ok ?? 0 },
+    { key: 'error', label: 'Last problem', wrap: true, phone: false, html: (x) => (x.status === 'Working' ? '' : esc(x.error ?? '')) },
+  ];
+  const p = health.progress;
+  const todo = [
+    ['Block history', p.historyDone ? 'complete' : `${pct(p.historyProgress ?? 0, 0)} read`],
+    ['Token history', p.tokenArchiveDone && !p.tokenDaysMissing ? 'complete' : `${n0(p.tokenDaysMissing)} days to go`],
+    ['App history', p.appArchiveDone && !p.appDaysMissing ? 'complete' : `${n0(p.appDaysMissing)} days to go`],
+    ['Liquidations history', p.liquidationsDone ? 'complete' : 'still filling'],
+    ['Falcon history', p.quantumRoundsToGo ? `${n0(p.quantumRoundsToGo)} rounds to go` : 'complete'],
+  ];
+  const body = `
+<h1>Data status</h1>
+<p class="finding">${esc(line)}${behind != null ? ` The newest block here is ${esc(agoShort(meta.lastTime, now))}${lag != null && lag > 0 ? `, ${n0(lag)} rounds behind the chain` : ''}.` : ''}</p>
+${quota}
+<div class="tiles">
+${tile('Nodely quota today', pct(Math.min(1, n.usedBytes / n.capBytes), 0), `${(n.usedBytes / 1e9).toFixed(2)} of ${(n.capBytes / 1e9).toFixed(1)} GB; resets ${utc(n.resetsAt)}`)}
+${tile('This run may read', `${Math.round(n.runBytes / 1e6)} MB`, "an even share of what's left of the day")}
+${tile('Last run', esc(agoShort(Date.parse(health.generatedAt) / 1000, now)), esc(utc(Date.parse(health.generatedAt) / 1000)))}
+</div>
+<h2>Each part of the collector</h2>
+${table('status-steps', cols, rows, { sorted: { key: 'group', dir: 'ascending' }, sortable: false })}
+<p class="downloads">A run starts about every 15 minutes, sooner while history is filling. Failing means its latest attempt failed and it hasn't worked in the last hour; Retrying means it failed but worked within the hour. Download: <a href="../data/health.json">JSON</a> · <a href="../data/manifest.json">the last run's checks</a></p>
+<h2>History still filling</h2>
+${table('status-history', [{ key: 'what', label: 'Dataset' }, { key: 'state', label: 'Progress', num: true }], todo.map(([what, state]) => ({ what, state })), { sortable: false })}
+<p class="downloads">Older days fill in a little each run, within what Nodely's free quota allows. Tables built on them say when their early days are still partial.</p>`;
+  return page({ title: 'Data status · ALGO Tables', description: 'Whether each part of the ALGO Tables collector is working, how far behind the chain it is, and how much history is still filling.', depth: 1, active: 'Method', body, meta });
 }
 
 // Technicals: ranges and plain indicator readings from candles. No signals, no verdicts.
@@ -2219,6 +2287,12 @@ function methodologyPage({ meta }) {
 <li><strong>Value in ALGO</strong> is what the amount would fetch sold into the pools, not price times amount: a pool can only pay the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth. Depth sums every Tinyman and Pact pool for the token; tokens with no pool have no value. It's an estimate of liquidity, not a bid.</li>
 <li><strong>Over time</strong> is one reading a day, starting from the first day every pool had been read; days before that aren't rebuilt. Today's reading is replaced by each run.</li>
 </ul>
+<h2>Data status</h2>
+<ul>
+<li>The <a href="../status/index.html">status page</a> lists each part of the collector with when it last worked and, if its latest attempt failed, why. <strong>Failing</strong> means the latest attempt failed and it hasn't worked in the last hour; <strong>Retrying</strong> means it failed but worked within the hour. The failure notes are the first line of the error the collector got.</li>
+<li><strong>Nodely quota:</strong> chain data comes from Nodely's free API, which allows a fixed amount of responses per UTC day (5 GB until 1 January 2027, 2 GB after). Each run takes an even share of what is left of the day, so the day's quota lasts and chain data keeps updating; if Nodely says it is used up, chain data waits for the reset at 00:00 UTC while prices and candles carry on. The usage shown is what this collector has read, so it can sit a little under Nodely's own count.</li>
+<li><strong>History still filling</strong> shows how much older data the collector still has to read, a little per run.</li>
+</ul>
 <h2>Technicals</h2>
 <ul>
 <li><strong>Candles</strong> come from Binance's public market-data endpoint (ALGO against USDT, which is treated as a dollar) or, for coins it doesn't list, from Coinbase's public candles. Each coin uses the first source whose latest price is within about a fifth of CoinGecko's, in case a symbol belongs to two coins. Daily candles are kept for the coin's whole history, with a few older pages read every run until they reach its first day; 5-minute and hourly candles are read each run for the last day and the last 12 days.</li>
@@ -2327,7 +2401,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null }) {
+export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -2345,7 +2419,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, technicals, quantum, burnList, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
@@ -2364,6 +2438,10 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   if (mv) await writeOut(`${dir}/data/movers.json`, { generatedAt: meta.generatedAt, tokens: mv.tokens, projects: mv.projects });
   await writeOut(`${dir}/markets/index.html`, markets ? marketsPage({ mk: markets, meta }) : marketsPendingPage({ meta }));
   if (markets) await writeOut(`${dir}/data/markets.json`, { generatedAt: meta.generatedAt, source: 'CoinGecko', ...markets });
+  if (health) {
+    await writeOut(`${dir}/status/index.html`, statusPage({ health, meta }));
+    await writeOut(`${dir}/data/health.json`, health);
+  }
   await writeOut(`${dir}/technicals/index.html`, technicals ? technicalsPage({ tk: technicals, meta }) : technicalsPendingPage({ meta }));
   if (technicals) await writeOut(`${dir}/data/technicals.json`, { generatedAt: meta.generatedAt, source: 'Binance and Coinbase candles', ...technicals });
   if (quantum) for (const w of Object.keys(quantum.windows)) await writeOut(`${dir}/${quantumPath(w)}`, quantumPage({ qm: quantum, w, meta }));

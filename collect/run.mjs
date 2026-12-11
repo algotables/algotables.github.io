@@ -2,7 +2,7 @@
 // spend what's left on history, check everything, then render the site.
 // Usage: node collect/run.mjs <output dir>   (state lives in <dir>/state, the site in <dir>/site)
 import { readFile, rm, appendFile } from 'node:fs/promises';
-import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance } from './lib.mjs';
+import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance, dailyNodelyBytes } from './lib.mjs';
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
 import { refreshAccounts, refreshNames, refreshPrice, backfillPrices, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
@@ -33,15 +33,20 @@ const trackFrom = addDays(today, -(TRACK_DAYS - 1));
 const errors = [];
 const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...args);
 
+// What each step last did, kept across runs for the status page: when it last worked and how it last failed.
+const Hs = (await readState(`${STATE}/health.json`, null)) ?? { steps: {} };
 async function step(name, fn) {
   const before = budget.bytes;
+  const rec = (Hs.steps[name] ??= {});
   try {
     const result = await fn();
     log(`${name}:`, result ?? 'done', `[${Math.round((budget.bytes - before) / 1e6)} MB]`);
+    Object.assign(rec, { ok: nowSec, error: null, note: typeof result === 'string' ? result.slice(0, 200) : null });
     return result;
   } catch (error) {
     errors.push({ step: name, error: error.message });
     log(`${name} FAILED:`, error.message);
+    Object.assign(rec, { failed: nowSec, error: String(error.message).split('\n')[0].slice(0, 160) });
     return null;
   }
 }
@@ -248,7 +253,14 @@ const manifest = {
 };
 
 await rm(`${OUT}/site`, { recursive: true, force: true });
-await renderSite(`${OUT}/site`, { sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations, movers: moversTable, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp) });
+const health = {
+  generatedAt: meta.generatedAt,
+  steps: Hs.steps,
+  nodely: { usedBytes: U.bytes + budget.nodely, capBytes: dailyNodelyBytes(today), out: budget.quotaOut || U.out, resetsAt: (Math.floor(nowSec / 86400) + 1) * 86400, runBytes: budget.maxBytes },
+  chain: { round: S.fwd, tip: typeof tip === 'number' ? tip : null, lastTime: S.lastTime ?? null },
+  progress: { historyProgress: meta.historyProgress, historyDone: meta.historyDone, tokenDaysMissing: tokenDaysMissing(T, today), appDaysMissing: appDaysMissing(A, today), tokenArchiveDone: tokenArchiveDone(T, today), appArchiveDone: appArchiveDone(A, today), liquidationsDone: tip != null ? liquidationsDone(Q, tip) : null, quantumRoundsToGo: Qm.back != null && Qm.back > quantumStart ? Qm.back - quantumStart : 0 },
+};
+await renderSite(`${OUT}/site`, { health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations, movers: moversTable, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp) });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
@@ -264,6 +276,7 @@ await writeOut(`${STATE}/markets.json.gz`, Mk);
 U.bytes += budget.nodely;
 if (budget.quotaOut) { U.out = true; U.bytes = Math.max(U.bytes, budget.quotaGB * 1e9); }
 await writeOut(`${STATE}/usage.json`, U);
+await writeOut(`${STATE}/health.json`, Hs);
 await writeOut(`${STATE}/technicals.json.gz`, Tk);
 await writeOut(`${STATE}/quantum.json.gz`, Qm);
 await writeOut(`${STATE}/burnlist.json.gz`, Bl);
