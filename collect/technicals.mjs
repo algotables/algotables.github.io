@@ -205,6 +205,6 @@ export function buildTech(T, M, nowSec) {
     }
     return sig(s / n);
   });
-  const charts = { algo: { ...algoD, sma50: avg(algoD.c, 50), sma200: avg(algoD.c, 200) }, peers: Object.fromEntries(['bitcoin', 'ethereum'].map((id) => [id, daily(id)]).filter(([, v]) => v)) };
+  const charts = { algo: { ...algoD, sma50: avg(algoD.c, 50), sma200: avg(algoD.c, 200) }, peers: Object.fromEntries(['bitcoin', 'ethereum', 'solana'].map((id) => [id, daily(id)]).filter(([, v]) => v)) };
   return { asOf: Math.max(...Object.values(T.coins).map((x) => x.at ?? 0)), windows: TECH_WINDOWS, rows, charts };
 }

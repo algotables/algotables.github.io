@@ -1227,19 +1227,20 @@ function technicalsCharts(ch, now) {
   const peers = ch.peers;
   let compare = '';
   if (peers.bitcoin && peers.ethereum) {
-    const cmpRanges = [['30', '30 days', 30], ['90', '3 months', 90], ['365', '1 year', 365], ['1095', '3 years', 1095]].map(([key, label, n]) => ({ key, label, n, from: Math.max(day0, peers.bitcoin.t0, peers.ethereum.t0, last - n + 1), to: last }));
+    const cmpRanges = [['30', '30 days', 30], ['90', '3 months', 90], ['365', '1 year', 365], ['1095', '3 years', 1095]].map(([key, label, n]) => ({ key, label, n, from: Math.max(day0, peers.bitcoin.t0, peers.ethereum.t0, peers.solana?.t0 ?? 0, last - n + 1), to: last }));
     const rebased = (arr, t0, from) => { const base = arr[from - t0]; return (d) => (base > 0 && arr[d - t0] > 0 ? (arr[d - t0] / base) * 100 : null); };
     compare = rangeSet('compare', cmpRanges, '365', (r) => techLine({
-      from: r.from, to: r.to, log: false, endLabels: true, format: (v) => v.toFixed(0), aria: 'ALGO, Bitcoin and Ethereum rebased to 100 at the start of the range',
+      from: r.from, to: r.to, log: false, endLabels: true, format: (v) => v.toFixed(0), aria: 'ALGO, Bitcoin, Ethereum and Solana rebased to 100 at the start of the range',
       lines: [
         { cls: 'l1', get: rebased(A.c, day0, r.from), name: 'ALGO', short: 'ALGO', fmt: (v) => v.toFixed(1) },
         { cls: 'l2', get: rebased(peers.bitcoin.c, peers.bitcoin.t0, r.from), name: 'Bitcoin', short: 'BTC', fmt: (v) => v.toFixed(1) },
         { cls: 'l3', get: rebased(peers.ethereum.c, peers.ethereum.t0, r.from), name: 'Ethereum', short: 'ETH', fmt: (v) => v.toFixed(1) },
+        ...(peers.solana ? [{ cls: 'l4', get: rebased(peers.solana.c, peers.solana.t0, r.from), name: 'Solana', short: 'SOL', fmt: (v) => v.toFixed(1) }] : []),
       ],
     }), 'Each coin\'s daily closing price as a percentage of its price on the first day shown, so 100 is where it started: above is a gain, below a loss. Hover for the numbers.',
-    '<span class="key l1"></span> ALGO <span class="key l2"></span> Bitcoin <span class="key l3"></span> Ethereum');
+    `<span class="key l1"></span> ALGO <span class="key l2"></span> Bitcoin <span class="key l3"></span> Ethereum${peers.solana ? ' <span class="key l4"></span> Solana' : ''}`);
   }
-  return `<h2>ALGO's price</h2>\n${price}${compare ? `\n<h2>ALGO against Bitcoin and Ethereum</h2>\n${compare}` : ''}`;
+  return `<h2>ALGO's price</h2>\n${price}${compare ? `\n<h2>ALGO against Bitcoin, Ethereum and Solana</h2>\n${compare}` : ''}`;
 }
 function technicalsPage({ tk, meta }) {
   const algo = tk.rows.find((x) => x.id === 'algorand');
@@ -2444,7 +2445,7 @@ function methodologyPage({ meta }) {
 <li><strong>Candles</strong> come from Binance's public market-data endpoint (ALGO against USDT, which is treated as a dollar) or, for coins it doesn't list, from Coinbase's public candles. Each coin uses the first source whose latest price is within about a fifth of CoinGecko's, in case a symbol belongs to two coins. Daily candles are kept for the coin's whole history, with a few older pages read every run until they reach its first day; 5-minute and hourly candles are read each run for the last day and the last 12 days.</li>
 <li><strong>Range:</strong> the high and low over a window, from 5-minute candles for the last hour and day, hourly candles for 7 days and daily candles for 30 days to 5 years and all time. A coin shows a dash for a window longer than its history. <strong>From high</strong> and <strong>from low</strong> are the price against each; <strong>where in the range</strong> is 0% at the low and 100% at the high. The price is the latest candle's close, so a new high or low is counted at once. All time is the coin's history on that exchange, which can begin after the coin's very first trades.</li>
 <li><strong>RSI</strong> is Wilder's 14-period relative strength index of closing prices, from 0 to 100, and an <strong>average</strong> is the plain mean of the last 20, 50, 100 or 200 closes: hourly candles for the 1 hour readings, daily for the 1 day readings. These describe what the price has done; they are not buy or sell signals, and this site gives none.</li>
-<li><strong>Charts:</strong> ALGO's price is its daily close (today's is the latest price) on a log scale, with the plain average of its last 50 and 200 closes; the comparison rebases ALGO, Bitcoin and Ethereum to 100 on the first day of the range. Long ranges thin to about one point per few days so the page stays light. The charts are drawn when the site is built, so they move with the collector, not live.</li>
+<li><strong>Charts:</strong> ALGO's price is its daily close (today's is the latest price) on a log scale, with the plain average of its last 50 and 200 closes; the comparison rebases ALGO, Bitcoin, Ethereum and Solana to 100 on the first day of the range. Long ranges thin to about one point per few days so the page stays light. The charts are drawn when the site is built, so they move with the collector, not live.</li>
 <li><strong>Live:</strong> on the Technicals page, ALGO's range table is recomputed from the header price every 15 seconds. The indicators and the other coins refresh with the collector.</li>
 </ul>
 <h2>Markets</h2>
@@ -2593,7 +2594,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   if (technicals) {
     const { charts, ...rest } = technicals;
     await writeOut(`${dir}/data/technicals.json`, { generatedAt: meta.generatedAt, source: 'Binance and Coinbase candles', ...rest });
-    if (charts) await writeOut(`${dir}/data/technicals-charts.json`, { generatedAt: meta.generatedAt, note: 'Daily closes from t0 (a day number: days since 1970-01-01); ALGO with its 50 and 200 day averages, Bitcoin and Ethereum.', ...charts });
+    if (charts) await writeOut(`${dir}/data/technicals-charts.json`, { generatedAt: meta.generatedAt, note: 'Daily closes from t0 (a day number: days since 1970-01-01); ALGO with its 50 and 200 day averages, Bitcoin, Ethereum and Solana.', ...charts });
   }
   if (quantum) for (const w of Object.keys(quantum.windows)) await writeOut(`${dir}/${quantumPath(w)}`, quantumPage({ qm: quantum, w, meta }));
   else await writeOut(`${dir}/quantum/index.html`, quantumPendingPage({ meta }));
