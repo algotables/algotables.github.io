@@ -257,3 +257,11 @@ td.flash-down { animation: flash-down 6.4s ease-out; }
 .leave-go { width: 100%; padding: 12px; border: 0; border-radius: 10px; background: #2563eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .leave-go:hover { background: #1d4fd8; }
 .leave-skip { display: block; margin-top: 12px; font-size: 0.85rem; color: var(--ink-2); cursor: pointer; }
+/* The live tables keep their columns where they are: widths are set by the table, not by whatever numbers are in it. */
+@media (min-width: 900px) {
+  #markets-usd, #markets-btc, #tech-windows { table-layout: fixed; width: 100%; }
+  #markets-usd th[data-key="rank"], #markets-btc th[data-key="rank"] { width: 4.5%; }
+  #markets-usd th[data-key="name"], #markets-btc th[data-key="name"] { width: 14%; }
+  #markets-usd th[data-key="price"], #markets-btc th[data-key="priceBtc"] { width: 9.5%; }
+  #markets-usd td, #markets-btc td, #tech-windows td { white-space: nowrap; overflow: hidden; }
+}
