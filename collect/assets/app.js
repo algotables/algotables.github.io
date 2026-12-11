@@ -1485,8 +1485,8 @@ if (first) {
       document.dispatchEvent(new CustomEvent('algo-price', { detail: price }));
       paintTitle();
     };
+    // Keeps running in a background tab too, so the title (which shows in the tab strip) stays current. The browser may slow a hidden tab's timers to about once a minute.
     const pull = async () => {
-      if (document.hidden) return;
       try {
         const res = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=ALGOUSDT&type=MINI');
         if (res.ok) {
