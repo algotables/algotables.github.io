@@ -12,14 +12,17 @@ function flashPrice(el, price) {
   if (!(base > 0)) {
     el.dataset.fp = String(price);
     el.dataset.ft = String(now);
+    el.dataset.fx = el.textContent;
     return;
   }
-  if (price === base || now - Number(el.dataset.ft) < FLASH_GAP) return;
+  // No flash unless the number on screen actually changed (a raw change hidden by rounding doesn't count).
+  if (price === base || el.textContent === el.dataset.fx || now - Number(el.dataset.ft) < FLASH_GAP) return;
   el.classList.remove('flash-up', 'flash-down');
   void el.offsetWidth;
   el.classList.add(price > base ? 'flash-up' : 'flash-down');
   el.dataset.fp = String(price);
   el.dataset.ft = String(now);
+  el.dataset.fx = el.textContent;
 }
 let loadedPath = location.pathname + location.search;
 async function softLoad(href, push = true, top = false) {
