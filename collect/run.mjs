@@ -21,7 +21,7 @@ import { emptyTech, refreshTech, buildTech } from './technicals.mjs';
 import { emptyBurnPools, refreshBurnPools, buildBurnPools } from './burnpools.mjs';
 import { emptyDexPrices, refreshDexPrices, mergedPrices, portfolioData } from './dexprices.mjs';
 import { emptyBurnList, refreshBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
-import { emptyQuantum, refreshQuantum, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
+import { emptyQuantum, refreshQuantum, refreshQuantumBalances, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
 import { emptyLending, refreshLending, refreshStables, buildLending } from './lending.mjs';
 import { verify } from './verify.mjs';
 
@@ -128,6 +128,7 @@ await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 // Token days stop after four minutes or 500 MB, so the Falcon backfill and app days get the rest of the run.
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000, budget.bytes + 500e6));
 await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 150_000));
+await step('falcon balances', () => refreshQuantumBalances(Qm, nowSec, 60_000));
 await step('liquidations', async () => {
   liqBack = Q.back;
   const result = await refreshLiquidations(Q, tip, nowSec, 60_000, Date.now() + 180_000);
@@ -193,7 +194,7 @@ const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
 const markets = buildMarkets(Mk, nowSec);
 const technicals = buildTech(Tk, Mk, nowSec);
-const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries(sb.daily.map((d) => [d.date, d.txns])));
+const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries(sb.daily.map((d) => [d.date, d.txns])), (keptSamples.at(-1)?.total ?? 0) / 1e6);
 const burnList = buildBurnList(Bl, mergedPrices(Dp), buildBurnPools(Bp, Bl, Dp.pact?.lps));
 recordBurnDay(Bl, burnList, today, poolsComplete(Bp, Bl));
 if (burnList) burnList.history = Bl.history ?? [];

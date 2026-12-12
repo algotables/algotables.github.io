@@ -596,6 +596,15 @@ const LIQ_CALL = {
     const f2 = net.adoption.find((d) => d.day === day(2));
     assert(f2 && f2.newAccounts === 1 && f2.accounts === 1 && Math.abs(f2.share - 0.001) < 1e-9 && net.adoption.at(-1).accounts === 2 && net.adoption.every((d, i, a) => i === 0 || d.accounts >= a[i - 1].accounts) && net.adoptionStats.oneTime === 0.5, `adoption: ${JSON.stringify(net.adoption.slice(-3))} ${JSON.stringify(net.adoptionStats)}`);
   }
+  // Balances: a floor until every account has been read, as a share of supply.
+  {
+    const none = buildQuantum(Qq, today, nowSec, 40, {}, 1000);
+    assert(none.held === null, 'no balances read yet, nothing held');
+    Qq.bal = { F1: [150, nowSec - 100], GONE: [999, nowSec] };
+    const h = buildQuantum(Qq, today, nowSec, 40, {}, 1000).held;
+    assert(h.algo === 150 && h.read === 1 && h.of === 2 && Math.abs(h.share - 0.15) < 1e-9 && h.at === nowSec - 100, `held: ${JSON.stringify(h)}`);
+    delete Qq.bal;
+  }
   globalThis.__qm = qm;
 }
 await renderSite(`${dir}/site`, { portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
