@@ -1251,7 +1251,7 @@ function technicalsCharts(ch, now) {
     }), 'Each coin\'s daily closing price as a percentage of its price on the first day shown, so 100 is where it started: above is a gain, below a loss. Hover for the numbers.',
     `<span class="key l1"></span> ALGO <span class="key l2"></span> Bitcoin <span class="key l3"></span> Ethereum${peers.solana ? ' <span class="key l4"></span> Solana' : ''}`);
   }
-  return `<h2>ALGO's price</h2>\n${price}${compare ? `\n<h2>ALGO against Bitcoin, Ethereum and Solana</h2>\n${compare}` : ''}`;
+  return `<h2>ALGO's price</h2>\n${price}${compare ? `\n<h2>ALGO against BTC, ETH and SOL</h2>\n${compare}` : ''}`;
 }
 function technicalsPage({ tk, meta }) {
   const algo = tk.rows.find((x) => x.id === 'algorand');
