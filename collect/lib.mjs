@@ -30,7 +30,7 @@ export const dailyNodelyBytes = (day) => (day < '2027-01-01' ? 4.2e9 : 1.6e9);
 export function runAllowance(usage, day, nowSec) {
   const used = usage?.day === day ? usage.bytes ?? 0 : 0;
   const left = Math.max(0, dailyNodelyBytes(day) - used);
-  const runsLeft = Math.max(1, (86400 - (nowSec % 86400)) / 420);
+  const runsLeft = Math.max(1, (86400 - (nowSec % 86400)) / 900);
   return Math.floor(Math.min(left, Math.max(left > 30e6 ? 10e6 : 0, left / runsLeft)));
 }
 export const msLeft = () => budget.maxMs - (Date.now() - budget.started);
