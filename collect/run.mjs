@@ -93,6 +93,8 @@ const foundation = JSON.parse(await readFile(new URL('../registry/foundation.jso
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
 if (tip) await step('new blocks', () => ingestForward(S, tip, trackFrom, 60_000));
 if (S.fwd != null) await step('token transfers', () => tokensForward(T, S.days, S.fwd, today, Number(process.env.TOKENS_FWD_MB || 900) * 1e6, 60_000));
+// Falcon forward first (cheap, keeps the 1-hour and 24-hour numbers current); the backfill further down takes what is left.
+if (tip) await step('falcon transactions', () => refreshQuantum(Qm, tip, null, today, 60_000, Date.now() + 120_000));
 await step('network sample', async () => {
   const s = await sampleNetwork(S, samples, nowSec);
   return `online stake ${Math.round(s.online / 1e6)} ALGO, FeeSink ${s.sink != null ? Math.round(s.sink / 1e6) : 'unknown'} ALGO`;
