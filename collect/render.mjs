@@ -1033,7 +1033,8 @@ function marketsPage({ mk, meta }) {
   const btcCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, { key: 'priceBtc', label: 'Price (BTC)', num: true, fmt: inBtc, value: (x) => (btcUsd > 0 ? x.price / btcUsd : null), phone: false }, ...changeCols('btc')];
   const where = WHERE_ALGO(mk);
   const yr = mk.standing['1y'];
-  const finding = yr ? `Over the last year ALGO moved ${signed(where.at(-1).change)} in dollars, ${placeOf(yr.rank)} of ${yr.of} coins here, ahead of ${n0(yr.beaten)}.` : 'ALGO against the other large coins.';
+  const yearChange = where.find((w) => w.window === '1y')?.change;
+  const finding = yr && yearChange != null ? `Over the last year ALGO moved ${signed(yearChange)} in dollars, ${placeOf(yr.rank)} of ${yr.of} coins here, ahead of ${n0(yr.beaten)}.` : 'ALGO against the other large coins.';
   const body = `
 <h1>Markets</h1>
 <p class="finding">${finding}</p>
