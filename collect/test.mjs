@@ -10,7 +10,7 @@ import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, burnedOver, BURN } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
-import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
+import { buildStaking, stakingRates, operatorThird, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays, runAllowance } from './lib.mjs';
 import { movers as pickMovers, buildMovers } from './movers.mjs';
@@ -336,6 +336,15 @@ const reti = buildReti({ R, stake, blockTime: sb.headline.blockTime });
 const v1 = reti.rows[0];
 assert(reti.rows.length === 2 && v1.id === 1 && v1.name === 'pool<x>.algo' && v1.nameFrom === 'nfd' && reti.rows[1].name === 'Validator 2' && v1.blocks30 > 0 && v1.payout30 > 0 && Math.abs(v1.net - v1.gross * 0.95) < 1e-12 && reti.rows[1].net === 0, `Réti validators measured: ${JSON.stringify(reti.rows.map((r) => [r.id, r.name, r.blocks30, r.payout30, r.gross, r.net]))}`);
 assert(reti.base.yearly > 0 && reti.summary.staked === 6_020_000 && reti.summary.validators === 2 && reti.summary.pools === 3 && reti.summary.commonCommission === 0.05, `Réti summary: ${JSON.stringify(reti.summary)} ${JSON.stringify(reti.base)}`);
+// Operators holding a third: three xALGO accounts count as one, so a third of 100 takes 2 operators, not 3 accounts.
+{
+  const rows = [['X1', 20], ['X2', 20], ['X3', 20], ['P1', 10], ['Q1', 10], ['Z', 20]].map(([address, stake]) => ({ address, stake }));
+  const named = { X1: { kind: 'xalgo' }, X2: { kind: 'xalgo' }, X3: { kind: 'xalgo' } };
+  const byOp = operatorThird({ rows, online: 100, named });
+  assert(byOp.count === 1 && byOp.top[0].accounts === 3 && /Folks/.test(byOp.top[0].name), `operators: ${JSON.stringify(byOp)}`);
+  const none = operatorThird({ rows, online: 100, named: {}, pools: { P1: { validator: 7, name: 'v7' }, Q1: { validator: 7, name: 'v7' } } });
+  assert(none.count === 2 && operatorThird({ rows, online: 0 }) === null, `no grouping: ${JSON.stringify(none)}`);
+}
 // Ways to stake: liquid staking, Valar and Pact measured from their accounts' blocks, with each one's fee.
 const St = {
   xalgo: { at: nowSec, fee: 0.1, accounts: [proposers[10], proposers[11]] },

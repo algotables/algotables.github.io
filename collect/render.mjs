@@ -424,6 +424,7 @@ ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(
 ${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
 ${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30))}
 ${tile('Largest proposers holding a third of online stake', ok(s.thirdCount) ? n0(s.thirdCount) : '—')}
+${s.thirdOperators ? tile('Largest operators holding a third of online stake', n0(s.thirdOperators.count)) : ''}
 ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
 ${ways ? `<p class="links">Not running a node? <a href="stake/ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="stake/reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>` : ''}
@@ -628,13 +629,14 @@ function stakePage({ stake, reti, meta }) {
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
   const body = `
 <h1>Stake</h1>
-${ok(s.thirdCount) ? `<p class="finding">${n0(s.proposers30)} accounts proposed blocks in the last ${s.windowDays.d30} days; the largest ${n0(s.thirdCount)} of them hold a third of online stake.</p>` : ''}
+${ok(s.thirdCount) ? `<p class="finding">${n0(s.proposers30)} accounts proposed blocks in the last ${s.windowDays.d30} days; the largest ${n0(s.thirdCount)} of them hold a third of online stake${s.thirdOperators ? `, or ${n0(s.thirdOperators.count)} once each liquid-staking provider, Réti validator and Pact's pools are counted as one` : ''}.</p>` : ''}
 <p class="lede">Every account that proposed a block in the last ${s.windowDays.d90} days. "Expected" is what the account's current share of online stake predicts: an account with 1% of the stake should propose about 1% of blocks. Luck matters a lot for small accounts, so the ratio only shows once 5 blocks are expected.</p>
 ${coverageNote(meta)}
 <div class="tiles">
 ${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
 ${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30), `${n0(s.eligibleOnline)} of the online ones take rewards`)}
 ${tile('Largest proposers holding a third of online stake', ok(s.thirdCount) ? n0(s.thirdCount) : '—', 'counted among accounts that proposed recently')}
+${s.thirdOperators ? tile('Largest operators holding a third of online stake', n0(s.thirdOperators.count), `${s.thirdOperators.top.slice(0, 3).map((g) => g.name).join(', ')}${s.thirdOperators.top.length > 3 ? ' and more' : ''}`) : ''}
 ${tile('Blocks proposed by accounts not taking rewards', pct(s.unpaidShare30), `last ${s.windowDays.d30} days`)}
 ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
@@ -2426,6 +2428,7 @@ function methodologyPage({ meta }) {
 <ul>
 <li><strong>Expected blocks</strong> are the blocks in the window times the account's current online stake divided by total online stake. The protocol expects an account to propose once every <em>n</em> rounds, where <em>n</em> is total online stake divided by its own, and suspends it after 20<em>n</em> rounds without a block or heartbeat.</li>
 <li>Stake is the account's balance now, not over the whole window, so accounts whose balance changed recently will look lucky or unlucky.</li>
+<li><strong>Largest operators holding a third of online stake</strong> adds up stake the way the chain shows who runs it: Folks Finance's xALGO accounts, Tinyman's tALGO accounts, Myth Finance's dualSTAKE contracts and Pact's pools each count as one, and so does each Réti validator's set of pools. Every other account counts on its own, so an operator running several accounts nothing links is counted several times: the figure is the most the true number can be. A third is the line that matters because consensus stalls if a third of stake stops taking part.</li>
 <li><strong>Takes rewards</strong> is the account's incentive eligibility: an account opts in by paying a 2 ALGO fee when it registers its keys, and loses it if it's suspended. Even then, a block pays only while its proposer holds 30,000 to 70 million ALGO.</li>
 <li><strong>Suspensions</strong> count the times the account appeared in a block's list of suspended accounts: those absent too long for their stake, or that missed a heartbeat challenge.</li>
 <li><strong>Account pages</strong> exist for every account in the table: its blocks and pay each day for 90 days, and its status, stake, last heartbeat and participation key as algod reports them, re-read every 6 hours. Its last block is the later of algod's and the newest one it proposed in the block headers, so it's never more than a run old. Rounds are turned into times at the average block time of the last 30 days, so the date a key expires is an estimate.</li>

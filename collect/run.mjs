@@ -11,7 +11,7 @@ import { emptyApps, appsForward, appsBackfill, appDaysMissing, appArchiveDone, r
 import { renderSite } from './render.mjs';
 import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
-import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
+import { emptyStaking, refreshStaking, buildStaking, operatorThird, USDC } from './staking.mjs';
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
 import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, buildLiquidations, liquidationsDone } from './liquidations.mjs';
 import { emptyPositions, refreshPositions } from './positions.mjs';
@@ -185,6 +185,7 @@ const largest = buildLargest({ B, total: keptSamples.at(-1)?.total ?? null, feeS
 const reti = buildReti({ R, stake, blockTime: sb.headline.blockTime });
 const ways = buildStaking({ St, stake, reti, appIds, price, blockTime: sb.headline.blockTime });
 const pools = retiPools(R);
+stake.summary.thirdOperators = operatorThird({ rows: stake.rows, online: stake.summary.onlineStake, named: ways.named, pools });
 // A token's reserve, from its settings on the token pages: USDC leaving its reserve enters circulation,
 // and USDC sent back leaves it.
 const usdcReserve = T.pages?.[USDC]?.r;
