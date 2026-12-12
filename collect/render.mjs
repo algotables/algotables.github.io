@@ -2620,8 +2620,9 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   await writeOut(`${dir}/bonfire/index.html`, burnList ? bonfirePage({ bl: burnList, meta }) : bonfirePendingPage({ meta }));
   if (burnList) await writeOut(`${dir}/data/burn-tokens.json`, { generatedAt: meta.generatedAt, ...burnList });
   // Written even before the first loan scan finishes (empty), so the Data page's link never leads to a missing file.
+  // The as-of time stays empty until a loan scan has actually filled the file in.
   const fk = folks ?? { at: null, owners: {} };
-  await writeOut(`${dir}/data/folks-loans.json`, { generatedAt: meta.generatedAt, asOf: fk.at || null, note: 'Every Folks Finance loan holding anything, by the account that owns it: [loan app, [[asset ID, collateral in the asset\'s base units]], [[asset ID, borrowed in base units]]]. Collateral and borrows include interest to the read time.', apps: LOAN_APPS, loans: fk.owners });
+  await writeOut(`${dir}/data/folks-loans.json`, { generatedAt: meta.generatedAt, asOf: Object.keys(fk.owners).length ? fk.at || null : null, note: 'Every Folks Finance loan holding anything, by the account that owns it: [loan app, [[asset ID, collateral in the asset\'s base units]], [[asset ID, borrowed in base units]]]. Collateral and borrows include interest to the read time.', apps: LOAN_APPS, loans: fk.owners });
   if (portfolio) await writeOut(`${dir}/data/portfolio.json`, { generatedAt: meta.generatedAt, ...portfolio });
   if (quantum) await writeOut(`${dir}/data/quantum.json`, { generatedAt: meta.generatedAt, ...quantum });
   await writeOut(`${dir}/lending/index.html`, lending ? lendingPage({ g: lending, tokens, meta }) : lendingPendingPage({ meta }));
