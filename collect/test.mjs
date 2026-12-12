@@ -705,6 +705,10 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   assert(homeHtml.includes('href="liquidations/"') && homeHtml.includes('akita.community'), 'the home page has a Liquidations section and Akita');
 }
 await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today), meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
+{
+  const empty = JSON.parse(await readFile(`${dir}/site-first-day/data/folks-loans.json`, 'utf8'));
+  assert(empty.asOf === null && Object.keys(empty.loans).length === 0, 'before the first loan scan the Data page still links a (empty) Folks loans file');
+}
 const first7d = await readFile(`${dir}/site-first-day/apps/7d/index.html`, 'utf8');
 const firstProject = await readFile(`${dir}/site-first-day/project/test-dex/index.html`, 'utf8');
 assert(first7d.includes('No whole day of app calls has been collected yet') && !first7d.includes('project-table'), 'a daily window with no whole day says so');
