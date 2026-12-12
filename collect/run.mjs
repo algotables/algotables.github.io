@@ -95,6 +95,8 @@ if (tip) await step('new blocks', () => ingestForward(S, tip, trackFrom, 60_000)
 if (S.fwd != null) await step('token transfers', () => tokensForward(T, S.days, S.fwd, today, Number(process.env.TOKENS_FWD_MB || 900) * 1e6, 60_000));
 // Falcon forward first (cheap, keeps the 1-hour and 24-hour numbers current); the backfill further down takes what is left.
 if (tip) await step('falcon transactions', () => refreshQuantum(Qm, tip, null, today, 60_000, Date.now() + 120_000));
+// Small reads (about 1 KB each), so they go before the loan scan, which otherwise takes the whole run's allowance.
+if (tip) await step('falcon balances', () => refreshQuantumBalances(Qm, nowSec, 60_000));
 await step('network sample', async () => {
   const s = await sampleNetwork(S, samples, nowSec);
   return `online stake ${Math.round(s.online / 1e6)} ALGO, FeeSink ${s.sink != null ? Math.round(s.sink / 1e6) : 'unknown'} ALGO`;
@@ -128,7 +130,6 @@ await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 // Token days stop after four minutes or 500 MB, so the Falcon backfill and app days get the rest of the run.
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000, budget.bytes + 500e6));
 await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 150_000));
-await step('falcon balances', () => refreshQuantumBalances(Qm, nowSec, 60_000));
 await step('liquidations', async () => {
   liqBack = Q.back;
   const result = await refreshLiquidations(Q, tip, nowSec, 60_000, Date.now() + 180_000);
