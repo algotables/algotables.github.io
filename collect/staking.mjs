@@ -204,31 +204,3 @@ export function buildStaking({ St, stake, reti, appIds, price, blockTime }) {
     sources: { xalgo: XALGO_APP, talgo: TALGO_APP, myth: MYTH_DEPLOYER, valar: VALAR_NOTICEBOARD, tardly: TARDLY_APP },
   };
 }
-
-// How few operators hold a third of online stake, with each liquid-staking provider's accounts, each Réti validator's
-// pools and Pact's pools counted as one operator and every other account on its own. Only what the chain shows is
-// grouped, so an operator running several unlabelled accounts still counts as several: this is the most it can be.
-export function operatorThird({ rows, online, named = {}, pools = {} }) {
-  if (!online) return null;
-  const label = { xalgo: 'Folks Finance (xALGO)', talgo: 'Tinyman (tALGO)', dualstake: 'Myth Finance (dualSTAKE)', pact: 'Pact pools' };
-  const by = new Map();
-  for (const r of rows) {
-    if (!(r.stake > 0)) continue;
-    const n = named[r.address];
-    const key = n && label[n.kind] ? n.kind : pools[r.address] ? `reti:${pools[r.address].validator}` : r.address;
-    const name = n && label[n.kind] ? label[n.kind] : pools[r.address] ? `${pools[r.address].name} (Réti)` : r.name || r.address;
-    const g = by.get(key) ?? { name, stake: 0, accounts: 0 };
-    g.stake += r.stake;
-    g.accounts += 1;
-    by.set(key, g);
-  }
-  const sorted = [...by.values()].sort((a, b) => b.stake - a.stake);
-  let running = 0;
-  const top = [];
-  for (const g of sorted) {
-    running += g.stake;
-    top.push({ name: g.name, accounts: g.accounts, stake: g.stake });
-    if (running >= online / 3) return { count: top.length, top, operators: sorted.length };
-  }
-  return null;
-}
