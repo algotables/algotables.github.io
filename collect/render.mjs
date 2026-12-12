@@ -1241,12 +1241,12 @@ function technicalsCharts(ch, now) {
     const cmpRanges = [['30', '30 days', 30], ['90', '3 months', 90], ['365', '1 year', 365], ['1095', '3 years', 1095]].map(([key, label, n]) => ({ key, label, n, from: Math.max(day0, peers.bitcoin.t0, peers.ethereum.t0, peers.solana?.t0 ?? 0, last - n + 1), to: last }));
     const rebased = (arr, t0, from) => { const base = arr[from - t0]; return (d) => (base > 0 && arr[d - t0] > 0 ? (arr[d - t0] / base) * 100 : null); };
     compare = rangeSet('compare', cmpRanges, '365', (r) => techLine({
-      from: r.from, to: r.to, log: false, endLabels: true, format: (v) => v.toFixed(0), aria: 'ALGO, Bitcoin, Ethereum and Solana rebased to 100 at the start of the range',
+      from: r.from, to: r.to, log: false, endLabels: true, format: (v) => v.toFixed(0), aria: 'ALGO, BTC, ETH and SOL rebased to 100 at the start of the range',
       lines: [
         { cls: 'l1', get: rebased(A.c, day0, r.from), name: 'ALGO', short: 'ALGO', fmt: (v) => v.toFixed(1) },
-        { cls: 'l2', get: rebased(peers.bitcoin.c, peers.bitcoin.t0, r.from), name: 'Bitcoin', short: 'BTC', fmt: (v) => v.toFixed(1) },
-        { cls: 'l3', get: rebased(peers.ethereum.c, peers.ethereum.t0, r.from), name: 'Ethereum', short: 'ETH', fmt: (v) => v.toFixed(1) },
-        ...(peers.solana ? [{ cls: 'l4', get: rebased(peers.solana.c, peers.solana.t0, r.from), name: 'Solana', short: 'SOL', fmt: (v) => v.toFixed(1) }] : []),
+        { cls: 'l2', get: rebased(peers.bitcoin.c, peers.bitcoin.t0, r.from), name: 'BTC', short: 'BTC', fmt: (v) => v.toFixed(1) },
+        { cls: 'l3', get: rebased(peers.ethereum.c, peers.ethereum.t0, r.from), name: 'ETH', short: 'ETH', fmt: (v) => v.toFixed(1) },
+        ...(peers.solana ? [{ cls: 'l4', get: rebased(peers.solana.c, peers.solana.t0, r.from), name: 'SOL', short: 'SOL', fmt: (v) => v.toFixed(1) }] : []),
       ],
     }), 'Each coin\'s daily closing price as a percentage of its price on the first day shown, so 100 is where it started: above is a gain, below a loss. Hover for the numbers.',
     `<span class="key l1"></span> ALGO <span class="key l2"></span> Bitcoin <span class="key l3"></span> Ethereum${peers.solana ? ' <span class="key l4"></span> Solana' : ''}`);
