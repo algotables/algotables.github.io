@@ -423,7 +423,6 @@ ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(
 <div class="tiles">
 ${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
 ${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30))}
-${tile('Largest proposers holding a third of online stake', ok(s.thirdCount) ? n0(s.thirdCount) : '—')}
 ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
 ${ways ? `<p class="links">Not running a node? <a href="stake/ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="stake/reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>` : ''}
@@ -628,13 +627,12 @@ function stakePage({ stake, reti, meta }) {
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
   const body = `
 <h1>Stake</h1>
-${ok(s.thirdCount) ? `<p class="finding">${n0(s.proposers30)} accounts proposed blocks in the last ${s.windowDays.d30} days; the largest ${n0(s.thirdCount)} of them hold a third of online stake.</p>` : ''}
+<p class="finding">${n0(s.proposers30)} accounts proposed blocks in the last ${s.windowDays.d30} days.</p>
 <p class="lede">Every account that proposed a block in the last ${s.windowDays.d90} days. "Expected" is what the account's current share of online stake predicts: an account with 1% of the stake should propose about 1% of blocks. Luck matters a lot for small accounts, so the ratio only shows once 5 blocks are expected.</p>
 ${coverageNote(meta)}
 <div class="tiles">
 ${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
 ${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30), `${n0(s.eligibleOnline)} of the online ones take rewards`)}
-${tile('Largest proposers holding a third of online stake', ok(s.thirdCount) ? n0(s.thirdCount) : '—', 'counted among accounts that proposed recently')}
 ${tile('Blocks proposed by accounts not taking rewards', pct(s.unpaidShare30), `last ${s.windowDays.d30} days`)}
 ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>

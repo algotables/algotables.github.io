@@ -204,15 +204,6 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
   });
   rows.sort((a, b) => (b.stake ?? -1) - (a.stake ?? -1) || b.blocks90 - a.blocks90);
   const onlineStakes = rows.filter((r) => r.stake > 0).map((r) => r.stake * ALGO).sort((a, b) => b - a);
-  let running = 0;
-  let thirdCount = null;
-  for (let i = 0; i < onlineStakes.length; i++) {
-    running += onlineStakes[i];
-    if (online && running >= online / 3) {
-      thirdCount = i + 1;
-      break;
-    }
-  }
   const paid30 = W30.days.reduce((total, day) => total + S.days[day].paid, 0);
 
   const summary = {
@@ -223,7 +214,6 @@ export function buildStake({ S, accounts, names, samples, nowSec, blockTime }) {
     proposers30: rows.filter((r) => r.blocks30 > 0).length,
     eligibleOnline: rows.filter((r) => r.stake > 0 && r.eligible).length,
     online: rows.filter((r) => r.stake > 0).length,
-    thirdCount,
     unpaidShare30: blocks30 ? 1 - paid30 / blocks30 : null,
     rounds30: blocks30,
     paidBlocks30: paid30,
