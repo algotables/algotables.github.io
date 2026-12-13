@@ -7,13 +7,13 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 ## What's on the site
 
 - **Quantum**: Falcon-signed transactions and accounts, over several time windows.
-- **Security Budget**: who pays Algorand's validators, how much fees cover, and how long the FeeSink lasts.
+- **Validation**: what Algorand pays the validators who secure it, block by block.
 - **Stake**: every account that proposed a block, with its blocks against what its stake predicts, plus staking pools and liquid staking.
 - **Tokens** and **Apps**: activity per asset and per project, with daily charts and window tables.
 - **Accounts**: look up any address for balances, tokens, block proposals, Folks Finance loans and Haystack staking, read live in your browser.
 - **Flows**: where ALGO and USDC moved, by window.
 - **Movers**, **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins.
-- **Lending** and **Liquidations**: Folks Finance pools and at-risk loans.
+- **Lending**: Folks Finance pools, rates and balances.
 - **Bonfire**: burn pools and burn lists.
 - **Data status**: what's fresh, what's paused and why.
 
@@ -32,7 +32,7 @@ The site itself is static HTML with one small script (`collect/assets/app.js`) a
 
 ## Repo layout
 
-- `collect/`: the collector (`run.mjs`), one module per data area (`activity`, `tokens`, `apps`, `flows`, `lending`, `liquidations`, `markets`, `technicals`, `quantum`, ...), the renderer (`render.mjs`) and the assets (`collect/assets/`).
+- `collect/`: the collector (`run.mjs`), one module per data area (`activity`, `tokens`, `apps`, `flows`, `lending`, `markets`, `technicals`, `quantum`, ...), the renderer (`render.mjs`) and the assets (`collect/assets/`).
 - `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), the Algorand Foundation's published figures (`foundation.json`) and the promo bar (`promos.json`).
 
 ## Running it
