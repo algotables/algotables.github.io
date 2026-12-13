@@ -2,13 +2,17 @@
 // with a year of daily history. Read at most every six hours. Each part is read on its own, so one that fails doesn't
 // hide the others.
 import { readFileSync } from 'node:fs';
-import { getJSON } from './lib.mjs';
+import { ALGOD, getJSON } from './lib.mjs';
 
 const EVERY = 6 * 3600;
 const DAY = 86400;
 
 // Protocols DefiLlama has wrong numbers for, left out of the table (registry/defi-hidden.json).
 const HIDDEN = new Set(JSON.parse(readFileSync(new URL('../registry/defi-hidden.json', import.meta.url), 'utf8')).hidden.map((x) => x.name.toLowerCase()));
+// Haystack's staking escrow, read from the chain: DefiLlama files HAY staking away from the chain's TVL. The escrow holds what
+// DefiLlama reports for it (21,407,441 HAY against 21,406,126 on 13 Dec 2026), and Tinyman prices HAY.
+export const HAY_ID = 3160000000;
+export const HAY_ESCROW = 'OLSICPA5V6IPWORUVWQKCJTSFKLP7P5JORZBICKU6CH7W7EVMDALLWD7SQ';
 export const emptyDefi = () => ({ at: null, tvl: null, stable: null, protocols: null });
 
 // [{ date, value }] in time order, one per day, at most the last `keep` days.
@@ -19,7 +23,7 @@ function daily(points, keep = 400) {
 }
 
 export async function refreshDefi(D, nowSec) {
-  if (D.at && nowSec - D.at < EVERY) return 'fresh';
+  if (D.at && D.hay !== undefined && nowSec - D.at < EVERY) return 'fresh';
   const got = [];
   try {
     const j = await getJSON('https://api.llama.fi/v2/historicalChainTvl/Algorand');
@@ -39,6 +43,13 @@ export async function refreshDefi(D, nowSec) {
       .sort((a, b) => b.tvl - a.tvl);
     if (rows.length) { D.protocols = rows.slice(0, 25); D.protocolCount = rows.length; got.push(`${rows.length} protocols`); }
   } catch (e) { got.push(`protocols failed: ${e.message}`); }
+  try {
+    const held = await getJSON(`${ALGOD}/v2/accounts/${HAY_ESCROW}/assets/${HAY_ID}`);
+    const prices = await getJSON('https://mainnet.analytics.tinyman.org/api/v1/current-asset-prices/');
+    const staked = Number(held?.['asset-holding']?.amount) / 1e6;
+    const price = Number(prices?.[HAY_ID]?.price);
+    if (staked > 0 && price > 0) { D.hay = { staked, price }; got.push('Haystack staking'); } else D.hay = null;
+  } catch (e) { D.hay = null; got.push(`Haystack failed: ${e.message}`); }
   if (!got.some((g) => !g.includes('failed'))) throw new Error(got.join('; ') || 'nothing read');
   D.at = nowSec;
   return got.join('; ');
@@ -70,8 +81,8 @@ export function buildDefi(D, markets) {
     source: 'https://defillama.com/chain/algorand',
     tvl: tvlNow, tvlGrowth: { d30: grew(D.tvl, 30), d365: grew(D.tvl, 365) },
     stable: stableNow, stableGrowth: { d30: grew(D.stable, 30), d365: grew(D.stable, 365) },
-    protocolCount: D.protocolCount ? D.protocolCount - (D.protocols ?? []).filter((x) => x.category === 'CEX' || HIDDEN.has(x.name.toLowerCase())).length : 0,
-    protocols: (D.protocols ?? []).filter((x) => x.category !== 'CEX' && !HIDDEN.has(x.name.toLowerCase())),
+    protocolCount: (D.protocolCount ? D.protocolCount - (D.protocols ?? []).filter((x) => x.category === 'CEX' || HIDDEN.has(x.name.toLowerCase())).length : 0) + (D.hay ? 1 : 0),
+    protocols: [...(D.protocols ?? []).filter((x) => x.category !== 'CEX' && !HIDDEN.has(x.name.toLowerCase())), ...(D.hay ? [{ name: 'Haystack', slug: 'haystack-app', category: 'Trading App', tvl: Math.round(D.hay.staked * D.hay.price) }] : [])].sort((a, b) => b.tvl - a.tvl),
     tvlSeries: D.tvl ?? [], stableSeries: D.stable ?? [],
     algo: algo ? { cap: algo.cap ?? null, rank: algo.rank ?? null, price: algo.price ?? null } : null,
   };
