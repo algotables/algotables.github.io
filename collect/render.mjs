@@ -1363,7 +1363,7 @@ ${pageHero('DEFI · VALUE LOCKED', 'DeFi', 'Real money working on Algorand: the 
 ${d.tvlSeries.length >= 3 ? `<h2>Value locked</h2>\n${chart(d.tvlSeries, 'Value locked in Algorand DeFi each day', 'locked in Algorand DeFi')}` : ''}
 ${d.protocols.length ? `<h2>Protocols</h2>\n${table('defi-protocols', columns, d.protocols, { sorted: { key: 'tvl', dir: 'descending' } })}` : ''}
 ${d.stableSeries.length >= 3 ? `<h2>Dollar stablecoins</h2>\n${chart(d.stableSeries, 'Dollar stablecoins in circulation on Algorand each day', 'of stablecoins in circulation')}` : ''}
-<p class="downloads">Values are in US dollars as DefiLlama counts them, and each protocol's name links to its page there. Download: <a href="../data/defi.json">JSON</a></p>`;
+<p class="downloads">Values are in US dollars as DefiLlama counts them, and each protocol's name links to its page there. The protocol list includes staking pools and real-world assets, which DefiLlama leaves out of its DeFi total, so the list can add up to more than the total. Exchanges aren't listed. Download: <a href="../data/defi.json">JSON</a></p>`;
   return page({ title: 'DeFi · ALGO Tables', description: 'Value locked in Algorand DeFi, the protocols behind it and the dollar stablecoins in circulation, from DefiLlama.', depth: 1, active: 'DeFi', body, meta });
 }
 

@@ -31,7 +31,7 @@ export async function refreshDefi(D, nowSec) {
   try {
     const j = await getJSON('https://api.llama.fi/protocols');
     const rows = (Array.isArray(j) ? j : [])
-      .filter((p) => Array.isArray(p.chains) && p.chains.includes('Algorand') && Number(p.chainTvls?.Algorand) > 0)
+      .filter((p) => Array.isArray(p.chains) && p.chains.includes('Algorand') && Number(p.chainTvls?.Algorand) > 0 && p.category !== 'CEX')
       .map((p) => ({ name: String(p.name), slug: String(p.slug), category: p.category ? String(p.category) : null, tvl: Math.round(Number(p.chainTvls.Algorand)) }))
       .sort((a, b) => b.tvl - a.tvl);
     if (rows.length) { D.protocols = rows.slice(0, 25); D.protocolCount = rows.length; got.push(`${rows.length} protocols`); }
