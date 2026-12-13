@@ -227,9 +227,37 @@ export function recordDefiDay(D, defi, today) {
 }
 
 // Every pool the collector has seen, for the token pages: { addr: [dex, sideA, sideB, dollars] } and the units Pact names its assets by.
+// Which tokens have a page on Haystack (hay.app/asset/<id>): its own API answers for up to 100 asset IDs at a time.
+// A key is optional (HAYSTACK_API_KEY, a repository secret); without one the request goes keyless and, if Haystack refuses it, the page falls back to the pool lists.
+const HAYSTACK_VALID = 'https://api.hay.app/api/assets/validAssets';
+export async function refreshHaystackPages(D, ids, nowSec) {
+  const H = (D.hayPages ??= { at: null, ids: {} });
+  if (H.at && nowSec - H.at < 6 * 3600 && ids.every((id) => id in H.ids)) return 'Haystack pages: up to date';
+  const key = process.env.HAYSTACK_API_KEY;
+  const fresh = {};
+  let failed = null;
+  for (let i = 0; i < ids.length && !failed; i += 100) {
+    try {
+      const res = await fetch(HAYSTACK_VALID, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'user-agent': 'ALGO-Tables/2 (+https://algotables.github.io)', ...(key ? { 'x-api-key': key } : {}) },
+        body: JSON.stringify({ assetIds: ids.slice(i, i + 100).map(String) }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      for (const [id, v] of Object.entries((await res.json()).assets ?? {})) fresh[id] = v ? 1 : 0;
+    } catch (e) { failed = e.message; }
+    await sleep(400);
+  }
+  const have = Object.keys(fresh).length;
+  if (have) { H.ids = { ...H.ids, ...fresh }; if (!failed) H.at = nowSec; }
+  if (failed) throw new Error(`Haystack pages: ${failed}${have ? ` after ${have} tokens` : ''}`);
+  return `Haystack pages: ${have} tokens checked`;
+}
+
 export function poolIndex(D) {
   const pools = {};
   for (const x of D?.tiny?.list ?? []) if (x[0]) pools[x[0]] = ['Tinyman', x[1], x[2], x[3]];
   for (const x of D?.pact?.list ?? []) if (x[0]) pools[x[0]] = ['Pact', x[1], x[2], x[3]];
-  return { pools, units: D?.pact?.units ?? {} };
+  return { pools, units: D?.pact?.units ?? {}, hay: D?.hayPages?.ids ?? {} };
 }

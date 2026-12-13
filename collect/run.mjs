@@ -12,7 +12,7 @@ import { renderSite } from './render.mjs';
 import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyCross, refreshCross, buildCross } from './crosscheck.mjs';
-import { emptyDefi, refreshDefi, buildDefi, recordDefiDay, poolIndex } from './defi.mjs';
+import { emptyDefi, refreshDefi, refreshHaystackPages, buildDefi, recordDefiDay, poolIndex } from './defi.mjs';
 import { emptyBuilders, refreshBuilders, buildBuilders } from './builders.mjs';
 import { emptyCompare, refreshCompare, buildCompare } from './compare.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
@@ -167,6 +167,7 @@ const tokensChecked = await step('token checks', () => {
 });
 if (!tokensChecked) T = (await readState(`${STATE}/tokens.json.gz`, null)) ?? emptyTokens();
 const tokens = buildTokens(T, today);
+if (tokens) await step('haystack pages', () => refreshHaystackPages(Df, tokens.pages.map((p) => p.id), nowSec));
 pruneApps(A, today);
 const appsChecked = await step('app checks', () => {
   verifyApps(A, appsBefore, S.days);

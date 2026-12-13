@@ -97,7 +97,7 @@ const stakerOf = (address) => {
 };
 const stakerTitle = (x) => `${x.name}, ${x.pool ? `pool ${x.pool.pool}` : x.note}`;
 // Liquidity pools (Tinyman and Pact), from the collector: { addr: [dex, sideA, sideB, dollars] }, and what each asset is called.
-let POOLS = { pools: {}, units: {} };
+let POOLS = { pools: {}, units: {}, hay: {} };
 const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
 const pairOf = (pool) => `${unitOfAsset(pool[1])}/${unitOfAsset(pool[2])}`;
 const accountLink = (address, name, root) => {
@@ -1003,7 +1003,7 @@ const STEP_INFO = {
   accounts: ['Account balances', 'Accounts'], names: ['Account names', 'Accounts'], 'largest accounts': ['Largest accounts', 'Accounts'], reti: ['Réti validators', 'Stake'], 'ways to stake': ['Ways to stake', 'Stake'],
   flows: ['Large payments', 'Flows'], 'folks loans': ['Folks Finance loans', 'Lending'], 'asset names': ['Lending asset names', 'Lending'], 'lending pools': ['Lending pools', 'Lending'], stablecoins: ['Stablecoin supply', 'Lending'],
   'burn address tokens': ['Burn address tokens', 'Bonfire'], 'burn address pools': ['Burned liquidity pools', 'Bonfire'], history: ['Block history', 'Chain'], 'token history': ['Token history', 'Tokens'], 'token names': ['Token names', 'Tokens'], 'token pages': ['Token holders', 'Tokens'], 'token checks': ['Token checks', 'Tokens'],
-  'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], defi: ['DeFi', 'DeFi'], compare: ['Cost comparison', 'Compare'], builders: ['GitHub projects', 'Builders'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
+  'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], defi: ['DeFi', 'DeFi'], 'haystack pages': ['Haystack token pages', 'Tokens'], compare: ['Cost comparison', 'Compare'], builders: ['GitHub projects', 'Builders'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
 };
 const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'folks loans', 'asset names', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'app calls', 'app names', 'app history']);
 const agoShort = (sec, now) => {
@@ -1963,6 +1963,15 @@ function poolsSection(p) {
 <p>Where ${esc(p.unit || p.name || 'this token')} trades: the biggest pools it is in, named by the pair, on Tinyman and Pact. Liquidity is what each pool holds, at the exchange's own prices.</p>
 ${table('pools', columns, rows, { sorted: { key: 'usd', dir: 'descending' } })}`;
 }
+// "Buy with Haystack": a link when the token has a page on hay.app, a greyed-out button saying why not when it doesn't.
+// Haystack's own API says which tokens have a page; if that wasn't read, a token in a Tinyman or Pact pool counts as having one.
+function haystackButton(p) {
+  const known = p.id in (POOLS.hay ?? {});
+  const has = known ? POOLS.hay[p.id] === 1 : Object.values(POOLS.pools).some((x) => Number(x[1]) === p.id || Number(x[2]) === p.id);
+  return has
+    ? `<div class="buy-row"><a class="buy" href="https://hay.app/asset/${p.id}" rel="noopener" target="_blank">Buy with Haystack<span aria-hidden="true">↗</span></a></div>`
+    : `<div class="buy-row"><button class="buy" type="button" disabled aria-describedby="buy-note">Buy with Haystack</button><p class="buy-note" id="buy-note">No liquidity pools on Pact or Tinyman for this token.</p></div>`;
+}
 function holdersSection(p) {
   const i = p.info;
   const heading = '<h2>Largest holders</h2>';
@@ -2059,6 +2068,7 @@ function tokenPage({ p, tokens, meta }) {
 ${finding}
 <p class="lede">How often this token moves, who holds the most, and how it's set up.</p>
 <p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.</p>
+${haystackButton(p)}
 <div class="tiles">
 ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActive(w24.rank)} of any token` : '')}
 ${tile('Active wallets, last 24 hours', n0(w24.wallets))}
@@ -2359,6 +2369,7 @@ function methodologyPage({ meta, cross }) {
 <h2>Token pages</h2>
 <ul>
 <li><strong>The transfers chart</strong> on a token's page has buttons for 7, 30, 60, 90 and 180 days and a year, drawn one column a day from the same daily counts as the table below it (days not collected yet are blank), and All, one column a month since the first collected. A month adds up only the days collected so far, and a token the archive trimmed out of an old month counts 0 there, so early months can read low until the history is complete. There is no 1 hour or 24 hour chart: those windows keep totals, not a series. Each range is drawn when the site is built, so the buttons only switch between them.</li>
+<li><strong>Buy with Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
 <li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>
@@ -2477,7 +2488,7 @@ function notFoundPage({ meta }) {
 
 export async function renderSite(dir, { poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
-  POOLS = poolIdx ?? { pools: {}, units: {} };
+  POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   STAKERS = new Map(Object.entries(ways?.named ?? {}));

@@ -17,7 +17,7 @@ import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
-import { buildDefi } from './defi.mjs';
+import { buildDefi, refreshHaystackPages } from './defi.mjs';
 import { buildBuilders } from './builders.mjs';
 import { buildCompare, totalCost, parseReadiness } from './compare.mjs';
 import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';
@@ -570,7 +570,7 @@ const defiFixture = buildDefi({ at: nowSec, alpha: { usd: 170000 }, tiny: { usd:
   const partial = buildDefi({ at: nowSec, pact: null, hay: null, myth: null, history: [] }, { coins: [] }, { reti: 5e6, xalgo: null, folks: null });
   assert(partial.protocols.length === 1 && partial.tvl === 5e6 && buildDefi({ at: nowSec }, null, {}) === null, 'a protocol that cannot be read is left out, and nothing is shown with nothing counted');
 }
-await renderSite(`${dir}/site`, { poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+await renderSite(`${dir}/site`, { poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
@@ -602,6 +602,24 @@ const token200 = await readFile(`${dir}/site/token/200/index.html`, 'utf8');
 assert(token100.includes('<h2>Liquidity pools</h2>') && token100.includes('TOK/ALGO') && token100.includes('Pact pool') && token100.includes('TOK/200') && token100.includes('id="holder-search"') && !token100.includes('aria-current="page">Tokens'), 'a token page lists its pools by pair, has a holder search, and does not light up Tokens in the menu');
 assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;</h1>') && token100.includes('bob&lt;i&gt;.<wbr>algo') && !token100.includes('<i>.algo'), 'token page names are escaped');
 assert(token100.includes('can move this token out of any account') && token100.includes("no one can freeze holders' balances") && token100.includes('<svg viewBox'), 'settings and chart on the page');
+assert(token100.includes('<a class="buy" href="https://hay.app/asset/100"') && token100.includes('Buy with Haystack'), 'a token in a pool gets a live Buy with Haystack link');
+assert(token200.includes('<button class="buy" type="button" disabled') && token200.includes('No liquidity pools on Pact or Tinyman for this token') && !token200.includes('hay.app/asset/200'), 'a token Haystack has no page for gets a greyed-out button and the reason');
+{
+  const realFetch = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url, init) => { const ids = JSON.parse(init.body).assetIds; asked.push(ids.length); return { ok: true, json: async () => ({ assets: Object.fromEntries(ids.map((id) => [id, Number(id) % 2 === 0])) }) }; };
+  const D = { hayPages: undefined };
+  const note = await refreshHaystackPages(D, Array.from({ length: 250 }, (_, k) => k + 1), 1000);
+  assert(asked.join() === '100,100,50' && D.hayPages.ids[2] === 1 && D.hayPages.ids[3] === 0 && D.hayPages.at === 1000 && /250 tokens/.test(note), 'Haystack page check asks 100 at a time and records yes or no per token');
+  await refreshHaystackPages(D, [1, 2, 3], 1100);
+  assert(asked.length === 3, 'a fresh Haystack check is not repeated');
+  globalThis.fetch = async () => ({ ok: false, status: 401 });
+  const E = { hayPages: undefined };
+  let failed = false;
+  try { await refreshHaystackPages(E, [1, 2], 1000); } catch { failed = true; }
+  assert(failed && !E.hayPages.at, 'a refused Haystack check fails the step and stays due');
+  globalThis.fetch = realFetch;
+}
 assert(token200.includes('Not collected yet'), 'a page without holders yet says so');
 assert(tokensHtml.includes('href="../token/100/"') && (await readFile(`${dir}/site/tokens/7d/index.html`, 'utf8')).includes('href="../../token/100/"'), 'leaderboards link to token pages from every depth');
 const tokenJson = JSON.parse(await readFile(`${dir}/site/data/token/100.json`, 'utf8'));
