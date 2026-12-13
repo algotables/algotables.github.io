@@ -1547,29 +1547,6 @@ if (first) {
   });
 }
 
-// Dark by default; the button switches to light and the choice is kept in this browser.
-if (first) {
-  const bar = document.querySelector('.top .bar');
-  if (bar) {
-    const dark = () => (document.documentElement.dataset.theme ?? 'dark') === 'dark';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'theme-toggle';
-    const label = () => {
-      button.textContent = dark() ? 'Light mode' : 'Dark mode';
-      button.setAttribute('aria-label', dark() ? 'Switch to light mode' : 'Switch to dark mode');
-    };
-    button.addEventListener('click', () => {
-      const next = dark() ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
-      store.set('theme', next);
-      label();
-    });
-    label();
-    bar.append(button);
-  }
-}
-
 // ALGO's price beside the brand on every page and in the tab's title, like a trading screen: refreshed every 15 seconds
 // from Binance's public ticker (price and rolling 24-hour change in one call), with CoinGecko as the fallback.
 if (first) {

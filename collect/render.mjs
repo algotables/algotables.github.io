@@ -148,12 +148,13 @@ function page({ title, description, depth, active, body, meta, root }) {
 <script src="${assetUrl(r, 'app.js')}" defer></script>
 </head>
 <body${BUILD ? ` data-build="${BUILD}"` : ''}${meta.generatedAt ? ` data-generated="${esc(meta.generatedAt)}"` : ''} data-root="${r}">
-<header class="top"><div class="wrap bar"><a class="brand" href="${r}index.html"${active === 'Home' ? ' aria-current="page"' : ''}><img src="${r}assets/favicon.svg" alt="" width="24" height="24">ALGO Tables</a><nav aria-label="Main">${links}</nav></div>${promoBar() ? `<div class="wrap">${promoBar()}</div>` : ''}</header>
-<main class="wrap">
+<header class="top"><div class="wrap bar"><a class="brand" href="${r}index.html"${active === 'Home' ? ' aria-current="page"' : ''}><img src="${r}assets/favicon.svg" alt="" width="30" height="30"><span>ALGO Tables</span></a>
 <div class="site-search" role="search" data-root="${r}">
 <input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address or NFD" autocomplete="off" spellcheck="false">
 <ul class="results" hidden></ul>
 </div>
+<nav aria-label="Main">${links}</nav></div>${promoBar() ? `<div class="wrap">${promoBar()}</div>` : ''}</header>
+<main class="wrap">
 ${stale}${body}
 </main>
 <footer class="wrap foot">
@@ -165,6 +166,8 @@ ${stale}${body}
 `);
 }
 
+const xcard = (icon, title, href, blurb, stat) =>
+  `<a class="xcard" href="${href}index.html"><span class="xi" aria-hidden="true">${icon}</span><span class="xa" aria-hidden="true">→</span><span class="xt">${title}</span><span class="xd">${esc(blurb)}</span>${stat ? `<span class="xs">${stat}</span>` : ''}</a>`;
 const big = (value, label, note, href) =>
   `<a class="big" href="${href}"><span class="bv">${value}</span><span class="bl">${esc(label)}</span><span class="bn">${esc(note)}</span></a>`;
 // A fee in dollars, with enough digits to show how small it is: $0.00011.
@@ -404,9 +407,10 @@ function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquida
   const moved = (f, w, label) => tile(`${label}, last ${w === '24h' ? '24 hours' : '30 days'}`, n0(f.windows[w].moves), `${compact(f.windows[w].amount)} ${f.unit}`);
   const body = `
 <section class="hero">
-<p class="kicker">ALGORAND, LIVE FROM THE CHAIN</p>
+<p class="kicker">LIVE FROM THE CHAIN · ROUND ${n0(meta.round)}</p>
 <h1>Final in one block. Fractions of a cent. Quantum-ready today.</h1>
 <p class="lede">${ok(h.blockTime) ? `Algorand settles a block every ${n1(h.blockTime)} seconds, ` : 'Algorand settles every block for good, '}charges ${ok(h.feePerTxn) && ok(h.priceUsd) ? `about ${feeUsd(h.feePerTxn * h.priceUsd)} a transaction` : 'next to nothing a transaction'}, and is already signing with post-quantum Falcon on mainnet. Don't take our word for it: every number here is counted straight from the chain every 15 minutes, every page says how, and every table downloads as CSV or JSON.</p>
+<div class="cta"><a class="btn primary" href="quantum/index.html">See post-quantum Algorand live <span aria-hidden="true">→</span></a><a class="btn" href="security-budget/index.html">What validators earn</a></div>
 <div class="bigstats">
 ${ok(h.blockTime) ? big(`${n1(h.blockTime)} s`, 'A new block, again and again', 'final the moment it lands', 'security-budget/index.html') : ''}
 ${ok(h.feePerTxn) && ok(h.priceUsd) ? big(feeUsd(h.feePerTxn * h.priceUsd), 'To send a transaction', `${n4(h.feePerTxn)} ALGO on average, last ${h.windowDays} days`, 'security-budget/index.html') : ''}
@@ -416,6 +420,22 @@ ${quantum ? big(n0(quantum.windows['24h'].transactions), 'Post-quantum transacti
 ${lending?.stables?.total ? big(usd(lending.stables.total), 'In stablecoins on Algorand', 'USDC, USDt and more', 'lending/index.html') : ''}
 </div>
 </section>
+<h2 class="explore-head">Explore Algorand</h2>
+<p class="lede">Twelve ways into the chain. Every one is live, sourced and downloadable.</p>
+<div class="explore">
+${xcard('⚛️', 'Quantum', 'quantum/', 'Post-quantum Falcon signing, live on mainnet.', quantum ? `${n0(quantum.windows['24h'].transactions)} Falcon transactions today` : '')}
+${xcard('🛡️', 'Validation', 'security-budget/', 'What validators earn for securing every block.', ok(h.payout30) ? `${compact(h.payout30)} ALGO paid in ${h.windowDays} days` : '')}
+${xcard('⚡', 'Stake', 'stake/', 'Everyone proposing blocks, and every way to stake.', ok(s.onlineStake) ? `${compact(s.onlineStake)} ALGO online` : '')}
+${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour to all time.', '')}
+${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', '')}
+${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', '')}
+${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
+${xcard('🚀', 'Movers', 'movers/', "What's heating up right now.", '')}
+${xcard('📈', 'Markets', 'markets/', "ALGO's price against the biggest coins.", '')}
+${xcard('🔬', 'Technicals', 'technicals/', 'Ranges, RSI and moving averages, plainly read.', '')}
+${xcard('🏦', 'Lending', 'lending/', 'Folks Finance pools, rates and balances.', lending ? `${usd(lending.totals.deposits)} deposited` : '')}
+${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
+</div>
 <h2><a href="quantum/index.html">Quantum</a></h2>
 <p>Algorand isn't waiting for the quantum era. Accounts are signing with Falcon, a post-quantum signature scheme, on mainnet right now: every transaction and account, counted from the chain.</p>
 ${quantum ? `<div class="tiles">
