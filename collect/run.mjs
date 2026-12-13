@@ -12,7 +12,7 @@ import { renderSite } from './render.mjs';
 import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyCross, refreshCross, buildCross } from './crosscheck.mjs';
-import { emptyDefi, refreshDefi, buildDefi } from './defi.mjs';
+import { emptyDefi, refreshDefi, buildDefi, recordDefiDay } from './defi.mjs';
 import { emptyBuilders, refreshBuilders, buildBuilders } from './builders.mjs';
 import { emptyCompare, refreshCompare, buildCompare } from './compare.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
@@ -207,7 +207,6 @@ const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
 const markets = buildMarkets(Mk, nowSec);
 const technicals = buildTech(Tk, Mk, nowSec);
-const defi = buildDefi(Df, Mk);
 const builders = buildBuilders(Bu);
 const compare = buildCompare(Cp, markets, sb.headline.blockTime);
 const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries(sb.daily.map((d) => [d.date, d.txns])));
@@ -221,6 +220,15 @@ const cross = buildCross(Cx, {
   xalgo: ways.rows.find((r) => r.key === 'xalgo')?.staked && price.usd ? ways.rows.find((r) => r.key === 'xalgo').staked * price.usd : null,
   folks: lending?.totals ? lending.totals.deposits - lending.totals.borrowed : null,
 });
+const defi = buildDefi(Df, Mk, {
+  reti: reti?.summary?.staked && price.usd ? reti.summary.staked * price.usd : null,
+  xalgo: ways.rows.find((r) => r.key === 'xalgo')?.staked && price.usd ? ways.rows.find((r) => r.key === 'xalgo').staked * price.usd : null,
+  folks: lending?.totals ? lending.totals.deposits - lending.totals.borrowed : null,
+  usdc: lending?.stables?.total ?? null,
+  algoUsd: price.usd ?? null,
+});
+recordDefiDay(Df, defi, today);
+if (defi) defi.tvlSeries = Df.history;
 const manifest = {
   generatedAt: meta.generatedAt,
   chain: {

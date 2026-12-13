@@ -459,7 +459,7 @@ ${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour
 ${xcard('🛠️', 'Builders', 'builders/', 'What is being built on Algorand, in the open.', builders ? `${n0(builders.updated30)} projects updated this month` : '')}
 ${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', a24?.apps ? `${n0(a24.apps)} apps in use today` : '')}
 ${xcard('🏦', 'Lending', 'lending/', 'Folks Finance pools, rates and balances.', lending ? `${usd(lending.totals.deposits)} deposited` : '')}
-${xcard('💎', 'DeFi', 'defi/', 'Value locked, protocols and stablecoins.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
+${xcard('💎', 'DeFi', 'defi/', 'Value locked and the protocols behind it.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', largest?.summary?.accounts ? `${n0(largest.summary.accounts)} accounts hold over ${compact(largest.min)} ALGO` : '')}
@@ -489,7 +489,7 @@ export const DATA_FILES = [
   { page: 'Accounts', href: 'accounts/', what: 'Every account holding over 1 million ALGO: balance, share, status, and what it is.', files: ['accounts.json', 'accounts.csv'] },
   { page: 'Builders', href: 'builders/', what: 'Projects tagged algorand on GitHub: how many were updated this month and the busiest ones, from GitHub.', files: ['builders.json'] },
   { page: 'Compare', href: 'compare/', what: 'The cost and time to send on Algorand, Bitcoin, Ethereum and Solana, and what banks and transfer apps charge to send $500 abroad.', files: ['compare.json'] },
-  { page: 'DeFi', href: 'defi/', what: "Value locked in Algorand DeFi, the protocols behind it and dollar stablecoins, with a year of daily history, from DefiLlama.", files: ['defi.json'] },
+  { page: 'DeFi', href: 'defi/', what: "Value locked in Algorand DeFi, counted from the protocols' own contracts and APIs, and the USDC in circulation.", files: ['defi.json'] },
   { page: 'Flows: ALGO', href: 'flows/', what: 'Payments of 100,000 ALGO or more, with who sent and received them, and the totals for each window.', files: ['flows.json', 'flows.csv'] },
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
   { page: 'Data status', href: 'status/', what: 'Whether each part of the collector is working, when it last did, how much of Nodely\'s daily quota is used, and how much history is still filling.', files: ['health.json'] },
@@ -997,7 +997,7 @@ const STEP_INFO = {
   accounts: ['Account balances', 'Accounts'], names: ['Account names', 'Accounts'], 'largest accounts': ['Largest accounts', 'Accounts'], reti: ['Réti validators', 'Stake'], 'ways to stake': ['Ways to stake', 'Stake'],
   flows: ['Large payments', 'Flows'], 'folks loans': ['Folks Finance loans', 'Lending'], 'asset names': ['Lending asset names', 'Lending'], 'lending pools': ['Lending pools', 'Lending'], stablecoins: ['Stablecoin supply', 'Lending'],
   'burn address tokens': ['Burn address tokens', 'Bonfire'], 'burn address pools': ['Burned liquidity pools', 'Bonfire'], history: ['Block history', 'Chain'], 'token history': ['Token history', 'Tokens'], 'token names': ['Token names', 'Tokens'], 'token pages': ['Token holders', 'Tokens'], 'token checks': ['Token checks', 'Tokens'],
-  'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], defi: ['DeFi (DefiLlama)', 'DeFi'], compare: ['Cost comparison', 'Compare'], builders: ['GitHub projects', 'Builders'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
+  'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], defi: ['DeFi', 'DeFi'], compare: ['Cost comparison', 'Compare'], builders: ['GitHub projects', 'Builders'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
 };
 const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'folks loans', 'asset names', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'app calls', 'app names', 'app history']);
 const agoShort = (sec, now) => {
@@ -1376,7 +1376,7 @@ ${b.top.length ? `<h2>Busiest this month</h2>\n${table('builders-top', columns, 
   return page({ title: 'Builders · ALGO Tables', description: 'Open-source projects tagged algorand on GitHub: how many were updated this month and the busiest ones.', depth: 1, active: 'Builders', body, meta });
 }
 
-// DeFi on Algorand, from DefiLlama's public API.
+// DeFi on Algorand, counted from the protocols themselves.
 function defiPage({ d, meta }) {
   const cash = (v) => `$${compact(v)}`;
   const gr = (v) => (v > 0 ? `up ${pct(v, 0)}` : '');
@@ -1386,8 +1386,8 @@ function defiPage({ d, meta }) {
     ? barChart({ rows, value: (x) => x.value, xLabel: mark, tip: (x) => `${dayLabel(x.day)}: ${cash(x.value)} ${what}`, aria, labelLast: true, fmt: cash, caption })
     : '');
   const stats = [
-    [d.tvl ? cash(d.tvl) : '—', 'Locked in DeFi', gr(d.tvlGrowth.d365) ? `${gr(d.tvlGrowth.d365)} in a year` : ''],
-    [d.stable ? cash(d.stable) : '—', 'In dollar stablecoins', gr(d.stableGrowth.d365) ? `${gr(d.stableGrowth.d365)} in a year` : ''],
+    [d.tvl ? cash(d.tvl) : '—', 'Locked in DeFi', gr(d.tvlGrowth.d30) ? `${gr(d.tvlGrowth.d30)} in 30 days` : ''],
+    [d.stable ? cash(d.stable) : '—', 'USDC on Algorand'],
     [d.protocolCount ? n0(d.protocolCount) : '—', 'Protocols with funds on Algorand'],
     [d.algo?.rank ? `#${n0(d.algo.rank)}` : '—', 'ALGO by market cap', d.algo?.cap ? `${cash(d.algo.cap)} market cap` : ''],
   ];
@@ -1396,16 +1396,14 @@ function defiPage({ d, meta }) {
     { key: 'category', label: 'Kind', fmt: (v) => (v ? esc(v) : '—'), phone: false },
     { key: 'tvl', label: 'Locked on Algorand', num: true, fmt: (v) => `$${n0(v)}` },
   ];
-  const tvlChart = chart(d.tvlSeries, 'Value locked in Algorand DeFi each day', 'locked in Algorand DeFi', 'Value locked in Algorand DeFi, one reading a day, from DefiLlama.');
-  const stableChart = chart(d.stableSeries, 'Dollar stablecoins in circulation on Algorand each day', 'of stablecoins in circulation', 'Dollar stablecoins in circulation on Algorand, one reading a day, from DefiLlama.');
+  const tvlChart = chart(d.tvlSeries, 'Value locked in Algorand DeFi each day', 'locked in Algorand DeFi', 'Value locked in the protocols listed below, one reading a day since this page began.');
   const body = `
 ${pageHero('DEFI · VALUE LOCKED', 'DeFi', 'Real money working on Algorand: the value locked in its protocols, the dollars moving as stablecoins and the apps that hold them.', stats)}
-<p class="lede">${d.tvl ? `${cash(d.tvl)} locked in DeFi` : `${n0(d.protocolCount)} protocols hold funds`}${d.stable ? `, plus ${cash(d.stable)} in dollar stablecoins` : ''}. From DefiLlama.</p>
+<p class="lede">${cash(d.tvl)} locked across ${n0(d.protocolCount)} protocols, counted from the protocols themselves.</p>
 ${tvlChart ? `<h2>Value locked</h2>\n${tvlChart}` : ''}
 ${d.protocols.length ? `<h2>Protocols</h2>\n${table('defi-protocols', columns, d.protocols, { sorted: { key: 'tvl', dir: 'descending' } })}` : ''}
-${stableChart ? `<h2>Dollar stablecoins</h2>\n${stableChart}` : ''}
-<p class="downloads">Values are US dollars as DefiLlama counts them. The protocol list includes staking pools and real-world assets, so it can add up to more than the DeFi total. Download: <a href="../data/defi.json">JSON</a></p>`;
-  return page({ title: 'DeFi · ALGO Tables', description: 'Value locked in Algorand DeFi, the protocols behind it and the dollar stablecoins in circulation, from DefiLlama.', depth: 1, active: 'DeFi', body, meta });
+<p class="downloads">Values are US dollars. Only protocols whose figure can be read from their own contracts or API are listed. Download: <a href="../data/defi.json">JSON</a></p>`;
+  return page({ title: 'DeFi · ALGO Tables', description: 'Value locked in Algorand DeFi, counted from the protocols themselves: Réti, xALGO, Folks Finance, Pact, Haystack and Myth Finance.', depth: 1, active: 'DeFi', body, meta });
 }
 
 // Quantum: Falcon (post-quantum) signatures in use on Algorand, counted from the chain.
@@ -2357,7 +2355,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>USDC</strong> is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
 </ul>
 <h2>DeFi</h2>
-<p>The DeFi page reads DefiLlama's public API about every six hours: the value locked on Algorand each day (its chain total), the dollar stablecoins in circulation each day, and every protocol with funds on Algorand, ranked by what it holds there. Values are in US dollars as DefiLlama counts them. A protocol is left out when its figure can't be checked against the chain or is known to be wrong (the list is <code>registry/defi-hidden.json</code> in the code). Haystack is added separately: DefiLlama keeps HAY staking out of the chain's total, so its row is the HAY held in Haystack's staking escrow account, read from the chain, at Tinyman's HAY price. Growth over a month or a year is shown only where there is growth; the charts show the whole history. ALGO's market cap and rank come from CoinGecko's list.</p>
+<p>The DeFi page counts each protocol from the source itself, not an aggregator, and the headline is their sum. <strong>Réti</strong> is the ALGO staked in its pools, <strong>xALGO</strong> the ALGO behind it and <strong>Folks Finance Lending</strong> the pool deposits less what is borrowed, all from the chain tables on this site. <strong>Pact</strong> is the dollar value of its pools from Pact's own API. <strong>Haystack</strong> is the HAY in its staking escrow account at Tinyman's HAY price. <strong>Myth Finance dualSTAKE</strong> is the ALGO held by its five token contracts (listed in <code>registry/dualstake.json</code>). ALGO and HAY are priced at the current market price. A protocol appears only when its figure can be read this way; the headline's daily history starts from the day this page began counting.</p>
 ${cross ? `<h2>Cross-checks</h2>
 <p>A few totals from this site beside <a href="${cross.source}">DefiLlama's</a> count of the same thing on Algorand, so you can see where two independent counts agree. DefiLlama's figures are read from its public API every few hours and are as of ${utc(cross.asOf)}; the other figures come from the tables on this site. Small gaps are expected: the two read at different moments, and each one decides for itself what counts.</p>
 ${table('cross-checks', [
