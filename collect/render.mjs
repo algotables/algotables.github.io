@@ -162,7 +162,7 @@ ${stale}${body}
 <footer class="wrap foot">
 <div class="foot-top">
 <div class="foot-brand"><img src="${r}assets/favicon.svg" alt="" width="36" height="36"><div><strong>ALGO Tables</strong><span>Every number straight from the Algorand chain.</span></div></div>
-<nav class="foot-links" aria-label="Footer"><a href="${r}data/index.html">Data</a><a href="${r}methodology/index.html">Method</a><a href="${r}status/index.html">Status</a><a href="${REPO}">GitHub</a><a href="https://x.com/algotables">X</a></nav>
+<nav class="foot-links" aria-label="Footer"><a href="${r}data/index.html">Data</a><a href="${r}status/index.html">Status</a><a href="${REPO}">GitHub</a><a href="https://x.com/algotables">X</a></nav>
 </div>
 <p class="foot-live"><span class="pulse" aria-hidden="true"></span>Live through round ${n0(meta.round)}${meta.lastTime ? ` · ${utc(meta.lastTime)}` : ''} · refreshed every 15 minutes from Nodely's free API</p>
 <p class="foot-line">An independent, free, open-source project by a member of the Algorand community, for anyone who wants to see the chain for themselves. Not run by the Algorand Foundation. Tips welcome at <a href="${r}lookup/?address=AT5FZJ3SMNUA5EBVFB65TJ4T4T6KJZUFTXQFRXITQKXFBIGHJLPETATYUM">algotables.algo</a>.</p>
@@ -1057,7 +1057,7 @@ ${table('status-steps', cols, rows, { sorted: { key: 'group', dir: 'ascending' }
 <h2>History still filling</h2>
 ${table('status-history', [{ key: 'what', label: 'Dataset' }, { key: 'state', label: 'Progress', num: true }], todo.map(([what, state]) => ({ what, state })), { sortable: false })}
 <p class="downloads">Older days fill in a little each run, within what Nodely's free quota allows. Tables built on them say when their early days are still partial.</p>`;
-  return page({ title: 'Data status · ALGO Tables', description: 'Whether each part of the ALGO Tables collector is working, how far behind the chain it is, and how much history is still filling.', depth: 1, active: 'Method', body, meta });
+  return page({ title: 'Data status · ALGO Tables', description: 'Whether each part of the ALGO Tables collector is working, how far behind the chain it is, and how much history is still filling.', depth: 1, active: 'Status', body, meta });
 }
 
 // Technicals: ranges and plain indicator readings from candles. No signals, no verdicts.
