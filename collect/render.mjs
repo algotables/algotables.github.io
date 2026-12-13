@@ -585,7 +585,6 @@ ${tile('Fees collected, as a share of payouts', pct(h.feeShare30, 2), `${compact
 ${tile('Fee per transaction that would replace the bonus', ok(h.neededFeePerTxn) ? `${n2(h.neededFeePerTxn)} ALGO` : '—', ok(h.feeMultiple) ? `${n0(h.feeMultiple)} times today's average of ${n4(h.feePerTxn)} ALGO` : '')}
 ${tile('FeeSink balance', ok(h.feeSink) ? `${compact(h.feeSink)} ALGO` : '—', ok(h.runwayDays) ? `about ${n0(h.runwayDays)} days of payouts without a top-up` : '')}
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028, ${n0(h.daysToEnd)} days away` : '')}
-${tile('Blocks that paid out', pct(h.paidShare30), 'the rest were proposed by accounts not taking rewards')}
 </div>
 ${monthlyChart(sb.monthly)}
 ${monthlyUsdChart(sb.monthly)}
