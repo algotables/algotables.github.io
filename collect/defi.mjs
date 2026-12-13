@@ -67,8 +67,8 @@ export function buildDefi(D, markets) {
     source: 'https://defillama.com/chain/algorand',
     tvl: tvlNow, tvlGrowth: { d30: grew(D.tvl, 30), d365: grew(D.tvl, 365) },
     stable: stableNow, stableGrowth: { d30: grew(D.stable, 30), d365: grew(D.stable, 365) },
-    protocolCount: D.protocolCount ?? D.protocols?.length ?? 0,
-    protocols: D.protocols ?? [],
+    protocolCount: D.protocolCount ? D.protocolCount - (D.protocols ?? []).filter((x) => x.category === 'CEX').length : 0,
+    protocols: (D.protocols ?? []).filter((x) => x.category !== 'CEX'),
     tvlSeries: D.tvl ?? [], stableSeries: D.stable ?? [],
     algo: algo ? { cap: algo.cap ?? null, rank: algo.rank ?? null, price: algo.price ?? null } : null,
   };

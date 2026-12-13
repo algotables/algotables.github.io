@@ -1343,8 +1343,9 @@ function defiPage({ d, meta }) {
   const cash = (v) => `$${compact(v)}`;
   const gr = (v) => (v > 0 ? `up ${pct(v, 0)}` : '');
   const mark = (x, i) => (x.day.endsWith('-01') || i === 0 ? dayLabel(x.day) : '');
-  const chart = (rows, aria, what) => (rows.length >= 3
-    ? barChart({ rows, value: (x) => x.value, xLabel: mark, tip: (x) => `${dayLabel(x.day)}: ${cash(x.value)} ${what}`, aria, labelLast: true, fmt: cash })
+  // A history is charted only when it ends higher than it began; otherwise the headline figure stands alone.
+  const chart = (rows, aria, what, caption) => (rows.length >= 3 && rows[rows.length - 1].value >= rows[0].value
+    ? barChart({ rows, value: (x) => x.value, xLabel: mark, tip: (x) => `${dayLabel(x.day)}: ${cash(x.value)} ${what}`, aria, labelLast: true, fmt: cash, caption })
     : '');
   const stats = [
     [d.tvl ? cash(d.tvl) : '—', 'Locked in DeFi', gr(d.tvlGrowth.d365) ? `${gr(d.tvlGrowth.d365)} in a year` : ''],
@@ -1357,12 +1358,14 @@ function defiPage({ d, meta }) {
     { key: 'category', label: 'Kind', fmt: (v) => (v ? esc(v) : '—'), phone: false },
     { key: 'tvl', label: 'Locked on Algorand', num: true, fmt: (v) => `$${n0(v)}` },
   ];
+  const tvlChart = chart(d.tvlSeries, 'Value locked in Algorand DeFi each day', 'locked in Algorand DeFi', 'Value locked in Algorand DeFi, one reading a day, from DefiLlama.');
+  const stableChart = chart(d.stableSeries, 'Dollar stablecoins in circulation on Algorand each day', 'of stablecoins in circulation', 'Dollar stablecoins in circulation on Algorand, one reading a day, from DefiLlama.');
   const body = `
 ${pageHero('DEFI · VALUE LOCKED', 'DeFi', 'Real money working on Algorand: the value locked in its protocols, the dollars moving as stablecoins and the apps that hold them.', stats)}
-<p class="lede">${d.tvl ? `${cash(d.tvl)} is locked in ${n0(d.protocolCount)} Algorand protocols` : `${n0(d.protocolCount)} protocols hold funds on Algorand`}${d.stable ? `, alongside ${cash(d.stable)} of dollar stablecoins in circulation` : ''}. Read from DefiLlama's public data, about every six hours.</p>
-${d.tvlSeries.length >= 3 ? `<h2>Value locked</h2>\n${chart(d.tvlSeries, 'Value locked in Algorand DeFi each day', 'locked in Algorand DeFi')}` : ''}
+<p class="lede">${d.tvl ? `${cash(d.tvl)} is locked in Algorand DeFi, and ${n0(d.protocolCount)} protocols hold funds on the chain` : `${n0(d.protocolCount)} protocols hold funds on Algorand`}${d.stable ? `, alongside ${cash(d.stable)} of dollar stablecoins in circulation` : ''}. Read from DefiLlama's public data, about every six hours.</p>
+${tvlChart ? `<h2>Value locked</h2>\n${tvlChart}` : ''}
 ${d.protocols.length ? `<h2>Protocols</h2>\n${table('defi-protocols', columns, d.protocols, { sorted: { key: 'tvl', dir: 'descending' } })}` : ''}
-${d.stableSeries.length >= 3 ? `<h2>Dollar stablecoins</h2>\n${chart(d.stableSeries, 'Dollar stablecoins in circulation on Algorand each day', 'of stablecoins in circulation')}` : ''}
+${stableChart ? `<h2>Dollar stablecoins</h2>\n${stableChart}` : ''}
 <p class="downloads">Values are in US dollars as DefiLlama counts them, and each protocol's name links to its page there. The protocol list includes staking pools and real-world assets, which DefiLlama leaves out of its DeFi total, so the list can add up to more than the total. Exchanges aren't listed. Download: <a href="../data/defi.json">JSON</a></p>`;
   return page({ title: 'DeFi · ALGO Tables', description: 'Value locked in Algorand DeFi, the protocols behind it and the dollar stablecoins in circulation, from DefiLlama.', depth: 1, active: 'DeFi', body, meta });
 }
