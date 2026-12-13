@@ -423,6 +423,7 @@ ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(
 <div class="tiles">
 ${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
 ${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30))}
+${tile('Blocks proposed by accounts not taking rewards', pct(s.unpaidShare30), `last ${s.windowDays.d30} days`)}
 ${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
 ${ways ? `<p class="links">Not running a node? <a href="stake/ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="stake/reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>` : ''}
