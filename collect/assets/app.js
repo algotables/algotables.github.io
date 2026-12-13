@@ -1680,3 +1680,12 @@ if (first) {
 }
 }
 run(true);
+
+// The menu scrolls sideways on narrow screens. Every page is a fresh load, so keep the page you are on in view
+// (centred) instead of letting the menu snap back to the first item.
+(() => {
+  const nav = document.querySelector('.top nav');
+  const here = nav?.querySelector('[aria-current="page"]');
+  if (!nav || !here || nav.scrollWidth <= nav.clientWidth) return;
+  nav.scrollLeft = Math.max(0, here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2);
+})();

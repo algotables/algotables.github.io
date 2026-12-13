@@ -29,7 +29,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--plane); color: var(--ink); line-height: 1.5; }
 a { color: var(--link); }
-.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 0 clamp(16px, 3.2vw, 48px); }
 /* header: see the design block at the end */
 h1 { font-size: 1.8rem; line-height: 1.2; margin: 32px 0 8px; }
 h2 { font-size: 1.2rem; margin: 40px 0 8px; }
