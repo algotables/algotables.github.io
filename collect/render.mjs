@@ -163,7 +163,7 @@ ${stale}${body}
 <nav class="foot-links" aria-label="Footer"><a href="${r}quantum/index.html">Quantum</a><a href="${r}validation/index.html">Validation</a><a href="${r}stake/index.html">Stake</a><a href="${r}apps/index.html">Apps</a><a href="${r}lending/index.html">Lending</a><a href="${r}data/index.html">Data</a><a href="${r}methodology/index.html">Method</a><a href="${r}status/index.html">Status</a><a href="${REPO}">Code</a></nav>
 </div>
 <p class="foot-live"><span class="pulse" aria-hidden="true"></span>Live through round ${n0(meta.round)}${meta.lastTime ? ` · ${utc(meta.lastTime)}` : ''} · refreshed every 15 minutes from Nodely's free API</p>
-<p class="foot-line">An independent, free, open-source project by a member of the Algorand community, for anyone who wants to see the chain for themselves. Not run by the Algorand Foundation. Tips welcome at <a href="https://app.nf.domains/name/algotables.algo">algotables.algo</a>.</p>
+<p class="foot-line">An independent, free, open-source project by a member of the Algorand community, for anyone who wants to see the chain for themselves. Not run by the Algorand Foundation. Tips welcome at <a href="${r}lookup/?address=AT5FZJ3SMNUA5EBVFB65TJ4T4T6KJZUFTXQFRXITQKXFBIGHJLPETATYUM">algotables.algo</a>.</p>
 </footer>
 </body>
 </html>
