@@ -36,7 +36,7 @@ The site itself is static HTML with one small script (`collect/assets/app.js`) a
 ## Repo layout
 
 - `collect/`: the collector (`run.mjs`), one module per data area (`activity`, `tokens`, `apps`, `flows`, `lending`, `markets`, `technicals`, `quantum`, `defi`, `compare`, `builders`, ...), the renderer (`render.mjs`) and the assets (`collect/assets/`).
-- `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), the Algorand Foundation's published figures (`foundation.json`), the promo bar (`promos.json`) and a dated copy of DefiLlama's post-quantum readiness table (`quantum-readiness.json`), used when the live page can't be read. The teams listed on Builders are a short constant in `collect/builders.mjs`.
+- `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), the Algorand Foundation's published figures (`foundation.json`), the promo bar (`promos.json`), protocols and Folks Finance pools left off the DeFi and Lending pages (`defi-hidden.json`, `folks-hidden.json`) and a dated copy of DefiLlama's post-quantum readiness table (`quantum-readiness.json`), used when the live page can't be read. The teams listed on Builders are a short constant in `collect/builders.mjs`.
 
 ## Running it
 
