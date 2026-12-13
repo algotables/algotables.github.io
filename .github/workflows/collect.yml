@@ -35,6 +35,8 @@ jobs:
         run: git clone --quiet --depth 1 --branch site "https://github.com/${GITHUB_REPOSITORY}.git" out || mkdir -p out
       - name: Collect and render
         id: collect
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # a higher rate limit for GitHub's public search
         run: node collect/run.mjs out
       - name: Publish to the site branch
         env:

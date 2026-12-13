@@ -13,6 +13,7 @@ import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyCross, refreshCross, buildCross } from './crosscheck.mjs';
 import { emptyDefi, refreshDefi, buildDefi } from './defi.mjs';
+import { emptyBuilders, refreshBuilders, buildBuilders } from './builders.mjs';
 import { emptyCompare, refreshCompare, buildCompare } from './compare.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
@@ -91,6 +92,7 @@ const Bp = (await readState(`${STATE}/burnpools.json.gz`, null)) ?? emptyBurnPoo
 const Dp = (await readState(`${STATE}/dexprices.json.gz`, null)) ?? emptyDexPrices();
 const Pn = (await readState(`${STATE}/positions.json.gz`, null)) ?? emptyPositions();
 const Cx = (await readState(`${STATE}/crosscheck.json.gz`, null)) ?? emptyCross();
+const Bu = (await readState(`${STATE}/builders.json.gz`, null)) ?? emptyBuilders();
 const Cp = (await readState(`${STATE}/compare.json.gz`, null)) ?? emptyCompare();
 const Df = (await readState(`${STATE}/defi.json.gz`, null)) ?? emptyDefi();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
@@ -126,6 +128,7 @@ await step('asset names', () => refreshAssetNames(An, [...Pn.rows.flatMap((r) =>
 await step('cross-checks', () => refreshCross(Cx, nowSec));
 await step('defi', () => refreshDefi(Df, nowSec));
 await step('compare', () => refreshCompare(Cp, nowSec));
+await step('builders', () => refreshBuilders(Bu, nowSec));
 await step('markets', () => refreshMarkets(Mk, nowSec, 60_000));
 await step('technicals', () => refreshTech(Tk, Mk, nowSec, 60_000));
 const quantumStart = PQ_START_ROUND;
@@ -198,6 +201,7 @@ const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds,
 const markets = buildMarkets(Mk, nowSec);
 const technicals = buildTech(Tk, Mk, nowSec);
 const defi = buildDefi(Df, Mk);
+const builders = buildBuilders(Bu);
 const compare = buildCompare(Cp, markets, sb.headline.blockTime);
 const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries(sb.daily.map((d) => [d.date, d.txns])));
 const burnList = buildBurnList(Bl, mergedPrices(Dp), buildBurnPools(Bp, Bl, Dp.pact?.lps));
@@ -272,7 +276,7 @@ const health = {
   chain: { round: S.fwd, tip: typeof tip === 'number' ? tip : null, lastTime: S.lastTime ?? null },
   progress: { historyProgress: meta.historyProgress, historyDone: meta.historyDone, tokenDaysMissing: tokenDaysMissing(T, today), appDaysMissing: appDaysMissing(A, today), tokenArchiveDone: tokenArchiveDone(T, today), appArchiveDone: appArchiveDone(A, today), quantumRoundsToGo: Qm.back != null && Qm.back > quantumStart ? Qm.back - quantumStart : 0 },
 };
-await renderSite(`${OUT}/site`, { compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+await renderSite(`${OUT}/site`, { builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
@@ -286,6 +290,7 @@ await writeOut(`${STATE}/asset-names.json.gz`, An);
 await writeOut(`${STATE}/crosscheck.json.gz`, Cx);
 await writeOut(`${STATE}/defi.json.gz`, Df);
 await writeOut(`${STATE}/compare.json.gz`, Cp);
+await writeOut(`${STATE}/builders.json.gz`, Bu);
 await writeOut(`${STATE}/lending.json.gz`, Lg);
 await writeOut(`${STATE}/markets.json.gz`, Mk);
 U.bytes += budget.nodely;
