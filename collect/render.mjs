@@ -415,6 +415,7 @@ function homePage({ defi, sb, stake, tokens, apps, largest, reti, ways, flows, m
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
   const moved = (f, w, label) => tile(`${label}, last ${w === '24h' ? '24 hours' : '30 days'}`, n0(f.windows[w].moves), `${compact(f.windows[w].amount)} ${f.unit}`);
+  const usdc = lending?.stables?.coins?.find((c) => c.unit === 'USDC' && c.supply > 0) ?? null;
   const t24 = tokens?.windows?.['24h'];
   const a24 = apps?.windows?.['24h'];
   const fees30Usd = ok(h.txns30) && ok(h.feePerTxn) && ok(h.priceUsd) ? h.txns30 * h.feePerTxn * h.priceUsd : null;
@@ -433,7 +434,7 @@ ${fees30Usd != null ? big(usd(fees30Usd), `Total fees for ${compact(h.txns30)} t
 <section class="hero">
 <p class="kicker">LIVE FROM THE CHAIN · ROUND ${n0(meta.round)}</p>
 <h1>Final in one block. Fractions of a cent. Quantum-ready today.</h1>
-<p class="lede">${ok(h.blockTime) ? `Algorand settles a block every ${n1(h.blockTime)} seconds, ` : 'Algorand settles every block for good, '}charges ${ok(h.feePerTxn) && ok(h.priceUsd) ? `about ${feeUsd(h.feePerTxn * h.priceUsd)} a transaction` : 'next to nothing a transaction'}, and is already signing with post-quantum Falcon on mainnet. Don't take anyone's word for it: every number here is counted straight from the chain every 15 minutes, every page says how, and every table downloads as CSV or JSON.</p>
+<p class="lede">${ok(h.blockTime) ? `Algorand settles a block every ${n1(h.blockTime)} seconds, ` : 'Algorand settles every block for good, '}charges ${ok(h.feePerTxn) && ok(h.priceUsd) ? `about ${feeUsd(h.feePerTxn * h.priceUsd)} a transaction` : 'next to nothing a transaction'}, and already signs with post-quantum Falcon on mainnet. Every number here is counted straight from the chain.</p>
 <div class="cta"><a class="btn primary" href="quantum/index.html">See post-quantum Algorand live <span aria-hidden="true">→</span></a><a class="btn" href="validation/index.html">What validators earn</a></div>
 <div class="bigstats">
 ${ok(h.blockTime) ? big(`${n1(h.blockTime)} s`, 'A new block, again and again', 'final the moment it lands', 'validation/index.html') : ''}
@@ -441,7 +442,7 @@ ${ok(h.feePerTxn) && ok(h.priceUsd) ? big(feeUsd(h.feePerTxn * h.priceUsd), 'To 
 ${ok(h.txns30) ? big(compact(h.txns30), 'Transactions, last 30 days', 'all settled on one chain', 'validation/index.html') : ''}
 ${ok(s.onlineStake) ? big(`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain', `${n0(s.proposers30)} accounts proposed blocks in ${s.windowDays.d30} days`, 'stake/index.html') : ''}
 ${quantum ? big(n0(quantum.windows['24h'].transactions), 'Post-quantum transactions, last 24 hours', `${n0(quantum.windows['24h'].accounts)} accounts signing with Falcon`, 'quantum/index.html') : ''}
-${lending?.stables?.total ? big(usd(lending.stables.total), 'In stablecoins on Algorand', 'USDC, USDt and more', 'lending/index.html') : ''}
+${usdc ? big(usd(usdc.supply), 'USDC on Algorand', 'Send it to and from Kraken and Coinbase', 'lending/index.html') : ''}
 </div>
 </section>
 <h2 class="explore-head">Explore Algorand</h2>
@@ -552,7 +553,7 @@ function securityPage({ sb, meta }) {
   const body = `
 ${pageHero('VALIDATION · SECURING EVERY BLOCK', 'Validation', 'Every single block pays the validator who proposed it, round the clock, with nobody switching it on.', [ok(h.payout30) ? [`${compact(h.payout30)} ALGO`, 'Paid to validators', `last ${h.windowDays} days`] : null, ok(h.txns30) ? [compact(h.txns30), 'Transactions secured', `last ${h.windowDays} days`] : null, ok(h.blockTime) ? [`${n1(h.blockTime)} s`, 'A new block every', 'on average'] : null])}
 ${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days Algorand paid its validators ${compact(h.payout30)} ALGO${ok(h.payoutUsd30) ? `, ${usd(h.payoutUsd30)} at each day's price,` : ''} for securing the chain.</p>` : ''}
-<p class="lede">Every single block pays the validator who proposed it: half the block's fees plus a bonus the Foundation funds. The bonus started at 10 ALGO a block in January 2025 and drops 1% every million blocks, and the Foundation has committed to it through January 2028. Here is what that adds up to, month after month.</p>
+<p class="lede">Every block pays the validator who proposed it. Here is the total, month by month.</p>
 ${coverageNote(meta)}
 <div class="tiles">
 ${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, ok(h.payoutUsd30) ? `${usd(h.payoutUsd30)} at each day's price; ${usd(h.payout30 * h.priceUsd)} at today's` : h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)} at today's price` : '')}
@@ -596,7 +597,7 @@ function stakePage({ stake, reti, meta }) {
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
   const body = `
 ${pageHero('STAKE · ALGO STANDING GUARD', 'Stake', 'Billions of ALGO are online and securing the chain, and anyone can join them.', [[`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain'], [n0(s.proposers30), 'Accounts proposing blocks', `last ${s.windowDays.d30} days`], reti?.rows?.length ? [n0(reti.rows.length), 'Réti validators', 'open to everyone'] : null])}
-<p class="lede">Every account that proposed a block in the last ${s.windowDays.d90} days. "Expected" is what the account's current share of online stake predicts: an account with 1% of the stake should propose about 1% of blocks. Luck matters a lot for small accounts, so the ratio only shows once 5 blocks are expected.</p>
+<p class="lede">Every account that proposed a block in the last ${s.windowDays.d90} days, and how its blocks compare with its stake.</p>
 ${coverageNote(meta)}
 <p class="links">Not running a node? <a href="ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>
 <label class="search-label" for="stake-search">Find an account</label>
@@ -636,7 +637,7 @@ function retiPage({ reti, meta }) {
 <p class="crumbs"><a href="${r}stake/index.html">Stake</a></p>
 <h1>Réti validators</h1>
 <p class="finding">${n0(s.validators)} Réti validators hold ${compact(s.staked)} ALGO for ${n0(s.stakers)} stakers, ${pct(s.share)} of online stake.${ok(b.yearly) ? ` Over the last ${b.days} days staking paid ${yearlyFmt(b.yearly)} a year to accounts taking rewards; a Réti staker gets that less the validator's commission, most often ${commissionFmt(s.commonCommission)}.` : ''}</p>
-<p class="lede">Réti lets anyone stake through a validator's pools instead of running a node. Each pool is an account that goes online with its stakers' ALGO and proposes blocks like any other, and the validator keeps a commission on what the pool is paid. "Paid stakers" is what a validator's pools were paid over the last ${b.days} days, less its commission, as a yearly rate of what's staked now. Over 30 days luck still moves small validators' numbers, so commission and blocks against expected are the steadier guides.</p>
+<p class="lede">Stake through a validator's pools without running a node. Commission, stakers and blocks, side by side.</p>
 <div class="tiles">
 ${tile('Staked through Réti', `${compact(s.staked)} ALGO`, `${pct(s.share)} of online stake`)}
 ${tile('Validators with stake', n0(s.validators), `${n0(s.pools)} pools; ${n0(s.registered)} registered in all`)}
@@ -690,7 +691,7 @@ function validatorPage({ v, reti, meta }) {
 <h1>${esc(v.name).replaceAll('.', '.<wbr>')}</h1>
 <p class="subhead muted">Réti validator ${v.id} · ${n0(n)} ${n === 1 ? 'pool' : 'pools'} · ${commissionFmt(v.commission)} commission${v.rank ? ` · ${nthLargest(v.rank).slice(4)} by stake` : ''}</p>
 <p class="finding">${finding}</p>
-<p class="lede">A Réti validator runs pools that stake for other people: each is an account that goes online with its stakers' ALGO and proposes blocks. "Expected" is what the pools' share of online stake predicts. ${v.nameFrom ? "It's named by the NFD it chose to describe itself." : "It hasn't set an NFD, so it goes by its number."}</p>
+<p class="lede">This validator's pools, stakers and blocks. ${v.nameFrom ? "Named by the NFD it chose." : "It hasn't set an NFD, so it goes by its number."}</p>
 <p class="links">Its page on Réti, with its stakers: <a href="${RETI_SITE}/validators/${v.id}">reti.nodely.io/validators/${v.id}</a></p>
 <div class="tiles">
 ${tile('Staked', `${compact(v.staked)} ALGO`, v.share ? `${share(v.share)} of online stake` : '')}
@@ -700,7 +701,7 @@ ${tile(`Paid stakers, last ${b.days} days`, ok(v.net) ? `${yearlyFmt(v.net)} a y
 </div>
 <h2>Pools</h2>
 ${table('pools', poolColumns, pools, { sortable: false })}
-<p class="downloads">${empty ? `Plus ${n0(empty)} empty ${empty === 1 ? 'pool' : 'pools'}. ` : ''}Each pool links to its account page, with its blocks day by day. Pools under 30,000 ALGO are paid nothing for their blocks.</p>
+<p class="downloads">${empty ? `Plus ${n0(empty)} empty ${empty === 1 ? 'pool' : 'pools'}. ` : ''}Each pool links to its blocks, day by day.</p>
 <h2>Its settings</h2>
 <div class="card"><table class="facts"><tbody>
 ${factRows}
@@ -746,7 +747,7 @@ ${tile('Staked through the ways below', `${compact(ways.summary.staked)} ALGO`, 
 ${v ? tile('Valar delegators', n0(v.delegators), `with ${n0(v.nodeRunners)} node runners`) : ''}
 </div>
 ${table('ways-table', columns, ways.rows, { sortable: false })}
-<p class="downloads">Fees and accounts come from each one's own contracts: Réti's registry, Folks Finance's xALGO app (${ways.sources.xalgo}), Tinyman's tALGO app (${ways.sources.talgo}), the dualSTAKE contracts Myth Finance deployed, Valar's live delegator contracts, found through its platform app (${ways.sources.valar}), and Tardly's app (${ways.sources.tardly}), which stakes in one Réti pool: that pool is already in Réti's total, so Tardly is left out of the staked sum above. Pact's pools are those of its pools holding 30,000 ALGO or more, which take part in consensus; <a href="https://medium.com/@pact.fi/02d71150b136">Pact pays their rewards out through its own program</a>, so what an LP gets depends on that.</p>
+<p class="downloads">Every figure is read from each option's own contracts. Sources and caveats are on <a href="../../methodology/index.html">Method</a>.</p>
 <h2>Not measured here</h2>
 ${table('ways-unmeasured', [
     { key: 'name', label: 'Provider', html: (x) => `<a class="name" href="${esc(x.url)}">${esc(x.name)}</a><span class="muted sub">${esc(x.kind)}</span>` },
@@ -910,7 +911,7 @@ ${W.top.length ? table('flows-largest', flowColumns(r, f, YEAR_WINDOWS.has(w)), 
 ${W.latest.length ? table('flows-recent', flowColumns(r, f, YEAR_WINDOWS.has(w)), W.latest, { sortable: false }) : none('None.')}
 <h2>Labelled accounts, ${label}</h2>
 ${W.partial ? none('Only kept for the last year.') : W.labelled.length ? table('flows-labelled', labelColumns, W.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : none(`No ${f.noun} to or from a labelled account.`)}
-<p class="downloads">${Noun}s between accounts with the same label, such as one Kraken account to another, are left out. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</p>
+<p class="downloads">${Noun}s between accounts with the same label are left out.</p>
 <h2>Between groups, ${label}</h2>
 ${W.partial ? none('Only kept for the last year.') : W.pairs.length ? table('flows-groups', pairColumns, W.pairs, { sortable: false }) : none('None.')}
 <details class="more"><summary>Day by day</summary>
@@ -950,7 +951,7 @@ function moversPage({ mv, tokens, apps, meta }) {
   const section = (kind, title, rows, link, empty) => (rows.length ? `<h3>${title}</h3>\n${table(`mv-${kind}-${title.startsWith('Busier') ? 'up' : 'down'}`, moverColumns(link, r), rows, { sorted: { key: 'now', dir: 'descending' } })}` : `<h3>${title}</h3>\n<p class="muted">${empty}</p>`);
   const body = `
 ${pageHero('MOVERS · WHAT IS HEATING UP', 'Movers', 'The tokens and projects drawing more wallets than usual right now.', [[n0(mv.tokens.up.length), 'Tokens busier than usual'], [n0(mv.projects.up.length), 'Projects busier than usual']])}
-<p class="lede">Tokens and projects busier or quieter than usual: the wallets active in the last 24 hours against the average day of the last 30. Only those with enough traffic to mean something are listed: ${n0(MIN_BUSY)} wallets or more for a rise, and ${n0(MIN_USUAL)} on an average day for a fall.</p>
+<p class="lede">Tokens and projects busier than usual, right now.</p>
 <h2>Tokens</h2>
 ${section('tokens', 'Busier than usual', mv.tokens.up, tokenLink, 'No token is at least twice as busy as usual.')}
 ${section('tokens', 'Quieter than usual', mv.tokens.down, tokenLink, 'No token is down by half.')}
@@ -997,7 +998,7 @@ function marketsPage({ mk, meta }) {
   const body = `
 ${pageHero('MARKETS · ALGO AMONG THE LARGEST', 'Markets', 'ALGO next to the biggest coins in crypto, priced live.', [])}
 <p class="finding">${finding}</p>
-<p class="lede">ALGO's price change over a day, week, month, 90 days, 180 days, a year, 2, 3 and 5 years, next to the blockchains that compete with it and the largest as benchmarks. Prices only: this says how a coin's price moved, not why, and nothing about what it will do.</p>
+<p class="lede">ALGO's price against the biggest coins, from a day to five years. Prices only.</p>
 <p class="muted" id="markets-live">The two tables further down follow prices live, every 15 seconds for coins on Binance (from its live price stream) and about once a minute for the rest, while this page is open; this table refreshes with the rest of the site every 15 minutes.</p>
 <h2>Where ALGO stands</h2>
 ${table('markets-algo', WHERE_COLUMNS, where, { sortable: false })}
@@ -1258,17 +1259,17 @@ function technicalsPage({ tk, meta }) {
   const body = `
 ${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI and moving averages for ALGO, plainly read.", [])}
 <p class="finding">${finding}</p>
-<p class="lede">Where ALGO's price sits in its range over every window from the last hour to all time, and plain readings from its price history: RSI and moving averages on hourly and daily candles. These are measurements, not buy or sell signals, and nothing here says what a price will do.</p>
+<p class="lede">Where ALGO's price sits in its range, from the last hour to all time, with RSI and moving averages. Measurements, not signals.</p>
 <p class="muted" id="technicals-live">The ranges follow ALGO's price live, and the all-coins table follows each coin's price, redrawn every 15 seconds while this page is open; highs, lows and indicators refresh with the rest of the site every 15 minutes.</p>
 ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 <h2>ALGO's range</h2>
 ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
 <h2>ALGO's indicators</h2>
 ${table('tech-indicators', indCols, indRows, { sortable: false })}
-<p class="downloads">RSI is Wilder's 14-period reading from 0 to 100 on closing prices; an average is the plain mean of the last 20, 50, 100 or 200 closes, hourly on the left and daily on the right. "Price against it" is how far the price is above (▲) or below (▼) that average.</p>
+<p class="downloads">RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
 <h2>Every coin</h2>
 ${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
-<p class="downloads">Candles from Binance's public market-data endpoint (USDT treated as a dollar) or, for coins it doesn't list, Coinbase's. ALGO's history starts ${esc(algo.since)} from ${esc(algo.source)}${algo.complete ? '' : ' (older candles are still being read, so "All time" can only widen)'}. Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
+<p class="downloads">Candles from Binance, or Coinbase for coins Binance doesn't list. ALGO's history starts ${esc(algo.since)}${algo.complete ? '' : ' (older candles are still being read)'}. Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
   return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows from the last hour to all time, with RSI and moving averages.", depth: 1, active: 'Technicals', body, meta });
 }
 function technicalsPendingPage({ meta }) {
@@ -1321,17 +1322,17 @@ ${table('lending-stables', [
       { key: 'share', label: 'Share lent out', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)), phone: false },
     ], st.coins, { sorted: { key: 'supply', dir: 'descending' } })}
 ${sdays.length >= 3 ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC and USDt in circulation`, aria: 'Dollar stablecoins in circulation each day', labelLast: true, fmt: cash, caption: 'USDC and USDt in circulation, one reading a day. Stablecoins are worth a dollar each, so no price is needed.' }) : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
-<p class="muted">Circulating is the total minus what the issuer's reserve account holds and, for USDC, Circle's pre-mint reserve accounts (coins minted ahead of demand). Exchange accounts count as circulating. Only USDC and USDt are counted; smaller stablecoins aren't.</p>`
+<p class="muted">Circulating means issued and not held in reserve. How it's counted is on <a href="${r}methodology/index.html">Method</a>.</p>`
     : '';
   const body = `
 ${pageHero('LENDING · MONEY AT WORK', 'Lending', 'Real deposits earning real yield on Algorand, in the largest lender on the chain.', [[usd(t.deposits), 'Deposited', `${n0(g.rows.length)} pools`], [usd(t.borrowed), 'Put to work', `${pct(t.utilisation, 0)} of deposits`], [n0(g.loans), 'Open loans']])}
-<p class="lede">What Folks Finance's lending pools hold and charge: ${usd(t.deposits)} deposited and ${usd(t.borrowed)} borrowed across ${n0(g.rows.length)} pools, ${pct(t.utilisation, 0)} of deposits in use. Folks Finance is the largest lender on Algorand.</p>
+<p class="lede">${usd(t.deposits)} deposited and ${usd(t.borrowed)} put to work across ${n0(g.rows.length)} pools in Folks Finance, the largest lender on Algorand.</p>
 ${stablesHtml}
 <h2>Pools</h2>
 ${table('lending-pools', columns, g.rows, { sorted: { key: 'borrowed', dir: 'descending' } })}
 ${historyHtml}
 ${g.topLoans.length ? `<h2>Who owes the most</h2>\n${table('lending-top', topColumns, g.topLoans, { sorted: { key: 'share', dir: 'descending' } })}` : ''}
-<p class="downloads">Rates are yearly. Utilisation is borrowed (variable and stable) over deposited. ${t.unpriced ? `${n0(t.unpriced)} ${plural(t.unpriced, 'pool')} without an oracle price ${t.unpriced === 1 ? 'is' : 'are'} not valued. ` : ''}Download: <a href="${r}data/lending.json">JSON</a></p>`;
+<p class="downloads">Rates are yearly. ${t.unpriced ? `${n0(t.unpriced)} ${plural(t.unpriced, 'pool')} without an oracle price ${t.unpriced === 1 ? 'is' : 'are'} not valued. ` : ''}Download: <a href="${r}data/lending.json">JSON</a></p>`;
   return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand: deposits, borrows, utilisation and rates for each asset, and who owes the most.", depth: 1, active: 'Lending', body, meta });
 }
 function lendingPendingPage({ meta }) {
@@ -1362,11 +1363,11 @@ function defiPage({ d, meta }) {
   const stableChart = chart(d.stableSeries, 'Dollar stablecoins in circulation on Algorand each day', 'of stablecoins in circulation', 'Dollar stablecoins in circulation on Algorand, one reading a day, from DefiLlama.');
   const body = `
 ${pageHero('DEFI · VALUE LOCKED', 'DeFi', 'Real money working on Algorand: the value locked in its protocols, the dollars moving as stablecoins and the apps that hold them.', stats)}
-<p class="lede">${d.tvl ? `${cash(d.tvl)} is locked in Algorand DeFi, and ${n0(d.protocolCount)} protocols hold funds on the chain` : `${n0(d.protocolCount)} protocols hold funds on Algorand`}${d.stable ? `, alongside ${cash(d.stable)} of dollar stablecoins in circulation` : ''}. Read from DefiLlama's public data, about every six hours.</p>
+<p class="lede">${d.tvl ? `${cash(d.tvl)} locked in DeFi` : `${n0(d.protocolCount)} protocols hold funds`}${d.stable ? `, plus ${cash(d.stable)} in dollar stablecoins` : ''}. From DefiLlama.</p>
 ${tvlChart ? `<h2>Value locked</h2>\n${tvlChart}` : ''}
 ${d.protocols.length ? `<h2>Protocols</h2>\n${table('defi-protocols', columns, d.protocols, { sorted: { key: 'tvl', dir: 'descending' } })}` : ''}
 ${stableChart ? `<h2>Dollar stablecoins</h2>\n${stableChart}` : ''}
-<p class="downloads">Values are in US dollars as DefiLlama counts them, and each protocol's name links to its page there. The protocol list includes staking pools and real-world assets, which DefiLlama leaves out of its DeFi total, so the list can add up to more than the total. Exchanges aren't listed. Download: <a href="../data/defi.json">JSON</a></p>`;
+<p class="downloads">Values are US dollars as DefiLlama counts them. The protocol list includes staking pools and real-world assets, so it can add up to more than the DeFi total. Download: <a href="../data/defi.json">JSON</a></p>`;
   return page({ title: 'DeFi · ALGO Tables', description: 'Value locked in Algorand DeFi, the protocols behind it and the dollar stablecoins in circulation, from DefiLlama.', depth: 1, active: 'DeFi', body, meta });
 }
 
@@ -1397,7 +1398,7 @@ ${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${da
     : '';
   const body = `
 ${pageHero('POST-QUANTUM · LIVE ON MAINNET', 'Quantum', "Post-quantum Algorand isn't a roadmap. It's mainnet: real transactions, signed by real accounts, every day.", [[n0(qm.windows['24h'].transactions), 'Falcon transactions', 'last 24 hours'], [n0(qm.transactionsTotal), 'Falcon transactions in total', qm.complete ? 'since August 20, 2026' : 'counted so far'], [n0(qm.accountsSeen), 'Accounts signing with Falcon', qm.complete ? 'since August 20, 2026' : 'seen so far']])}
-<p class="lede">Since August 20, 2026 Algorand accounts can sign with Falcon-1024, a signature scheme built to resist quantum computers. These accounts are opt-in and exist alongside normal ones. This counts the transactions they sign and the accounts behind them, straight from the chain. ${esc(finding)}</p>
+<p class="lede">Since August 20, 2026, any Algorand account can sign with Falcon-1024, a scheme built to resist quantum computers. ${esc(finding)}</p>
 <div class="tiles">
 ${tile(`Transactions ${WINDOW_PHRASE[w]}`, `${n0(W.transactions)}${W.partial ? '+' : ''}`, `from ${n0(W.accounts)} ${plural(W.accounts, 'account')}`)}
 ${tile('Transactions in total', n0(qm.transactionsTotal), qm.complete ? 'since August 20, 2026' : 'so far; older days are still being read')}
@@ -1411,7 +1412,7 @@ ${switcher}
 ${windowChart({ w, recent: qm.recent, daily: qm.daily, monthly: monthsFor(w, qm.monthly, qm.from), meta, aria: `Falcon transactions, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} Falcon transactions`, what: 'Falcon transactions' })}
 ${adoptionHtml}
 ${qm.accounts.length ? `<h2>Busiest accounts</h2>\n${table('quantum-accounts', columns, qm.accounts, { sorted: { key: 'transactions', dir: 'descending' } })}` : ''}
-<p class="downloads">A few accounts can make most of the transactions (a minting or airdrop campaign can add hundreds of thousands), so the account count is the better measure of adoption. How this is counted is on <a href="${r}methodology/index.html">Method</a>. For how Algorand's post-quantum progress compares with other chains, see <a href="https://defillama.com/quantum-readiness">DefiLlama's Quantum Readiness</a>. Download: <a href="${r}data/quantum.json">JSON</a></p>`;
+<p class="downloads">Accounts are the better measure of adoption than transactions. How it's counted: <a href="${r}methodology/index.html">Method</a>. Compare chains on <a href="https://defillama.com/quantum-readiness">DefiLlama's Quantum Readiness</a>. Download: <a href="${r}data/quantum.json">JSON</a></p>`;
   return page({ title: `Quantum, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `Falcon post-quantum signatures in use on Algorand ${WINDOW_PHRASE[w]}: transactions and accounts, counted from the chain.`, depth: w === '24h' ? 1 : 2, active: 'Quantum', body, meta });
 }
 function quantumPendingPage({ meta }) {
@@ -1430,7 +1431,7 @@ ${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${day
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
 ${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned'], algoRow ? [n0(algoRow[4]), 'ALGO burned'] : null])}
-<p class="lede">Bonfire is the ARC-54 burn address: anything sent there can never move again. This adds up what has been burned there, ALGO and tokens, including what sits inside the Tinyman and Pact liquidity tokens burned with it.</p>
+<p class="lede">The ARC-54 burn address: anything sent there can never move again. Here is everything burned, ALGO and tokens.</p>
 <div class="tiles">
 ${tile('Burned, in ALGO', n0(bl.valueAlgo), `about, across ${n0(bl.priced)} priced tokens and ALGO`)}
 ${algoRow ? tile('ALGO burned', n0(algoRow[4]), `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} inside burned liquidity tokens`) : ''}
@@ -1698,7 +1699,7 @@ function proposerPage(a, apps, meta) {
 <h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
 <p class="subhead muted">${a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${esc(a.label.from)} · ` : ''}${staker ? `${esc(staker.note)} · ` : ''}Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
 ${quietFinding(p)}${finding}
-<p class="lede">This account's record as a block proposer: blocks against what its share of online stake predicts, and what it was paid. "Expected" uses its stake now, so a balance that changed recently looks lucky or unlucky.</p>
+<p class="lede">This account's blocks against what its stake predicts, and what it was paid.</p>
 <p class="links">Its transactions and holdings are on <a href="${lora.account(p.address)}">Lora</a>.</p>
 <p class="addr full">${p.address}</p>
 ${liveBlock(p.address, true)}
@@ -1767,7 +1768,7 @@ function accountsPage({ largest, meta }) {
   const label = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' };
   const changesHtml = L.changes
     ? `<h2>Biggest changes</h2>
-<p class="muted">Balances today against the daily snapshot at least that old, for accounts over ${compact(L.min)} ALGO in both; changes under ${n0(MIN_CHANGE)} ALGO are left out. A move between two of an owner's accounts shows as a rise and a fall.</p>
+<p class="muted">Changes under ${n0(MIN_CHANGE)} ALGO are left out.</p>
 ${L.changes.map((c) => `<h3>${label[c.window]}</h3>
 ${c.up.length ? `<p class="muted">Rose, against ${c.from}</p>\n${table(`ch-${c.window}-up`, changeColumns, c.up, { sorted: { key: 'change', dir: 'descending' } })}` : ''}
 ${c.down.length ? `<p class="muted">Fell, against ${c.from}</p>\n${table(`ch-${c.window}-down`, changeColumns, c.down, { sorted: { key: 'change', dir: 'ascending' } })}` : ''}
@@ -1776,7 +1777,7 @@ ${c.crossed ? `<p class="muted">${n0(c.crossed)} ${plural(c.crossed, 'account')}
   const body = `
 ${pageHero('ACCOUNTS · BELIEVERS, ONLINE', 'Accounts', 'The biggest ALGO balances, and how much of them is online securing the chain.', [[n0(s.accounts), `Accounts over ${compact(L.min)} ALGO`], [pct(s.onlineAlgo / s.held), 'Of their ALGO is online', `${n0(s.online)} accounts`], [n0(s.eligible), 'Accounts taking rewards']])}
 <p class="finding">The ${n0(s.accounts)} accounts holding over ${compact(L.min)} ALGO hold ${of(s.held)} of all ALGO, and ${pct(s.onlineAlgo / s.held)} of that is online securing the chain.</p>
-<p class="lede">Every account holding over ${compact(L.min)} ALGO, largest first, checked every 6 hours. Online means the account's ALGO counts toward consensus. Names are the NFDs accounts set for themselves. The chain names protocol accounts and apps' own accounts; exchanges and the Foundation are labelled from Haystack's holders list, since the chain can't name them.</p>
+<p class="lede">Every account holding over ${compact(L.min)} ALGO, largest first, and how much of it is online securing the chain.</p>
 <div class="tiles">
 ${tile(`Accounts over ${compact(L.min)} ALGO`, n0(s.accounts), `${of(s.held)} of all ALGO`)}
 ${tile('Online, of their ALGO', pct(s.onlineAlgo / s.held), `${n0(s.online)} accounts, ${n0(s.eligible)} taking rewards`)}
@@ -1804,7 +1805,7 @@ function lookupPage({ meta, online = null, blockTime = null }) {
 <div id="lookup" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../"${ok(online) ? ` data-online="${online}"` : ''}${ok(blockTime) ? ` data-block-time="${blockTime}"` : ''}>
 <h1 id="lookup-title">Look up an address or NFD</h1>
 <p class="subhead muted" id="lookup-sub">Live from the chain</p>
-<div id="lookup-out"><p class="lede">For an address without a page here, this page asks the chain directly, through Nodely's public API: its ALGO balance, whether it's online, its last block and keys if it runs a node, and the tokens it holds that have pages here. Type an address or an NFD name (like algotables.algo) into the search box.</p></div>
+<div id="lookup-out"><p class="lede">Type an address or an NFD name (like algotables.algo) into the search box to look it up live.</p></div>
 </div>`;
   return page({ title: 'Look up an address or NFD · ALGO Tables', description: "Any Algorand address's or NFD's ALGO balance, node status and tokens, live from the chain.", depth: 1, body, meta });
 }
@@ -1878,7 +1879,7 @@ function tokensPage({ tokens, w, meta }) {
   const body = `
 ${pageHero('TOKENS · ALGORAND IS BUSY', 'Tokens', 'Every transfer, every token, counted straight off the chain.', [[n0(W.total), 'Transfers', phrase], [n0(W.tokens), 'Assets that moved', 'NFTs included'], top ? [esc(tokenName(top)), 'The most active token', `${n0(top.transfers)} transfers`] : null])}
 ${top ? `<p class="finding">${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.</p>` : ''}
-<p class="lede">Algorand tokens ranked by how often they moved. A transfer is any asset transfer of a non-zero amount, including the ones apps make, such as DEX swaps. Active wallets are the addresses that sent or received the token. Every token listed here has its own page, with activity day by day and its largest holders.</p>
+<p class="lede">Algorand tokens ranked by how often they move. Each one has its own page.</p>
 ${switcher}
 ${tokenCoverage(tokens, w, meta)}
 <div class="tiles">
@@ -1951,7 +1952,7 @@ function holdersSection(p) {
 <p>${sentence}${i.holders.length > 10 ? ` The ${n0(i.holders.length)} largest holders are listed below.` : ''}</p>
 ${rows.length ? table('holders', columns, rows, { sorted: { key: 'units', dir: 'descending' } }) : ''}
 ${i.burned > 0 && i.total > 0 ? `<p class="burn-note">The <a href="${accountHref(BURN, '../../')}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's listed above but isn't part of the circulating supply. It's burned for good: ARC-54's burn address can never move what it receives.${burnedLine(i, p)}</p>` : ''}
-<p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Circulating supply is the total minus what the reserve holds and what has been burned, and neither is listed here. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people.</p>`;
+<p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Big holders are often DEX pools, lending apps or exchanges.</p>`;
 }
 
 function factsSection(p) {
@@ -2011,7 +2012,7 @@ function tokenPage({ p, tokens, meta }) {
 <h1>${esc(name)}</h1>
 <p class="subhead muted">${p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>
 ${finding}
-<p class="lede">How often this token moves, who holds the most of it, and how it's set up. Names and units are set by each token's creator and aren't checked; the asset ID is what identifies a token.</p>
+<p class="lede">How often this token moves, who holds the most, and how it's set up.</p>
 <p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.</p>
 <div class="tiles">
 ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActive(w24.rank)} of any token` : '')}
@@ -2114,7 +2115,7 @@ ${switcher}
   const body = `
 ${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and using on Algorand, by the wallets that show up.', [[n0(W.total), 'App calls', phrase], [n0(W.projects), 'Projects used'], top ? [esc(projectName(apps, top.key)), 'Used by the most wallets', walletsText] : null])}
 ${finding}
-<p class="lede">Algorand apps ranked by how many wallets used them. A call is any application call, including the ones apps make to each other, such as a DEX router calling a pool. Wallets are the accounts that signed the transactions behind the calls. A project is every app one account deployed, directly or through apps it made, named when its team publishes the app's ID.</p>
+<p class="lede">Algorand apps ranked by how many wallets use them, grouped into projects.</p>
 ${switcher}
 ${appsCoverage(apps, w, meta)}
 <div class="tiles">
@@ -2177,7 +2178,7 @@ function projectPage({ p, apps, meta }) {
     ? ''
     : c90.days === 0
       ? '<p class="downloads">No whole day of app calls has been collected yet, so the longer windows start with the first one.</p>'
-      : `<p class="downloads">App calls have been collected for ${n0(c90.days)} ${c90.days === 1 ? 'day' : 'days'} so far, since ${esc(c90.from)}, so the longer windows cover those days only; the collector is working back to a year.</p>`;
+      : `<p class="downloads">Collected for ${n0(c90.days)} ${c90.days === 1 ? 'day' : 'days'} so far, since ${esc(c90.from)}. Longer windows cover those days only.</p>`;
   const none = (row) => !isRolling(row.w) && apps.windows[row.w].coverage.days === 0;
   const windowColumns = [
     { key: 'w', label: 'Window', fmt: (v) => WINDOW_LABEL[v] },
@@ -2201,7 +2202,7 @@ function projectPage({ p, apps, meta }) {
   const accounts = p.accounts.length
     ? `<h2>${p.accounts.length === 1 ? 'Deployed from' : `Deployed from ${p.accounts.length} accounts`}</h2>
 <ul class="accounts">${p.accounts.map((a) => `<li>${accountLink(a.address, a.name, r)}</li>`).join('')}</ul>
-<p class="downloads">${p.accounts.length > 1 ? 'Apps these accounts deploy, directly or through apps they made, count for the project. Lora has each account\'s own transactions and holdings.' : `${named ? 'Apps this account deploys, directly or through apps it made, count for the project. ' : ''}Lora has the account's own transactions and holdings.`}</p>`
+<p class="downloads">${p.accounts.length > 1 ? "Lora has each account's own transactions and holdings." : "Lora has the account's own transactions and holdings."}</p>`
     : '';
   const sources = p.sources.length
     ? `<h2>Where the name comes from</h2>
@@ -2213,7 +2214,7 @@ function projectPage({ p, apps, meta }) {
 <h1>${esc(name)}</h1>
 <p class="subhead muted">${named ? 'Project' : p.key.startsWith('app:') ? 'One app with an unknown deployer' : `Deployer ${esc(short(p.key))}`}</p>
 ${finding}
-<p class="lede">How many wallets use this project's apps, and which apps. A project is every app one account deployed, directly or through apps it made${named ? ', and accounts whose apps the team has published count together' : ''}. Wallets are the accounts that signed the transactions behind the calls.</p>
+<p class="lede">The wallets using this project's apps, and which apps.</p>
 ${meta.now - apps.asOf > 3600 ? `<p class="notice">App calls here run to ${utc(apps.asOf)}, so the last hour and 24 hours on this page end there.</p>` : ''}
 <div class="tiles">
 ${tile('Wallets, last 24 hours', n0(w24.wallets), w24.rank ? `the ${mostUsed(w24.rank)} of any project` : '')}
@@ -2226,7 +2227,7 @@ ${table('windows', windowColumns, WINDOWS.map((w) => ({ w, ...p.windows[w] })), 
 ${filling}
 <h2>Apps</h2>
 ${p.apps.length ? table('project-apps', appColumns, p.apps, { sorted: { key: 'wallets_24h', dir: 'descending' } }) : '<p class="muted">No calls in the last 30 days.</p>'}
-<p class="downloads">${p.appsListed > p.apps.length ? `The 50 most used of ${n0(p.appsListed)} apps called in these windows. ` : ''}Each app links to Lora for its code and state.</p>
+<p class="downloads">${p.appsListed > p.apps.length ? `The 50 most used of ${n0(p.appsListed)} apps. ` : ''}Each app links to Lora.</p>
 ${accounts}
 ${sources}
 <details class="more"><summary>Day by day</summary>
@@ -2396,6 +2397,18 @@ function methodologyPage({ meta, cross }) {
 <p>The bar at the top of each page counts down to the next refresh. When new data lands, an open page fetches the new version and swaps its content in without reloading, keeping your scroll position, filter boxes and open sections; it waits while you type, pauses while the tab is hidden, and falls back to a normal reload if anything is off. The Auto-update button turns this off, and a Refresh now button appears instead. The site is dark by default; the button in the header switches to light, and the choice is kept in your browser.</p>
 <p><strong>ALGO's price in the header and the tab title:</strong> next to the brand on every page, ALGO's price with an arrow and its change over the last 24 hours, and the same reading at the front of the browser tab's title, followed by the page and site names. Your browser listens to Binance's public price stream (ALGO against USDT, treated as a dollar), which pushes a new price about once a second (the header takes the latest one every 15 seconds), and asks the ticker every 15 seconds as a fallback, and CoinGecko if that fails. It keeps going in a background tab so the title stays current there; browsers slow a hidden tab's timers, often to about once a minute, and may freeze a tab they have put to sleep, in which case the title catches up when you return. The 24-hour change is Binance's rolling day: the price now against the price 24 hours ago. The price is redrawn once every 15 seconds: the number changes and flashes green or red, fading to plain over about six seconds, then holds still and plain until the next redraw; the change stays green or red.</p>
 <p><strong>Leaving the site:</strong> a link to another site first shows a reminder about phishing and wallet safety, with the address it is going to. Continue opens it; the tick box turns the reminder off for good in your browser. Links within ALGO Tables are not affected.</p>
+<h2>What the words mean</h2>
+<ul>
+<li><strong>Expected blocks:</strong> what an account's share of online stake predicts. An account with 1% of the stake should propose about 1% of blocks. Luck matters for small accounts, so the ratio only shows once 5 blocks are expected.</li>
+<li><strong>Réti, "paid stakers":</strong> what a validator's pools were paid over the window, less its commission, as a yearly rate of what is staked now. Over 30 days luck still moves small validators, so commission and blocks against expected are steadier guides. Pools under 30,000 ALGO are paid nothing for their blocks.</li>
+<li><strong>Movers:</strong> wallets active in the last 24 hours against the average day of the last 30. Only tokens and projects with enough traffic are listed: ${n0(MIN_BUSY)} wallets or more for a rise, ${n0(MIN_USUAL)} on an average day for a fall.</li>
+<li><strong>Tokens:</strong> a transfer is any asset transfer of a non-zero amount, including the ones apps make, such as DEX swaps. Active wallets are the addresses that sent or received the token. Names and units are set by each token's creator and aren't checked; the asset ID is what identifies a token.</li>
+<li><strong>Apps:</strong> a call is any application call, including apps calling each other. Wallets are the accounts that signed the transactions behind the calls. A project is every app one account deployed, directly or through apps it made, named when its team publishes the app's ID.</li>
+<li><strong>Technicals:</strong> RSI is Wilder's 14-period reading from 0 to 100 on closing prices. An average is the plain mean of the last 20, 50, 100 or 200 closes. "Price against it" is how far the price is above (▲) or below (▼) that average. Candles come from Binance (USDT treated as a dollar) or, for coins it doesn't list, Coinbase.</li>
+<li><strong>Circulating supply:</strong> the total minus what the issuer's reserve holds (and for USDC, Circle's pre-mint reserve accounts) and what has been burned. Exchange accounts count as circulating. Only USDC and USDt are counted among stablecoins.</li>
+<li><strong>Accounts:</strong> names are the NFDs accounts set for themselves. The chain names protocol accounts and apps' own accounts; exchanges and the Foundation are labelled from Haystack's holders list, since the chain can't name them. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</li>
+<li><strong>Staking options:</strong> fees and accounts are read from each option's own contracts: Réti's registry, Folks Finance's xALGO app, Tinyman's tALGO app, the dualSTAKE contracts Myth Finance deployed, Valar's delegator contracts and Tardly's app, which stakes in one Réti pool already counted in Réti's total. Pact's pools holding 30,000 ALGO or more take part in consensus; Pact pays their rewards through its own program, so what an LP gets depends on that.</li>
+</ul>
 <h2>DeFi</h2>
 <p>The DeFi page reads DefiLlama's public API about every six hours: the value locked on Algorand each day (its chain total), the dollar stablecoins in circulation each day, and every protocol with funds on Algorand, ranked by what it holds there. Values are in US dollars as DefiLlama counts them. Growth over a month or a year is shown only where there is growth; the charts show the whole history. ALGO's market cap and rank come from CoinGecko's list.</p>
 ${cross ? `<h2>Cross-checks</h2>

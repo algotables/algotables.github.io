@@ -24,6 +24,18 @@ function flashPrice(el, price) {
   el.dataset.ft = String(now);
   el.dataset.fx = el.textContent;
 }
+// The menu scrolls sideways on narrow screens. Moving between pages swaps the header, which would put the menu back
+// at its first item, so the scroll position is carried over, and the page you are on is brought to the middle if it
+// isn't fully in view.
+function keepMenuPlace(prev = null) {
+  const nav = document.querySelector('.top nav');
+  const here = nav?.querySelector('[aria-current="page"]');
+  if (!nav || !here || nav.scrollWidth <= nav.clientWidth) return;
+  if (prev != null) nav.scrollLeft = prev;
+  const h = here.getBoundingClientRect();
+  const n = nav.getBoundingClientRect();
+  if (prev == null || h.left < n.left + 8 || h.right > n.right - 8) nav.scrollLeft += h.left + h.width / 2 - (n.left + n.width / 2);
+}
 let loadedPath = location.pathname + location.search;
 async function softLoad(href, push = true, top = false) {
   const res = await fetch(href, { cache: 'no-store' });
@@ -41,10 +53,12 @@ async function softLoad(href, push = true, top = false) {
   const toggle = document.querySelector('.theme-toggle');
   const ticker = document.querySelector('.ticker');
   if (head) {
+    const menuAt = document.querySelector('.top nav')?.scrollLeft ?? null;
     document.querySelector('header.top').replaceWith(document.adoptNode(head));
     const bar = document.querySelector('header.top .bar');
     if (ticker && bar) bar.append(ticker);
     if (toggle && bar) bar.append(toggle);
+    keepMenuPlace(menuAt);
   }
   for (const k of ['generated', 'build', 'root']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
   if (push) history.pushState(null, '', href);
@@ -1680,14 +1694,4 @@ if (first) {
 }
 }
 run(true);
-
-// The menu scrolls sideways on narrow screens. Every page is a fresh load, so keep the page you are on in view
-// (centred) instead of letting the menu snap back to the first item.
-(() => {
-  const nav = document.querySelector('.top nav');
-  const here = nav?.querySelector('[aria-current="page"]');
-  if (!nav || !here || nav.scrollWidth <= nav.clientWidth) return;
-  const h = here.getBoundingClientRect();
-  const n = nav.getBoundingClientRect();
-  nav.scrollLeft += h.left + h.width / 2 - (n.left + n.width / 2);
-})();
+keepMenuPlace();

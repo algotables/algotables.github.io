@@ -598,7 +598,7 @@ assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && a
 assert((await readFile(`${dir}/site/apps/7d/index.html`, 'utf8')).includes('Collected so far: 1 of 7 days'), 'daily app windows say what they cover');
 const projectHtml = await readFile(`${dir}/site/project/test-dex/index.html`, 'utf8');
 assert(projectHtml.includes('<h1>Test &lt;DEX&gt;</h1>') && !projectHtml.includes('<DEX>') && projectHtml.includes('href="https://lora.algokit.io/mainnet/application/600"') && projectHtml.includes(`href="../../account/${D1}/"`), 'project pages escape the name and link apps and accounts');
-assert(projectHtml.includes('the 2nd most of any project') && projectHtml.includes('collected for 1 day so far'), 'project pages rank the project and say what is collected');
+assert(projectHtml.includes('the 2nd most of any project') && projectHtml.includes('Collected for 1 day so far'), 'project pages rank the project and say what is collected');
 assert(appsHtml.includes('href="../project/test-dex/"') && appsHtml.includes(`href="../project/${D2}/"`), 'every listed project links to its page');
 const appsJson = JSON.parse(await readFile(`${dir}/site/data/apps.json`, 'utf8'));
 const projectJson = JSON.parse(await readFile(`${dir}/site/data/project/test-dex.json`, 'utf8'));
