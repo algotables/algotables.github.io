@@ -115,22 +115,24 @@ async function pactTotal() {
   let total = 0, seen = 0, count = Infinity;
   const each = [];
   const list = []; // every pool: [account, side, side, dollars], for the token pages
+  const fees = []; // pools worth over $10K that earned fees this week, for the Yield page
   const units = {};
   for (let offset = 0; offset < 30_000 && seen < count; offset += 500) {
     const j = await getJSON(`${PACT}?limit=500&offset=${offset}`);
     const page = j.results ?? [];
     if (!page.length) break;
     for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { total += Number(p.tvl_usd); list.push([p.on_chain_address, Number(p.primary_asset?.on_chain_id), Number(p.secondary_asset?.on_chain_id), Math.round(Number(p.tvl_usd))]); for (const a of [p.primary_asset, p.secondary_asset]) if (a?.unit_name) units[a.on_chain_id] = a.unit_name; if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.primary_asset?.unit_name && p.secondary_asset?.unit_name ? `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name} Pact pool` : (p.pool_asset.name ?? null), usd: Math.round(Number(p.tvl_usd)) }); }
+    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) >= 10_000 && Number(p.fee_usd_7d) > 0 && p.primary_asset?.unit_name && p.secondary_asset?.unit_name) fees.push({ addr: p.on_chain_address, name: `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name}`, usd: Math.round(Number(p.tvl_usd)), fees7: Number(p.fee_usd_7d), vol7: Math.round(Number(p.volume_7d) || 0) });
     seen += page.length;
     count = Number(j.count) || seen;
     if (seen < count) await sleep(1000);
   }
   if (!(total > 0) || seen < count) throw new Error('incomplete');
-  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units };
+  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units, fees };
 }
 
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
-  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.list && D.tardly && nowSec - D.at < EVERY);
+  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && nowSec - D.alpha.at < 24 * 3600);
   if (!smallDue && !tinyDue && !alphaDue) return 'fresh';

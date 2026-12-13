@@ -1761,3 +1761,29 @@ keepMenuPlace();
   addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
   update();
 }
+
+// The header's More menu: opens under its button, closes on a click elsewhere, Escape, or a resize.
+{
+  const menu = () => document.querySelector('.top details.more');
+  const place = (d) => {
+    const panel = d.querySelector('.more-panel');
+    const head = d.closest('.top');
+    if (!panel || !head) return;
+    const button = d.querySelector('summary').getBoundingClientRect();
+    const bar = head.getBoundingClientRect(); // the header's blur makes it the box the panel is placed in
+    const left = Math.max(8, Math.min(button.left, window.innerWidth - panel.offsetWidth - 8));
+    panel.style.top = `${button.bottom - bar.top + 8}px`;
+    panel.style.left = `${left - bar.left}px`;
+  };
+  document.addEventListener('click', (e) => {
+    const d = menu();
+    if (!d) return;
+    if (e.target.closest('summary') && e.target.closest('details.more')) requestAnimationFrame(() => d.open && place(d));
+    else if (d.open) d.open = false;
+  });
+  document.addEventListener('keydown', (e) => {
+    const d = menu();
+    if (e.key === 'Escape' && d?.open) { d.open = false; d.querySelector('summary').focus(); }
+  });
+  window.addEventListener('resize', () => { const d = menu(); if (d?.open) d.open = false; });
+}

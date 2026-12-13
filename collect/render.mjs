@@ -98,6 +98,7 @@ const stakerOf = (address) => {
 const stakerTitle = (x) => `${x.name}, ${x.pool ? `pool ${x.pool.pool}` : x.note}`;
 // Liquidity pools (Tinyman and Pact), from the collector: { addr: [dex, sideA, sideB, dollars] }, and what each asset is called.
 let POOLS = { pools: {}, units: {}, hay: {} };
+let HAS = { yield: false }; // pages that exist this run, so the menu never links to one that doesn't
 const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
 const pairOf = (pool) => `${unitOfAsset(pool[1])}/${unitOfAsset(pool[2])}`;
 const accountLink = (address, name, root) => {
@@ -118,25 +119,28 @@ const cleanLinks = (html) => html.replace(/href="([^"]*?)index\.html(?=[?#"])/g,
 
 function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
-  const links = [
+  const NAV = [
     ['quantum/index.html', 'Quantum'],
     ['compare/index.html', 'Compare'],
     ['validation/index.html', 'Validation'],
     ['stake/index.html', 'Stake'],
     ['tokens/index.html', 'Tokens'],
     ['apps/index.html', 'Apps'],
-    ['builders/index.html', 'Builders'],
     ['lending/index.html', 'Lending'],
     ['defi/index.html', 'DeFi'],
+    ...(HAS.yield ? [['yield/index.html', 'Yield']] : []),
+    ['markets/index.html', 'Markets'],
+  ];
+  // The quieter pages sit under More.
+  const MORE = [
+    ['builders/index.html', 'Builders'],
     ['flows/index.html', 'Flows'],
     ['bonfire/index.html', 'Bonfire'],
     ['accounts/index.html', 'Accounts'],
-    ['markets/index.html', 'Markets'],
     ['technicals/index.html', 'Technicals'],
-    ['methodology/index.html', 'Method'],
-  ]
-    .map(([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`)
-    .join('');
+  ];
+  const link = ([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`;
+  const links = `${NAV.map(link).join('')}<details class="more"${MORE.some(([, label]) => label === active) ? ' data-current' : ''}><summary>More</summary><div class="more-panel" aria-label="More pages">${MORE.map(link).join('')}</div></details>`;
   const stale = meta.lastTime && meta.now - meta.lastTime > 3 * 3600
     ? `<p class="notice">The newest block here is from ${utc(meta.lastTime)}. Updates are behind; numbers below are the latest that passed checks.</p>`
     : '';
@@ -168,7 +172,7 @@ ${stale}${body}
 <footer class="wrap foot">
 <div class="foot-top">
 <div class="foot-brand"><img src="${r}assets/favicon.svg" alt="" width="36" height="36"><div><strong>ALGO Tables</strong><span>Every number straight from the Algorand chain.</span></div></div>
-<nav class="foot-links" aria-label="Footer"><a href="${r}data/index.html">Data</a><a href="${r}status/index.html">Status</a><a href="${REPO}">GitHub</a><a href="https://x.com/algotables">X</a></nav>
+<nav class="foot-links" aria-label="Footer"><a href="${r}data/index.html">Data</a><a href="${r}status/index.html">Status</a><a href="${r}methodology/index.html"${active === 'Method' ? ' aria-current="page"' : ''}>Method</a><a href="${REPO}">GitHub</a><a href="https://x.com/algotables">X</a></nav>
 </div>
 <p class="foot-live"><span class="pulse" aria-hidden="true"></span>Live through round ${n0(meta.round)}${meta.lastTime ? ` · ${utc(meta.lastTime)}` : ''} · refreshed every 15 minutes from Nodely's free API</p>
 <p class="foot-line">An independent, free, open-source project by a member of the Algorand community, for anyone who wants to see the chain for themselves. Not run by the Algorand Foundation. Tips welcome at <a href="${r}lookup/?address=AT5FZJ3SMNUA5EBVFB65TJ4T4T6KJZUFTXQFRXITQKXFBIGHJLPETATYUM">algotables.algo</a>.</p>
@@ -417,7 +421,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
+function homePage({ yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -466,6 +470,7 @@ ${xcard('🛠️', 'Builders', 'builders/', 'What is being built on Algorand, in
 ${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', a24?.apps ? `${n0(a24.apps)} apps in use today` : '')}
 ${xcard('🏦', 'Lending', 'lending/', 'Folks Finance pools, rates and balances.', lending ? `${usd(lending.totals.deposits)} deposited` : '')}
 ${xcard('💎', 'DeFi', 'defi/', 'Value locked and the protocols behind it.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
+${yields ? xcard('🌱', 'Yield', 'yield/', 'Where ALGO and USDC earn, and what each really paid.', `${n0(yields.ways)} ways to earn, measured`) : ''}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', largest?.summary?.accounts ? `${n0(largest.summary.accounts)} accounts hold over ${compact(largest.min)} ALGO` : '')}
@@ -486,6 +491,7 @@ ${todayBand}
 
 // Every file under /data, by the page it comes from. The tests check this list against what a build writes.
 export const DATA_FILES = [
+  { page: 'Yield', href: 'yield/', what: 'Every measured way to earn on Algorand: staking, Folks Finance lending and Pact pools, with the yearly rate and what is in each.', files: ['yield.json'] },
   { page: 'Validation', href: 'validation/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['validation.json', 'validation-monthly.csv', 'validation-daily.csv'] },
   { page: 'Stake', href: 'stake/', what: 'Every account that proposed a block in the last 90 days: stake, blocks, expected blocks and pay.', files: ['stake.json', 'stake.csv'] },
   { page: 'Staking ways', href: 'stake/ways/', what: 'The ways to stake ALGO (a node, a Réti pool, liquid staking and others) with their fees, size and yearly rates.', files: ['staking.json', 'staking.csv'] },
@@ -1410,6 +1416,29 @@ ${tvlChart ? `<h2>Value locked</h2>\n${tvlChart}` : ''}
 ${d.protocols.length ? `<h2>Protocols</h2>\n${table('defi-protocols', columns, d.protocols, { sorted: { key: 'tvl', dir: 'descending' } })}` : ''}
 <p class="downloads">Values are US dollars. Only protocols whose figure can be read from their own contracts or API are listed. Download: <a href="../data/defi.json">JSON</a></p>`;
   return page({ title: 'DeFi · ALGO Tables', description: 'Value locked in Algorand DeFi, counted from the protocols themselves: Réti, xALGO, tALGO, Folks Finance, Tinyman, Pact, Alpha Arcade, Haystack and Myth Finance.', depth: 1, active: 'DeFi', body, meta });
+}
+
+// Yield: every way to earn on Algorand whose rate can be measured, ranked by what it really pays.
+function yieldPage({ y, meta }) {
+  const cash = (v) => `$${compact(v)}`;
+  const stats = [
+    [String(y.ways), 'Ways to earn, measured', 'each rate worked out, not quoted'],
+    [pct(y.best.rate, 1), 'Top rate in a pool of $100K or more', `${y.best.name} (${y.best.provider})`],
+    [cash(y.usd), 'Earning in these', 'across every row below'],
+  ];
+  const columns = [
+    { key: 'name', label: 'Way to earn', html: (x) => `<a href="${esc(x.url)}" rel="noopener">${esc(x.name)}</a><span class="muted sub">${esc(x.provider)}</span>`, sort: (x) => x.name },
+    { key: 'group', label: 'Kind', fmt: (v) => esc(v), phone: false },
+    { key: 'rate', label: 'Yearly rate', num: true, fmt: (v) => pct(v, 1) },
+    { key: 'usd', label: 'In it', num: true, fmt: (v) => `$${n0(v)}` },
+    { key: 'measure', label: 'How it is measured', fmt: (v) => esc(v), phone: false },
+  ];
+  const body = `
+${pageHero('YIELD · MEASURED', 'Yield', 'Where ALGO and USDC earn on Algorand, and what each one really paid.', stats)}
+<p class="lede">${n0(y.ways)} ways to earn, ranked by rate. Every rate is worked out from what was paid, never quoted.</p>
+${table('yield-ways', columns, y.rows, { sorted: { key: 'rate', dir: 'descending' } })}
+<p class="downloads">Only ways with $10K or more in them are listed. Rates change with activity and are not a promise. Download: <a href="../data/yield.json">JSON</a></p>`;
+  return page({ title: 'Yield · ALGO Tables', description: 'Where to earn on Algorand: staking, Folks Finance lending and Pact pools, each rate measured from what was actually paid.', depth: 1, active: 'Yield', body, meta });
 }
 
 // Quantum: Falcon (post-quantum) signatures in use on Algorand, counted from the chain.
@@ -2395,6 +2424,10 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), and the open loans. History starts when this site began keeping it and isn't backfilled.</li>
 <li><strong>USDC</strong> is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
 </ul>
+<h2>Yield</h2>
+<ul>
+<li>Every rate is measured, never quoted. <strong>Staking</strong> rows use the Stake page's measure: what the accounts were actually paid over the last 30 days, as a yearly rate, after the provider's cut. <strong>Lending</strong> rows are Folks Finance's own deposit rate in each pool's on-chain state. <strong>Pact pools</strong> are the fees each pool earned over 7 days (from Pact's own API), scaled to a year, divided by what the pool holds. Only ways with $10K or more in them are listed, and a way with nothing measured is left out. Rates move with activity and are not a promise.</li>
+</ul>
 <h2>DeFi</h2>
 <p>The DeFi page counts each protocol from the source itself, not an aggregator, and the headline is their sum. <strong>Réti</strong> is the ALGO staked in its pools, <strong>xALGO</strong> the ALGO behind it, <strong>tALGO</strong> (Tinyman's liquid staking) the ALGO in its staking accounts, and <strong>Folks Finance Lending</strong> the pool deposits less what is borrowed, all from the chain tables on this site. <strong>Pact</strong> is the dollar value of its pools from Pact's own API. <strong>Tinyman</strong> is counted once a day from its v2 pool accounts on the chain (every account opted in to its validator app that holds a pool token): each pool is worth its two sides at Tinyman's own asset prices, and a pool with only one priced side counts that side twice. <strong>Alpha Arcade</strong> is the USDC held by its prediction-market contracts (every market its creator account made that is open or ended in the last 30 days; each contract's own account holds the collateral behind its YES and NO tokens). <strong>Tardly</strong> is the ALGO in its Réti pool; it is already inside Réti's figure, so it is shown but not added to the total again. <strong>Haystack</strong> is the HAY in its staking escrow account at Tinyman's HAY price. <strong>Myth Finance dualSTAKE</strong> is the ALGO held by all of its token contracts (every contract made by Myth's deployer account, each holding its staked ALGO in its own account). ALGO and HAY are priced at the current market price. A protocol appears only when its figure can be read this way; the headline's daily history starts from the day this page began counting.</p>
 ${cross ? `<h2>Cross-checks</h2>
@@ -2487,9 +2520,10 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
+  HAS = { yield: Boolean(yields) };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   STAKERS = new Map(Object.entries(ways?.named ?? {}));
@@ -2506,7 +2540,7 @@ export async function renderSite(dir, { poolIdx = null, builders = null, compare
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/validation/index.html`, securityPage({ sb, meta }));
   // The page used to live at /security-budget/; anyone with the old link lands on the new one.
@@ -2552,6 +2586,10 @@ export async function renderSite(dir, { poolIdx = null, builders = null, compare
   if (compare) {
     await writeOut(`${dir}/compare/index.html`, comparePage({ c: compare, meta }));
     await writeOut(`${dir}/data/compare.json`, { generatedAt: meta.generatedAt, ...compare });
+  }
+  if (yields) {
+    await writeOut(`${dir}/yield/index.html`, yieldPage({ y: yields, meta }));
+    await writeOut(`${dir}/data/yield.json`, { generatedAt: meta.generatedAt, ...yields });
   }
   if (defi) {
     await writeOut(`${dir}/defi/index.html`, defiPage({ d: defi, meta }));
