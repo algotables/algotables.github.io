@@ -446,7 +446,7 @@ ${usdc ? big(usd(usdc.supply), 'USDC on Algorand', 'Send it to and from Kraken a
 </div>
 </section>
 <h2 class="explore-head">Explore Algorand</h2>
-<p class="lede">Thirteen ways into the chain. Every one is live, sourced and downloadable.</p>
+<p class="lede">Every page is live, sourced and downloadable.</p>
 <div class="explore">
 ${xcard('⚛️', 'Quantum', 'quantum/', 'Post-quantum Falcon signing, live on mainnet.', quantum ? `${n0(quantum.windows['24h'].transactions)} Falcon transactions today` : '')}
 ${xcard('🛡️', 'Validation', 'validation/', 'What validators earn for securing every block.', ok(h.payout30) ? `${compact(h.payout30)} ALGO paid in ${h.windowDays} days` : '')}
@@ -461,6 +461,8 @@ ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how muc
 ${xcard('🚀', 'Movers', 'movers/', "What's heating up right now.", '')}
 ${xcard('📈', 'Markets', 'markets/', "ALGO's price against the biggest coins.", '')}
 ${xcard('🔬', 'Technicals', 'technicals/', 'Ranges, RSI and moving averages, plainly read.', '')}
+${xcard('🧭', 'Method', 'methodology/', 'How every number is made, and where it comes from.', '')}
+${xcard('⬇️', 'Data', 'data/', 'Every table, free as JSON or CSV.', '')}
 </div>
 ${todayBand}
 <section class="finale">

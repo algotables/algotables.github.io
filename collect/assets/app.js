@@ -37,12 +37,38 @@ function keepMenuPlace(prev = null) {
   if (prev == null || h.left < n.left + 8 || h.right > n.right - 8) nav.scrollLeft += h.left + h.width / 2 - (n.left + n.width / 2);
 }
 let loadedPath = location.pathname + location.search;
+// Pages fetched ahead of a click (on hover, touch or focus, and quietly for the menu when idle), kept for a few minutes.
+const pageCache = new Map();
+function fetchPage(href) {
+  const key = href.split('#')[0];
+  const hit = pageCache.get(key);
+  if (hit && Date.now() - hit.at < 180_000) return hit.text;
+  const text = fetch(key, { cache: 'no-store' }).then((res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.text();
+  });
+  pageCache.set(key, { at: Date.now(), text });
+  text.catch(() => pageCache.delete(key));
+  return text;
+}
 async function softLoad(href, push = true, top = false) {
-  const res = await fetch(href, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+  // A thin bar shows if the page takes more than a moment.
+  const slow = setTimeout(() => document.documentElement.classList.add('loading'), 140);
+  let html;
+  try {
+    html = await fetchPage(href);
+  } finally {
+    clearTimeout(slow);
+    document.documentElement.classList.remove('loading');
+  }
+  const doc = new DOMParser().parseFromString(html, 'text/html');
   const main = doc.querySelector('main');
   if (!main || /^Not found/.test(doc.title)) throw new Error('not a page');
+  const swap = () => swapPage(doc, main, href, push, top);
+  if (top && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) await document.startViewTransition(swap).updateCallbackDone;
+  else swap();
+}
+function swapPage(doc, main, href, push, top) {
   const y = scrollY;
   document.querySelector('main').replaceWith(document.adoptNode(main));
   const foot = doc.querySelector('footer');
@@ -1550,11 +1576,27 @@ if (first) {
 // (a modified click, another site, a failed load) behaves as an ordinary link.
 if (first) {
   document.addEventListener('click', (event) => {
-    const a = event.target.closest?.('nav.windows a, nav.subnav a, header.top nav a, header.top a.brand');
+    const a = event.target.closest?.('nav.windows a, nav.subnav a, header.top nav a, header.top a.brand, a.xcard, a.big, .finale a.btn, .cta a.btn');
     if (!a || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || a.origin !== location.origin || a.target) return;
     event.preventDefault();
-    softLoad(a.href, true, Boolean(a.closest('header.top'))).catch(() => { location.href = a.href; });
+    softLoad(a.href, true, !a.closest('nav.windows, nav.subnav')).catch(() => { location.href = a.href; });
   });
+  // Start fetching a page as soon as a pointer or finger is on its link, so the click often finds it ready.
+  const warm = (event) => {
+    const a = event.target.closest?.('header.top nav a, header.top a.brand, a.xcard, a.big, nav.windows a, nav.subnav a');
+    if (a && a.origin === location.origin && !a.target && a.pathname + a.search !== location.pathname + location.search) fetchPage(a.href).catch(() => {});
+  };
+  document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') warm(e); }, { passive: true });
+  document.addEventListener('pointerdown', warm, { passive: true });
+  document.addEventListener('focusin', warm);
+  // On a good connection, quietly fetch the menu's pages once the page has settled.
+  const net = navigator.connection;
+  if (!net?.saveData && (!net?.effectiveType || net.effectiveType === '4g')) {
+    setTimeout(() => {
+      const links = [...document.querySelectorAll('header.top nav a')].filter((a) => a.pathname !== location.pathname);
+      links.forEach((a, i) => setTimeout(() => fetchPage(a.href).catch(() => {}), i * 600));
+    }, 3000);
+  }
   addEventListener('popstate', () => {
     if (location.pathname + location.search === loadedPath) return;
     softLoad(location.href, false, true).catch(() => location.reload());
