@@ -405,7 +405,10 @@ body:has(.update-toast) .to-top { bottom: 104px; }
 
 /* Buy with Haystack, on token pages */
 .title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; margin: 40px 0 10px; }
+.title-row { --t: clamp(1.9rem, 4vw, 2.6rem); } /* the title's size, so the button can follow it */
 .title-row h1 { margin: 0; }
+.title-row .buy { transform: translateY(calc(var(--t) * 0.075)); } /* the middle of its text on the middle of the name's capitals */
+.title-row a.buy:hover { transform: translateY(calc(var(--t) * 0.075 - 1px)); }
 .buy { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 999px; border: 1px solid transparent; font: inherit; font-weight: 600; font-size: 0.95rem; color: #06120f; text-decoration: none; background: linear-gradient(90deg, var(--glow-b), var(--glow-a)); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08) inset, 0 6px 22px rgb(46 230 166 / 0.18); transition: transform 0.15s, box-shadow 0.15s, filter 0.15s; }
 a.buy:hover { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12) inset, 0 8px 28px rgb(79 140 255 / 0.3); }
 a.buy:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
