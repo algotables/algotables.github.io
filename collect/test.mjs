@@ -678,7 +678,7 @@ const accountsHtml = await readFile(`${dir}/site/accounts/index.html`, 'utf8');
 assert(accountsHtml.includes('whale&lt;b&gt;.<wbr>algo') && !accountsHtml.includes('<b>.algo') && accountsHtml.includes('FeeSink') && accountsHtml.includes('href="../project/test-dex/"') && accountsHtml.includes(`href="../account/${WHALE}/"`), 'the Accounts table names, labels and links its accounts');
 assert((accountsHtml.includes('accounts holding over') && accountsHtml.includes('online securing the chain')), 'the Accounts finding and the home page list');
 const whaleHtml = await readFile(`${dir}/site/account/${WHALE}/index.html`, 'utf8');
-assert(whaleHtml.includes('the largest balance on Algorand') && whaleHtml.includes('it has been rekeyed') && whaleHtml.includes('href="../../accounts/"') && whaleHtml.includes('Largest ALGO balance'), 'a whale gets a page with its balance');
+assert(whaleHtml.includes('the largest balance on Algorand') && whaleHtml.includes('It has been rekeyed') && whaleHtml.includes('href="../../accounts/"') && whaleHtml.includes('Largest ALGO balance'), 'a whale gets a page with its balance');
 assert((await readFile(`${dir}/site/account/${proposers[1]}/index.html`, 'utf8')).includes('<h2>ALGO balance</h2>') && (await readFile(`${dir}/site/account/SINK/index.html`, 'utf8')).includes('This is the FeeSink'), 'proposer and protocol pages show their balance');
 assert(JSON.parse(await readFile(`${dir}/site/data/accounts.json`, 'utf8')).rows.length === 4 && (await readFile(`${dir}/site/data/accounts.csv`, 'utf8')).split('\n')[1].startsWith(`1,${WHALE}`), 'Accounts downloads');
 assert(!/style="/.test(accountsHtml + whaleHtml), 'Accounts pages have no inline styles');
@@ -741,7 +741,7 @@ assert(JSON.parse(await readFile(`${dir}/site/data/version.json`, 'utf8')).build
 assert(accountsHtml.includes('<span class="muted sub">app <a href="https://lora.algokit.io/mainnet/application/600">600</a>'), "an app's account links its project and the app itself");
 const accountsCsv = await readFile(`${dir}/site/data/accounts.csv`, 'utf8');
 assert(accountsCsv.includes('Exchange: Ex<change> (label from Testsource)') && accountsCsv.includes('app 600 (Test <DEX>)') && !accountsCsv.includes('undefined'), `the Accounts CSV says what each account is: ${accountsCsv.split('\n').slice(1, 5).join(' | ')}`);
-assert(/Testsource labels this account as Ex&lt;change&gt;(&#39;|')s, an exchange/.test(whaleHtml) && /where it comes from: Testsource(&#39;|')s list/.test(whaleHtml), 'the account page explains its label and names the source');
+assert(/Testsource labels this account as Ex&lt;change&gt; \(an exchange\)/.test(whaleHtml) && /Source: Testsource(&#39;|')s list/.test(whaleHtml), 'the account page explains its label and names the source');
 const labelledHtml = await readFile(`${dir}/site/account/${proposers[2]}/index.html`, 'utf8');
 assert(stakeHtml.includes(`>Algorand Foundation</a><span class="addr muted sub">${proposers[2].slice(0, 5)}`) && labelledHtml.includes('<h1>Algorand Foundation</h1>') && labelledHtml.includes('Foundation account, labelled by Testsource'), 'a labelled proposer shows its label on Stake and its page');
 // Search: every page has the box, and the index lists everything with a page.

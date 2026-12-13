@@ -1482,15 +1482,15 @@ function accountSections(a, apps, r) {
   if (a.label) {
     const l = a.label;
     out.push(`<h2>Whose account it is</h2>
-<p>${esc(l.from)} labels this account ${l.kind === 'exchange' ? `as ${esc(l.label)}'s, an exchange` : `as ${esc(l.label)}'s`}. The chain can't confirm a label like this, so ALGO Tables shows where it comes from: ${esc(l.source)}.</p>`);
+<p>${esc(l.from)} labels this account as ${esc(l.label)}${l.kind === 'exchange' ? ' (an exchange)' : ''}. Source: ${esc(l.source)}.</p>`);
   }
   if (a.balance) {
     const b = a.balance;
     const what = b.protocol === 'FeeSink' ? ' This is the FeeSink, the protocol account that pays block proposers.' : b.protocol === 'Rewards pool' ? ' This is the rewards pool, a protocol account.' : '';
     const status = b.status === 'Online' ? `Its ALGO is online${b.eligible ? ' and takes rewards' : ', without taking rewards'}.` : b.status === 'Offline' ? 'Its ALGO is offline.' : "Its ALGO doesn't take part in consensus.";
     out.push(`<h2>ALGO balance</h2>
-<p>It holds ${snap(b, `${n0(b.algo)} ALGO, ${share(b.share)} of all ALGO: the ${b.rank === 1 ? 'largest' : `${ordinal(b.rank)} largest`} balance on Algorand`)}.${what} ${status}${b.rekeyed ? ' Another account signs its transactions: it has been rekeyed.' : ''}</p>
-<p class="downloads">Balances over 1M ALGO are listed every 6 hours; this one is as of ${utc(b.asOf)}. <a href="${r}accounts/index.html">All the largest accounts</a></p>`);
+<p>${snap(b, `${n0(b.algo)} ALGO, ${share(b.share)} of all ALGO: the ${b.rank === 1 ? 'largest' : `${ordinal(b.rank)} largest`} balance on Algorand`)}.${what} ${status}${b.rekeyed ? ' It has been rekeyed.' : ''}</p>
+<p class="downloads">As of ${utc(b.asOf)}. <a href="${r}accounts/index.html">All the largest accounts</a></p>`);
   }
   const pool = RETI_POOLS.get(a.address);
   const staker = pool ? null : STAKERS.get(a.address);
@@ -1506,10 +1506,10 @@ function accountSections(a, apps, r) {
         ? `<a href="${accountHref(x.project, r)}">${esc(x.projectName ?? short(x.project))}</a>`
         : x.projectName ? esc(x.projectName) : '';
     const reti = pool
-      ? ` It is pool ${pool.pool} of <a href="${retiHref(pool.validator, r)}">${esc(pool.name)}</a>, a Réti validator that keeps ${commissionFmt(pool.commission)} of what its pools are paid. Stakers' ALGO sits in this account, which goes online to propose blocks for them.${a.address === TARDLY_POOL ? ` <a href="https://algotard.io/tardly">Tardly</a>, Algotardio's no-loss lottery (app <a href="${lora.app(TARDLY_APP)}">${TARDLY_APP}</a>), stakes its depositors' ALGO here, alongside other people staking in the pool directly.` : ''}`
+      ? ` It is pool ${pool.pool} of <a href="${retiHref(pool.validator, r)}">${esc(pool.name)}</a>, a Réti validator that keeps ${commissionFmt(pool.commission)} of what its pools are paid. ${a.address === TARDLY_POOL ? ` <a href="https://algotard.io/tardly">Tardly</a>, Algotardio's no-loss lottery (app <a href="${lora.app(TARDLY_APP)}">${TARDLY_APP}</a>), stakes its depositors' ALGO here, alongside other people staking in the pool directly.` : ''}`
       : staker
         ? ` It is ${esc(staker.about)}. <a href="${r}stake/ways/index.html">All the ways to stake</a>`
-        : ' An app keeps its own ALGO and tokens in its account, such as a pool\'s reserves.';
+        : '';
     out.push(`<h2>Whose account it is</h2>
 <p>This is the account of app ${x.id} (<a href="${lora.app(x.id)}">on Lora</a>)${x.name ? `, ${esc(x.name)}` : ''}${project ? `, part of ${project}` : ''}.${reti}</p>`);
   }
@@ -1605,8 +1605,7 @@ function trackedPage(a, apps, meta) {
 <h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
 <p class="subhead muted">${kinds.join(' · ')}</p>
 ${finding ? `<p class="finding">${finding}</p>` : ''}
-<p class="lede">What the tables on this site know about this account.</p>
-<p class="links">Its balance and full history are on <a href="${lora.account(a.address)}">Lora</a>.</p>
+<p class="links">Full history on <a href="${lora.account(a.address)}">Lora</a>.</p>
 <p class="addr full">${a.address}</p>
 ${liveBlock(a.address)}
 ${accountSections(a, apps, r)}
