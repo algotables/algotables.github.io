@@ -16,7 +16,27 @@ export const SIZES = { btcVbytes: 141, ethGas: 21_000, solLamports: 5000, algoFe
 // finalised commitment. Algorand's comes from the live block time, each block being final.
 export const FINAL_SECONDS = { bitcoin: 3600, ethereum: 768, solana: 13 };
 
-export const emptyCompare = () => ({ at: null, btc: null, eth: null, quotes: null, quotesAt: null });
+export const emptyCompare = () => ({ at: null, btc: null, eth: null, quotes: null, quotesAt: null, pq: null, pqAt: null });
+
+// Where each chain stands on post-quantum signatures, from DefiLlama's Quantum Readiness table. Its page carries the
+// table as JSON; the four chains compared here are kept, with the short status line DefiLlama gives each.
+const PQ_EVERY = 6 * 3600;
+const PQ_CHAINS = ['algorand', 'bitcoin', 'ethereum', 'solana'];
+export const PQ_SOURCE = 'https://defillama.com/quantum-readiness';
+export function parseReadiness(html) {
+  const m = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+  if (!m) throw new Error('no data in the page');
+  const chains = JSON.parse(m[1])?.props?.pageProps?.chains;
+  if (!Array.isArray(chains)) throw new Error('no chain list');
+  const out = {};
+  for (const slug of PQ_CHAINS) {
+    const x = chains.find((c) => c.slug === slug);
+    if (!x?.plan?.value || !x.usableToday?.level || !x.keyRotation?.level) continue;
+    out[slug] = { live: x.usableToday.level, plan: String(x.plan.value).slice(0, 120), stage: String(x.plan.stage), rotation: x.keyRotation.level, rotationNote: x.keyRotation.value ? String(x.keyRotation.value).slice(0, 140) : null };
+  }
+  if (!out.algorand) throw new Error('Algorand missing');
+  return out;
+}
 
 async function ethGasPrice() {
   const res = await fetch('https://ethereum-rpc.publicnode.com', {
@@ -52,6 +72,13 @@ export async function refreshCompare(C, nowSec) {
     }
     if (Object.keys(quotes).length) { C.quotes = quotes; C.quotesAt = nowSec; got.push(`${Object.keys(quotes).length} corridors`); }
   }
+  if (!C.pqAt || nowSec - C.pqAt >= PQ_EVERY) {
+    try {
+      const res = await fetch(PQ_SOURCE, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; algotables)' }, signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      C.pq = parseReadiness(await res.text()); C.pqAt = nowSec; got.push('post-quantum status');
+    } catch (e) { got.push(`post-quantum status failed: ${e.message}`); }
+  }
   if (!got.some((g) => !g.includes('failed'))) throw new Error(got.join('; ') || 'nothing read');
   C.at = nowSec;
   return got.join('; ');
@@ -63,17 +90,17 @@ export function buildCompare(C, markets, blockTime) {
   const price = (id) => markets?.rows?.find((x) => x.id === id)?.price ?? null;
   const algo = price('algorand');
   if (!(algo > 0)) return null;
-  const chains = [{ id: 'algorand', name: 'Algorand', fee: SIZES.algoFee, unit: 'ALGO', feeUsd: SIZES.algoFee * algo, finalSeconds: blockTime > 0 ? blockTime : null }];
-  chains.push({ id: 'algorand-falcon', name: 'Algorand, quantum-safe (Falcon)', fee: SIZES.falconFee, unit: 'ALGO', feeUsd: SIZES.falconFee * algo, finalSeconds: blockTime > 0 ? blockTime : null });
+  const pq = C.pq ?? {};
+  const chains = [{ id: 'algorand', name: 'Algorand', fee: SIZES.falconFee, unit: 'ALGO', feeUsd: SIZES.falconFee * algo, finalSeconds: blockTime > 0 ? blockTime : null, pq: pq.algorand ?? null }];
   const btc = price('bitcoin');
-  if (C.btc && btc > 0) chains.push({ id: 'bitcoin', name: 'Bitcoin', fee: (C.btc.satPerVb * SIZES.btcVbytes) / 1e8, unit: 'BTC', feeUsd: ((C.btc.satPerVb * SIZES.btcVbytes) / 1e8) * btc, finalSeconds: FINAL_SECONDS.bitcoin });
+  if (C.btc && btc > 0) chains.push({ id: 'bitcoin', name: 'Bitcoin', fee: (C.btc.satPerVb * SIZES.btcVbytes) / 1e8, unit: 'BTC', feeUsd: ((C.btc.satPerVb * SIZES.btcVbytes) / 1e8) * btc, finalSeconds: FINAL_SECONDS.bitcoin, pq: pq.bitcoin ?? null });
   const eth = price('ethereum');
-  if (C.eth && eth > 0) chains.push({ id: 'ethereum', name: 'Ethereum', fee: (C.eth.gasWei * SIZES.ethGas) / 1e18, unit: 'ETH', feeUsd: ((C.eth.gasWei * SIZES.ethGas) / 1e18) * eth, finalSeconds: FINAL_SECONDS.ethereum });
+  if (C.eth && eth > 0) chains.push({ id: 'ethereum', name: 'Ethereum', fee: (C.eth.gasWei * SIZES.ethGas) / 1e18, unit: 'ETH', feeUsd: ((C.eth.gasWei * SIZES.ethGas) / 1e18) * eth, finalSeconds: FINAL_SECONDS.ethereum, pq: pq.ethereum ?? null });
   const sol = price('solana');
-  if (sol > 0) chains.push({ id: 'solana', name: 'Solana', fee: SIZES.solLamports / 1e9, unit: 'SOL', feeUsd: (SIZES.solLamports / 1e9) * sol, finalSeconds: FINAL_SECONDS.solana });
+  if (sol > 0) chains.push({ id: 'solana', name: 'Solana', fee: SIZES.solLamports / 1e9, unit: 'SOL', feeUsd: (SIZES.solLamports / 1e9) * sol, finalSeconds: FINAL_SECONDS.solana, pq: pq.solana ?? null });
   const corridors = CORRIDORS.filter(([f, t]) => C.quotes?.[`${f}-${t}`]).map(([f, t, word]) => {
     const rows = C.quotes[`${f}-${t}`];
     return { pair: `${f}-${t}`, word, send: SEND, providers: rows.length, low: rows[0].cost, high: rows[rows.length - 1].cost };
   });
-  return { asOf: C.at, quotesAsOf: C.quotesAt, sources: ['https://mempool.space', 'https://ethereum-rpc.publicnode.com', 'https://api.wise.com/v4/comparisons/'], sizes: SIZES, chains, corridors, algoPriceUsd: algo };
+  return { asOf: C.at, quotesAsOf: C.quotesAt, sources: [PQ_SOURCE, 'https://mempool.space', 'https://ethereum-rpc.publicnode.com', 'https://api.wise.com/v4/comparisons/'], sizes: SIZES, chains, corridors, algoPriceUsd: algo, pqAsOf: C.pqAt ?? null };
 }
