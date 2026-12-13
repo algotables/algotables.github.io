@@ -22,7 +22,7 @@ import { emptyTech, refreshTech, buildTech } from './technicals.mjs';
 import { emptyBurnPools, refreshBurnPools, buildBurnPools } from './burnpools.mjs';
 import { emptyDexPrices, refreshDexPrices, mergedPrices, portfolioData } from './dexprices.mjs';
 import { emptyBurnList, refreshBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
-import { emptyQuantum, refreshQuantum, refreshQuantumBalances, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
+import { emptyQuantum, refreshQuantum, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
 import { emptyLending, refreshLending, refreshStables, buildLending } from './lending.mjs';
 import { verify } from './verify.mjs';
 
@@ -85,6 +85,7 @@ budget.maxBytes = Math.min(budget.maxBytes, runAllowance(U, today, nowSec));
 console.log(`Nodely today: ${(U.bytes / 1e6).toFixed(0)} MB used${U.out ? ', quota used up' : ''}; this run may read ${(budget.maxBytes / 1e6).toFixed(0)} MB`);
 const Tk = (await readState(`${STATE}/technicals.json.gz`, null)) ?? emptyTech();
 const Qm = (await readState(`${STATE}/quantum.json.gz`, null)) ?? emptyQuantum();
+delete Qm.bal; // balances are no longer read; drop what an earlier run saved
 const Bl = (await readState(`${STATE}/burnlist.json.gz`, null)) ?? emptyBurnList();
 const Bp = (await readState(`${STATE}/burnpools.json.gz`, null)) ?? emptyBurnPools();
 const Dp = (await readState(`${STATE}/dexprices.json.gz`, null)) ?? emptyDexPrices();
@@ -97,8 +98,6 @@ if (tip) await step('new blocks', () => ingestForward(S, tip, trackFrom, 60_000)
 if (S.fwd != null) await step('token transfers', () => tokensForward(T, S.days, S.fwd, today, Number(process.env.TOKENS_FWD_MB || 900) * 1e6, 60_000));
 // Falcon forward first (cheap, keeps the 1-hour and 24-hour numbers current); the backfill further down takes what is left.
 if (tip) await step('falcon transactions', () => refreshQuantum(Qm, tip, null, today, 60_000, Date.now() + 120_000));
-// Small reads (about 1 KB each), so they go before the loan scan, which otherwise takes the whole run's allowance.
-if (tip) await step('falcon balances', () => refreshQuantumBalances(Qm, nowSec, 60_000));
 await step('network sample', async () => {
   const s = await sampleNetwork(S, samples, nowSec);
   return `online stake ${Math.round(s.online / 1e6)} ALGO, FeeSink ${s.sink != null ? Math.round(s.sink / 1e6) : 'unknown'} ALGO`;
@@ -197,7 +196,7 @@ const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
 const markets = buildMarkets(Mk, nowSec);
 const technicals = buildTech(Tk, Mk, nowSec);
-const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries(sb.daily.map((d) => [d.date, d.txns])), (keptSamples.at(-1)?.total ?? 0) / 1e6);
+const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries(sb.daily.map((d) => [d.date, d.txns])));
 const burnList = buildBurnList(Bl, mergedPrices(Dp), buildBurnPools(Bp, Bl, Dp.pact?.lps));
 recordBurnDay(Bl, burnList, today, poolsComplete(Bp, Bl));
 if (burnList) burnList.history = Bl.history ?? [];

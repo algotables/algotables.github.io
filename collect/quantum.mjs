@@ -1,7 +1,7 @@
 // Post-quantum use on Algorand. Native Falcon-1024 accounts went live on mainnet on August 20, 2026: their transactions
 // carry a `pqsig` signature (public key, salt, scheme, signature) in place of an ordinary one, and the indexer can list
 // every one with sig-type=pqsig. This counts them a day at a time, and the accounts behind them.
-import { IDX, ALGOD, getJSON, spent, budget, addDays } from './lib.mjs';
+import { IDX, getJSON, spent, budget, addDays } from './lib.mjs';
 
 export const PQ_START_ROUND = 64_300_000; // a little before the first pqsig transaction (round 64,318,882)
 export const LAUNCH_DAY = '2026-08-20'; // native Falcon-1024 accounts went live on mainnet
@@ -105,7 +105,7 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
 }
 
 // Totals for whole UTC days ending today, the daily series, and the busiest accounts.
-export function buildQuantum(Q, today, nowSec, startRound = null, network = {}, supply = null) {
+export function buildQuantum(Q, today, nowSec, startRound = null, network = {}) {
   if (Q?.fwd == null) return null;
   const dayList = (n) => Array.from({ length: n }, (_, i) => addDays(today, -(n - 1 - i)));
   const total = (n) => dayList(n).reduce((t, d) => t + (Q.days[d]?.tx ?? 0), 0);
@@ -179,31 +179,6 @@ export function buildQuantum(Q, today, nowSec, startRound = null, network = {}, 
     oneTime: all.length ? all.filter((a) => a[2] === 1).length / all.length : null,
     newLast7: adoption.slice(-8, -1).reduce((t, d) => t + d.newAccounts, 0),
   };
-  // ALGO held by accounts that have signed with Falcon, from the balances read so far. The accounts read are a share of
-  // those seen, so the total is a floor until every one has been read.
-  const bals = Object.entries(Q.bal ?? {}).filter(([a]) => Q.accounts[a]);
-  const heldAlgo = bals.reduce((t, [, [v]]) => t + v, 0);
-  const held = bals.length ? { algo: heldAlgo, read: bals.length, of: Object.keys(Q.accounts).length, share: supply > 0 ? heldAlgo / supply : null, top: bals.map(([a, [v]]) => ({ address: a, algo: v })).sort((x, y) => y.algo - x.algo).slice(0, 5), at: Math.min(...bals.map(([, [, t]]) => t)) } : null;
-  return { asOf: nowSec, adoption, held, adoptionStats: stats, complete, recent, daily, monthly, from: oldestRead, windows, windowList, series, accountsSeen: accounts.length, transactionsTotal: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
+  return { asOf: nowSec, adoption, adoptionStats: stats, complete, recent, daily, monthly, from: oldestRead, windows, windowList, series, accountsSeen: accounts.length, transactionsTotal: Object.values(Q.days).reduce((t, d) => t + d.tx, 0), accounts: accounts.slice(0, 20), top: accounts.slice(0, 20).reduce((t, a) => t + a.transactions, 0), total60: total(60) };
 }
 
-// What the accounts that have signed with Falcon hold: each one's balance, a few per run, oldest reading first, so the
-// whole set is read again every few hours. An account that has since closed counts as nothing.
-const BAL_PER_RUN = 150;
-export async function refreshQuantumBalances(Q, nowSec, reserveMs, limit = BAL_PER_RUN) {
-  if (Q?.fwd == null) return 'no numbers yet';
-  Q.bal ??= {};
-  const due = Object.keys(Q.accounts)
-    .sort((a, b) => (Q.bal[a]?.[1] ?? 0) - (Q.bal[b]?.[1] ?? 0))
-    .slice(0, limit);
-  let read = 0;
-  for (const address of due) {
-    if (spent(reserveMs)) break;
-    if (Q.bal[address] && nowSec - Q.bal[address][1] < 3 * 3600) break; // the oldest reading is recent, so all are
-    const j = await getJSON(`${ALGOD}/v2/accounts/${address}?exclude=all`, { allow: [404] });
-    Q.bal[address] = [j?.amount != null ? j.amount / 1e6 : 0, nowSec];
-    read++;
-  }
-  for (const a of Object.keys(Q.bal)) if (!Q.accounts[a]) delete Q.bal[a];
-  return `${read} balances read, ${Object.keys(Q.bal).length} of ${Object.keys(Q.accounts).length} held`;
-}

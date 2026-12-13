@@ -423,8 +423,6 @@ ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(
 <div class="tiles">
 ${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
 ${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30))}
-${tile('Blocks proposed by accounts not taking rewards', pct(s.unpaidShare30), `last ${s.windowDays.d30} days`)}
-${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
 ${ways ? `<p class="links">Not running a node? <a href="stake/ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="stake/reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>` : ''}
 <h2><a href="tokens/index.html">Tokens</a></h2>
@@ -635,8 +633,6 @@ ${coverageNote(meta)}
 <div class="tiles">
 ${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
 ${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30), `${n0(s.eligibleOnline)} of the online ones take rewards`)}
-${tile('Blocks proposed by accounts not taking rewards', pct(s.unpaidShare30), `last ${s.windowDays.d30} days`)}
-${tile(`Suspensions for absenteeism, last ${s.windowDays.d90} days`, n0(s.suspensions90))}
 </div>
 <p class="links">Not running a node? <a href="ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>
 <label class="search-label" for="stake-search">Find an account</label>
@@ -1062,9 +1058,9 @@ const STEP_INFO = {
   accounts: ['Account balances', 'Accounts'], names: ['Account names', 'Accounts'], 'largest accounts': ['Largest accounts', 'Accounts'], reti: ['Réti validators', 'Stake'], 'ways to stake': ['Ways to stake', 'Stake'],
   flows: ['Large payments', 'Flows'], 'loans near liquidation': ['Loans near liquidation', 'Lending'], 'lending pools': ['Lending pools', 'Lending'], stablecoins: ['Stablecoin supply', 'Lending'], liquidations: ['Liquidations', 'Lending'],
   'burn address tokens': ['Burn address tokens', 'Bonfire'], 'burn address pools': ['Burned liquidity pools', 'Bonfire'], history: ['Block history', 'Chain'], 'token history': ['Token history', 'Tokens'], 'token names': ['Token names', 'Tokens'], 'token pages': ['Token holders', 'Tokens'], 'token checks': ['Token checks', 'Tokens'],
-  'falcon transactions': ['Falcon transactions', 'Quantum'], 'falcon balances': ['Falcon balances', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
+  'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
 };
-const NODELY_STEPS = new Set(['falcon balances', 'chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'loans near liquidation', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'liquidations', 'app calls', 'app names', 'app history']);
+const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'loans near liquidation', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'liquidations', 'app calls', 'app names', 'app history']);
 const agoShort = (sec, now) => {
   const d = Math.max(0, now - sec);
   return d < 90 ? 'just now' : d < 5400 ? `${Math.round(d / 60)} min ago` : d < 172800 ? `${Math.round(d / 3600)} h ago` : `${Math.round(d / 86400)} days ago`;
@@ -1426,7 +1422,6 @@ ${A.some((d) => d.share != null) ? barChart({ rows: A.filter((d) => d.share != n
 ${tile(`Transactions ${WINDOW_PHRASE[w]}`, `${n0(W.transactions)}${W.partial ? '+' : ''}`, `from ${n0(W.accounts)} ${plural(W.accounts, 'account')}`)}
 ${tile('Transactions in total', n0(qm.transactionsTotal), qm.complete ? 'since August 20, 2026' : 'so far; older days are still being read')}
 ${tile('Accounts seen', n0(qm.accountsSeen), qm.complete ? 'since August 20, 2026' : 'so far')}
-${qm.held ? tile('ALGO in these accounts', `${compact(qm.held.algo)}${qm.held.read < qm.held.of ? '+' : ''}`, `${qm.held.share != null ? `${pct(qm.held.share, 2)} of all ALGO; ` : ''}${qm.held.read < qm.held.of ? `${n0(qm.held.read)} of ${n0(qm.held.of)} balances read so far` : 'what the accounts seen hold now'}`) : ''}
 </div>
 ${qm.complete ? '' : '<p class="notice">Older days are still being read, so the totals can only rise.</p>'}
 <h2>Activity by window</h2>
@@ -2441,7 +2436,6 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Falcon transactions</strong> are the transactions the indexer lists with a post-quantum signature (<code>pqsig</code>): native Falcon-1024 accounts, live on mainnet since August 20, 2026. The earlier way of using Falcon, a logic signature that checks the signature in a program, isn't counted. Algorand's own totals can differ for that reason, and in how they count.</li>
 <li><strong>Windows:</strong> the last hour and 24 hours are counted from 5-minute buckets of the last two days; the longer windows are whole UTC days ending today, so they include today so far. A window only appears once the chain has been live that long, and Since launch is everything from August 20, 2026. Active accounts are different senders in the window.</li>
 <li><strong>Adoption</strong> counts each account on the day it was first seen signing with Falcon (cumulative), and Falcon's share is its transactions over every transaction on the chain that day (the chain's own daily count, available from January 2025). <strong>Still active</strong> is accounts that signed within the last 30 days; <strong>used once</strong> is accounts with a single transaction. Early days can only rise until the history is fully read.</li>
-<li><strong>ALGO in these accounts</strong> adds up the balance of every account seen signing with Falcon, read from the node a few at a time and refreshed every few hours; until all have been read it is a floor. Because it counts senders, an account rekeyed to a Falcon key counts once it has signed with it, and one that has been rekeyed but hasn't signed yet does not. There is no share of all accounts here on purpose: not every account needs to move, so there is no 100% to measure against.</li>
 <li><strong>Accounts</strong> are the sender of those transactions. Days are UTC days. A page of the indexer's answers is about 5 MB, so the first collection reads the history backwards from today a few days at a time and takes about a day; the page says so until it has reached the start.</li>
 </ul>
 <h2>Bonfire</h2>
