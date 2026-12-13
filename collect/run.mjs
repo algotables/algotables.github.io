@@ -106,6 +106,7 @@ const foundation = JSON.parse(await readFile(new URL('../registry/foundation.jso
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
 // One small request every 6 hours, so it goes before the forward reads: they can use a whole run's allowance, which starved it.
 await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6, 60_000));
+await step('defi', () => refreshDefi(Df, nowSec, 60_000)); // before the forward reads, so Tinyman's daily 15 MB scan has allowance left
 if (tip) await step('new blocks', () => ingestForward(S, tip, trackFrom, 60_000));
 if (S.fwd != null) await step('token transfers', () => tokensForward(T, S.days, S.fwd, today, Number(process.env.TOKENS_FWD_MB || 900) * 1e6, 60_000));
 // Falcon forward first (cheap, keeps the 1-hour and 24-hour numbers current); the backfill further down takes what is left.
@@ -133,7 +134,6 @@ await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DA
 await step('folks loans', () => refreshPositions(Pn, nowSec, 60_000));
 await step('asset names', () => refreshAssetNames(An, [...Pn.rows.flatMap((r) => [...r.colAssets, ...r.borAssets]), ...Object.values(Lg.pools).map((p) => p.asset)], 60, 45_000));
 await step('cross-checks', () => refreshCross(Cx, nowSec));
-await step('defi', () => refreshDefi(Df, nowSec));
 await step('compare', () => refreshCompare(Cp, nowSec));
 await step('builders', () => refreshBuilders(Bu, nowSec));
 await step('markets', () => refreshMarkets(Mk, nowSec, 60_000));
