@@ -2,6 +2,7 @@
 // (Nodely) or the protocol's own API, and the headline is the sum of the rows. Réti, xALGO and Folks Finance come from
 // this site's own chain tables (passed to buildDefi); Haystack, Myth Finance and Pact are read here, at most every six hours.
 // Each part is read on its own, so one that fails doesn't hide the others.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ALGOD, IDX, getJSON, sleep, spent } from './lib.mjs';
 import { TARDLY_POOL } from './staking.mjs';
@@ -15,6 +16,62 @@ export const HAY_ESCROW = 'OLSICPA5V6IPWORUVWQKCJTSFKLP7P5JORZBICKU6CH7W7EVMDALL
 const PACT = 'https://api.pact.fi/api/pools';
 const TINYMAN_PRICES = 'https://mainnet.analytics.tinyman.org/api/v1/current-asset-prices/';
 const TINYMAN_APP = 1002541853; // Tinyman v2's validator app: every pool account is opted in to it
+// Alpha Arcade: each prediction market is an app made by one creator account, and the USDC backing its YES/NO tokens is
+// held in the app's own account. The list of markets is read once from the indexer (about 300 MB, so a few runs; after that
+// only apps newer than the cursor), keeping the markets that are open or ended in the last 30 days; their USDC balances
+// are then read once a day.
+export const ALPHA_CREATOR = '5P5Y6HTWUNG2E3VXBQDZN3ENZD3JPAIR5PKT3LOYJAPAUKOLFD6KANYTRY';
+const USDC_ID = 31566704;
+const KEEP_AFTER_END = 30 * 86400;
+
+// An application's account address: SHA-512/256 of "appID" and the id, plus a 4-byte checksum, in base32.
+export function appAddress(id) {
+  const n = Buffer.alloc(8);
+  n.writeBigUInt64BE(BigInt(id));
+  const h = createHash('sha512-256').update(Buffer.concat([Buffer.from('appID'), n])).digest();
+  const bytes = Buffer.concat([h, createHash('sha512-256').update(h).digest().subarray(28)]);
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0, v = 0, out = '';
+  for (const b of bytes) { v = ((v << 8) | b) & 0xffff; bits += 8; while (bits >= 5) { out += A[(v >>> (bits - 5)) & 31]; bits -= 5; } }
+  return bits ? out + A[(v << (5 - bits)) & 31] : out;
+}
+
+const stateUint = (app, key) => { const x = (app.params?.['global-state'] ?? []).find((g) => Buffer.from(g.key, 'base64').toString() === key); return x ? Number(x.value.uint) : 0; };
+
+async function scanAlpha(D, nowSec, reserveMs) {
+  const A = (D.alphaScan ??= { cursor: 0, markets: [], done: false });
+  for (let page = 0; page < 400; page++) {
+    if (spent(reserveMs)) return;
+    const j = await getJSON(`${IDX}/v2/accounts/${ALPHA_CREATOR}/created-applications?limit=300${A.cursor ? `&next=${A.cursor}` : ''}`);
+    for (const app of j.applications ?? []) {
+      A.cursor = Math.max(A.cursor, app.id);
+      if (app.deleted || !stateUint(app, 'is_activated') || stateUint(app, 'collateral_asset_id') !== USDC_ID) continue;
+      const end = stateUint(app, 'resolution_time');
+      if (end > nowSec - KEEP_AFTER_END) A.markets.push([app.id, end]);
+    }
+    if (!j['next-token']) { A.done = true; return; }
+  }
+}
+
+async function alphaTotal(D, nowSec, reserveMs) {
+  await scanAlpha(D, nowSec, reserveMs);
+  const A = D.alphaScan;
+  if (!A?.done) throw new Error(`still listing markets (up to app ${A?.cursor ?? 0})`);
+  A.markets = A.markets.filter(([, end]) => end > nowSec - KEEP_AFTER_END);
+  let usd = 0, markets = 0;
+  const todo = [...A.markets];
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (todo.length) {
+      if (spent(reserveMs)) throw new Error('incomplete');
+      const [id] = todo.pop();
+      const h = await getJSON(`${ALGOD}/v2/accounts/${appAddress(id)}/assets/${USDC_ID}`, { allow: [404] });
+      const amt = Number(h?.['asset-holding']?.amount) || 0;
+      if (amt > 0) { usd += amt / 1e6; markets++; }
+    }
+  }));
+  return { usd, markets, at: nowSec };
+}
+
 export const emptyDefi = () => ({ at: null, hay: undefined, myth: undefined, pact: undefined, tardly: undefined, tiny: undefined, dec: {}, history: [] });
 
 // Tinyman: every v2 pool is an account opted in to the validator app, holding its two assets and (nearly all of) its
@@ -71,8 +128,12 @@ async function pactTotal() {
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
   const smallDue = !(D.at && D.hay && D.myth && D.pact && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
-  if (!smallDue && !tinyDue) return 'fresh';
+  const alphaDue = !(D.alpha?.at && nowSec - D.alpha.at < 24 * 3600);
+  if (!smallDue && !tinyDue && !alphaDue) return 'fresh';
   const got = [];
+  if (alphaDue) {
+    try { D.alpha = await alphaTotal(D, nowSec, reserveMs); got.push('Alpha Arcade'); } catch (e) { got.push(`Alpha Arcade failed: ${e.message}`); }
+  }
   if (tinyDue) {
     try {
       const prices = await getJSON(TINYMAN_PRICES);
@@ -112,6 +173,7 @@ export function buildDefi(D, markets, own = {}) {
     { name: 'Réti Pooling', url: 'https://reti.nodely.io', category: 'Staking Pools', tvl: own.reti },
     { name: 'xALGO Liquid Staking', url: 'https://folks.finance/xalgo', category: 'Liquid Staking', tvl: own.xalgo },
     { name: 'Folks Finance Lending', url: 'https://folks.finance', category: 'Lending', tvl: own.folks },
+    { name: 'Alpha Arcade', url: 'https://alphaarcade.com', category: 'Prediction Market', tvl: D.alpha?.usd },
     { name: 'Tinyman', url: 'https://tinyman.org', category: 'Dexs', tvl: D.tiny?.usd },
     { name: 'Pact', url: 'https://pact.fi', category: 'Dexs', tvl: D.pact?.usd },
     { name: 'Haystack', url: 'https://hay.app', category: 'Staking', tvl: D.hay ? D.hay.staked * D.hay.price : null },
