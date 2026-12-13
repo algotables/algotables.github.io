@@ -116,7 +116,7 @@ async function pactTotal() {
     const j = await getJSON(`${PACT}?limit=500&offset=${offset}`);
     const page = j.results ?? [];
     if (!page.length) break;
-    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { total += Number(p.tvl_usd); if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.pool_asset.name ?? null, usd: Math.round(Number(p.tvl_usd)) }); }
+    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { total += Number(p.tvl_usd); if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.primary_asset?.unit_name && p.secondary_asset?.unit_name ? `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name} Pact pool` : (p.pool_asset.name ?? null), usd: Math.round(Number(p.tvl_usd)) }); }
     seen += page.length;
     count = Number(j.count) || seen;
     if (seen < count) await sleep(1000);
@@ -126,7 +126,7 @@ async function pactTotal() {
 }
 
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
-  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.top && D.tardly && nowSec - D.at < EVERY);
+  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.top?.[0]?.name?.endsWith('pool') && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && nowSec - D.alpha.at < 24 * 3600);
   if (!smallDue && !tinyDue && !alphaDue) return 'fresh';
