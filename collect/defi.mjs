@@ -1,0 +1,75 @@
+// DeFi on Algorand, from DefiLlama's public API: total value locked, the protocols behind it and dollar stablecoins,
+// with a year of daily history. Read at most every six hours. Each part is read on its own, so one that fails doesn't
+// hide the others.
+import { getJSON } from './lib.mjs';
+
+const EVERY = 6 * 3600;
+const DAY = 86400;
+
+export const emptyDefi = () => ({ at: null, tvl: null, stable: null, protocols: null });
+
+// [{ date, value }] in time order, one per day, at most the last `keep` days.
+function daily(points, keep = 400) {
+  const byDay = new Map();
+  for (const p of points) if (Number.isFinite(p.date) && Number.isFinite(p.value) && p.value > 0) byDay.set(Math.floor(p.date / DAY), p.value);
+  return [...byDay.entries()].sort((a, b) => a[0] - b[0]).slice(-keep).map(([d, value]) => ({ day: new Date(d * DAY * 1000).toISOString().slice(0, 10), value: Math.round(value) }));
+}
+
+export async function refreshDefi(D, nowSec) {
+  if (D.at && nowSec - D.at < EVERY) return 'fresh';
+  const got = [];
+  try {
+    const j = await getJSON('https://api.llama.fi/v2/historicalChainTvl/Algorand');
+    const s = daily((Array.isArray(j) ? j : []).map((x) => ({ date: Number(x.date), value: Number(x.tvl) })));
+    if (s.length >= 30) { D.tvl = s; got.push('TVL'); }
+  } catch (e) { got.push(`TVL failed: ${e.message}`); }
+  try {
+    const j = await getJSON('https://stablecoins.llama.fi/stablecoincharts/Algorand');
+    const s = daily((Array.isArray(j) ? j : []).map((x) => ({ date: Number(x.date), value: Number(x.totalCirculatingUSD?.peggedUSD) })));
+    if (s.length >= 30) { D.stable = s; got.push('stablecoins'); }
+  } catch (e) { got.push(`stablecoins failed: ${e.message}`); }
+  try {
+    const j = await getJSON('https://api.llama.fi/protocols');
+    const rows = (Array.isArray(j) ? j : [])
+      .filter((p) => Array.isArray(p.chains) && p.chains.includes('Algorand') && Number(p.chainTvls?.Algorand) > 0)
+      .map((p) => ({ name: String(p.name), slug: String(p.slug), category: p.category ? String(p.category) : null, tvl: Math.round(Number(p.chainTvls.Algorand)) }))
+      .sort((a, b) => b.tvl - a.tvl);
+    if (rows.length) { D.protocols = rows.slice(0, 25); D.protocolCount = rows.length; got.push(`${rows.length} protocols`); }
+  } catch (e) { got.push(`protocols failed: ${e.message}`); }
+  if (!got.some((g) => !g.includes('failed'))) throw new Error(got.join('; ') || 'nothing read');
+  D.at = nowSec;
+  return got.join('; ');
+}
+
+// The value `days` before the last reading (null when the history doesn't reach back that far).
+function back(series, days) {
+  if (!series?.length) return null;
+  const last = series[series.length - 1];
+  const target = new Date(Date.parse(last.day) - days * DAY * 1000).toISOString().slice(0, 10);
+  const hit = [...series].reverse().find((p) => p.day <= target);
+  return hit && hit.day >= new Date(Date.parse(target) - 5 * DAY * 1000).toISOString().slice(0, 10) ? hit.value : null;
+}
+
+// Growth is only ever reported when it is growth: a fall is left out, and the chart shows the whole history.
+const grew = (series, days) => {
+  const was = back(series, days);
+  const now = series?.[series.length - 1]?.value;
+  return was > 0 && now > was ? now / was - 1 : null;
+};
+
+export function buildDefi(D, markets) {
+  if (!D?.at || (!D.tvl && !D.stable && !D.protocols)) return null;
+  const tvlNow = D.tvl?.[D.tvl.length - 1]?.value ?? null;
+  const stableNow = D.stable?.[D.stable.length - 1]?.value ?? null;
+  const algo = markets?.coins?.find((c) => c.id === 'algorand') ?? null;
+  return {
+    asOf: D.at,
+    source: 'https://defillama.com/chain/algorand',
+    tvl: tvlNow, tvlGrowth: { d30: grew(D.tvl, 30), d365: grew(D.tvl, 365) },
+    stable: stableNow, stableGrowth: { d30: grew(D.stable, 30), d365: grew(D.stable, 365) },
+    protocolCount: D.protocolCount ?? D.protocols?.length ?? 0,
+    protocols: D.protocols ?? [],
+    tvlSeries: D.tvl ?? [], stableSeries: D.stable ?? [],
+    algo: algo ? { cap: algo.cap ?? null, rank: algo.rank ?? null, price: algo.price ?? null } : null,
+  };
+}

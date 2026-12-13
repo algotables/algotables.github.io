@@ -18,6 +18,7 @@ import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
+import { buildDefi } from './defi.mjs';
 import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';
 import { emptyBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
 import { isAlgoPool, readPoolState, buildBurnPools, VALIDATOR } from './burnpools.mjs';
@@ -552,7 +553,9 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   }
   globalThis.__qm = qm;
 }
-await renderSite(`${dir}/site`, { cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+const DEFI_SERIES = (start, step) => Array.from({ length: 400 }, (_, i) => ({ day: new Date(Date.UTC(2025, 10, 1) + i * 86400000).toISOString().slice(0, 10), value: Math.round(start + i * step) }));
+const defiFixture = buildDefi({ at: nowSec, tvl: DEFI_SERIES(50e6, 1e5), stable: DEFI_SERIES(80e6, 5e4), protocols: [{ name: 'Folks Finance Lending', slug: 'folks-finance-lending', category: 'Lending', tvl: 21e6 }, { name: 'Pact', slug: 'pact', category: 'Dexs', tvl: 9e6 }], protocolCount: 2 }, { coins: [{ id: 'algorand', cap: 900e6, rank: 70, price: 0.09 }] });
+await renderSite(`${dir}/site`, { defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
@@ -566,7 +569,7 @@ const accountHtml = await readFile(`${dir}/site/account/${proposers[1]}/index.ht
 assert(accountHtml.includes('<h1>test&lt;script&gt;.<wbr>algo</h1>') && !accountHtml.includes('<script>.algo') && accountHtml.includes(`href="https://lora.algokit.io/mainnet/account/${proposers[1]}"`), 'account pages escape the name and link out');
 assert(stakeHtml.includes(`href="../account/${proposers[1]}/"`) && stake.pages.length === stake.rows.length, 'every account on the Stake table has a page');
 // Phones: the name column (after the rank) is pinned, and a table with columns phones skip gets a button for them.
-assert(stakeHtml.includes('<th scope="col" class="pin" data-key="address">Account</th>') && stakeHtml.includes('<th scope="col" class="num wide" data-type="num" data-key="rank">#</th>') && stakeHtml.includes('<button type="button" class="all-cols" aria-pressed="false" data-n="13">All 13 columns</button><div class="card"><table id="stake-table"'), 'Stake pins the account column and keeps its minor columns off phones');
+assert(stakeHtml.includes('<th scope="col" class="pin" data-key="address">Account</th>') && stakeHtml.includes('<th scope="col" class="num wide" data-type="num" data-key="rank">#</th>') && stakeHtml.includes('<button type="button" class="all-cols" aria-pressed="false" data-n="11">All 11 columns</button><div class="card"><table id="stake-table"'), 'Stake pins the account column and keeps its minor columns off phones');
 const quietHtml = await readFile(`${dir}/site/account/${proposers[38]}/index.html`, 'utf8');
 const p20Html = await readFile(`${dir}/site/account/${proposers[20]}/index.html`, 'utf8');
 assert(quietHtml.includes('<p class="finding">No block or heartbeat in ') && quietHtml.includes('Its node may be down.</p>') && !p20Html.includes('may be down'), 'a quiet node gets a warning');
@@ -656,6 +659,10 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
     const cj = JSON.parse(await readFile(`${dir}/site/data/cross-checks.json`, 'utf8'));
     assert(mh.includes('Cross-checks') && mh.includes('Stablecoins on Algorand') && mh.includes('▲ 0.4%') && mh.includes('▲ 2.4%') && cj.rows.length === 4 && cj.rows.find((r) => r.key === 'xalgo').diff === null, 'Method shows the cross-checks, with a blank where we have no number');
     assert(buildCross({ at: null }, {}) === null, 'no cross-checks until DefiLlama has been read');
+    const dh = await readFile(`${dir}/site/defi/index.html`, 'utf8');
+    const dj = JSON.parse(await readFile(`${dir}/site/data/defi.json`, 'utf8'));
+    assert(dh.includes('<h1>DeFi</h1>') && dh.includes('Folks Finance Lending') && dh.includes('https://defillama.com/protocol/pact') && dh.includes('#70') && dh.includes('aria-current="page">DeFi') && dj.protocols.length === 2 && dj.tvl > 0 && dj.tvlGrowth.d365 > 0, 'the DeFi page lists protocols, value locked and growth');
+    assert(buildDefi({ at: null }, null) === null && buildDefi({ at: 1, tvl: DEFI_SERIES(90e6, -1e5), stable: null, protocols: null }, null).tvlGrowth.d365 === null, 'DeFi growth is reported only when it is growth');
   }
   {
     const { readdir } = await import('node:fs/promises');
