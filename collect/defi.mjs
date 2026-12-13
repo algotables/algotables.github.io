@@ -39,7 +39,7 @@ export async function refreshDefi(D, nowSec) {
     const j = await getJSON('https://api.llama.fi/protocols');
     const rows = (Array.isArray(j) ? j : [])
       .filter((p) => Array.isArray(p.chains) && p.chains.includes('Algorand') && Number(p.chainTvls?.Algorand) > 0 && p.category !== 'CEX')
-      .map((p) => ({ name: String(p.name), slug: String(p.slug), category: p.category ? String(p.category) : null, tvl: Math.round(Number(p.chainTvls.Algorand)) }))
+      .map((p) => ({ name: String(p.name), slug: String(p.slug), url: /^https:\/\//.test(p.url ?? '') ? String(p.url) : null, category: p.category ? String(p.category) : null, tvl: Math.round(Number(p.chainTvls.Algorand)) }))
       .sort((a, b) => b.tvl - a.tvl);
     if (rows.length) { D.protocols = rows.slice(0, 25); D.protocolCount = rows.length; got.push(`${rows.length} protocols`); }
   } catch (e) { got.push(`protocols failed: ${e.message}`); }
@@ -82,7 +82,7 @@ export function buildDefi(D, markets) {
     tvl: tvlNow, tvlGrowth: { d30: grew(D.tvl, 30), d365: grew(D.tvl, 365) },
     stable: stableNow, stableGrowth: { d30: grew(D.stable, 30), d365: grew(D.stable, 365) },
     protocolCount: (D.protocolCount ? D.protocolCount - (D.protocols ?? []).filter((x) => x.category === 'CEX' || HIDDEN.has(x.name.toLowerCase())).length : 0) + (D.hay ? 1 : 0),
-    protocols: [...(D.protocols ?? []).filter((x) => x.category !== 'CEX' && !HIDDEN.has(x.name.toLowerCase())), ...(D.hay ? [{ name: 'Haystack', slug: 'haystack-app', category: 'Trading App', tvl: Math.round(D.hay.staked * D.hay.price) }] : [])].sort((a, b) => b.tvl - a.tvl),
+    protocols: [...(D.protocols ?? []).filter((x) => x.category !== 'CEX' && !HIDDEN.has(x.name.toLowerCase())), ...(D.hay ? [{ name: 'Haystack', slug: 'haystack-app', url: 'https://hay.app', category: 'Trading App', tvl: Math.round(D.hay.staked * D.hay.price) }] : [])].sort((a, b) => b.tvl - a.tvl),
     tvlSeries: D.tvl ?? [], stableSeries: D.stable ?? [],
     algo: algo ? { cap: algo.cap ?? null, rank: algo.rank ?? null, price: algo.price ?? null } : null,
   };

@@ -1392,7 +1392,7 @@ function defiPage({ d, meta }) {
     [d.algo?.rank ? `#${n0(d.algo.rank)}` : '—', 'ALGO by market cap', d.algo?.cap ? `${cash(d.algo.cap)} market cap` : ''],
   ];
   const columns = [
-    { key: 'name', label: 'Protocol', html: (x) => `<a href="https://defillama.com/protocol/${esc(x.slug)}" rel="noopener">${esc(x.name)}</a>`, sort: (x) => x.name },
+    { key: 'name', label: 'Protocol', html: (x) => (x.url ? `<a href="${esc(x.url)}" rel="noopener">${esc(x.name)}</a>` : esc(x.name)), sort: (x) => x.name },
     { key: 'category', label: 'Kind', fmt: (v) => (v ? esc(v) : '—'), phone: false },
     { key: 'tvl', label: 'Locked on Algorand', num: true, fmt: (v) => `$${n0(v)}` },
   ];
