@@ -2035,7 +2035,7 @@ function tokensPage({ tokens, w, meta }) {
   // Until a daily window is fully collected, say what the numbers actually cover.
   const phrase = phraseFor(tokens, w, meta);
   const body = `
-${pageHero('TOKENS · ALGORAND IS BUSY', 'Tokens', 'Every transfer, every token, counted straight off the chain.', [[n0(W.total), `Transfers ${phrase}`], [n0(W.tokens), 'Assets that moved', 'NFTs included'], top ? [esc(tokenName(top)), 'The most active token', `${n0(top.transfers)} transfers`] : null])}
+${pageHero('TOKENS · ALGORAND IS BUSY', 'Tokens', 'Every transfer, every token, counted straight off the chain.', [[n0(W.total), 'Transfers', phrase], [n0(W.tokens), 'Assets that moved', 'NFTs included'], top ? [esc(tokenName(top)), 'The most active token', `${n0(top.transfers)} transfers`] : null])}
 ${top ? `<p class="finding">${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.</p>` : ''}
 <p class="lede">Algorand tokens ranked by how often they moved. A transfer is any asset transfer of a non-zero amount, including the ones apps make, such as DEX swaps. Active wallets are the addresses that sent or received the token. Every token listed here has its own page, with activity day by day and its largest holders.</p>
 ${switcher}
@@ -2271,7 +2271,7 @@ ${switcher}
     return page({ title: `Apps, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The Algorand apps and projects used by the most wallets ${WINDOW_PHRASE[w]}.`, depth, active: 'Apps', body, meta });
   }
   const body = `
-${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and using on Algorand, by the wallets that show up.', [[n0(W.total), `App calls ${phrase}`], [n0(W.projects), 'Projects used'], top ? [esc(projectName(apps, top.key)), 'Used by the most wallets', walletsText] : null])}
+${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and using on Algorand, by the wallets that show up.', [[n0(W.total), 'App calls', phrase], [n0(W.projects), 'Projects used'], top ? [esc(projectName(apps, top.key)), 'Used by the most wallets', walletsText] : null])}
 ${finding}
 <p class="lede">Algorand apps ranked by how many wallets used them. A call is any application call, including the ones apps make to each other, such as a DEX router calling a pool. Wallets are the accounts that signed the transactions behind the calls. A project is every app one account deployed, directly or through apps it made, named when its team publishes the app's ID.</p>
 ${switcher}

@@ -98,6 +98,8 @@ if (tip) await step('new blocks', () => ingestForward(S, tip, trackFrom, 60_000)
 if (S.fwd != null) await step('token transfers', () => tokensForward(T, S.days, S.fwd, today, Number(process.env.TOKENS_FWD_MB || 900) * 1e6, 60_000));
 // Falcon forward first (cheap, keeps the 1-hour and 24-hour numbers current); the backfill further down takes what is left.
 if (tip) await step('falcon transactions', () => refreshQuantum(Qm, tip, null, today, 60_000, Date.now() + 120_000));
+// New app calls come right after the other forward reads, so the loan scan can't starve them: they were two days behind.
+if (S.fwd != null) await step('app calls', () => appsForward(A, S.days, S.fwd, today, Number(process.env.APPS_FWD_MB || 1000) * 1e6, 90_000, Number(process.env.APP_LOOKUPS || 2500)));
 await step('network sample', async () => {
   const s = await sampleNetwork(S, samples, nowSec);
   return `online stake ${Math.round(s.online / 1e6)} ALGO, FeeSink ${s.sink != null ? Math.round(s.sink / 1e6) : 'unknown'} ALGO`;
@@ -141,7 +143,6 @@ const board = buildTokens(T, today);
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
 await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000, new Set((board?.pages ?? []).filter((p) => p.holderPages).map((p) => String(p.id)))));
 // App calls come after the cheap steps: catching up on its first days can take a whole run.
-if (S.fwd != null) await step('app calls', () => appsForward(A, S.days, S.fwd, today, Number(process.env.APPS_FWD_MB || 1000) * 1e6, 90_000, Number(process.env.APP_LOOKUPS || 2500)));
 await step('app names', () => refreshAppNames(A, projectKeys(buildApps(A, today)), nowSec, 25, 45_000));
 // Last, so it gets whatever time is left: old days of app calls, and the makers of apps not seen lately.
 const makersBefore = Object.keys(A.meta).length;
