@@ -25,7 +25,6 @@ import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
 import { rsi, sma, indicators, buildTech, emptyTech } from './technicals.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
-import { decodeLiquidation, buildLiquidations, emptyLiquidations, SELECTOR } from './liquidations.mjs';
 
 const assert = (cond, message) => {
   if (!cond) throw new Error(`test failed: ${message}`);
@@ -412,43 +411,7 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   assert(got.join() === 'S>R:200000,CLAWED>R:300000,S>C:150000', `USDC transfers read from transactions: ${got}`);
 }
 
-// Liquidations: a real Folks Finance call (ALGO Efficiency, round 67562168) decoded, then built into windows.
-const LIQ_CALL = {
-  id: '4DZJI3KUSOBKBMG5JWNRGXOZ2BG34TI6S4PAAHDC6XTRUNZA3AAQ',
-  sender: 'VG57MOZKK5NHQVGDEJ4VTFISPG7W3KE4S5PZJVTFVA7QYSZ32XBSPFL7B4',
-  'confirmed-round': 67562168,
-  'round-time': nowSec - 3600,
-  'tx-type': 'appl',
-  group: 'Hrsr+5',
-  'intra-round-offset': 22,
-  'application-transaction': {
-    'application-id': 971389489,
-    'application-args': [SELECTOR, 'AQ==', 'Ag==', 'AA==', 'AQ==', 'AAAAAAGqUHs=', 'gA==', 'AQ==', 'Ag==', 'Aw==', 'BA=='],
-    accounts: ['J4ANZG2LZAWFG5P27T32TDVXMEZSOHGNHOSFYCTQAJ4FLE2DWVCCPR2CNM', 'Q5Q5FC5PTYQIUX5PGNTEW22UJHJHVVUEMMWV2LSG6MGT33YQ54ST7FEIGA'],
-    'foreign-assets': [0, 2611138444],
-  },
-  'inner-txns': [
-    { 'tx-type': 'appl' },
-    { 'tx-type': 'axfer', 'asset-transfer-transaction': { 'asset-id': 2611138444, amount: 27966905, receiver: 'VG57MOZKK5NHQVGDEJ4VTFISPG7W3KE4S5PZJVTFVA7QYSZ32XBSPFL7B4' } },
-    { 'tx-type': 'axfer', 'asset-transfer-transaction': { 'asset-id': 2611138444, amount: 208708, receiver: 'Q5Q5FC5PTYQIUX5PGNTEW22UJHJHVVUEMMWV2LSG6MGT33YQ54ST7FEIGA' } },
-  ],
-};
 {
-  const pre = { 'tx-type': 'pay', 'payment-transaction': { amount: 32313869, receiver: '2ZPNLKXWCOUJ2ONYWZEIWOUYRXL36VCIBGJ4ZJ2AAGET5SIRTHKSNFDJJ4' } };
-  const e = decodeLiquidation(LIQ_CALL, pre);
-  assert(e && e[2] === 971389489 && e[4].startsWith('J4ANZ') && e[5] === 0 && e[6] === 32313869 && e[7] === 2611138444 && e[8] === 27966905 && e[9] === 208708, `a liquidation decodes: ${JSON.stringify(e)}`);
-  assert(decodeLiquidation(LIQ_CALL, null) === null, 'a liquidation with no repayment before it is skipped');
-  assert(decodeLiquidation({ ...LIQ_CALL, 'application-transaction': { ...LIQ_CALL['application-transaction'], 'application-args': ['AAAA'] } }, pre) === null, 'another method is not a liquidation');
-  const QL = emptyLiquidations();
-  QL.fwd = 1;
-  QL.events = [e, [e[0] + 5, nowSec - 40 * 86_400, 971388781, 'LIQUIDATORAAA', 'ESCROWBBBB', 31566704, 2_500_000_000, 2611138444, 1, 0, 'TX2']];
-  QL.names = { 2611138444: { u: 'fX', n: 'Folks X', d: 6 }, 31566704: { u: 'USDC', n: 'USDC', d: 6 } };
-  const q = buildLiquidations(QL, nowSec, { usd: 0.2, days: Object.fromEntries(buildLiquidations(QL, nowSec, { usd: 0.2 }).daily.map((d) => [d.day, 0.15])) });
-  assert(q.daily.length > 0 && q.daily.every((d) => d.algo === 0.15), 'liquidation days carry the ALGO price');
-  assert(q.windows['24h'].count === 1 && q.windows['30d'].count === 1 && q.windows['90d'].count === 2 && q.windows['1y'].escrows === 2, `windows count: ${JSON.stringify(Object.values(q.windows).map((w) => w.count))}`);
-  const algoRow = q.rows.find((x) => x.asset === 0);
-  assert(Math.abs(algoRow.usd - 32.313869 * 0.2) < 1e-6 && q.rows.find((x) => x.asset !== 0).usd === 2500 && algoRow.collateralName === 'fX' && algoRow.lender === 'ALGO Efficiency', `rows are valued and named: ${JSON.stringify(q.rows)}`);
-
   // A real loan (ALGO Efficiency, a stable-rate ALGO borrow against an LST): $148.9 of collateral at an 85% factor
   // against about $122 owed once the stable rate has run since it last changed, so health is just over 1.
   const u = (n) => BigInt(n).toString(16).padStart(16, '0');
@@ -468,7 +431,6 @@ const LIQ_CALL = {
   }
   assert(valueLoan(kv, pools, indexes, { 0: 9343358 }, 1796800000) === null, 'a loan with an unpriced asset is skipped');
   globalThis.__pos = { at: nowSec, apps: { 971389489: { loans: 3, borrowers: 4, unpriced: 1, borrowed: 500, collateral: 700, below1: 1, below105: 2, below11: 3 } }, ladder: [{ drop: 0.1, loans: 2, debt: 300 }, { drop: 0.2, loans: 5, debt: 900 }], rows: [{ drop: 0.12, app: 971389489, escrow: 'ESCROWBBBB', owner: 'OWNERCCCC', collateral: 148.9, borrowed: 122.3, health: loan.health, colAssets: [1134696561], borAssets: [0], stable: true }] };
-  globalThis.__liq = buildLiquidations(QL, nowSec, { usd: 0.2, days: Object.fromEntries(Array.from({ length: 365 }, (_, i) => [new Date((nowSec - i * 86400) * 1000).toISOString().slice(0, 10), 0.1 + (i % 30) / 1000])) }, globalThis.__pos);
 }
 {
   const pr = {};
@@ -590,10 +552,10 @@ const LIQ_CALL = {
   }
   globalThis.__qm = qm;
 }
-await renderSite(`${dir}/site`, { cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+await renderSite(`${dir}/site`, { cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
-for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
+for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
   const s = await stat(`${dir}/site/${file}`);
   console.log(`${file}: ${s.size} bytes`);
 }
@@ -612,7 +574,7 @@ assert(p20Html.includes('a year on its stake, against ') && p20Html.includes('on
 const accountJson = JSON.parse(await readFile(`${dir}/site/data/account/${proposers[3]}.json`, 'utf8'));
 const stakeJson = JSON.parse(await readFile(`${dir}/site/data/stake.json`, 'utf8'));
 assert(!('pages' in stakeJson) && accountJson.daily.day.length === accountJson.windows['90d'].days && accountJson.daily.suspensions.reduce((a, b) => a + b, 0) === accountJson.windows['90d'].suspensions && accountJson.windows['90d'].suspensions > 0, 'account data downloads, suspensions included');
-const sbHtml = await readFile(`${dir}/site/security-budget/index.html`, 'utf8');
+const sbHtml = await readFile(`${dir}/site/validation/index.html`, 'utf8');
 assert(sbHtml.includes('<svg viewBox'), 'chart rendered');
 const tokensHtml = await readFile(`${dir}/site/tokens/index.html`, 'utf8');
 assert(tokensHtml.includes('Test &lt;b&gt;Coin&lt;/b&gt;') && !tokensHtml.includes('<b>Coin'), 'token names are escaped');
@@ -664,7 +626,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
 {
   const lendHtml = await readFile(`${dir}/site/lending/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(lendHtml.includes('Debt a 20% fall in ALGO would put at risk') && /lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
+  assert(/lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
   assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
   const bonfireHtml = await readFile(`${dir}/site/bonfire/index.html`, 'utf8');
   assert(bonfireHtml.includes('id="bonfire-table"') && bonfireHtml.includes('aria-current="page">Bonfire') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="bonfire/"'), 'the Bonfire page, its nav entry and its home section are built');
@@ -672,10 +634,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   assert(quantumHtml.includes('<h1>Quantum</h1>') && /quantum-accounts/.test(quantumHtml) && quantumHtml.includes('Falcon transactions, last 24 hours') && /aria-label="Time window"/.test(quantumHtml) && /quantum-windows/.test(quantumHtml) && quantumHtml.includes('Last 24 hours') && quantumHtml.includes('Since launch') && homeHtml.includes('href="quantum/"'), 'the Quantum page and its home section render');
 }
 {
-  const liqHtml = await readFile(`${dir}/site/liquidations/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(/class="tok"[^>]*>Folks X<\/a><span class="muted sub">fX · 2611138444/.test(liqHtml) && /Folks Finance · 971389489/.test(liqHtml), 'liquidations name assets and loan apps as Tokens and Apps do');
-  assert(/class="line" d="M/.test(liqHtml) && /ALGO&#39;s price on the same days|ALGO's price on the same days/.test(liqHtml), 'liquidations are charted against ALGO price');
   {
     const accHtml = await readFile(`${dir}/site/accounts/index.html`, 'utf8');
     assert(accHtml.includes('Biggest changes') && /ch-24h-up/.test(accHtml) && /ch-7d-down/.test(accHtml), 'the Accounts page lists the biggest balance changes');
@@ -690,7 +649,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
     assert(/Over the last year ALGO moved .14\.6%/.test(headline) && headline.includes('9th of 42') && !headline.includes('93.5'), `the Markets headline uses the one-year change: ${headline}`);
   }
   {
-    const sbHtml = await readFile(`${dir}/site/security-budget/index.html`, 'utf8');
+    const sbHtml = await readFile(`${dir}/site/validation/index.html`, 'utf8');
     assert(sbHtml.includes('Paid (USD)') && sbHtml.includes('Dollars paid to validators each month') && sbHtml.includes('at each day'), 'Security Budget shows payouts in dollars');
   }
   {
@@ -707,8 +666,6 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
     const dataHtml = await readFile(`${dir}/site/data/index.html`, 'utf8');
     assert(dataHtml.includes('<h1>Data</h1>') && dataHtml.includes('data/lending.json') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="data/"'), 'the Data page renders and the footer links it');
   }
-  assert(/liq-liquidators/.test(liqHtml) && liqHtml.includes('Who liquidates'), 'the liquidators are ranked');
-  assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml) && /liq-ladder/.test(liqHtml), 'the loans closest to liquidation are listed');
   assert(homeHtml.includes('akita.community'), 'the home page lists Akita');
 }
 await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today), meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
@@ -948,7 +905,7 @@ console.log('all checks passed; output in', dir);
 
 {
   const home = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(home.indexOf('<h2><a href="quantum/') < home.indexOf('<h2><a href="security-budget/'), 'Quantum is the first section on the home page');
+  assert(home.indexOf('<h2><a href="quantum/') < home.indexOf('<h2><a href="validation/'), 'Quantum is the first section on the home page');
   assert(home.indexOf('<h2><a href="bonfire/') < home.indexOf('<h2><a href="status/') && home.indexOf('<h2><a href="status/') < home.indexOf('Done well elsewhere'), 'Data status is the last data section on the home page');
 }
 

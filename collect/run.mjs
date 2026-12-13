@@ -14,7 +14,6 @@ import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyCross, refreshCross, buildCross } from './crosscheck.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
-import { emptyLiquidations, refreshLiquidations, refreshLiquidationAssets, buildLiquidations, liquidationsDone } from './liquidations.mjs';
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { buildMovers } from './movers.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
@@ -23,7 +22,7 @@ import { emptyBurnPools, refreshBurnPools, buildBurnPools } from './burnpools.mj
 import { emptyDexPrices, refreshDexPrices, mergedPrices, portfolioData } from './dexprices.mjs';
 import { emptyBurnList, refreshBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
 import { emptyQuantum, refreshQuantum, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
-import { emptyLending, refreshLending, refreshStables, buildLending } from './lending.mjs';
+import { emptyLending, refreshLending, refreshStables, buildLending, refreshAssetNames } from './lending.mjs';
 import { verify } from './verify.mjs';
 
 const OUT = process.argv[2] || 'out';
@@ -54,7 +53,6 @@ async function step(name, fn) {
   }
 }
 
-let liqBack = null; // where the liquidations history began this run
 const S = (await readState(`${STATE}/chain.json.gz`, null)) ?? emptyChain();
 // When the headers began keeping each proposer's newest block: an account algod last read before then may have
 // proposed since without the headers having seen it.
@@ -73,8 +71,9 @@ const B = (await readState(`${STATE}/balances.json.gz`, null)) ?? emptyBalances(
 const R = (await readState(`${STATE}/reti.json.gz`, null)) ?? emptyReti();
 const St = (await readState(`${STATE}/staking.json.gz`, null)) ?? emptyStaking();
 const F = (await readState(`${STATE}/flows.json.gz`, null)) ?? emptyFlows();
-const Q = (await readState(`${STATE}/liquidations.json.gz`, null)) ?? emptyLiquidations();
 const Lg = (await readState(`${STATE}/lending.json.gz`, null)) ?? emptyLending();
+// Asset names carried over from the retired liquidations state, then kept up to date on their own.
+const An = (await readState(`${STATE}/asset-names.json.gz`, null)) ?? { names: (await readState(`${STATE}/liquidations.json.gz`, null))?.names ?? {} };
 const Mk = (await readState(`${STATE}/markets.json.gz`, null)) ?? emptyMarkets();
 // Nodely's daily quota: what this UTC day has used, so a run takes an even share of what is left and a day that has
 // run out is skipped instead of failing step by step.
@@ -119,7 +118,8 @@ await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6,
 await step('reti', () => refreshReti(R, nowSec, 60_000));
 await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
 await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
-await step('loans near liquidation', () => refreshPositions(Pn, nowSec, 60_000));
+await step('folks loans', () => refreshPositions(Pn, nowSec, 60_000));
+await step('asset names', () => refreshAssetNames(An, [...Pn.rows.flatMap((r) => [...r.colAssets, ...r.borAssets]), ...Object.values(Lg.pools).map((p) => p.asset)], 60, 45_000));
 await step('cross-checks', () => refreshCross(Cx, nowSec));
 await step('markets', () => refreshMarkets(Mk, nowSec, 60_000));
 await step('technicals', () => refreshTech(Tk, Mk, nowSec, 60_000));
@@ -134,11 +134,6 @@ await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 // Token days stop after four minutes or 500 MB, so the Falcon backfill and app days get the rest of the run.
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000, budget.bytes + 500e6));
 await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 150_000));
-await step('liquidations', async () => {
-  liqBack = Q.back;
-  const result = await refreshLiquidations(Q, tip, nowSec, 60_000, Date.now() + 180_000);
-  return `${result}; ${await refreshLiquidationAssets(Q, nowSec, 60, 45_000, [...Pn.rows.flatMap((r) => [...r.colAssets, ...r.borAssets]), ...Object.values(Lg.pools).map((p) => p.asset)])}`;
-});
 const board = buildTokens(T, today);
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
 await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000, new Set((board?.pages ?? []).filter((p) => p.holderPages).map((p) => String(p.id)))));
@@ -201,7 +196,7 @@ const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries
 const burnList = buildBurnList(Bl, mergedPrices(Dp), buildBurnPools(Bp, Bl, Dp.pact?.lps));
 recordBurnDay(Bl, burnList, today, poolsComplete(Bp, Bl));
 if (burnList) burnList.history = Bl.history ?? [];
-const lending = buildLending(Lg, Pn, Q.names);
+const lending = buildLending(Lg, Pn, An.names);
 const cross = buildCross(Cx, {
   stable: lending?.stables?.total ?? null,
   reti: reti?.summary?.staked && price.usd ? reti.summary.staked * price.usd : null,
@@ -209,7 +204,6 @@ const cross = buildCross(Cx, {
   folks: lending?.totals ? lending.totals.deposits - lending.totals.borrowed : null,
 });
 const moversTable = buildMovers(tokens, apps);
-const liquidations = buildLiquidations(Q, nowSec, price, Pn);
 const manifest = {
   generatedAt: meta.generatedAt,
   chain: {
@@ -222,7 +216,7 @@ const manifest = {
     historyProgress: Number(meta.historyProgress.toFixed(4)),
   },
   datasets: {
-    'security-budget': { months: sb.monthly.length, days: sb.daily.length, files: ['security-budget.json', 'security-budget-monthly.csv', 'security-budget-daily.csv'] },
+    'validation': { months: sb.monthly.length, days: sb.daily.length, files: ['validation.json', 'validation-monthly.csv', 'validation-daily.csv'] },
     stake: { accounts: stake.rows.length, files: ['stake.json', 'stake.csv'] },
     tokens: tokens
       ? {
@@ -241,9 +235,6 @@ const manifest = {
           windows: Object.fromEntries(Object.entries(apps.windows).map(([w, W]) => [w, { projects: W.projects, apps: W.apps, calls: W.total, ...W.coverage }])),
           files: ['apps.json', 'apps.csv', 'app-projects.csv'],
         }
-      : { status: 'collecting' },
-    liquidations: liquidations
-      ? { asOf: new Date(liquidations.asOf * 1000).toISOString(), last30Days: liquidations.windows['30d'].count, lastYear: liquidations.windows['1y'].count, historyComplete: liquidationsDone(Q, tip), files: ['liquidations.json', 'liquidations.csv'] }
       : { status: 'collecting' },
     accounts: largest
       ? { asOf: new Date(largest.asOf * 1000).toISOString(), overAlgo: largest.min, accounts: largest.rows.length, files: ['accounts.json', 'accounts.csv'] }
@@ -273,9 +264,8 @@ const health = {
   steps: Hs.steps,
   nodely: { usedBytes: U.bytes + budget.nodely, capBytes: dailyNodelyBytes(today), out: budget.quotaOut || U.out, resetsAt: (Math.floor(nowSec / 86400) + 1) * 86400, runBytes: budget.maxBytes },
   chain: { round: S.fwd, tip: typeof tip === 'number' ? tip : null, lastTime: S.lastTime ?? null },
-  progress: { historyProgress: meta.historyProgress, historyDone: meta.historyDone, tokenDaysMissing: tokenDaysMissing(T, today), appDaysMissing: appDaysMissing(A, today), tokenArchiveDone: tokenArchiveDone(T, today), appArchiveDone: appArchiveDone(A, today), liquidationsDone: tip != null ? liquidationsDone(Q, tip) : null, quantumRoundsToGo: Qm.back != null && Qm.back > quantumStart ? Qm.back - quantumStart : 0 },
 };
-await renderSite(`${OUT}/site`, { cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, liquidations, movers: moversTable, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+await renderSite(`${OUT}/site`, { cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, movers: moversTable, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
@@ -284,8 +274,8 @@ await writeOut(`${STATE}/balances.json.gz`, B);
 await writeOut(`${STATE}/reti.json.gz`, R);
 await writeOut(`${STATE}/staking.json.gz`, St);
 await writeOut(`${STATE}/flows.json.gz`, F);
-await writeOut(`${STATE}/liquidations.json.gz`, Q);
 await writeOut(`${STATE}/positions.json.gz`, Pn);
+await writeOut(`${STATE}/asset-names.json.gz`, An);
 await writeOut(`${STATE}/crosscheck.json.gz`, Cx);
 await writeOut(`${STATE}/lending.json.gz`, Lg);
 await writeOut(`${STATE}/markets.json.gz`, Mk);
@@ -312,7 +302,6 @@ const appsBehind = A.fwd == null || A.fwd < S.fwd - 100;
 const more =
   (!meta.historyDone && S.back < (before.back ?? Infinity)) ||
   ((missing > 0 || !tokenArchiveDone(T, today)) && (missing < tokensBefore.missing || (T.part ? `${T.part.day}:${T.part.next}` : null) !== tokensBefore.part)) ||
-  (tip != null && !liquidationsDone(Q, tip) && Q.back < (liqBack ?? Infinity)) ||
   (appsBehind && A.fwd !== appsBefore.fwd) ||
   ((appsMissing > 0 || !appArchiveDone(A, today)) && (appsMissing < appsBefore.missing || (A.part ? `${A.part.day}:${A.part.next}` : null) !== appsBefore.part || makersFound));
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `more=${more && !budget.quotaOut}\n`);

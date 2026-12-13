@@ -9,7 +9,16 @@
 // Health is the loans's collateral times collateral factors over its borrows times borrow factors: below 1 it can be liquidated.
 import { IDX, getJSON, spent } from './lib.mjs';
 import { encodeAddress } from './apps.mjs';
-import { LOAN_APPS } from './liquidations.mjs';
+
+// Folks Finance's six loan apps (v2).
+export const LOAN_APPS = {
+  971388781: 'General',
+  971388977: 'Stablecoin Efficiency',
+  971389489: 'ALGO Efficiency',
+  1202382736: 'Ultraswap Up',
+  1202382829: 'Ultraswap Down',
+  3184333108: 'Algorand Ecosystem',
+};
 
 // Assets priced off ALGO, which move with it when ALGO's price does: ALGO, xALGO, tALGO and gALGO.
 export const ALGO_LINKED = new Set([0, 1134696561, 2537013734, 793124631]);

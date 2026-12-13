@@ -2,8 +2,7 @@
 // whose global state keeps its totals: key 'i' holds uint64s with the total deposits (3) and deposit rate (4),
 // 'v' the total variable borrows (3) and rate (4), 's' the total stable borrows (8) and rate (9); rates have 16
 // decimals a year. The assets and prices come from the loan apps and the oracle, as in positions.mjs.
-import { LOAN_APPS } from './liquidations.mjs';
-import { globalState, loanPools, oraclePrices, ORACLE } from './positions.mjs';
+import { LOAN_APPS, globalState, loanPools, oraclePrices, ORACLE } from './positions.mjs';
 import { spent, getJSON, IDX, ALGOD } from './lib.mjs';
 import { BURN } from './tokens.mjs';
 
@@ -157,4 +156,18 @@ export function buildLending(G, P, names = {}) {
     loans: Object.values(P?.apps ?? {}).reduce((t, a) => t + a.loans, 0),
     stables: buildStables(G, rows),
   };
+}
+
+// Names and decimals for the assets the lending pools and loans use (asset ID -> { u, n, d }), read from the indexer once each.
+export async function refreshAssetNames(N, ids, max, reserveMs) {
+  N.names ??= {};
+  let looked = 0;
+  for (const id of ids) {
+    if (id === 0 || N.names[id] || spent(reserveMs) || looked >= max) continue;
+    const j = await getJSON(`${IDX}/v2/assets/${id}`, { allow: [404] });
+    looked++;
+    const p = j?.asset?.params;
+    N.names[id] = { u: p?.['unit-name'] ?? null, n: p?.name ?? null, d: p?.decimals ?? null };
+  }
+  return `${looked} assets named`;
 }

@@ -6,7 +6,7 @@ import { writeOut, toCSV } from './lib.mjs';
 import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf, MIN_CHANGE } from './accounts.mjs';
-import { LOAN_APPS } from './liquidations.mjs';
+import { LOAN_APPS } from './positions.mjs';
 import { MIN_BUSY, MIN_USUAL } from './movers.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
 import { XALGO_APP, TALGO_APP, USDC as USDC_ID, TARDLY_POOL, TARDLY_APP } from './staking.mjs';
@@ -114,20 +114,20 @@ function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
   const links = [
     ['quantum/index.html', 'Quantum'],
-    ['security-budget/index.html', 'Validation'],
+    ['validation/index.html', 'Validation'],
     ['stake/index.html', 'Stake'],
     ['tokens/index.html', 'Tokens'],
     ['apps/index.html', 'Apps'],
-    ['accounts/index.html', 'Accounts'],
+    ['lending/index.html', 'Lending'],
     ['flows/index.html', 'Flows'],
+    ['bonfire/index.html', 'Bonfire'],
+    ['accounts/index.html', 'Accounts'],
     ['movers/index.html', 'Movers'],
     ['markets/index.html', 'Markets'],
     ['technicals/index.html', 'Technicals'],
-    ['lending/index.html', 'Lending'],
-    ['bonfire/index.html', 'Bonfire'],
     ['methodology/index.html', 'Method'],
   ]
-    .map(([href, label]) => `<a href="${r}${href}"${label === active || (label === 'Lending' && active === 'Liquidations') ? ' aria-current="page"' : ''}>${label}</a>`)
+    .map(([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`)
     .join('');
   const stale = meta.lastTime && meta.now - meta.lastTime > 3 * 3600
     ? `<p class="notice">The newest block here is from ${utc(meta.lastTime)}. Updates are behind; numbers below are the latest that passed checks.</p>`
@@ -405,7 +405,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers, lending, markets, technicals, health, quantum, burnList, meta }) {
+function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, movers, lending, markets, technicals, health, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -415,11 +415,11 @@ function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquida
 <p class="kicker">LIVE FROM THE CHAIN · ROUND ${n0(meta.round)}</p>
 <h1>Final in one block. Fractions of a cent. Quantum-ready today.</h1>
 <p class="lede">${ok(h.blockTime) ? `Algorand settles a block every ${n1(h.blockTime)} seconds, ` : 'Algorand settles every block for good, '}charges ${ok(h.feePerTxn) && ok(h.priceUsd) ? `about ${feeUsd(h.feePerTxn * h.priceUsd)} a transaction` : 'next to nothing a transaction'}, and is already signing with post-quantum Falcon on mainnet. Don't take our word for it: every number here is counted straight from the chain every 15 minutes, every page says how, and every table downloads as CSV or JSON.</p>
-<div class="cta"><a class="btn primary" href="quantum/index.html">See post-quantum Algorand live <span aria-hidden="true">→</span></a><a class="btn" href="security-budget/index.html">What validators earn</a></div>
+<div class="cta"><a class="btn primary" href="quantum/index.html">See post-quantum Algorand live <span aria-hidden="true">→</span></a><a class="btn" href="validation/index.html">What validators earn</a></div>
 <div class="bigstats">
-${ok(h.blockTime) ? big(`${n1(h.blockTime)} s`, 'A new block, again and again', 'final the moment it lands', 'security-budget/index.html') : ''}
-${ok(h.feePerTxn) && ok(h.priceUsd) ? big(feeUsd(h.feePerTxn * h.priceUsd), 'To send a transaction', `${n4(h.feePerTxn)} ALGO on average, last ${h.windowDays} days`, 'security-budget/index.html') : ''}
-${ok(h.txns30) ? big(compact(h.txns30), 'Transactions, last 30 days', 'all settled on one chain', 'security-budget/index.html') : ''}
+${ok(h.blockTime) ? big(`${n1(h.blockTime)} s`, 'A new block, again and again', 'final the moment it lands', 'validation/index.html') : ''}
+${ok(h.feePerTxn) && ok(h.priceUsd) ? big(feeUsd(h.feePerTxn * h.priceUsd), 'To send a transaction', `${n4(h.feePerTxn)} ALGO on average, last ${h.windowDays} days`, 'validation/index.html') : ''}
+${ok(h.txns30) ? big(compact(h.txns30), 'Transactions, last 30 days', 'all settled on one chain', 'validation/index.html') : ''}
 ${ok(s.onlineStake) ? big(`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain', `${n0(s.proposers30)} accounts proposed blocks in ${s.windowDays.d30} days`, 'stake/index.html') : ''}
 ${quantum ? big(n0(quantum.windows['24h'].transactions), 'Post-quantum transactions, last 24 hours', `${n0(quantum.windows['24h'].accounts)} accounts signing with Falcon`, 'quantum/index.html') : ''}
 ${lending?.stables?.total ? big(usd(lending.stables.total), 'In stablecoins on Algorand', 'USDC, USDt and more', 'lending/index.html') : ''}
@@ -429,17 +429,17 @@ ${lending?.stables?.total ? big(usd(lending.stables.total), 'In stablecoins on A
 <p class="lede">Twelve ways into the chain. Every one is live, sourced and downloadable.</p>
 <div class="explore">
 ${xcard('⚛️', 'Quantum', 'quantum/', 'Post-quantum Falcon signing, live on mainnet.', quantum ? `${n0(quantum.windows['24h'].transactions)} Falcon transactions today` : '')}
-${xcard('🛡️', 'Validation', 'security-budget/', 'What validators earn for securing every block.', ok(h.payout30) ? `${compact(h.payout30)} ALGO paid in ${h.windowDays} days` : '')}
+${xcard('🛡️', 'Validation', 'validation/', 'What validators earn for securing every block.', ok(h.payout30) ? `${compact(h.payout30)} ALGO paid in ${h.windowDays} days` : '')}
 ${xcard('⚡', 'Stake', 'stake/', 'Everyone proposing blocks, and every way to stake.', ok(s.onlineStake) ? `${compact(s.onlineStake)} ALGO online` : '')}
 ${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour to all time.', '')}
 ${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', '')}
-${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', '')}
+${xcard('🏦', 'Lending', 'lending/', 'Folks Finance pools, rates and balances.', lending ? `${usd(lending.totals.deposits)} deposited` : '')}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
+${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
+${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', '')}
 ${xcard('🚀', 'Movers', 'movers/', "What's heating up right now.", '')}
 ${xcard('📈', 'Markets', 'markets/', "ALGO's price against the biggest coins.", '')}
 ${xcard('🔬', 'Technicals', 'technicals/', 'Ranges, RSI and moving averages, plainly read.', '')}
-${xcard('🏦', 'Lending', 'lending/', 'Folks Finance pools, rates and balances.', lending ? `${usd(lending.totals.deposits)} deposited` : '')}
-${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 </div>
 <h2><a href="quantum/index.html">Quantum</a></h2>
 <p>Algorand isn't waiting for the quantum era. Accounts are signing with Falcon, a post-quantum signature scheme, on mainnet right now: every transaction and account, counted from the chain.</p>
@@ -450,7 +450,7 @@ ${tile('Falcon accounts', n0(quantum.windows['24h'].accounts), 'active in the la
 ${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the last 30 days')}
 </div>
 <p class="downloads"><a href="quantum/index.html">Daily counts and the busiest accounts</a></p>` : '<p class="muted">Collecting the first days.</p>'}
-<h2><a href="security-budget/index.html">Validation</a></h2>
+<h2><a href="validation/index.html">Validation</a></h2>
 <p>Every block pays the people who secure Algorand, round the clock. Watch the millions of ALGO that flow to validators.</p>
 <div class="tiles">
 ${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)}` : '')}
@@ -469,9 +469,14 @@ ${tokens ? table('home-tokens', tokenColumns('24h', tokenLinker('', pageSet(toke
 <h2><a href="apps/index.html">Apps</a></h2>
 <p>What people are building and using on Algorand: the apps with the most wallets behind them, grouped into projects.</p>
 ${apps ? table('home-apps', projectColumns(apps, '24h', '').filter((c) => c.key !== 'share'), apps.windows['24h'].projectRows.slice(0, 5), { sorted: { key: 'wallets', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="apps/index.html">All projects, apps and windows</a></p>` : '<p class="muted">Collecting the first days of app calls.</p>'}
-<h2><a href="accounts/index.html">Accounts</a></h2>
-<p>The biggest believers: the largest ALGO balances, and how much of each is online securing the chain.</p>
-${largest ? table('home-accounts', accountColumns(largest, '').filter((c) => ['rank', 'address', 'algo', 'share', 'status'].includes(c.key)), largest.rows.slice(0, 5), { sorted: { key: 'algo', dir: 'descending' } }) + `<p class="downloads"><a href="accounts/index.html">Every account over ${compact(largest.min)} ALGO</a></p>` : '<p class="muted">Listing the largest accounts.</p>'}
+<h2><a href="lending/index.html">Lending</a></h2>
+<p>Money at work on Algorand: what Folks Finance's pools hold, with deposits, borrows and the rates on each asset.</p>
+${lending ? `<div class="tiles">
+${tile('Deposited', usd(lending.totals.deposits), `${n0(lending.rows.length)} pools`)}
+${tile('Borrowed', usd(lending.totals.borrowed), pct(lending.totals.utilisation, 0) + ' of deposits')}
+${tile('Open loans', n0(lending.loans), 'borrowing $10 or more')}
+</div>
+<p class="downloads"><a href="lending/index.html">Every pool, its rates and who owes the most</a></p>` : '<p class="muted">Collecting the first pools.</p>'}
 <h2><a href="flows/index.html">Flows</a></h2>
 <p>Real money moving on Algorand: every payment of 100,000 ALGO or more, and every transfer of 100,000 USDC or more, with exchanges, the Foundation, staking contracts and apps named.</p>
 ${flows ? `<div class="tiles">
@@ -481,6 +486,16 @@ ${flows.usdc ? `${moved(flows.usdc, '24h', 'Large USDC transfers')}
 ${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
 </div>
 <p class="downloads"><a href="flows/index.html">ALGO payments</a> · <a href="flows/usdc/index.html">USDC transfers</a></p>` : '<p class="muted">Collecting the first large payments.</p>'}
+<h2><a href="bonfire/index.html">Bonfire</a></h2>
+<p>Gone for good: everything burned at the ARC-54 burn address, ALGO and tokens, valued, with a daily history.</p>
+${burnList ? `<div class="tiles">
+${tile('Burned, in ALGO', n0(burnList.valueAlgo), 'about, all tokens valued')}
+${tile('Tokens burned', n0(burnList.count), `${n0(burnList.priced)} have a price`)}
+</div>
+<p class="downloads"><a href="bonfire/index.html">Every token burned and what it is worth</a></p>` : '<p class="muted">Collecting the first readings.</p>'}
+<h2><a href="accounts/index.html">Accounts</a></h2>
+<p>The biggest believers: the largest ALGO balances, and how much of each is online securing the chain.</p>
+${largest ? table('home-accounts', accountColumns(largest, '').filter((c) => ['rank', 'address', 'algo', 'share', 'status'].includes(c.key)), largest.rows.slice(0, 5), { sorted: { key: 'algo', dir: 'descending' } }) + `<p class="downloads"><a href="accounts/index.html">Every account over ${compact(largest.min)} ALGO</a></p>` : '<p class="muted">Listing the largest accounts.</p>'}
 <h2><a href="movers/index.html">Movers</a></h2>
 <p>What's heating up on Algorand: wallets active in the last 24 hours against the average day of the last 30.</p>
 ${movers && (movers.tokens.up.length || movers.projects.up.length) ? `${movers.tokens.up.length ? `<h3>Tokens</h3>\n${table('home-mv-tokens', moverColumns((x, root) => tokenLinker(root, pageSet(tokens))(x), '').filter((c) => c.key !== 'usual'), movers.tokens.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}${movers.projects.up.length ? `<h3>Projects</h3>\n${table('home-mv-projects', moverColumns((x, root) => projectLink(apps, x, '24h', root), '').filter((c) => c.key !== 'usual'), movers.projects.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}
@@ -493,21 +508,6 @@ ${markets ? `${table('home-markets', WHERE_COLUMNS.filter((c) => c.key !== 'vsBt
 <p>Where ALGO's price sits between its highs and lows from the last hour to all time, with RSI and moving averages. Measurements, not signals.</p>
 ${technicals ? `${table('home-technicals', [{ key: 'window', label: 'Window', html: (x) => esc(TECH_LABEL[x.window]) }, { key: 'fromLow', label: 'From low', num: true, fmt: arrowed(1), tone: true }, { key: 'pos', label: 'Where in the range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) }], technicals.windows.filter((w) => ['24h', '30d', '1y', 'All'].includes(w)).map((w) => techRange(technicals.rows.find((x) => x.id === 'algorand'), w)), { sortable: false })}
 <p class="downloads"><a href="technicals/index.html">Every window, the indicators and every coin</a></p>` : '<p class="muted">Reading the first candles.</p>'}
-<h2><a href="lending/index.html">Lending</a></h2>
-<p>Money at work on Algorand: what Folks Finance's pools hold, with deposits, borrows and the rates on each asset.</p>
-${lending ? `<div class="tiles">
-${tile('Deposited', usd(lending.totals.deposits), `${n0(lending.rows.length)} pools`)}
-${tile('Borrowed', usd(lending.totals.borrowed), pct(lending.totals.utilisation, 0) + ' of deposits')}
-${tile('Open loans', n0(lending.loans), 'borrowing $10 or more')}
-</div>
-<p class="downloads"><a href="lending/index.html">Every pool, its rates and who owes the most</a></p>` : '<p class="muted">Collecting the first pools.</p>'}
-<h2><a href="bonfire/index.html">Bonfire</a></h2>
-<p>Gone for good: everything burned at the ARC-54 burn address, ALGO and tokens, valued, with a daily history.</p>
-${burnList ? `<div class="tiles">
-${tile('Burned, in ALGO', n0(burnList.valueAlgo), 'about, all tokens valued')}
-${tile('Tokens burned', n0(burnList.count), `${n0(burnList.priced)} have a price`)}
-</div>
-<p class="downloads"><a href="bonfire/index.html">Every token burned and what it is worth</a></p>` : '<p class="muted">Collecting the first readings.</p>'}
 <h2><a href="status/index.html">Data status</a></h2>
 <p>${health ? (health.nodely.out ? "Chain data is paused until Nodely's daily quota resets; prices and candles are still updating." : 'Every part of the collector, and when it last worked.') : 'Whether each part of the collector is working.'} <a href="status/index.html">See the status page</a>.</p>
 <h2>Done well elsewhere</h2>
@@ -526,7 +526,7 @@ ${tile('Tokens burned', n0(burnList.count), `${n0(burnList.priced)} have a price
 
 // Every file under /data, by the page it comes from. The tests check this list against what a build writes.
 export const DATA_FILES = [
-  { page: 'Validation', href: 'security-budget/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['security-budget.json', 'security-budget-monthly.csv', 'security-budget-daily.csv'] },
+  { page: 'Validation', href: 'validation/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['validation.json', 'validation-monthly.csv', 'validation-daily.csv'] },
   { page: 'Stake', href: 'stake/', what: 'Every account that proposed a block in the last 90 days: stake, blocks, expected blocks, pay and suspensions.', files: ['stake.json', 'stake.csv'] },
   { page: 'Staking ways', href: 'stake/ways/', what: 'The ways to stake ALGO (a node, a Réti pool, liquid staking and others) with their fees, size and yearly rates.', files: ['staking.json', 'staking.csv'] },
   { page: 'Réti validators', href: 'stake/reti/', what: "Réti Pooling's validators: pools, staked ALGO, commission and limits.", files: ['reti.json', 'reti.csv'] },
@@ -545,7 +545,6 @@ export const DATA_FILES = [
   { page: 'Portfolio values', href: 'lookup/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings.', files: ['portfolio.json'] },
   { page: 'Method', href: 'methodology/', what: "Our totals beside DefiLlama's for stablecoins, Réti, xALGO and Folks Finance lending.", files: ['cross-checks.json'] },
   { page: 'Quantum', href: 'quantum/', what: 'Transactions and accounts signing with Falcon, a post-quantum scheme: daily counts and the busiest accounts.', files: ['quantum.json'] },
-  { page: 'Liquidations', href: 'liquidations/', what: 'Every liquidation in the last year, the loans closest to liquidation and the ALGO-fall ladder.', files: ['liquidations.json', 'liquidations.csv', 'loans-at-risk.csv'] },
   { page: 'The site itself', href: 'methodology/', what: "The search index, the build's version, and the data status: whether the last run passed its checks and any problems it listed.", files: ['search.json', 'version.json', 'manifest.json'] },
 ];
 function dataPage({ meta }) {
@@ -615,7 +614,7 @@ ${monthlyChart(sb.monthly)}
 ${monthlyUsdChart(sb.monthly)}
 <h2>Month by month</h2>
 ${table('monthly', monthlyColumns, [...sb.monthly].reverse(), { sorted: { key: 'month', dir: 'descending' } })}
-<p class="downloads">Download: <a href="../data/security-budget-monthly.csv">monthly CSV</a> · <a href="../data/security-budget-daily.csv">daily CSV</a> · <a href="../data/security-budget.json">JSON</a></p>
+<p class="downloads">Download: <a href="../data/validation-monthly.csv">monthly CSV</a> · <a href="../data/validation-daily.csv">daily CSV</a> · <a href="../data/validation.json">JSON</a></p>
 <h2>Top-ups into the FeeSink</h2>
 <p>A top-up is FeeSink balance growth that fees and payouts don't explain, measured between two updates. Amounts under 100,000 ALGO are ignored.</p>
 ${topups}
@@ -1075,11 +1074,11 @@ const STEP_INFO = {
   'chain tip': ['Chain tip', 'Chain'], 'new blocks': ['New blocks', 'Chain'], 'token transfers': ['Token transfers', 'Chain'], 'network sample': ['Network sample', 'Chain'],
   price: ['ALGO price', 'Prices'], 'price history': ['Price history', 'Prices'], markets: ['Coin prices', 'Prices'], technicals: ['Candles', 'Prices'], 'dex prices': ['Token prices (Pact, Tinyman)', 'Prices'],
   accounts: ['Account balances', 'Accounts'], names: ['Account names', 'Accounts'], 'largest accounts': ['Largest accounts', 'Accounts'], reti: ['Réti validators', 'Stake'], 'ways to stake': ['Ways to stake', 'Stake'],
-  flows: ['Large payments', 'Flows'], 'loans near liquidation': ['Loans near liquidation', 'Lending'], 'lending pools': ['Lending pools', 'Lending'], stablecoins: ['Stablecoin supply', 'Lending'], liquidations: ['Liquidations', 'Lending'],
+  flows: ['Large payments', 'Flows'], 'folks loans': ['Folks Finance loans', 'Lending'], 'asset names': ['Lending asset names', 'Lending'], 'lending pools': ['Lending pools', 'Lending'], stablecoins: ['Stablecoin supply', 'Lending'],
   'burn address tokens': ['Burn address tokens', 'Bonfire'], 'burn address pools': ['Burned liquidity pools', 'Bonfire'], history: ['Block history', 'Chain'], 'token history': ['Token history', 'Tokens'], 'token names': ['Token names', 'Tokens'], 'token pages': ['Token holders', 'Tokens'], 'token checks': ['Token checks', 'Tokens'],
   'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
 };
-const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'loans near liquidation', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'liquidations', 'app calls', 'app names', 'app history']);
+const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'folks loans', 'asset names', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'app calls', 'app names', 'app history']);
 const agoShort = (sec, now) => {
   const d = Math.max(0, now - sec);
   return d < 90 ? 'just now' : d < 5400 ? `${Math.round(d / 60)} min ago` : d < 172800 ? `${Math.round(d / 3600)} h ago` : `${Math.round(d / 86400)} days ago`;
@@ -1120,7 +1119,6 @@ function statusPage({ health, meta }) {
     ['Block history', p.historyDone ? 'complete' : `${pct(p.historyProgress ?? 0, 0)} read`],
     ['Token history', p.tokenArchiveDone && !p.tokenDaysMissing ? 'complete' : `${n0(p.tokenDaysMissing)} days to go`],
     ['App history', p.appArchiveDone && !p.appDaysMissing ? 'complete' : `${n0(p.appDaysMissing)} days to go`],
-    ['Liquidations history', p.liquidationsDone ? 'complete' : 'still filling'],
     ['Falcon history', p.quantumRoundsToGo ? `${n0(p.quantumRoundsToGo)} rounds to go` : 'complete'],
   ];
   const body = `
@@ -1332,8 +1330,6 @@ function technicalsPendingPage({ meta }) {
   return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows.", depth: 1, active: 'Technicals', body: '<h1>Technicals</h1>\n<p class="lede">The first candles are being read; this page fills in over the next few collector runs.</p>', meta });
 }
 
-// Lending and Liquidations share one tab; this row switches between them.
-const lendingTabs = (current, root) => `<nav class="subnav" aria-label="Folks Finance"><a href="${root}lending/index.html"${current === 'Lending' ? ' aria-current="page"' : ''}>Pools</a><a href="${root}liquidations/index.html"${current === 'Liquidations' ? ' aria-current="page"' : ''}>Liquidations</a></nav>`;
 // Lending on Folks Finance: what each pool holds and charges, and who owes the most.
 function lendingPage({ g, tokens, meta }) {
   const r = '../';
@@ -1362,11 +1358,9 @@ function lendingPage({ g, tokens, meta }) {
   const days = g.history.slice(-90);
   const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
   const cash = (v) => `$${compact(v)}`;
-  const atRisk = days.filter((d) => d.fall20 != null);
   const historyHtml = days.length >= 3
     ? `<h2>Over time</h2>
 ${barChart({ rows: days, value: (d) => d.borrowed, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.borrowed)} borrowed of ${cash(d.deposits)} deposited`, aria: 'Dollars borrowed each day', labelLast: true, fmt: cash, caption: "Dollars borrowed from the pools, one snapshot a day. It moves with ALGO's price as well as with borrowing, since most of it is valued in ALGO." })}
-${atRisk.length >= 3 ? barChart({ rows: atRisk, value: (d) => d.fall20, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.fall20)} of debt in loans that a 20% fall in ALGO would make liquidatable, ${cash(d.fall10 ?? 0)} for 10%`, aria: 'Debt a 20% fall in ALGO would put at risk', labelLast: true, fmt: cash, caption: 'Debt in loans that could be liquidated if ALGO fell 20% (the ladder on the Liquidations page), one snapshot a day. A higher column is a more fragile day.' }) : ''}
 ${table('lending-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'deposits', label: 'Deposited', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'loans', label: 'Open loans', num: true, fmt: n0, phone: false }, { key: 'under105', label: 'Health under 1.05', num: true, fmt: n0, phone: false }, { key: 'fall10', label: 'At risk if ALGO falls 10%', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`), phone: false }, { key: 'fall20', label: 'At risk if ALGO falls 20%', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`) }], [...g.history].reverse().slice(0, 60), { sorted: { key: 'day', dir: 'descending' } })}`
     : '<h2>Over time</h2>\n<p class="muted">A snapshot is kept each day; charts appear once there are three.</p>';
   const st = g.stables;
@@ -1385,7 +1379,6 @@ ${sdays.length >= 3 ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mar
 <p class="muted">Circulating is the total minus what the issuer's reserve account holds and, for USDC, Circle's pre-mint reserve accounts (coins minted ahead of demand). Exchange accounts count as circulating. Only USDC and USDt are counted; smaller stablecoins aren't.</p>`
     : '';
   const body = `
-${lendingTabs('Lending', r)}
 ${pageHero('LENDING · MONEY AT WORK', 'Lending', 'Real deposits earning real yield on Algorand, in the largest lender on the chain.', [[usd(t.deposits), 'Deposited', `${n0(g.rows.length)} pools`], [usd(t.borrowed), 'Put to work', `${pct(t.utilisation, 0)} of deposits`], [n0(g.loans), 'Open loans']])}
 <p class="lede">What Folks Finance's lending pools hold and charge: ${usd(t.deposits)} deposited and ${usd(t.borrowed)} borrowed across ${n0(g.rows.length)} pools, ${pct(t.utilisation, 0)} of deposits in use. Folks Finance is the largest lender on Algorand.</p>
 ${stablesHtml}
@@ -1476,130 +1469,8 @@ function bonfirePendingPage({ meta }) {
   return page({ title: 'Bonfire · ALGO Tables', description: 'Everything burned at the Algorand Bonfire burn address.', depth: 1, active: 'Bonfire', body: '<h1>Bonfire</h1>\n<p class="lede">The first readings come in with the next collector run.</p>', meta });
 }
 
-// Liquidations on Folks Finance: who was liquidated, who liquidated them and what moved.
 // A Folks Finance loan app, named as apps are on the Apps table: its name linking to its account, then who runs it and its ID.
 const loanApp = (app, root) => `<a class="tok" href="${accountHref(appAddress(app), root)}">${esc(LOAN_APPS[app] ?? `App ${app}`)}</a><span class="muted sub">Folks Finance · ${app}</span>`;
-const LIQ_WHAT = 'Every liquidation on Folks Finance, the largest lender on Algorand';
-function liquidationsPage({ q, tokens, apps, meta }) {
-  const r = '../';
-  const pages = tokens ? pageSet(tokens) : new Set();
-  const link = tokenLinker(r, pages);
-  // ALGO has no token page; any other asset is shown as on Tokens: name, then unit and ID.
-  const assetCell = (id, name, unit) => (id === 0 ? '<span class="name">ALGO</span><span class="muted sub">native asset</span>' : link({ id, name, unit }));
-  const amt = (v) => (v >= 100 ? n0(v) : v >= 1 ? v.toFixed(2) : v.toPrecision(2));
-  const w = q.windows;
-  const day = w['24h'];
-  const month = w['30d'];
-  const year = w['1y'];
-  const finding = year.count
-    ? `${n0(day.count)} ${plural(day.count, 'loan')} liquidated in the last 24 hours, ${n0(month.count)} in the last 30 days and ${n0(year.count)} in the last year, by ${n0(year.liquidators)} liquidators.`
-    : 'No liquidations in the last year.';
-  const columns = [
-    { key: 'time', label: 'Time', value: (x) => x.time, sort: (x) => x.time, fmt: (v) => utc(v) },
-    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
-    { key: 'escrow', label: 'Liquidated loan', html: (x) => `<a href="${accountHref(x.escrow, r)}">${short(x.escrow)}</a>`, phone: false },
-    { key: 'repaid', label: 'Repaid', num: true, html: (x) => `${amt(x.repaid)}${x.usd != null ? `<span class="muted sub">$${n0(x.usd)}</span>` : ''}`, value: (x) => x.repaid },
-    { key: 'assetName', label: 'Borrowed asset', html: (x) => assetCell(x.asset, x.assetFull, x.assetUnit) },
-    { key: 'seized', label: 'Collateral taken', num: true, html: (x) => amt(x.seized), value: (x) => x.seized, phone: false },
-    { key: 'collateralName', label: 'Collateral asset', html: (x) => assetCell(x.collateral, x.collateralFull, x.collateralUnit), phone: false },
-    { key: 'liquidator', label: 'Liquidator', html: (x) => `<a href="${accountHref(x.liquidator, r)}">${short(x.liquidator)}</a>`, phone: false },
-    { key: 'tx', label: 'Transaction', html: (x) => `<a href="${LORA}/transaction/${x.tx}">${x.tx.slice(0, 8)}…</a>`, phone: false },
-  ];
-  const assetColumns = [
-    { key: 'asset', label: 'Borrowed asset', html: (x) => assetCell(x.id, x.name, x.unit) },
-    { key: 'count', label: 'Liquidations', num: true, fmt: n0 },
-    { key: 'repaid', label: 'Repaid', num: true, fmt: n0 },
-    { key: 'usd', label: 'Value (USD)', num: true, fmt: (v, x) => (x.valued ? `$${n0(v)}` : v ? `$${n0(v)}+` : '—'), phone: false },
-  ];
-  const liquidatorColumns = [
-    { key: 'liquidator', label: 'Liquidator', html: (x) => `<a href="${accountHref(x.liquidator, r)}">${short(x.liquidator)}</a>` },
-    { key: 'count', label: 'Liquidations', num: true, fmt: n0 },
-    { key: 'share', label: 'Share', num: true, fmt: (v) => pct(v, 0) },
-    { key: 'escrows', label: 'Loans', num: true, fmt: n0, phone: false },
-    { key: 'usd', label: 'Repaid (USD)', num: true, fmt: (v, x) => (x.valued ? `$${n0(v)}` : v ? `$${n0(v)}+` : '—'), phone: false },
-  ];
-  const lenderColumns = [
-    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
-    { key: 'count', label: 'Liquidations, 30 days', num: true, fmt: n0 },
-  ];
-  const pos = q.positions;
-  // A symbol two assets share (two WETH) gets its asset ID, so they can be told apart.
-  const inline = (list) => {
-    const count = {};
-    for (const a of list) count[a.unit || a.name] = (count[a.unit || a.name] ?? 0) + 1;
-    return list.map((a) => (a.id === 0 ? 'ALGO' : `<a class="tok" href="${pages.has(a.id) ? `${r}token/${a.id}/index.html` : lora.asset(a.id)}">${esc(a.unit || a.name || `ASA ${a.id}`)}${count[a.unit || a.name] > 1 ? ` ${a.id}` : ''}</a>`)).join(', ');
-  };
-  const dropText = (x) => (x.drop == null ? '<span class="muted">—</span>' : x.drop === 0 ? 'Now' : `−${(x.drop * 100).toFixed(1)}%${pos.algo ? `<span class="muted sub">ALGO at $${(pos.algo * (1 - x.drop)).toFixed(4)}</span>` : ''}`);
-  const ladderColumns = [
-    { key: 'drop', label: 'If ALGO falls', num: true, fmt: (v) => `${(v * 100).toFixed(0)}%${pos.algo ? ` (to $${(pos.algo * (1 - v)).toFixed(4)})` : ''}` },
-    { key: 'loans', label: 'Loans that can be liquidated', num: true, fmt: n0 },
-    { key: 'debt', label: 'Debt they owe', num: true, fmt: (v) => `$${n0(v)}` },
-  ];
-  const posColumns = [
-    { key: 'drop', label: 'ALGO fall to liquidation', num: true, html: dropText, value: (x) => x.drop ?? 9, sort: (x) => x.drop ?? 9 },
-    { key: 'health', label: 'Health', num: true, html: (x) => `${x.health.toFixed(3)}${x.health < 1 ? '<span class="muted sub">can be liquidated</span>' : ''}`, value: (x) => x.health },
-    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
-    { key: 'loan', label: 'Loan', html: (x) => `<a href="${lora.account(x.escrow)}">Open on Lora</a>`, sort: (x) => x.escrow, phone: false },
-    { key: 'owner', label: 'Owner', html: (x) => (x.owner ? `<a href="${accountHref(x.owner, r)}">${short(x.owner)}</a>` : `<a href="${accountHref(x.escrow, r)}">${short(x.escrow)}</a>`), phone: false },
-    { key: 'borrowed', label: 'Borrowed', num: true, html: (x) => `$${n0(x.borrowed)}<span class="muted sub">${inline(x.borList)}</span>`, value: (x) => x.borrowed, wrap: true },
-    { key: 'collateral', label: 'Collateral', num: true, html: (x) => `$${n0(x.collateral)}<span class="muted sub">${inline(x.colList)}</span>`, value: (x) => x.collateral, wrap: true },
-  ];
-  const posAppColumns = [
-    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
-    { key: 'loans', label: 'Loans over $10', num: true, fmt: n0 },
-    { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}`, phone: false },
-    { key: 'below11', label: 'Under 1.10', num: true, fmt: n0 },
-    { key: 'below105', label: 'Under 1.05', num: true, fmt: n0 },
-    { key: 'below1', label: 'Under 1', num: true, fmt: n0 },
-  ];
-  const posTotals = pos ? pos.apps.reduce((t, a) => ({ loans: t.loans + a.loans, borrowed: t.borrowed + a.borrowed, b105: t.b105 + a.below105, b11: t.b11 + a.below11 }), { loans: 0, borrowed: 0, b105: 0, b11: 0 }) : null;
-  const closest = pos
-    ? `<h2>Closest to liquidation</h2>
-<p class="finding">${n0(posTotals.loans)} loans of $10 or more owe $${compact(posTotals.borrowed)} between them; ${n0(posTotals.b11)} have a health under 1.10 and ${n0(posTotals.b105)} under 1.05. Health is collateral (times each asset's collateral factor) over borrowing (times its borrow factor); a loan under 1 can be liquidated. A loan stuck under 1 for long is usually too small to bother with, or its collateral has too little left to repay what it owes.</p>
-${pos.ladder.length ? `<h2>If ALGO falls</h2>
-<p>Loans that could be liquidated if the price of ALGO, and of tokens priced off it (xALGO, tALGO, gALGO), fell by this much from now, with every other asset held flat. It counts loans already liquidatable, and leaves out loans that don't get nearer, such as ALGO borrowed against xALGO.</p>
-${table('liq-ladder', ladderColumns, pos.ladder, { sorted: { key: 'drop', dir: 'ascending' }, sortable: false })}` : ''}
-${table('liq-apps', posAppColumns, pos.apps.filter((a) => a.loans), { sorted: { key: 'below105', dir: 'descending' } })}
-${table('liq-loans', posColumns, pos.rows, { sorted: { key: 'health', dir: 'ascending' } })}
-<p class="muted">The ${n0(pos.rows.length)} loans closest to liquidation, as of ${utc(pos.asOf)}, valued from the chain with the prices Folks Finance's own oracle holds. Loans holding an LP token aren't valued here. Folks Finance has no button for liquidating a loan: liquidators are bots, and its <a href="https://docs.folks.finance/architecture/liquidation">liquidation docs</a> explain how it works. Each loan's escrow account, with its on-chain state, opens on Lora.</p>`
-    : '';
-  const dayRows = q.daily.slice(-60).reverse();
-  const recentDays = q.series.slice(-90);
-  const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
-  const dayChart = recentDays.some((d) => d.count > 0)
-    ? barChart({ rows: recentDays, value: (d) => d.count, xLabel: mark, tip: (d) => `${dayLabel(d.day)}${d.partial ? ' so far' : ''}: ${n0(d.count)} ${plural(d.count, 'liquidation')}`, aria: 'Liquidations each day, last 90 days', labelLast: false, caption: 'Liquidations each UTC day, last 90 days. The lighter column is today so far.' }) +
-      (recentDays.filter((d) => d.algo != null).length > 1 ? lineChart({ rows: recentDays, value: (d) => d.algo, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ALGO $${d.algo?.toFixed(4) ?? '—'}`, aria: "ALGO's price each day, last 90 days", format: (v) => `$${v.toFixed(2)}`, caption: "ALGO's price on the same days, on its own axis: each day's last reading, or its opening price before collection began." }) : '')
-    : '';
-  const body = `
-${lendingTabs('Liquidations', r)}
-<h1>Liquidations</h1>
-<p class="lede">${LIQ_WHAT}: the loan, who liquidated it, what they repaid and the collateral they took.</p>
-<p class="finding">${finding}</p>
-<div class="tiles">${tile('Last 24 hours', n0(day.count), `${n0(day.escrows)} loans`)}${tile('Last 7 days', n0(w['7d'].count), `${n0(w['7d'].escrows)} loans`)}${tile('Last 30 days', n0(month.count), `${n0(month.escrows)} loans`)}${tile('Last year', n0(year.count), `${n0(year.escrows)} loans`)}</div>
-${closest}
-<h2>Borrowed assets repaid, last 30 days</h2>
-${table('liq-assets', assetColumns, month.assets, { sorted: { key: 'count', dir: 'descending' } })}
-<p class="muted">Dollar values are for ALGO and USDC only; a + means other assets were repaid too and aren't valued.</p>
-${year.top?.length ? `<h2>Who liquidates, last year</h2>
-<p class="muted">${n0(year.liquidators)} ${plural(year.liquidators, 'account')} did them; the top 3 did ${pct(year.topShare, 0)}. Liquidators take the collateral at a discount to the debt they repay, so the repaid amount is what they paid, not what they made.</p>
-${table('liq-liquidators', liquidatorColumns, year.top, { sorted: { key: 'count', dir: 'descending' } })}` : ''}
-<h2>By loan app, last 30 days</h2>
-${table('liq-lenders', lenderColumns, month.lenders, { sorted: { key: 'count', dir: 'descending' } })}
-<h2>Most recent liquidations</h2>
-<label class="search-label" for="liq-search">Find an account or asset</label>
-<input id="liq-search" class="search" type="search" placeholder="Address or asset" data-filter="liq-table" autocomplete="off">
-${table('liq-table', columns, q.rows.slice(0, 500), { sorted: { key: 'time', dir: 'descending' } })}
-<h2>Per day</h2>
-${dayChart}
-<h3>Last 60 days</h3>
-${table('liq-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'count', label: 'Liquidations', num: true, fmt: n0 }, { key: 'algo', label: 'ALGO price', num: true, fmt: (v) => (v == null ? '—' : `$${v.toFixed(4)}`) }], dayRows, { sorted: { key: 'day', dir: 'descending' } })}
-<p class="downloads">A liquidation is a call to one of Folks Finance's six loan apps (v2) of its <code>liquidate</code> method, read from the chain; the repayment is the transaction just before it in the group and the collateral is the f-token sent to the liquidator. Showing the newest 500 of ${n0(q.rows.length)}. ALGO's price is each day's last reading, or its opening price for days before collection began. Download: <a href="${r}data/liquidations.csv">CSV</a> · <a href="${r}data/liquidations.json">JSON</a>${pos ? ` · <a href="${r}data/loans-at-risk.csv">loans closest to liquidation (CSV)</a>` : ''}</p>`;
-  return page({ title: 'Liquidations · ALGO Tables', description: `${LIQ_WHAT}: each liquidated loan, the liquidator, what was repaid and the collateral taken.`, depth: 1, active: 'Liquidations', body, meta });
-}
-function liquidationsPendingPage({ meta }) {
-  const body = `<h1>Liquidations</h1>\n<p class="lede">${LIQ_WHAT}. The first ones come in with the next collector run.</p>`;
-  return page({ title: 'Liquidations · ALGO Tables', description: `${LIQ_WHAT}.`, depth: 1, active: 'Liquidations', body, meta });
-}
 
 // An account's own page: its blocks against what its stake predicts, its pay, and its keys.
 const expectedFmt = (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—');
@@ -2473,15 +2344,9 @@ function methodologyPage({ meta, cross }) {
 <h2>Lending</h2>
 <ul>
 <li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
-<li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), the open loans, and the debt in loans that a 10% or 20% fall in ALGO would make liquidatable, as on Liquidations. History starts when this site began keeping it and isn't backfilled.</li>
+<li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), and the open loans. History starts when this site began keeping it and isn't backfilled.</li>
 <li><strong>Stablecoins</strong> are USDC and USDt only. Each is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and, for USDC, Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
-<li><strong>Who owes the most</strong> comes from the same scan of every open loan as Liquidations: a loan is one escrow account, owned by the address in its state, and a borrower with several loans appears once per loan. Loans holding assets the oracle doesn't price (liquidity tokens) are left out, so a share is of the debt that could be valued.</li>
-</ul>
-<h2>Liquidations</h2>
-<ul>
-<li><strong>What counts:</strong> a call to one of Folks Finance's six loan apps (${Object.keys(LOAN_APPS).join(', ')}) of its <code>liquidate</code> method, found by the method's 4-byte selector (4a5e7f23) in the call's first argument, read from Nodely's indexer a few hundred thousand rounds at a time, newest first, back one year. Other lenders aren't covered: Algofi Lend has wound down and DorkFi is not collected.</li>
-<li><strong>Each row</strong> is decoded from the transaction group: the liquidated loan is the escrow account named in the call; the repayment is the transaction just before the call, and its asset is the borrowed asset; the collateral is the f-token (Folks Finance's receipt token for a deposit) its inner transactions pay to the liquidator, and the protocol's fee is the part paid to its reserve. Collateral amounts are in f-tokens, not the underlying asset.</li>
-<li><strong>Values</strong> are in dollars only for ALGO (at the current price) and USDC; other assets are counted but not valued, so a total marked + leaves some out. A liquidator who repays and takes collateral in one group counts once per call.</li>
+<li><strong>Who owes the most</strong> comes from a scan of every open loan: a loan is one escrow account, owned by the address in its state, and a borrower with several loans appears once per loan. Loans holding assets the oracle doesn't price (liquidity tokens) are left out, so a share is of the debt that could be valued.</li>
 </ul>
 <h2>Flows</h2>
 <ul>
@@ -2538,7 +2403,7 @@ function methodologyPage({ meta, cross }) {
 <ul>
 <li><strong>Balances</strong> come from Nodely's indexer: every account holding over 1 million ALGO, listed every 6 hours. Shares are of all ALGO in accounts, from algod's ledger supply.</li>
 <li><strong>Biggest changes</strong> compare today's balances with a snapshot of the same list kept once a day (the last listing of each UTC day, in whole ALGO, 35 days back), so a comparison appears once a snapshot that old exists. Only accounts over the threshold at both times are ranked, so an account that crossed it, or fell below it, isn't, and a balance moving between one owner's accounts shows as both a rise and a fall.</li>
-<li><strong>Folks Finance loans</strong> on an account page list the collateral an account has deposited and what it has borrowed, from the loan apps' records (a loan lives in its own account, which names its owner). They are read about every run with the loans near liquidation (<code>data/folks-loans.json</code>), so they can be a few minutes old; a loan holding under $1 is left out, and so is one with an asset the oracle doesn't price, such as a liquidity token. Amounts include interest to the read time and are valued in ALGO like the holdings above, at spot prices. Collateral isn't in the account's wallet, so it is not in the holdings total.</li>
+<li><strong>Folks Finance loans</strong> on an account page list the collateral an account has deposited and what it has borrowed, from the loan apps' records (a loan lives in its own account, which names its owner). They are read about every run with the loan scan (<code>data/folks-loans.json</code>), so they can be a few minutes old; a loan holding under $1 is left out, and so is one with an asset the oracle doesn't price, such as a liquidity token. Amounts include interest to the read time and are valued in ALGO like the holdings above, at spot prices. Collateral isn't in the account's wallet, so it is not in the holdings total.</li>
 <li><strong>Staked in Haystack</strong> on an account page is read from the chain when the page opens: the Haystack staking app (3321763884) keeps a box for each staker, named by the account's public key, and the first 8 bytes of it are the HAY staked (6 decimals). It shows the stake only, not rewards waiting to be claimed, and is valued like the holdings above.</li>
 <li><strong>Holdings</strong> on an account page are valued in ALGO the way the Bonfire page values what is burned: what the amount would fetch sold into the Tinyman and Pact pools for that token, not price times amount, with the Tinyman and Pact liquidity tokens the account holds opened up into their share of each pool. Tokens whose pools hold under $1,000 on one side are left out and counted as a number. Prices and depths are read about twice a day (<code>data/portfolio.json</code>). The balance in the opening sentence follows the live chain balance when it differs from the six-hourly snapshot, with the snapshot's figure beside it.</li>
 <li><strong>Online</strong> is the account's participation status, and <strong>takes rewards</strong> its incentive eligibility, as on Stake.</li>
@@ -2574,7 +2439,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null }) {
+export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -2592,9 +2457,11 @@ export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, m
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquidations, movers: mv, lending, markets, technicals, health, quantum, burnList, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, movers: mv, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
-  await writeOut(`${dir}/security-budget/index.html`, securityPage({ sb, meta }));
+  await writeOut(`${dir}/validation/index.html`, securityPage({ sb, meta }));
+  // The page used to live at /security-budget/; anyone with the old link lands on the new one.
+  await writeOut(`${dir}/security-budget/index.html`, '<!doctype html><meta charset="utf-8"><title>Moved to Validation</title><meta http-equiv="refresh" content="0; url=../validation/"><link rel="canonical" href="../validation/"><p>This page is now <a href="../validation/">Validation</a>.</p>');
   await writeOut(`${dir}/stake/index.html`, stakePage({ stake, reti, meta }));
   if (reti) {
     await writeOut(`${dir}/stake/reti/index.html`, retiPage({ reti, meta }));
@@ -2634,12 +2501,6 @@ export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, m
   if (quantum) await writeOut(`${dir}/data/quantum.json`, { generatedAt: meta.generatedAt, ...quantum });
   await writeOut(`${dir}/lending/index.html`, lending ? lendingPage({ g: lending, tokens, meta }) : lendingPendingPage({ meta }));
   if (lending) await writeOut(`${dir}/data/lending.json`, { generatedAt: meta.generatedAt, ...lending });
-  await writeOut(`${dir}/liquidations/index.html`, liquidations ? liquidationsPage({ q: liquidations, tokens, apps, meta }) : liquidationsPendingPage({ meta }));
-  if (liquidations) {
-    await writeOut(`${dir}/data/liquidations.json`, { generatedAt: meta.generatedAt, windows: liquidations.windows, daily: liquidations.daily, rows: liquidations.rows, closestToLiquidation: liquidations.positions });
-    if (liquidations.positions) await writeOut(`${dir}/data/loans-at-risk.csv`, toCSV(liquidations.positions.rows.map((x) => ({ ...x, borrowedAssets: x.borList.map((a) => a.unit || a.id).join(' '), collateralAssets: x.colList.map((a) => a.unit || a.id).join(' ') })), ['lender', 'owner', 'escrow', 'health', 'borrowed', 'collateral', 'borrowedAssets', 'collateralAssets', 'stable']));
-    await writeOut(`${dir}/data/liquidations.csv`, toCSV(liquidations.rows.map((x) => ({ ...x, time: new Date(x.time * 1000).toISOString() })), ['time', 'round', 'lender', 'escrow', 'liquidator', 'assetName', 'repaid', 'usd', 'collateralName', 'seized', 'fee', 'tx']));
-  }
   for (const a of accounts) {
     await writeOut(`${dir}/account/${a.address}/index.html`, accountPage({ a, apps, meta }));
     const { proposer, ...known } = a;
@@ -2693,9 +2554,9 @@ export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, m
   await writeOut(`${dir}/404.html`, notFoundPage({ meta }));
   await writeOut(`${dir}/data/version.json`, { build: BUILD, generatedAt: meta.generatedAt });
 
-  await writeOut(`${dir}/data/security-budget.json`, { generatedAt: meta.generatedAt, ...sb });
-  await writeOut(`${dir}/data/security-budget-monthly.csv`, toCSV(sb.monthly, ['month', 'partial', 'days', 'blocks', 'paidBlocks', 'payout', 'payoutUsd', 'fees', 'feesUsd', 'feeShare', 'txns', 'feePerTxn', 'neededFeePerTxn', 'bonusEnd']));
-  await writeOut(`${dir}/data/security-budget-daily.csv`, toCSV(sb.daily, ['date', 'partial', 'firstRound', 'lastRound', 'blocks', 'paidBlocks', 'payout', 'fees', 'price', 'txns', 'bonus', 'suspensions']));
+  await writeOut(`${dir}/data/validation.json`, { generatedAt: meta.generatedAt, ...sb });
+  await writeOut(`${dir}/data/validation-monthly.csv`, toCSV(sb.monthly, ['month', 'partial', 'days', 'blocks', 'paidBlocks', 'payout', 'payoutUsd', 'fees', 'feesUsd', 'feeShare', 'txns', 'feePerTxn', 'neededFeePerTxn', 'bonusEnd']));
+  await writeOut(`${dir}/data/validation-daily.csv`, toCSV(sb.daily, ['date', 'partial', 'firstRound', 'lastRound', 'blocks', 'paidBlocks', 'payout', 'fees', 'price', 'txns', 'bonus', 'suspensions']));
   const { pages: accountPages, ...stakeTable } = stake;
   await writeOut(`${dir}/data/stake.json`, { generatedAt: meta.generatedAt, ...stakeTable });
   await writeOut(`${dir}/data/stake.csv`, toCSV(stake.rows, ['address', 'name', 'stake', 'status', 'eligible', 'blocks7', 'blocks30', 'blocks90', 'expected30', 'ratio30', 'payout30', 'lastProposed', 'hoursSinceProposal', 'suspensions90']));
