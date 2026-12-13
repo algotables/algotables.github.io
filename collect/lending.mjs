@@ -145,14 +145,11 @@ export function buildLending(G, P, names = {}) {
       fall20: fall(0.2) == null ? null : Math.round(fall(0.2)),
     };
   }
-  const top = (P?.top ?? []).map((l) => ({ ...l, share: P.debt ? l.borrowed / P.debt : 0 }));
   return {
     asOf: G.at,
     rows,
     totals: { deposits: sum('depositsUsd'), borrowed: sum('borrowedUsd'), utilisation: sum('depositsUsd') ? sum('borrowedUsd') / sum('depositsUsd') : null, unpriced: rows.filter((r) => r.depositsUsd == null).length },
     history: Object.entries(G.history).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, h]) => ({ day, ...h })),
-    topLoans: top,
-    topShare: top.reduce((t, l) => t + l.share, 0),
     loans: Object.values(P?.apps ?? {}).reduce((t, a) => t + a.loans, 0),
     stables: buildStables(G, rows),
   };

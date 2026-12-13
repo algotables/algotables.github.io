@@ -456,7 +456,7 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   const g = buildLending(G, { at: nowSec, debt: 1000, top: [{ app: 971388489, escrow: 'E', owner: 'O', borrowed: 250, health: 1.4 }], apps: { 971389489: { loans: 7 } } }, { 2611138444: { u: 'fX', n: 'Folks X', d: 6 } });
   const algo = g.rows.find((r) => r.id === 0);
   assert(Math.abs(algo.deposits - 119251357.804901) < 1e-6 && Math.abs(algo.depositsUsd - 119251357.804901 * 0.12) < 1 && Math.abs(algo.utilisation - (69448611125135 + 1461820550174) / 119251357804901) < 1e-9, `lending ALGO row: ${JSON.stringify(algo)}`);
-  assert(g.rows[0].id === 0 && g.rows[1].unit === 'fX' && g.rows[1].depositsUsd == null && g.totals.unpriced === 1 && g.topLoans[0].share === 0.25 && g.loans === 7, 'lending rows rank by value, name assets and leave unpriced pools unvalued');
+  assert(g.rows[0].id === 0 && g.rows[1].unit === 'fX' && g.rows[1].depositsUsd == null && g.totals.unpriced === 1 && g.loans === 7, 'lending rows rank by value, name assets and leave unpriced pools unvalued');
   assert(g.history.length === 1 && g.history[0].borrowed > 0 && g.history[0].loans === 7, `lending snapshot: ${JSON.stringify(g.history)}`);
   {
     const day = (n) => new Date((nowSec - n * 86_400) * 1000).toISOString().slice(0, 10);
@@ -626,9 +626,9 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
 {
   const lendHtml = await readFile(`${dir}/site/lending/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(/lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
+  assert(/lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and stablecoins');
   assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
-  assert(!/Health under 1\.05|At risk if ALGO/.test(lendHtml), 'the Lending page carries no liquidation-risk columns');
+  assert(!/Who owes the most|lending-top/.test(lendHtml) && !/Health under 1\.05|At risk if ALGO/.test(lendHtml), 'the Lending page carries no liquidation-risk columns');
   const bonfireHtml = await readFile(`${dir}/site/bonfire/index.html`, 'utf8');
   assert(bonfireHtml.includes('id="bonfire-table"') && bonfireHtml.includes('aria-current="page">Bonfire') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="bonfire/"'), 'the Bonfire page, its nav entry and its home section are built');
   const quantumHtml = await readFile(`${dir}/site/quantum/index.html`, 'utf8');

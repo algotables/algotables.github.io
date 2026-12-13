@@ -1267,14 +1267,6 @@ function lendingPage({ g, tokens, meta }) {
     { key: 'depositRate', label: 'Deposit rate', num: true, fmt: (v) => pct(v, 2) },
     { key: 'stableRate', label: 'Stable rate', num: true, fmt: (v) => (v == null ? '—' : pct(v, 2)), phone: false },
   ];
-  const topColumns = [
-    { key: 'share', label: 'Share of debt', num: true, fmt: (v) => pct(v, 1) },
-    { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` },
-    { key: 'lender', label: 'Loan app', html: (x) => loanApp(x.app, r) },
-    { key: 'owner', label: 'Owner', html: (x) => `<a href="${accountHref(x.owner ?? x.escrow, r)}">${short(x.owner ?? x.escrow)}</a>`, phone: false },
-    { key: 'loan', label: 'Loan', html: (x) => `<a href="${lora.account(x.escrow)}">Open on Lora</a>`, sort: (x) => x.escrow, phone: false },
-    { key: 'health', label: 'Health', num: true, fmt: (v) => v.toFixed(2) },
-  ];
   const t = g.totals;
   const days = g.history.slice(-90);
   const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
@@ -1306,9 +1298,8 @@ ${stablesHtml}
 <h2>Pools</h2>
 ${table('lending-pools', columns, g.rows, { sorted: { key: 'borrowed', dir: 'descending' } })}
 ${historyHtml}
-${g.topLoans.length ? `<h2>Who owes the most</h2>\n${table('lending-top', topColumns, g.topLoans, { sorted: { key: 'share', dir: 'descending' } })}` : ''}
 <p class="downloads">Rates are yearly. ${t.unpriced ? `${n0(t.unpriced)} ${plural(t.unpriced, 'pool')} without an oracle price ${t.unpriced === 1 ? 'is' : 'are'} not valued. ` : ''}Download: <a href="${r}data/lending.json">JSON</a></p>`;
-  return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand: deposits, borrows, utilisation and rates for each asset, and who owes the most.", depth: 1, active: 'Lending', body, meta });
+  return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand: deposits, borrows, utilisation and rates for each asset.", depth: 1, active: 'Lending', body, meta });
 }
 function lendingPendingPage({ meta }) {
   return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand.", depth: 1, active: 'Lending', body: '<h1>Lending</h1>\n<p class="lede">The first pools come in with the next collector run.</p>', meta });
@@ -1487,7 +1478,6 @@ function bonfirePendingPage({ meta }) {
 }
 
 // A Folks Finance loan app, named as apps are on the Apps table: its name linking to its account, then who runs it and its ID.
-const loanApp = (app, root) => `<a class="tok" href="${accountHref(appAddress(app), root)}">${esc(LOAN_APPS[app] ?? `App ${app}`)}</a><span class="muted sub">Folks Finance · ${app}</span>`;
 
 // An account's own page: its blocks against what its stake predicts, its pay, and its keys.
 const expectedFmt = (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—');
@@ -2365,7 +2355,6 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
 <li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), and the open loans. History starts when this site began keeping it and isn't backfilled.</li>
 <li><strong>Stablecoins</strong> are USDC and USDt only. Each is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and, for USDC, Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
-<li><strong>Who owes the most</strong> comes from a scan of every open loan: a loan is one escrow account, owned by the address in its state, and a borrower with several loans appears once per loan. Loans holding assets the oracle doesn't price (liquidity tokens) are left out, so a share is of the debt that could be valued.</li>
 </ul>
 <h2>DeFi</h2>
 <p>The DeFi page reads DefiLlama's public API about every six hours: the value locked on Algorand each day (its chain total), the dollar stablecoins in circulation each day, and every protocol with funds on Algorand, ranked by what it holds there. Values are in US dollars as DefiLlama counts them. Growth over a month or a year is shown only where there is growth; the charts show the whole history. ALGO's market cap and rank come from CoinGecko's list.</p>
