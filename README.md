@@ -12,6 +12,7 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Tokens** and **Apps**: activity per asset and per project, with daily charts and window tables.
 - **Accounts**: look up any address for balances, tokens, block proposals, Folks Finance loans and Haystack staking, read live in your browser.
 - **Flows**: where ALGO and USDC moved, by window.
+- **Compare**: the cost and time to send on Algorand next to Bitcoin, Ethereum and Solana, and what banks and apps charge to send money abroad.
 - **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins.
 - **Lending**: Folks Finance pools, rates and balances.
 - **Bonfire**: burn pools and burn lists.

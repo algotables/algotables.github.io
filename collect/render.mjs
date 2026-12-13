@@ -113,6 +113,7 @@ function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
   const links = [
     ['quantum/index.html', 'Quantum'],
+    ['compare/index.html', 'Compare'],
     ['validation/index.html', 'Validation'],
     ['stake/index.html', 'Stake'],
     ['tokens/index.html', 'Tokens'],
@@ -408,12 +409,14 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
+function homePage({ compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
   const moved = (f, w, label) => tile(`${label}, last ${w === '24h' ? '24 hours' : '30 days'}`, n0(f.windows[w].moves), `${compact(f.windows[w].amount)} ${f.unit}`);
   const usdc = lending?.stables?.coins?.find((c) => c.unit === 'USDC' && c.supply > 0) ?? null;
+  const cAlgo = compare?.chains?.find((c) => c.id === 'algorand');
+  const compareWin = cAlgo ? `${feeUsd(cAlgo.feeUsd)} to send` : '';
   const t24 = tokens?.windows?.['24h'];
   const a24 = apps?.windows?.['24h'];
   const fees30Usd = ok(h.txns30) && ok(h.feePerTxn) && ok(h.priceUsd) ? h.txns30 * h.feePerTxn * h.priceUsd : null;
@@ -447,6 +450,7 @@ ${usdc ? big(usd(usdc.supply), 'USDC on Algorand', 'Send it to and from Kraken a
 <p class="lede">Every page is live, sourced and downloadable.</p>
 <div class="explore">
 ${xcard('⚛️', 'Quantum', 'quantum/', 'Post-quantum Falcon signing, live on mainnet.', quantum ? `${n0(quantum.windows['24h'].transactions)} Falcon transactions today` : '')}
+${xcard('⚖️', 'Compare', 'compare/', 'Cost and time to send, next to Bitcoin, Ethereum and Solana.', compareWin ? compareWin : '')}
 ${xcard('🛡️', 'Validation', 'validation/', 'What validators earn for securing every block.', ok(h.payout30) ? `${compact(h.payout30)} ALGO paid in ${h.windowDays} days` : '')}
 ${xcard('⚡', 'Stake', 'stake/', 'Everyone proposing blocks, and every way to stake.', ok(s.onlineStake) ? `${compact(s.onlineStake)} ALGO online` : '')}
 ${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour to all time.', t24?.tokens ? `${n0(t24.tokens)} tokens on the move today` : '')}
@@ -480,6 +484,7 @@ export const DATA_FILES = [
   { page: 'Tokens', href: 'tokens/', what: 'Token transfers, wallets and ranks for every window, from the last hour to all time.', files: ['tokens.json', 'tokens.csv'] },
   { page: 'Apps', href: 'apps/', what: 'App calls, wallets and ranks for apps and the projects they belong to, for every window.', files: ['apps.json', 'apps.csv', 'app-projects.csv'] },
   { page: 'Accounts', href: 'accounts/', what: 'Every account holding over 1 million ALGO: balance, share, status, and what it is.', files: ['accounts.json', 'accounts.csv'] },
+  { page: 'Compare', href: 'compare/', what: 'The cost and time to send on Algorand, Bitcoin, Ethereum and Solana, and what banks and transfer apps charge to send $500 abroad.', files: ['compare.json'] },
   { page: 'DeFi', href: 'defi/', what: "Value locked in Algorand DeFi, the protocols behind it and dollar stablecoins, with a year of daily history, from DefiLlama.", files: ['defi.json'] },
   { page: 'Flows: ALGO', href: 'flows/', what: 'Payments of 100,000 ALGO or more, with who sent and received them, and the totals for each window.', files: ['flows.json', 'flows.csv'] },
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
@@ -988,7 +993,7 @@ const STEP_INFO = {
   accounts: ['Account balances', 'Accounts'], names: ['Account names', 'Accounts'], 'largest accounts': ['Largest accounts', 'Accounts'], reti: ['Réti validators', 'Stake'], 'ways to stake': ['Ways to stake', 'Stake'],
   flows: ['Large payments', 'Flows'], 'folks loans': ['Folks Finance loans', 'Lending'], 'asset names': ['Lending asset names', 'Lending'], 'lending pools': ['Lending pools', 'Lending'], stablecoins: ['Stablecoin supply', 'Lending'],
   'burn address tokens': ['Burn address tokens', 'Bonfire'], 'burn address pools': ['Burned liquidity pools', 'Bonfire'], history: ['Block history', 'Chain'], 'token history': ['Token history', 'Tokens'], 'token names': ['Token names', 'Tokens'], 'token pages': ['Token holders', 'Tokens'], 'token checks': ['Token checks', 'Tokens'],
-  'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], defi: ['DeFi (DefiLlama)', 'DeFi'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
+  'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], defi: ['DeFi (DefiLlama)', 'DeFi'], compare: ['Cost comparison', 'Compare'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
 };
 const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'folks loans', 'asset names', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'app calls', 'app names', 'app history']);
 const agoShort = (sec, now) => {
@@ -1303,6 +1308,45 @@ ${g.topLoans.length ? `<h2>Who owes the most</h2>\n${table('lending-top', topCol
 }
 function lendingPendingPage({ meta }) {
   return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand.", depth: 1, active: 'Lending', body: '<h1>Lending</h1>\n<p class="lede">The first pools come in with the next collector run.</p>', meta });
+}
+
+// Compare: what a payment costs and how long it takes, on Algorand and next to other chains and the banks.
+const sayTime = (sec) => (sec < 60 ? `${sec < 10 ? n1(sec) : n0(Math.round(sec))} seconds` : sec < 3600 ? `${n0(Math.round(sec / 60))} minutes` : `${n0(Math.round(sec / 3600))} ${Math.round(sec / 3600) === 1 ? 'hour' : 'hours'}`);
+function comparePage({ c, meta }) {
+  const algo = c.chains.find((x) => x.id === 'algorand');
+  const others = c.chains.filter((x) => x.id !== 'algorand');
+  const cheaper = others.map((x) => x.feeUsd / algo.feeUsd).filter((v) => v > 1);
+  const least = cheaper.length ? Math.min(...cheaper) : null;
+  const times = algo.finalSeconds ? others.map((x) => x.finalSeconds / algo.finalSeconds).filter((v) => v > 1) : [];
+  const eur = c.corridors[0];
+  const stats = [
+    [feeUsd(algo.feeUsd), 'To send on Algorand', `${n4(algo.fee)} ALGO, right now`],
+    [algo.finalSeconds ? `${n1(algo.finalSeconds)} s` : '—', 'Until final', 'every block is final the moment it lands'],
+    [least ? `${n0(Math.floor(least))}×` : '—', 'Cheaper than the next cheapest here', least ? `${others.find((x) => x.feeUsd / algo.feeUsd === least).name} is the closest` : ''],
+    [eur ? `${feeUsd(algo.feeUsd)} vs $${n1(eur.low)}+` : '—', `To send $${n0(eur?.send ?? 500)} abroad`, eur ? 'network fee on Algorand, against the cheapest bank or app today' : ''],
+  ];
+  const columns = [
+    { key: 'name', label: 'Chain', html: (x) => (x.id === 'algorand' ? `<strong>${esc(x.name)}</strong>` : esc(x.name)), sort: (x) => x.name },
+    { key: 'feeUsd', label: 'Cost of a payment', num: true, fmt: feeUsd },
+    { key: 'finalSeconds', label: 'Time to final', num: true, fmt: (v) => (v ? sayTime(v) : '—') },
+    { key: 'times', label: 'Algorand is', html: (x) => (x.id === 'algorand' ? '' : `${x.feeUsd > algo.feeUsd ? `${n0(Math.floor(x.feeUsd / algo.feeUsd))}× cheaper` : ''}${x.feeUsd > algo.feeUsd && algo.finalSeconds && x.finalSeconds > algo.finalSeconds ? ', ' : ''}${algo.finalSeconds && x.finalSeconds > algo.finalSeconds ? `${n0(Math.floor(x.finalSeconds / algo.finalSeconds))}× faster to final` : ''}`), sort: (x) => x.feeUsd, phone: false },
+  ];
+  const cCols = [
+    { key: 'word', label: 'Sending $' + n0(eur?.send ?? 500) + ' to', html: (x) => esc(x.word), sort: (x) => x.word },
+    { key: 'low', label: 'Cheapest', num: true, fmt: (v) => `$${n1(v)}` },
+    { key: 'high', label: 'Dearest', num: true, fmt: (v) => `$${n1(v)}` },
+    { key: 'providers', label: 'Banks and apps compared', num: true, fmt: n0, phone: false },
+  ];
+  const body = `
+${pageHero('COMPARE · SPEED AND COST', 'Compare', 'What it costs and how long it takes to send money on Algorand, next to the other big chains and the banks.', stats)}
+<p class="lede">A payment on Algorand costs ${feeUsd(algo.feeUsd)} and is final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}. Live fees, read every 15 minutes.</p>
+<h2>Chains</h2>
+${table('compare-chains', columns, c.chains, { sorted: { key: 'feeUsd', dir: 'ascending' } })}
+${c.corridors.length ? `<h2>Banks and apps</h2>
+${table('compare-banks', cCols, c.corridors, { sorted: { key: 'low', dir: 'ascending' } })}
+<p class="downloads">Fees and exchange-rate margin together, from Wise's public comparison of ${n0(Math.max(...c.corridors.map((x) => x.providers)))} banks and transfer apps. Moving money into and out of USDC costs something at each end, so the fair comparison with these figures is the network fee: ${feeUsd(algo.feeUsd)}.</p>` : ''}
+<p class="downloads">How each figure is made is on <a href="../methodology/index.html">Method</a>. Download: <a href="../data/compare.json">JSON</a></p>`;
+  return page({ title: 'Compare · ALGO Tables', description: 'What a payment costs and how long it takes on Algorand, Bitcoin, Ethereum and Solana, and what banks and transfer apps charge to send money abroad.', depth: 1, active: 'Compare', body, meta });
 }
 
 // DeFi on Algorand, from DefiLlama's public API.
@@ -2221,6 +2265,12 @@ function methodologyPage({ meta, cross }) {
 <li><strong>No block or heartbeat:</strong> an account's page warns when its node has gone so long without either that a working node with its stake would do so less than 0.1% of the time. With <em>s</em> its share of online stake, the chance of no block in <em>r</em> rounds is (1 − <em>s</em>)<sup><em>r</em></sup>. The protocol counts a heartbeat like a block when it judges an account absent, and sets one just ahead when an account goes online, so a node that just came online isn't flagged.</li>
 <li>Other accounts have a page too: those in a move of 1M or more on Flows, the 10 largest holders of each token in the top ${HOLDER_PAGES_TOP} of any window, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Any other account opens the live lookup. Balances and full histories are on Lora.</li>
 </ul>
+<h2>Compare</h2>
+<ul>
+<li><strong>Cost of a payment</strong> is a plain transfer priced at the current fee rate and coin price (prices from the Markets table). Algorand charges 0.001 ALGO. Bitcoin's rate is the fastest recommended rate from mempool.space times 141 virtual bytes, a typical one-input, two-output transfer. Ethereum's is the gas price from a public node times 21,000 gas. Solana's is its fixed signature fee of 5,000 lamports. Priority tips and busy-time surges are not included.</li>
+<li><strong>Time to final</strong> is when a payment can no longer be reversed: Algorand's block time, Bitcoin's usual six confirmations (about an hour), Ethereum's two epochs (about 13 minutes) and Solana's finalised commitment (about 13 seconds). These last three are protocol figures, not live measurements.</li>
+<li><strong>Banks and apps</strong> are the providers in Wise's public comparison of sending $500 to each currency. The cost is what the recipient gets short of the mid-market rate, so it covers the fee and the exchange-rate margin. Quotes are refreshed about hourly.</li>
+</ul>
 <h2>Quantum</h2>
 <ul>
 <li><strong>Falcon transactions</strong> are the transactions the indexer lists with a post-quantum signature (<code>pqsig</code>): native Falcon-1024 accounts, live on mainnet since August 20, 2026. The earlier way of using Falcon, a logic signature that checks the signature in a program, isn't counted. Algorand's own totals can differ for that reason, and in how they count.</li>
@@ -2368,7 +2418,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -2386,7 +2436,7 @@ export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, m
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/validation/index.html`, securityPage({ sb, meta }));
   // The page used to live at /security-budget/; anyone with the old link lands on the new one.
@@ -2425,6 +2475,10 @@ export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, m
   await writeOut(`${dir}/data/folks-loans.json`, { generatedAt: meta.generatedAt, asOf: Object.keys(fk.owners).length ? fk.at || null : null, note: 'Every Folks Finance loan holding anything, by the account that owns it: [loan app, [[asset ID, collateral in the asset\'s base units]], [[asset ID, borrowed in base units]]]. Collateral and borrows include interest to the read time.', apps: LOAN_APPS, loans: fk.owners });
   if (portfolio) await writeOut(`${dir}/data/portfolio.json`, { generatedAt: meta.generatedAt, ...portfolio });
   if (cross) await writeOut(`${dir}/data/cross-checks.json`, { generatedAt: meta.generatedAt, ...cross });
+  if (compare) {
+    await writeOut(`${dir}/compare/index.html`, comparePage({ c: compare, meta }));
+    await writeOut(`${dir}/data/compare.json`, { generatedAt: meta.generatedAt, ...compare });
+  }
   if (defi) {
     await writeOut(`${dir}/defi/index.html`, defiPage({ d: defi, meta }));
     await writeOut(`${dir}/data/defi.json`, { generatedAt: meta.generatedAt, ...defi });
