@@ -335,3 +335,10 @@ a.xcard:nth-child(3n) .xi { background: linear-gradient(135deg, #b06bff, #ff6bc8
 .xa { position: absolute; top: 18px; right: 20px; color: var(--ink-2); font-size: 1.2rem; opacity: 0.5; transition: transform 0.18s, opacity 0.18s, color 0.18s; }
 a.xcard:hover .xa { transform: translateX(4px); opacity: 1; color: var(--glow-b); }
 @media (prefers-reduced-motion: reduce) { .hero::after, .hero h1, .hero .kicker::before, a.big { animation: none; } a.big:hover, a.xcard:hover, .btn:hover { transform: none; } }
+.brand, .top nav a, .promo, a.btn, a.big, a.xcard { text-decoration: none; }
+.brand { color: var(--ink); flex: none; }
+.promos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.promo-label { margin-right: 4px; color: var(--ink-2); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.promo { display: inline-flex; align-items: center; gap: 4px; padding: 5px 13px; border: 1px solid var(--rule-2); border-radius: 999px; color: var(--ink-2); font-size: 0.8rem; }
+.promo strong { color: var(--ink); font-weight: 650; }
+.hero h1 { max-width: 19ch; font-size: clamp(2.3rem, 5.2vw, 4rem); }
