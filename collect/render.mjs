@@ -1408,7 +1408,6 @@ function quantumPage({ qm, w, meta }) {
     ? `<h2>Adoption</h2>
 <div class="tiles">
 ${tile('New accounts', n0(st.newLast7), 'first seen in the last 7 full days')}
-${st.stillActive != null ? tile('Still active', pct(st.stillActive, 0), 'of every account seen signed in the last 30 days') : ''}
 </div>
 ${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', labelLast: true, caption: `Every account that has signed with Falcon, counted from the day it was first seen${qm.complete ? '' : ' (older days are still being read, so early days can only rise)'}. Hover a column for its numbers.` })}
 ${A.some((d) => d.share != null) ? barChart({ rows: A.filter((d) => d.share != null), value: (d) => d.share, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}${d.partial ? ' so far' : ''}: ${pct(d.share, 2)} of all transactions on Algorand`, aria: 'Falcon share of all transactions each day', labelLast: true, fmt: (v) => pct(v, 1), caption: "Falcon transactions as a share of every transaction on the chain that day. A minting or airdrop campaign from a few accounts can lift it for a day, so read it next to the account count above." }) : ''}`
