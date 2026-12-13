@@ -342,7 +342,6 @@ a.xcard:hover .xa { transform: translateX(4px); opacity: 1; color: var(--glow-b)
 .brand, .top nav a, .promo, a.btn, a.big, a.xcard { text-decoration: none; }
 .brand { color: var(--ink); flex: none; }
 .promos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.promo-label { margin-right: 4px; color: var(--ink-2); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .promo { display: inline-flex; align-items: center; gap: 4px; padding: 5px 13px; border: 1px solid var(--rule-2); border-radius: 999px; color: var(--ink-2); font-size: 0.8rem; }
 .promo strong { color: var(--ink); font-weight: 650; }
 .hero h1 { max-width: 19ch; font-size: clamp(2.3rem, 5.2vw, 4rem); }
@@ -393,3 +392,13 @@ html.loading::after { content: ""; position: fixed; top: 0; left: 0; right: 0; h
 header.top { view-transition-name: site-header; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.16s; }
 @media (prefers-reduced-motion: reduce) { html.loading::after { animation: none; transform: scaleX(0.6); } }
+
+/* Back to top */
+.to-top { position: fixed; right: 20px; bottom: 20px; z-index: 40; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border: 1px solid var(--rule-2); border-radius: 50%; color: var(--ink); font-size: 1.2rem; line-height: 1; cursor: pointer; background: rgb(14 16 25 / 0.82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 6px 24px rgb(0 0 0 / 0.45); opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity 0.2s, transform 0.2s, border-color 0.15s, background 0.15s; }
+.to-top.show { opacity: 1; transform: none; pointer-events: auto; }
+.to-top:hover { border-color: var(--glow-a); background: rgb(79 140 255 / 0.2); }
+.to-top:focus-visible { outline: 2px solid var(--glow-a); outline-offset: 2px; }
+body:has(.update-toast) .to-top { bottom: 104px; }
+@media (max-width: 480px) { .to-top { right: 14px; bottom: 14px; width: 42px; height: 42px; } body:has(.update-toast) .to-top { bottom: 120px; } }
+@media (prefers-reduced-motion: reduce) { .to-top { transition: none; } }
+@media (max-width: 760px) { .promos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .promos::-webkit-scrollbar { display: none; } .promo { flex: none; white-space: nowrap; } }

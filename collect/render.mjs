@@ -47,7 +47,7 @@ const PROMOS = JSON.parse(readFileSync(new URL('../registry/promos.json', import
 function promoBar() {
   const shown = PROMOS.promos.filter((p) => p.show && /^https:\/\//.test(p.url ?? ''));
   if (!shown.length) return '';
-  return `<div class="promos"><span class="promo-label">${esc(PROMOS.label)}</span>${shown.map((p) => `<a class="promo" href="${esc(p.url)}" rel="noopener sponsored"><strong>${esc(p.name)}</strong> ${esc(p.text)}</a>`).join('')}</div>`;
+  return `<div class="promos" aria-label="${esc(PROMOS.label)}">${shown.map((p) => `<a class="promo" href="${esc(p.url)}" rel="noopener${p.sponsored ? ' sponsored' : ''}"><strong>${esc(p.name)}</strong> ${esc(p.text)}</a>`).join('')}</div>`;
 }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -553,12 +553,11 @@ function securityPage({ sb, meta }) {
     { key: 'source', label: 'Published by', html: (r) => `<a href="${esc(r.source)}">${esc(r.by)}</a>`, phone: false, wrap: true },
   ], [...sb.checks].sort((a, b) => byEnd(b).localeCompare(byEnd(a))), { sorted: { key: 'label', dir: 'descending' } });
   const body = `
-${pageHero('VALIDATION · SECURING EVERY BLOCK', 'Validation', 'Every single block pays the validator who proposed it, round the clock, with nobody switching it on.', [ok(h.payout30) ? [`${compact(h.payout30)} ALGO`, 'Paid to validators', `last ${h.windowDays} days`] : null, ok(h.txns30) ? [compact(h.txns30), 'Transactions secured', `last ${h.windowDays} days`] : null, ok(h.blockTime) ? [`${n1(h.blockTime)} s`, 'A new block every', 'on average'] : null])}
+${pageHero('VALIDATION · SECURING EVERY BLOCK', 'Validation', 'Every single block pays the validator who proposed it, round the clock, with nobody switching it on.', [ok(h.payout30) ? [`${compact(h.payout30)} ALGO`, 'Paid to validators', ok(h.payoutUsd30) ? `last ${h.windowDays} days, about ${usd(h.payoutUsd30)}` : `last ${h.windowDays} days`] : null, ok(h.txns30) ? [compact(h.txns30), 'Transactions secured', `last ${h.windowDays} days`] : null, ok(h.blockTime) ? [`${n1(h.blockTime)} s`, 'A new block every', 'on average'] : null])}
 ${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days Algorand paid its validators ${compact(h.payout30)} ALGO${ok(h.payoutUsd30) ? `, ${usd(h.payoutUsd30)} at each day's price,` : ''} for securing the chain.</p>` : ''}
 <p class="lede">Every block pays the validator who proposed it. Here is the total, month by month.</p>
 ${coverageNote(meta)}
 <div class="tiles">
-${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, ok(h.payoutUsd30) ? `${usd(h.payoutUsd30)} at each day's price; ${usd(h.payout30 * h.priceUsd)} at today's` : h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)} at today's price` : '')}
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028, ${n0(h.daysToEnd)} days away` : '')}
 </div>
 ${monthlyChart(sb.monthly)}
@@ -1398,11 +1397,9 @@ ${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${da
   const body = `
 ${pageHero('POST-QUANTUM · LIVE ON MAINNET', 'Quantum', "Post-quantum Algorand isn't a roadmap. It's mainnet: real transactions, signed by real accounts, every day.", [[n0(qm.windows['24h'].transactions), 'Falcon transactions', 'last 24 hours'], [n0(qm.transactionsTotal), 'Falcon transactions in total', qm.complete ? 'since August 20, 2026' : 'counted so far'], [n0(qm.accountsSeen), 'Accounts signing with Falcon', qm.complete ? 'since August 20, 2026' : 'seen so far']])}
 <p class="lede">Since August 20, 2026, any Algorand account can sign with Falcon-1024, a scheme built to resist quantum computers. ${esc(finding)}</p>
-<div class="tiles">
+${w === '24h' ? '' : `<div class="tiles">
 ${tile(`Transactions ${WINDOW_PHRASE[w]}`, `${n0(W.transactions)}${W.partial ? '+' : ''}`, `from ${n0(W.accounts)} ${plural(W.accounts, 'account')}`)}
-${tile('Transactions in total', n0(qm.transactionsTotal), qm.complete ? 'since August 20, 2026' : 'so far; older days are still being read')}
-${tile('Accounts seen', n0(qm.accountsSeen), qm.complete ? 'since August 20, 2026' : 'so far')}
-</div>
+</div>`}
 ${qm.complete ? '' : '<p class="notice">Older days are still being read, so the totals can only rise.</p>'}
 <h2>Activity by window</h2>
 ${table('quantum-windows', [{ key: 'w', label: 'Window', fmt: (v) => (v === 'all' ? 'Since launch' : WINDOW_LABEL[v] ?? v) }, { key: 'transactions', label: 'Falcon transactions', num: true, fmt: (v, row) => `${n0(v)}${row.partial ? ' so far' : ''}` }, { key: 'accounts', label: 'Active accounts', num: true, fmt: n0 }], qm.windowList, { sortable: false })}
@@ -1429,13 +1426,8 @@ function bonfirePage({ bl, meta }) {
 ${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(days[0].day)}. It moves with prices and pool depth as well as with new burns.` })}`
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
-${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned'], algoRow ? [n0(algoRow[4]), 'ALGO burned'] : null])}
+${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [n0(algoRow[4]), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} inside burned liquidity tokens`] : null])}
 <p class="lede">The ARC-54 burn address: anything sent there can never move again. Here is everything burned, ALGO and tokens.</p>
-<div class="tiles">
-${tile('Burned, in ALGO', n0(bl.valueAlgo), `about, across ${n0(bl.priced)} priced tokens and ALGO`)}
-${algoRow ? tile('ALGO burned', n0(algoRow[4]), `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} inside burned liquidity tokens`) : ''}
-${tile('Tokens burned', n0(bl.count), `${n0(bl.priced)} have a price`)}
-</div>
 ${chart}
 <h2>Everything burned</h2>
 <div id="bonfire-table" data-root="${r}"><p class="muted">Loading the list…</p></div>
@@ -1774,13 +1766,9 @@ ${c.down.length ? `<p class="muted">Fell, against ${c.from}</p>\n${table(`ch-${c
 ${c.crossed ? `<p class="muted">${n0(c.crossed)} ${plural(c.crossed, 'account')} newly over ${compact(L.min)} ALGO since ${c.from}, not ranked.</p>` : ''}`).join('\n')}`
     : '<h2>Biggest changes</h2>\n<p class="muted">Needs a day of snapshots; the first comparison appears tomorrow.</p>';
   const body = `
-${pageHero('ACCOUNTS · BELIEVERS, ONLINE', 'Accounts', 'The biggest ALGO balances, and how much of them is online securing the chain.', [[n0(s.accounts), `Accounts over ${compact(L.min)} ALGO`], [pct(s.onlineAlgo / s.held), 'Of their ALGO is online', `${n0(s.online)} accounts`], [n0(s.eligible), 'Accounts taking rewards']])}
+${pageHero('ACCOUNTS · BELIEVERS, ONLINE', 'Accounts', 'The biggest ALGO balances, and how much of them is online securing the chain.', [[n0(s.accounts), `Accounts over ${compact(L.min)} ALGO`, `${of(s.held)} of all ALGO`], [pct(s.onlineAlgo / s.held), 'Of their ALGO is online', `${n0(s.online)} accounts`], [n0(s.eligible), 'Accounts taking rewards']])}
 <p class="finding">The ${n0(s.accounts)} accounts holding over ${compact(L.min)} ALGO hold ${of(s.held)} of all ALGO, and ${pct(s.onlineAlgo / s.held)} of that is online securing the chain.</p>
 <p class="lede">Every account holding over ${compact(L.min)} ALGO, largest first, and how much of it is online securing the chain.</p>
-<div class="tiles">
-${tile(`Accounts over ${compact(L.min)} ALGO`, n0(s.accounts), `${of(s.held)} of all ALGO`)}
-${tile('Online, of their ALGO', pct(s.onlineAlgo / s.held), `${n0(s.online)} accounts, ${n0(s.eligible)} taking rewards`)}
-</div>
 ${changesHtml}
 <h2>All accounts</h2>
 <label class="search-label" for="accounts-search">Find an account</label>
@@ -1881,10 +1869,6 @@ ${top ? `<p class="finding">${esc(tokenName(top))} was the most active token ${p
 <p class="lede">Algorand tokens ranked by how often they move. Each one has its own page.</p>
 ${switcher}
 ${tokenCoverage(tokens, w, meta)}
-<div class="tiles">
-${tile(`Transfers ${phrase}`, n0(W.total))}
-${tile('Assets that moved', n0(W.tokens), 'NFTs included')}
-</div>
 ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), monthly: monthsFor(w, tokens.monthly, W.coverage.from), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
@@ -2102,7 +2086,6 @@ function appsPage({ apps, w, meta }) {
   const walletsText = top ? (isRolling(w) ? `${n0(top.wallets)} wallets` : `about ${walletFmt(w)(top.wallets)} wallets a day`) : '';
   const finding = top ? `<p class="finding">${esc(projectName(apps, top.key))} was used by the most wallets ${phrase}: ${walletsText} signed ${n0(top.calls)} calls to its apps, ${pct(top.share, 1)} of all app calls.</p>` : '';
   const covered = apps.daily.filter((d) => W.coverage.from && d.day >= W.coverage.from && d.day <= W.coverage.to);
-  const appsTile = isRolling(w) ? tile('Apps called', n0(W.apps)) : tile('Apps called a day', n0(covered.reduce((sum, d) => sum + d.apps, 0) / Math.max(1, covered.length)), 'on average');
   if (!isRolling(w) && W.coverage.days === 0) {
     const body = `
 <h1>Apps</h1>
@@ -2112,16 +2095,11 @@ ${switcher}
     return page({ title: `Apps, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The Algorand apps and projects used by the most wallets ${WINDOW_PHRASE[w]}.`, depth, active: 'Apps', body, meta });
   }
   const body = `
-${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and using on Algorand, by the wallets that show up.', [[n0(W.total), 'App calls', phrase], [n0(W.projects), 'Projects used'], top ? [esc(projectName(apps, top.key)), 'Used by the most wallets', walletsText] : null])}
+${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and using on Algorand, by the wallets that show up.', [[n0(W.total), 'App calls', phrase], [n0(W.projects), 'Projects used', isRolling(w) ? `${n0(W.apps)} apps` : ''], top ? [esc(projectName(apps, top.key)), 'Used by the most wallets', walletsText] : null])}
 ${finding}
 <p class="lede">Algorand apps ranked by how many wallets use them, grouped into projects.</p>
 ${switcher}
 ${appsCoverage(apps, w, meta)}
-<div class="tiles">
-${tile(`App calls ${phrase}`, n0(W.total))}
-${tile('Projects used', n0(W.projects))}
-${appsTile}
-</div>
 ${windowChart({ w, recent: apps.recent, daily: apps.daily.map((d) => ({ day: d.day, n: d.calls, apps: d.apps })), monthly: monthsFor(w, apps.monthly, W.coverage.from), meta, aria: `App calls, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} app calls${r.apps ? ` to ${n0(r.apps)} apps` : ''}`, what: 'App calls' })}
 <h2>By project</h2>
 <label class="search-label" for="project-search">Find a project</label>

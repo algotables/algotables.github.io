@@ -827,7 +827,7 @@ const pages = (await readdir(`${dir}/site`, { recursive: true })).filter((f) => 
 for (const f of pages) {
   const html = await readFile(`${dir}/site/${f}`, 'utf8');
   assert(!/allo\.info|explorer\.perawallet|asastats/i.test(html), `${f} links only to Lora for chain data`);
-  assert(!/perawallet/i.test(html) || f === 'index.html', `${f}: the Pera Wallet link is only on the home page`);
+  assert(!/perawallet\.app/i.test(html) || /class="promo" href="https:\/\/perawallet\.app\//.test(html), `${f}: the Pera Wallet link is only the oval in the header bar`);
 }
 const windowTable = (html) => html.match(/<table id="windows"[\s\S]*?<\/table>/)[0];
 assert(!windowTable(projectHtml).includes('<a ') && !windowTable(token100).includes('<a '), "a project's or token's window table doesn't link to the leaderboards");

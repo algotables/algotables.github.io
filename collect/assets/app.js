@@ -1737,3 +1737,22 @@ if (first) {
 }
 run(true);
 keepMenuPlace();
+
+// A back-to-top button, once the page has been scrolled a couple of screens. It lives outside the page content, so it
+// survives moving between pages.
+if (first) {
+  const up = document.createElement('button');
+  up.type = 'button';
+  up.className = 'to-top';
+  up.setAttribute('aria-label', 'Back to top');
+  up.textContent = '↑';
+  up.addEventListener('click', () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  document.body.append(up);
+  let queued = false;
+  const update = () => {
+    queued = false;
+    up.classList.toggle('show', scrollY > Math.max(700, innerHeight * 1.2));
+  };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+}
