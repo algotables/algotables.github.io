@@ -896,8 +896,6 @@ ${W.partial
   ? `<p class="notice">${f.archiveDone ? 'Labelled accounts and group totals cover the last year.' : 'Older history is still being added.'}</p>`
   : (w === '1y' ? f.completeYear : f.complete) ? '' : `<p class="notice">Still filling in: ${f.noun}s go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far.</p>`}
 <div class="tiles">
-${tile(`${Noun}s, ${label}`, n0(W.moves), `${compact(W.amount)} ${f.unit}${W.big ? `, ${n0(W.big)} over ${compact(f.page)}` : ''}`)}
-${tile(`Accounts, ${label}`, n0(W.accountCount), 'sending or receiving')}
 ${top ? tile(`Largest, ${label}`, `${compact(top.amount)} ${f.unit}`, `${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}`) : ''}
 </div>
 ${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), monthly: W.monthly, meta, toNow: true, aria: `${f.unit} moved in large ${f.noun}s, ${label}`, tip: (r) => `${compact(r.n)} ${f.unit} in ${n0(r.moves)} ${plural(r.moves, f.noun)}`, what: `${f.unit} moved in ${f.noun}s of ${n0(f.min)} ${f.unit} or more,` })}
