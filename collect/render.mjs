@@ -2358,7 +2358,7 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Builders</h2>
 <ul>
-<li><strong>Projects</strong> are the public repositories on GitHub tagged algorand (the topic), counted by GitHub's own search: all of them, those pushed to in the last 30 days, and those created in the last 30 days and 12 months. Forks are not counted. A tag is the owner's choice, so the counts measure open-source activity, not everything built on Algorand.</li>\n<li><strong>Teams</strong> are the GitHub organisations of the Algorand project, the Algorand Foundation, TxnLab, Pera Wallet and Akita Labs. Each team's projects are all its public repositories that aren't forks or archived, counted as updated if pushed to in the last 30 days. "Busiest this month" is those projects ranked by stars.</li>
+<li><strong>Projects</strong> are the public repositories on GitHub tagged algorand (the topic), counted by GitHub's own search: all of them, those pushed to in the last 30 days, and those created in the last 30 days and 12 months. Forks are not counted. A tag is the owner's choice, so the counts measure open-source activity, not everything built on Algorand.</li>\n<li><strong>Teams</strong> are the GitHub organisations of the Algorand project, the Algorand Foundation, TxnLab, Pera Wallet, Akita Labs, GalaxyPay, Folks Finance and GoPlausible. Each team's projects are all its public repositories that aren't forks or archived, counted as updated if pushed to in the last 30 days. "Busiest this month" is those projects ranked by stars.</li>
 </ul>
 <h2>Lending</h2>
 <ul>

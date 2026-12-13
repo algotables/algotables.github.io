@@ -6,14 +6,14 @@ const EVERY = 6 * 3600;
 const DAY = 86400;
 const SEARCH = 'https://api.github.com/search/repositories';
 // The teams whose repositories are listed: all their public, non-archived, non-forked projects.
-export const ORGS = [['algorand', 'Algorand'], ['algorandfoundation', 'Algorand Foundation'], ['TxnLab', 'TxnLab'], ['perawallet', 'Pera Wallet'], ['akita-protocol', 'Akita Labs']];
+export const ORGS = [['algorand', 'Algorand'], ['algorandfoundation', 'Algorand Foundation'], ['TxnLab', 'TxnLab'], ['perawallet', 'Pera Wallet'], ['akita-protocol', 'Akita Labs'], ['GalaxyPay', 'GalaxyPay'], ['Folks-Finance', 'Folks Finance'], ['GoPlausible', 'GoPlausible']];
 
 export const emptyBuilders = () => ({ at: null, total: null, updated30: null, new30: null, new365: null, orgs: null });
 
 const dayBefore = (nowSec, n) => new Date((nowSec - n * DAY) * 1000).toISOString().slice(0, 10);
 
 export async function refreshBuilders(B, nowSec) {
-  if (B.at && B.orgs && nowSec - B.at < EVERY) return 'fresh';
+  if (B.at && ORGS.every(([login]) => B.orgs?.[login]) && nowSec - B.at < EVERY) return 'fresh';
   const got = [];
   const count = async (key, q, label) => {
     try {
