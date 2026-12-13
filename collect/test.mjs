@@ -639,7 +639,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
   {
     const accHtml = await readFile(`${dir}/site/accounts/index.html`, 'utf8');
-    assert(accHtml.includes('Biggest changes') && /ch-24h-up/.test(accHtml) && /ch-7d-down/.test(accHtml), 'the Accounts page lists the biggest balance changes');
+    assert(accHtml.includes('Biggest gains') && /ch-24h-up/.test(accHtml) && !/ch-7d-down/.test(accHtml), 'the Accounts page lists the biggest balance changes');
   }
   {
     const mkHtml = await readFile(`${dir}/site/markets/index.html`, 'utf8');

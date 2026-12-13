@@ -1758,13 +1758,12 @@ function accountsPage({ largest, meta }) {
   ];
   const label = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' };
   const changesHtml = L.changes
-    ? `<h2>Biggest changes</h2>
-<p class="muted">Changes under ${n0(MIN_CHANGE)} ALGO are left out.</p>
+    ? `<h2>Biggest gains</h2>
+<p class="muted">Gains under ${n0(MIN_CHANGE)} ALGO are left out.</p>
 ${L.changes.map((c) => `<h3>${label[c.window]}</h3>
-${c.up.length ? `<p class="muted">Rose, against ${c.from}</p>\n${table(`ch-${c.window}-up`, changeColumns, c.up, { sorted: { key: 'change', dir: 'descending' } })}` : ''}
-${c.down.length ? `<p class="muted">Fell, against ${c.from}</p>\n${table(`ch-${c.window}-down`, changeColumns, c.down, { sorted: { key: 'change', dir: 'ascending' } })}` : ''}
+${c.up.length ? `<p class="muted">Since ${c.from}</p>\n${table(`ch-${c.window}-up`, changeColumns, c.up, { sorted: { key: 'change', dir: 'descending' } })}` : ''}
 ${c.crossed ? `<p class="muted">${n0(c.crossed)} ${plural(c.crossed, 'account')} newly over ${compact(L.min)} ALGO since ${c.from}, not ranked.</p>` : ''}`).join('\n')}`
-    : '<h2>Biggest changes</h2>\n<p class="muted">Needs a day of snapshots; the first comparison appears tomorrow.</p>';
+    : '<h2>Biggest gains</h2>\n<p class="muted">Needs a day of snapshots; the first comparison appears tomorrow.</p>';
   const body = `
 ${pageHero('ACCOUNTS · BELIEVERS, ONLINE', 'Accounts', 'The biggest ALGO balances, and how much of them is online securing the chain.', [[n0(s.accounts), `Accounts over ${compact(L.min)} ALGO`, `${of(s.held)} of all ALGO`], [pct(s.onlineAlgo / s.held), 'Of their ALGO is online', `${n0(s.online)} accounts`], [n0(s.eligible), 'Accounts taking rewards']])}
 <p class="finding">The ${n0(s.accounts)} accounts holding over ${compact(L.min)} ALGO hold ${of(s.held)} of all ALGO, and ${pct(s.onlineAlgo / s.held)} of that is online securing the chain.</p>

@@ -1740,7 +1740,7 @@ keepMenuPlace();
 
 // A back-to-top button, once the page has been scrolled a couple of screens. It lives outside the page content, so it
 // survives moving between pages.
-if (first) {
+{
   const up = document.createElement('button');
   up.type = 'button';
   up.className = 'to-top';
