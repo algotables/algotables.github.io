@@ -1687,5 +1687,7 @@ run(true);
   const nav = document.querySelector('.top nav');
   const here = nav?.querySelector('[aria-current="page"]');
   if (!nav || !here || nav.scrollWidth <= nav.clientWidth) return;
-  nav.scrollLeft = Math.max(0, here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2);
+  const h = here.getBoundingClientRect();
+  const n = nav.getBoundingClientRect();
+  nav.scrollLeft += h.left + h.width / 2 - (n.left + n.width / 2);
 })();
