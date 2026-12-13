@@ -101,15 +101,23 @@ export async function collectForward(T, kind, { chainDays, to, startDay, capByte
   }
   const startBytes = budget.bytes;
   let roots = 0;
+  // A query's pages are all fetched before any of it is used, so a chunk that costs more than what is left of the run's
+  // download allowance would be paid for and then thrown away, run after run. Chunks start small and are sized from what
+  // the last one cost so that each fits in about half of what is left.
+  let size = Math.min(CHUNK, 100);
   while (T.fwd < to && budget.bytes - startBytes < capBytes && !spent(reserveMs)) {
     const from = T.fwd + 1;
-    const end = Math.min(to, from + CHUNK - 1);
+    const end = Math.min(to, from + size - 1);
+    const before = budget.nodely;
     const batch = await rootsIn(kind.type, from, end);
     if (kind.prepare && (await kind.prepare(batch)) === false) break;
     for (const root of batch) applyRoot(T, root, kind);
     T.fwd = end;
     roots += batch.length;
     pruneRecent(T);
+    const perRound = Math.max((budget.nodely - before) / (end - from + 1), 1);
+    const room = Math.max(0, budget.maxBytes - budget.nodely);
+    size = Math.max(25, Math.min(CHUNK, Math.floor((room * 0.5) / perRound)));
   }
   return `${roots} transactions, now at round ${T.fwd}`;
 }
