@@ -77,7 +77,8 @@ export async function tinymanTotal(D, prices, reserveMs) {
     const j = await getJSON(`${IDX}/v2/accounts?application-id=${TINYMAN_APP}&exclude=apps-local-state,created-assets,created-apps&limit=1000${next}`);
     for (const a of j.accounts ?? []) {
       const held = a.assets ?? [];
-      if (held.some((x) => BigInt(x.amount) > BIG)) pools.push({ algo: Number(a.amount), held: held.filter((x) => BigInt(x.amount) <= BIG) });
+      const lp = held.find((x) => BigInt(x.amount) > BIG);
+      if (lp) pools.push({ lp: lp['asset-id'], algo: Number(a.amount), held: held.filter((x) => BigInt(x.amount) <= BIG) });
     }
     if (!j['next-token']) { next = null; break; }
     next = `&next=${j['next-token']}`;
@@ -89,13 +90,22 @@ export async function tinymanTotal(D, prices, reserveMs) {
     if (P(id) && D.dec[id] === undefined) D.dec[id] = Number((await getJSON(`${ALGOD}/v2/assets/${id}`)).params.decimals);
   }
   let usd = 0;
+  const each = [];
   for (const p of pools) {
+    const before = usd;
     const sides = p.held.map((x) => (P(x['asset-id']) && D.dec[x['asset-id']] !== undefined ? (Number(x.amount) / 10 ** D.dec[x['asset-id']]) * P(x['asset-id']) : null));
     const priced = sides.filter((v) => v != null);
     if (p.held.length === 1) usd += priced.length ? priced[0] * 2 : Math.max(p.algo / 1e6 - 1, 0) * P(0) * 2; // an ALGO pair
     else if (priced.length) usd += priced.length === 2 ? priced[0] + priced[1] : priced[0] * 2;
+    if (usd > before) each.push([p.lp, usd - before]);
   }
-  return { usd, pools: pools.length };
+  // the biggest pools by liquidity, named by their liquidity token (shown on the Tokens page)
+  const top = [];
+  for (const [lp, v] of each.sort((a, b) => b[1] - a[1]).slice(0, 25)) {
+    const name = (await getJSON(`${ALGOD}/v2/assets/${lp}`, { allow: [404] }))?.params?.name ?? null;
+    top.push({ id: lp, name, usd: Math.round(v) });
+  }
+  return { usd, pools: pools.length, top };
 }
 
 // Pact's pools, a page at a time (each pool carries its own dollar value).
@@ -194,6 +204,7 @@ export function buildDefi(D, markets, own = {}) {
     asOf: D.at,
     tvl, tvlGrowth: { d30: growth(30), d365: growth(365) },
     stable: own.usdc ?? null,
+    pools: D.tiny?.top ?? [],
     protocolCount: rows.filter((x) => !x.inside).length,
     protocols: rows,
     tvlSeries: history,

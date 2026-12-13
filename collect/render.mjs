@@ -1888,7 +1888,7 @@ function tokenCoverage(tokens, w, meta) {
   return `<p class="notice">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${c.from ? ` (${esc(c.from)} to ${esc(c.to)})` : ''}. The rest fills in as the collector works back through older days.</p>`;
 }
 
-function tokensPage({ tokens, w, meta }) {
+function tokensPage({ tokens, w, meta, pools = [] }) {
   const depth = w === '24h' ? 1 : 2;
   const r = '../'.repeat(depth);
   const W = tokens.windows[w];
@@ -1907,6 +1907,9 @@ ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) =>
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
+${pools.length ? `<h2>Biggest Tinyman liquidity pools</h2>
+<p class="muted">Pool tokens move only when someone adds or removes liquidity, so a deep pool can sit low on the activity ranking above. Here the pools are ranked by what they hold, counted from the pool accounts on the chain at Tinyman's asset prices.</p>
+${table('pool-table', [{ key: 'name', label: 'Pool token', html: (x) => `<a href="${lora.asset(x.id)}" rel="noopener">${esc(x.name ?? x.id)}</a>`, wrap: true }, { key: 'usd', label: 'Liquidity', num: true, fmt: (v) => usd(v) }], pools, { sorted: { key: 'usd', dir: 'descending' } })}` : ''}
 <p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} assets that moved. ` : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
 }
@@ -2530,7 +2533,7 @@ export async function renderSite(dir, { builders = null, compare = null, cross =
     await writeOut(`${dir}/data/account/${a.address}.json`, { generatedAt: meta.generatedAt, ...record });
   }
   if (tokens) {
-    for (const w of WINDOWS) await writeOut(`${dir}/${tokenPath(w)}`, tokensPage({ tokens, w, meta }));
+    for (const w of WINDOWS) await writeOut(`${dir}/${tokenPath(w)}`, tokensPage({ tokens, w, meta, pools: defi?.pools ?? [] }));
     for (const p of tokens.pages) {
       await writeOut(`${dir}/token/${p.id}/index.html`, tokenPage({ p, tokens, meta }));
       // Day by day as parallel lists, oldest first; the last day is partial when it's today.
