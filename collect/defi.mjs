@@ -1,11 +1,14 @@
 // DeFi on Algorand, from DefiLlama's public API: total value locked, the protocols behind it and dollar stablecoins,
 // with a year of daily history. Read at most every six hours. Each part is read on its own, so one that fails doesn't
 // hide the others.
+import { readFileSync } from 'node:fs';
 import { getJSON } from './lib.mjs';
 
 const EVERY = 6 * 3600;
 const DAY = 86400;
 
+// Protocols DefiLlama has wrong numbers for, left out of the table (registry/defi-hidden.json).
+const HIDDEN = new Set(JSON.parse(readFileSync(new URL('../registry/defi-hidden.json', import.meta.url), 'utf8')).hidden.map((x) => x.name.toLowerCase()));
 export const emptyDefi = () => ({ at: null, tvl: null, stable: null, protocols: null });
 
 // [{ date, value }] in time order, one per day, at most the last `keep` days.
@@ -67,8 +70,8 @@ export function buildDefi(D, markets) {
     source: 'https://defillama.com/chain/algorand',
     tvl: tvlNow, tvlGrowth: { d30: grew(D.tvl, 30), d365: grew(D.tvl, 365) },
     stable: stableNow, stableGrowth: { d30: grew(D.stable, 30), d365: grew(D.stable, 365) },
-    protocolCount: D.protocolCount ? D.protocolCount - (D.protocols ?? []).filter((x) => x.category === 'CEX').length : 0,
-    protocols: (D.protocols ?? []).filter((x) => x.category !== 'CEX'),
+    protocolCount: D.protocolCount ? D.protocolCount - (D.protocols ?? []).filter((x) => x.category === 'CEX' || HIDDEN.has(x.name.toLowerCase())).length : 0,
+    protocols: (D.protocols ?? []).filter((x) => x.category !== 'CEX' && !HIDDEN.has(x.name.toLowerCase())),
     tvlSeries: D.tvl ?? [], stableSeries: D.stable ?? [],
     algo: algo ? { cap: algo.cap ?? null, rank: algo.rank ?? null, price: algo.price ?? null } : null,
   };

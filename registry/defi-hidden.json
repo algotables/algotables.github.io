@@ -1,0 +1,7 @@
+{
+  "note": "Protocols left out of the DeFi table because DefiLlama's figure for them can't be trusted. Matched by name, case-insensitive. Edit by hand.",
+  "hidden": [
+    { "name": "Messina Liquid Staking", "why": "DefiLlama's figure is a round $1,123,000 that the project itself doesn't match." },
+    { "name": "Algofi Lend", "why": "Algofi wound down in 2023; the figure is a leftover." }
+  ]
+}
