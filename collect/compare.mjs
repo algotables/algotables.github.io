@@ -2,6 +2,7 @@
 // apps charge to send dollars abroad. Bitcoin's fee rate comes from mempool.space, Ethereum's gas price from a public
 // node, the bank and app quotes from Wise's public comparison data. Fee rates are read every run, quotes about hourly.
 // Each part is read on its own, so one that fails doesn't hide the others.
+import { readFileSync } from 'node:fs';
 import { getJSON } from './lib.mjs';
 
 const QUOTES_EVERY = 3300;
@@ -20,9 +21,11 @@ export const emptyCompare = () => ({ at: null, btc: null, eth: null, quotes: nul
 
 // Where each chain stands on post-quantum signatures, from DefiLlama's Quantum Readiness table. Its page carries the
 // table as JSON; the four chains compared here are kept, with the short status line DefiLlama gives each.
-const PQ_EVERY = 6 * 3600;
+const PQ_EVERY = 6 * 3600; // tried with the site's own plain request; the repo's copy covers a refusal
 const PQ_CHAINS = ['algorand', 'bitcoin', 'ethereum', 'solana'];
 export const PQ_SOURCE = 'https://defillama.com/quantum-readiness';
+// The copy kept in the repo, used when the live table can't be read.
+export const PQ_SNAPSHOT = JSON.parse(readFileSync(new URL('../registry/quantum-readiness.json', import.meta.url), 'utf8'));
 export function parseReadiness(html) {
   const m = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html);
   if (!m) throw new Error('no data in the page');
@@ -90,7 +93,7 @@ export function buildCompare(C, markets, blockTime) {
   const price = (id) => markets?.rows?.find((x) => x.id === id)?.price ?? null;
   const algo = price('algorand');
   if (!(algo > 0)) return null;
-  const pq = C.pq ?? {};
+  const pq = C.pq ?? PQ_SNAPSHOT.chains;
   const chains = [{ id: 'algorand', name: 'Algorand', fee: SIZES.falconFee, unit: 'ALGO', feeUsd: SIZES.falconFee * algo, finalSeconds: blockTime > 0 ? blockTime : null, pq: pq.algorand ?? null }];
   const btc = price('bitcoin');
   if (C.btc && btc > 0) chains.push({ id: 'bitcoin', name: 'Bitcoin', fee: (C.btc.satPerVb * SIZES.btcVbytes) / 1e8, unit: 'BTC', feeUsd: ((C.btc.satPerVb * SIZES.btcVbytes) / 1e8) * btc, finalSeconds: FINAL_SECONDS.bitcoin, pq: pq.bitcoin ?? null });
@@ -102,5 +105,5 @@ export function buildCompare(C, markets, blockTime) {
     const rows = C.quotes[`${f}-${t}`];
     return { pair: `${f}-${t}`, word, send: SEND, providers: rows.length, low: rows[0].cost, high: rows[rows.length - 1].cost };
   });
-  return { asOf: C.at, quotesAsOf: C.quotesAt, sources: [PQ_SOURCE, 'https://mempool.space', 'https://ethereum-rpc.publicnode.com', 'https://api.wise.com/v4/comparisons/'], sizes: SIZES, chains, corridors, algoPriceUsd: algo, pqAsOf: C.pqAt ?? null };
+  return { asOf: C.at, quotesAsOf: C.quotesAt, sources: [PQ_SOURCE, 'https://mempool.space', 'https://ethereum-rpc.publicnode.com', 'https://api.wise.com/v4/comparisons/'], sizes: SIZES, chains, corridors, algoPriceUsd: algo, pqAsOf: C.pq ? C.pqAt : Date.parse(`${PQ_SNAPSHOT.checked}T00:00:00Z`) / 1000 };
 }
