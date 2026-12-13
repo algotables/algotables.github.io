@@ -10,8 +10,8 @@ export const CORRIDORS = [['USD', 'EUR', 'euros'], ['USD', 'MXN', 'Mexican pesos
 
 // Typical sizes of a plain payment: a Bitcoin transfer with one input and two outputs weighs about 141 virtual bytes,
 // an Ethereum transfer uses 21,000 gas, a Solana transfer pays its 5,000 lamport signature fee, an Algorand payment
-// pays the 0.001 ALGO minimum fee.
-export const SIZES = { btcVbytes: 141, ethGas: 21_000, solLamports: 5000, algoFee: 0.001 };
+// pays the 0.001 ALGO minimum fee, or 0.003 ALGO when it is signed with a post-quantum Falcon signature.
+export const SIZES = { btcVbytes: 141, ethGas: 21_000, solLamports: 5000, algoFee: 0.001, falconFee: 0.003 };
 // How long until the payment can't be reversed: Bitcoin's usual six confirmations, Ethereum's two epochs, Solana's
 // finalised commitment. Algorand's comes from the live block time, each block being final.
 export const FINAL_SECONDS = { bitcoin: 3600, ethereum: 768, solana: 13 };
@@ -64,6 +64,7 @@ export function buildCompare(C, markets, blockTime) {
   const algo = price('algorand');
   if (!(algo > 0)) return null;
   const chains = [{ id: 'algorand', name: 'Algorand', fee: SIZES.algoFee, unit: 'ALGO', feeUsd: SIZES.algoFee * algo, finalSeconds: blockTime > 0 ? blockTime : null }];
+  chains.push({ id: 'algorand-falcon', name: 'Algorand, quantum-safe (Falcon)', fee: SIZES.falconFee, unit: 'ALGO', feeUsd: SIZES.falconFee * algo, finalSeconds: blockTime > 0 ? blockTime : null });
   const btc = price('bitcoin');
   if (C.btc && btc > 0) chains.push({ id: 'bitcoin', name: 'Bitcoin', fee: (C.btc.satPerVb * SIZES.btcVbytes) / 1e8, unit: 'BTC', feeUsd: ((C.btc.satPerVb * SIZES.btcVbytes) / 1e8) * btc, finalSeconds: FINAL_SECONDS.bitcoin });
   const eth = price('ethereum');

@@ -1317,22 +1317,22 @@ function lendingPendingPage({ meta }) {
 const sayTime = (sec) => (sec < 60 ? `${sec < 10 ? n1(sec) : n0(Math.round(sec))} seconds` : sec < 3600 ? `${n0(Math.round(sec / 60))} minutes` : `${n0(Math.round(sec / 3600))} ${Math.round(sec / 3600) === 1 ? 'hour' : 'hours'}`);
 function comparePage({ c, meta }) {
   const algo = c.chains.find((x) => x.id === 'algorand');
-  const others = c.chains.filter((x) => x.id !== 'algorand');
+  const falcon = c.chains.find((x) => x.id === 'algorand-falcon');
+  const others = c.chains.filter((x) => !x.id.startsWith('algorand'));
   const cheaper = others.map((x) => x.feeUsd / algo.feeUsd).filter((v) => v > 1);
   const least = cheaper.length ? Math.min(...cheaper) : null;
-  const times = algo.finalSeconds ? others.map((x) => x.finalSeconds / algo.finalSeconds).filter((v) => v > 1) : [];
   const eur = c.corridors[0];
   const stats = [
     [feeUsd(algo.feeUsd), 'To send on Algorand', `${n4(algo.fee)} ALGO, right now`],
     [algo.finalSeconds ? `${n1(algo.finalSeconds)} s` : '—', 'Until final', 'every block is final the moment it lands'],
-    [least ? `${n0(Math.floor(least))}×` : '—', 'Cheaper than the next cheapest here', least ? `${others.find((x) => x.feeUsd / algo.feeUsd === least).name} is the closest` : ''],
+    ...(falcon ? [[feeUsd(falcon.feeUsd), 'Quantum-safe payment', `${n4(falcon.fee)} ALGO, signed with Falcon`]] : []),
     [eur ? `${feeUsd(algo.feeUsd)} vs $${n1(eur.low)}+` : '—', `To send $${n0(eur?.send ?? 500)} abroad`, eur ? 'network fee on Algorand, against the cheapest bank or app today' : ''],
   ];
   const columns = [
-    { key: 'name', label: 'Chain', html: (x) => (x.id === 'algorand' ? `<strong>${esc(x.name)}</strong>` : esc(x.name)), sort: (x) => x.name },
+    { key: 'name', label: 'Chain', html: (x) => (x.id.startsWith('algorand') ? `<strong>${esc(x.name)}</strong>` : esc(x.name)), sort: (x) => x.name },
     { key: 'feeUsd', label: 'Cost of a payment', num: true, fmt: feeUsd },
     { key: 'finalSeconds', label: 'Time to final', num: true, fmt: (v) => (v ? sayTime(v) : '—') },
-    { key: 'times', label: 'Algorand is', html: (x) => (x.id === 'algorand' ? '' : `${x.feeUsd > algo.feeUsd ? `${n0(Math.floor(x.feeUsd / algo.feeUsd))}× cheaper` : ''}${x.feeUsd > algo.feeUsd && algo.finalSeconds && x.finalSeconds > algo.finalSeconds ? ', ' : ''}${algo.finalSeconds && x.finalSeconds > algo.finalSeconds ? `${n0(Math.floor(x.finalSeconds / algo.finalSeconds))}× faster to final` : ''}`), sort: (x) => x.feeUsd, phone: false },
+    { key: 'times', label: 'Algorand is', html: (x) => (x.id.startsWith('algorand') ? '' : `${x.feeUsd > algo.feeUsd ? `${n0(Math.floor(x.feeUsd / algo.feeUsd))}× cheaper` : ''}${x.feeUsd > algo.feeUsd && algo.finalSeconds && x.finalSeconds > algo.finalSeconds ? ', ' : ''}${algo.finalSeconds && x.finalSeconds > algo.finalSeconds ? `${n0(Math.floor(x.finalSeconds / algo.finalSeconds))}× faster to final` : ''}`), sort: (x) => x.feeUsd, phone: false },
   ];
   const cCols = [
     { key: 'word', label: 'Sending $' + n0(eur?.send ?? 500) + ' to', html: (x) => esc(x.word), sort: (x) => x.word },
@@ -1342,7 +1342,7 @@ function comparePage({ c, meta }) {
   ];
   const body = `
 ${pageHero('COMPARE · SPEED AND COST', 'Compare', 'What it costs and how long it takes to send money on Algorand, next to the other big chains and the banks.', stats)}
-<p class="lede">A payment on Algorand costs ${feeUsd(algo.feeUsd)} and is final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}. Live fees, read every 15 minutes.</p>
+<p class="lede">A payment on Algorand costs ${feeUsd(algo.feeUsd)}${least ? `, ${n0(Math.floor(least))}× less than the next cheapest chain here,` : ''} and is final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}.${falcon ? ` Signed with post-quantum Falcon it costs ${feeUsd(falcon.feeUsd)}.` : ''}</p>
 <h2>Chains</h2>
 ${table('compare-chains', columns, c.chains, { sorted: { key: 'feeUsd', dir: 'ascending' } })}
 ${c.corridors.length ? `<h2>Banks and apps</h2>
@@ -2269,6 +2269,19 @@ function methodologyPage({ meta, cross }) {
 <li><strong>ALGO price</strong> from CoinGecko, used only to show rough dollar figures.</li>
 <li><strong>Foundation holdings and published totals</strong>, copied by hand from the Foundation's transparency reports and monthly reports into <a href="${REPO}/tree/main/registry">a file in the repo</a>.</li>
 </ul>
+<h2>Quantum</h2>
+<ul>
+<li><strong>Falcon transactions</strong> are the transactions the indexer lists with a post-quantum signature (<code>pqsig</code>): native Falcon-1024 accounts, live on mainnet since August 20, 2026. The earlier way of using Falcon, a logic signature that checks the signature in a program, isn't counted. Algorand's own totals can differ for that reason, and in how they count.</li>
+<li><strong>Windows:</strong> the last hour and 24 hours are counted from 5-minute buckets of the last two days; the longer windows are whole UTC days ending today, so they include today so far. A window only appears once the chain has been live that long, and Since launch is everything from August 20, 2026. Active accounts are different senders in the window.</li>
+<li><strong>Adoption</strong> counts each account on the day it was first seen signing with Falcon (cumulative). Early days can only rise until the history is fully read.</li>
+<li><strong>Accounts</strong> are the sender of those transactions. Days are UTC days. A page of the indexer's answers is about 5 MB, so the first collection reads the history backwards from today a few days at a time and takes about a day; the page says so until it has reached the start.</li>
+</ul>
+<h2>Compare</h2>
+<ul>
+<li><strong>Cost of a payment</strong> is a plain transfer priced at the current fee rate and coin price (prices from the Markets table). Algorand charges 0.001 ALGO, or 0.003 ALGO when the payment is signed with a post-quantum Falcon signature, whose larger size adds twice the base fee (Algorand's fee documentation). Bitcoin's rate is the fastest recommended rate from mempool.space times 141 virtual bytes, a typical one-input, two-output transfer. Ethereum's is the gas price from a public node times 21,000 gas. Solana's is its fixed signature fee of 5,000 lamports. Priority tips and busy-time surges are not included.</li>
+<li><strong>Time to final</strong> is when a payment can no longer be reversed: Algorand's block time, Bitcoin's usual six confirmations (about an hour), Ethereum's two epochs (about 13 minutes) and Solana's finalised commitment (about 13 seconds). These last three are protocol figures, not live measurements.</li>
+<li><strong>Banks and apps</strong> are the providers in Wise's public comparison of sending $500 to each currency. The cost is what the recipient gets short of the mid-market rate, so it covers the fee and the exchange-rate margin. Quotes are refreshed about hourly.</li>
+</ul>
 <h2>Validation</h2>
 <ul>
 <li><strong>Paid to validators</strong> is the sum of each block's proposer payout. A block pays nothing when its proposer isn't eligible for rewards, which is why the share of blocks that pay out stays near the community's share of stake.</li>
@@ -2287,68 +2300,6 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Paid a year</strong> on an account's page is what a window paid it, divided by its stake now and scaled from the window's rounds to a year's, as on Stake. The average beside it is what staking paid any account taking rewards over the last 30 days.</li>
 <li><strong>No block or heartbeat:</strong> an account's page warns when its node has gone so long without either that a working node with its stake would do so less than 0.1% of the time. With <em>s</em> its share of online stake, the chance of no block in <em>r</em> rounds is (1 − <em>s</em>)<sup><em>r</em></sup>. The protocol counts a heartbeat like a block when it judges an account absent, and sets one just ahead when an account goes online, so a node that just came online isn't flagged.</li>
 <li>Other accounts have a page too: those in a move of 1M or more on Flows, the 10 largest holders of each token in the top ${HOLDER_PAGES_TOP} of any window, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Any other account opens the live lookup. Balances and full histories are on Lora.</li>
-</ul>
-<h2>Builders</h2>
-<ul>
-<li><strong>Projects</strong> are the public repositories on GitHub tagged algorand (the topic), counted by GitHub's own search: all of them, those pushed to in the last 30 days, and those created in the last 30 days and 12 months. Forks are not counted. A repository is named in the table only with at least ${MIN_STARS} stars. A tag is the owner's choice, so this is a measure of open-source activity, not of everything built on Algorand.</li>
-</ul>
-<h2>Compare</h2>
-<ul>
-<li><strong>Cost of a payment</strong> is a plain transfer priced at the current fee rate and coin price (prices from the Markets table). Algorand charges 0.001 ALGO. Bitcoin's rate is the fastest recommended rate from mempool.space times 141 virtual bytes, a typical one-input, two-output transfer. Ethereum's is the gas price from a public node times 21,000 gas. Solana's is its fixed signature fee of 5,000 lamports. Priority tips and busy-time surges are not included.</li>
-<li><strong>Time to final</strong> is when a payment can no longer be reversed: Algorand's block time, Bitcoin's usual six confirmations (about an hour), Ethereum's two epochs (about 13 minutes) and Solana's finalised commitment (about 13 seconds). These last three are protocol figures, not live measurements.</li>
-<li><strong>Banks and apps</strong> are the providers in Wise's public comparison of sending $500 to each currency. The cost is what the recipient gets short of the mid-market rate, so it covers the fee and the exchange-rate margin. Quotes are refreshed about hourly.</li>
-</ul>
-<h2>Quantum</h2>
-<ul>
-<li><strong>Falcon transactions</strong> are the transactions the indexer lists with a post-quantum signature (<code>pqsig</code>): native Falcon-1024 accounts, live on mainnet since August 20, 2026. The earlier way of using Falcon, a logic signature that checks the signature in a program, isn't counted. Algorand's own totals can differ for that reason, and in how they count.</li>
-<li><strong>Windows:</strong> the last hour and 24 hours are counted from 5-minute buckets of the last two days; the longer windows are whole UTC days ending today, so they include today so far. A window only appears once the chain has been live that long, and Since launch is everything from August 20, 2026. Active accounts are different senders in the window.</li>
-<li><strong>Adoption</strong> counts each account on the day it was first seen signing with Falcon (cumulative). Early days can only rise until the history is fully read.</li>
-<li><strong>Accounts</strong> are the sender of those transactions. Days are UTC days. A page of the indexer's answers is about 5 MB, so the first collection reads the history backwards from today a few days at a time and takes about a day; the page says so until it has reached the start.</li>
-</ul>
-<h2>Bonfire</h2>
-<ul>
-<li><strong>Burned</strong> is everything at the ARC-54 burn address, read from the indexer once a day: its ALGO balance and its tokens. Tinyman V2 and Pact liquidity tokens burned there count for what is inside them (their share of each pool's reserves), added to the ALGO and to each token. Tinyman V1 and Algofi liquidity tokens aren't opened and show only as tokens.</li>
-<li><strong>Value in ALGO</strong> is what the amount would fetch sold into the pools, not price times amount: a pool can only pay the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth. Depth sums every Tinyman and Pact pool for the token; tokens with no pool have no value. It's an estimate of liquidity, not a bid.</li>
-<li><strong>Over time</strong> is one reading a day, starting from the first day every pool had been read; days before that aren't rebuilt. Today's reading is replaced by each run.</li>
-</ul>
-<h2>Data status</h2>
-<ul>
-<li>The <a href="../status/index.html">status page</a> lists each part of the collector with when it last worked and, if its latest attempt failed, why. <strong>Failing</strong> means the latest attempt failed and it hasn't worked in the last hour; <strong>Retrying</strong> means it failed but worked within the hour; <strong>Paused</strong> means it reads from Nodely and the day's quota is used up. The failure notes are the first line of the error the collector got.</li>
-<li><strong>Nodely quota:</strong> chain data comes from Nodely's free API, which allows a fixed amount of responses per UTC day (5 GB until 1 January 2027, 2 GB after). Each run takes an even share of what is left of the day, so the day's quota lasts and chain data keeps updating; if Nodely says it is used up, chain data waits for the reset at 00:00 UTC while prices and candles carry on. The usage shown is what this collector has read, so it can sit a little under Nodely's own count.</li>
-<li><strong>History still filling</strong> shows how much older data the collector still has to read, a little per run.</li>
-</ul>
-<h2>Technicals</h2>
-<ul>
-<li><strong>Candles</strong> come from Binance's public market-data endpoint (ALGO against USDT, which is treated as a dollar) or, for coins it doesn't list, from Coinbase's public candles. Each coin uses the first source whose latest price is within about a fifth of CoinGecko's, in case a symbol belongs to two coins. Daily candles are kept for the coin's whole history, with a few older pages read every run until they reach its first day; 5-minute and hourly candles are read each run for the last day and the last 12 days.</li>
-<li><strong>Range:</strong> the high and low over a window, from 5-minute candles for the last hour and day, hourly candles for 7 days and daily candles for 30 days to 5 years and all time. A coin shows a dash for a window longer than its history. <strong>From high</strong> and <strong>from low</strong> are the price against each; <strong>where in the range</strong> is 0% at the low and 100% at the high. The price is the latest candle's close, so a new high or low is counted at once. All time is the coin's history on that exchange, which can begin after the coin's very first trades.</li>
-<li><strong>RSI</strong> is Wilder's 14-period relative strength index of closing prices, from 0 to 100, and an <strong>average</strong> is the plain mean of the last 20, 50, 100 or 200 closes: hourly candles for the 1 hour readings, daily for the 1 day readings. These describe what the price has done; they are not buy or sell signals, and this site gives none.</li>
-<li><strong>Charts:</strong> ALGO's price is its daily close (today's is the latest price) on a log scale, with the plain average of its last 50 and 200 closes; the comparison rebases ALGO, Bitcoin, Ethereum and Solana to 100 on the first day of the range. Long ranges thin to about one point per few days so the page stays light. The charts are drawn when the site is built, so they move with the collector, not live.</li>
-<li><strong>Live:</strong> on the Technicals page, ALGO's range table is recomputed from the header price every 15 seconds. In the all-coins table, the price and the columns worked out from it (against the 50 and 200-day averages, from the 1-year and all-time highs, where in the 1-year range) follow Binance's price stream the same way for the coins it lists, with the price flashing green or red as on Markets; RSI, the averages themselves and the coins Binance doesn't list refresh with the collector.</li>
-</ul>
-<h2>Markets</h2>
-<ul>
-<li><strong>Coins</strong> are a list chosen by hand: Bitcoin and Ethereum as benchmarks and the blockchains that compete with Algorand or are often compared with it (Solana, Cardano, Stellar, Hedera, Avalanche, Aptos, Sui, NEAR and others), plus ALGO. Meme coins, exchange tokens, gold, stablecoins, tokenised funds and wrapped, staked or bridged copies of another coin are left out on purpose. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
-<li><strong>2, 3 and 5 years</strong> come from Coinbase's public daily candles (the day's opening price against today's price), for the coins with a USD market there and old enough; others show a dash. A coin is only used if Coinbase's price a year ago is within a third of CoinGecko's, in case two coins share a symbol. These are read a few coins per run, once, since old days don't change.</li>
-<li><strong>Changes</strong> are a coin's current price against its price 1 hour, 24 hours, 7, 30 and 365 days ago from CoinGecko's list, and against the start of the day 90 and 180 days back from its daily prices, which are read a few coins per collector run, so a coin's 90 and 180 day figures can be blank for the first hour. A window ends now, so the 24-hour figure is a rolling day. <strong>Against BTC</strong> divides a coin's change by Bitcoin's over the same window.</li>
-<li><strong>Live prices:</strong> while the Markets page is open, the Price change and Against BTC tables ask for current prices (your browser asks directly, only while the tab is visible): CoinGecko about once a minute for every coin (one call that also gives the exact 1-hour and 24-hour changes, so those two windows are worked out fresh each minute), and Binance's public price stream for the coins it lists against USDT, which is treated as a dollar: the page takes the latest streamed price at each 15-second redraw (and asks Binance every 15 seconds in case the stream drops). A Binance price is used only if it is within 3% of CoinGecko's latest, in case two coins share a symbol. Each change is recomputed from the page's own numbers: a coin's price at the start of a window is its price divided by one plus its change, so a new price gives a new change. A table sorted by one of those columns stays sorted as they move. Green is a rise and red a fall, with a triangle for the direction and no sign (two decimals for the hour, one for the rest); the price itself stays plain and is redrawn once every 15 seconds with the latest price: the number changes and flashes green or red, fading to plain over about six seconds, then holds still and plain until the next redraw. The Where ALGO stands table and its places refresh with the rest of the site, not live. Prices under $1 show four significant digits. The Against BTC table also shows each coin's price in BTC (its dollar price over Bitcoin's), live the same way.</li>
-<li><strong>#</strong> is CoinGecko's market cap rank, so it skips the coins left out. <strong>Place</strong> is ALGO's rank by change among the coins with a figure for that window, shown once at least 20 have one: 1st had the best change. Prices only, from <a href="https://www.coingecko.com/">CoinGecko</a>; nothing here says what a price will do.</li>
-</ul>
-<h2>Lending</h2>
-<ul>
-<li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
-<li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), and the open loans. History starts when this site began keeping it and isn't backfilled.</li>
-<li><strong>Stablecoins</strong> are USDC and USDt only. Each is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and, for USDC, Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
-<li><strong>Who owes the most</strong> comes from a scan of every open loan: a loan is one escrow account, owned by the address in its state, and a borrower with several loans appears once per loan. Loans holding assets the oracle doesn't price (liquidity tokens) are left out, so a share is of the debt that could be valued.</li>
-</ul>
-<h2>Flows</h2>
-<ul>
-<li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
-<li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
-<li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
-<li><strong>Windows</strong> run from the last hour to the last year, as on Tokens and Apps, and Flows adds 2, 3 and 5 years and All; each section of a Flows page covers its window, except the day-by-day table, which shows every day collected. Account pages and the CSV cover the last 90 days. The 1y page lists the 3,000 accounts that sent the most. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
-<li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. Every such account is listed, so the find box reaches all of them.</li>
-<li><strong>Labelled accounts</strong> leave out moves between two accounts with the same label. Labels cover only the largest accounts, so a move from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
-<li>Accounts in a move of 1M ALGO or 1M USDC or more get a page, and every account page lists its large payments and USDC transfers.</li>
 </ul>
 <h2>Ways to stake</h2>
 <ul>
@@ -2391,6 +2342,43 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Project pages</strong> exist for every project in the top ${APP_PAGE_TOP} of any window and every named project. They count wallets per day for the whole project, charted with buttons for 7, 30, 60, 90 and 180 days and a year (one column a day; days not collected yet are blank; there is no All, since a project's daily wallets are kept for a year), and list its most used apps; per-app numbers for longer windows cover each day's 1,000 most used apps.</li>
 <li><strong>Collection</strong> reads new blocks every run, and fills in the rest of the last year, newest first, then the years before it back to the first block of June 2019. A day collected late counts the same calls and wallets it would have on the day. App calls take 500 to 900 MB a day from Nodely's indexer.</li>
 </ul>
+<h2>Builders</h2>
+<ul>
+<li><strong>Projects</strong> are the public repositories on GitHub tagged algorand (the topic), counted by GitHub's own search: all of them, those pushed to in the last 30 days, and those created in the last 30 days and 12 months. Forks are not counted. A repository is named in the table only with at least ${MIN_STARS} stars. A tag is the owner's choice, so this is a measure of open-source activity, not of everything built on Algorand.</li>
+</ul>
+<h2>Lending</h2>
+<ul>
+<li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
+<li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), and the open loans. History starts when this site began keeping it and isn't backfilled.</li>
+<li><strong>Stablecoins</strong> are USDC and USDt only. Each is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and, for USDC, Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
+<li><strong>Who owes the most</strong> comes from a scan of every open loan: a loan is one escrow account, owned by the address in its state, and a borrower with several loans appears once per loan. Loans holding assets the oracle doesn't price (liquidity tokens) are left out, so a share is of the debt that could be valued.</li>
+</ul>
+<h2>DeFi</h2>
+<p>The DeFi page reads DefiLlama's public API about every six hours: the value locked on Algorand each day (its chain total), the dollar stablecoins in circulation each day, and every protocol with funds on Algorand, ranked by what it holds there. Values are in US dollars as DefiLlama counts them. Growth over a month or a year is shown only where there is growth; the charts show the whole history. ALGO's market cap and rank come from CoinGecko's list.</p>
+${cross ? `<h2>Cross-checks</h2>
+<p>A few totals from this site beside <a href="${cross.source}">DefiLlama's</a> count of the same thing on Algorand, so you can see where two independent counts agree. DefiLlama's figures are read from its public API every few hours and are as of ${utc(cross.asOf)}; the other figures come from the tables on this site. Small gaps are expected: the two read at different moments, and each one decides for itself what counts.</p>
+${table('cross-checks', [
+  { key: 'label', label: 'What', html: (r) => `${esc(r.label)}<br><span class="muted">${esc(r.what)}</span>` },
+  { key: 'ours', label: 'ALGO Tables', num: true, fmt: (v) => (v > 0 ? `$${compact(v)}` : '—') },
+  { key: 'theirs', label: 'DefiLlama', num: true, fmt: (v) => (v > 0 ? `$${compact(v)}` : '—') },
+  { key: 'diff', label: 'Difference', num: true, fmt: (v) => (ok(v) ? `${v >= 0 ? '▲' : '▼'} ${Math.abs(v * 100).toFixed(1)}%` : '—') },
+], cross.rows, { sortable: false })}` : ''}
+<h2>Flows</h2>
+<ul>
+<li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
+<li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
+<li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
+<li><strong>Windows</strong> run from the last hour to the last year, as on Tokens and Apps, and Flows adds 2, 3 and 5 years and All; each section of a Flows page covers its window, except the day-by-day table, which shows every day collected. Account pages and the CSV cover the last 90 days. The 1y page lists the 3,000 accounts that sent the most. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
+<li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. Every such account is listed, so the find box reaches all of them.</li>
+<li><strong>Labelled accounts</strong> leave out moves between two accounts with the same label. Labels cover only the largest accounts, so a move from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
+<li>Accounts in a move of 1M ALGO or 1M USDC or more get a page, and every account page lists its large payments and USDC transfers.</li>
+</ul>
+<h2>Bonfire</h2>
+<ul>
+<li><strong>Burned</strong> is everything at the ARC-54 burn address, read from the indexer once a day: its ALGO balance and its tokens. Tinyman V2 and Pact liquidity tokens burned there count for what is inside them (their share of each pool's reserves), added to the ALGO and to each token. Tinyman V1 and Algofi liquidity tokens aren't opened and show only as tokens.</li>
+<li><strong>Value in ALGO</strong> is what the amount would fetch sold into the pools, not price times amount: a pool can only pay the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth. Depth sums every Tinyman and Pact pool for the token; tokens with no pool have no value. It's an estimate of liquidity, not a bid.</li>
+<li><strong>Over time</strong> is one reading a day, starting from the first day every pool had been read; days before that aren't rebuilt. Today's reading is replaced by each run.</li>
+</ul>
 <h2>Accounts</h2>
 <ul>
 <li><strong>Balances</strong> come from Nodely's indexer: every account holding over 1 million ALGO, listed every 6 hours. Shares are of all ALGO in accounts, from algod's ledger supply.</li>
@@ -2401,12 +2389,34 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Online</strong> is the account's participation status, and <strong>takes rewards</strong> its incentive eligibility, as on Stake.</li>
 <li><strong>What it is</strong> comes from the chain where it can: the FeeSink and the rewards pool are protocol accounts, and an app's own account is named by its app and project. Exchanges and the Algorand Foundation can't be named from the chain, so their labels come from <a href="${REPO}/blob/main/registry/labels.json">a file in the repo</a> that cites a source for each, today Haystack's ALGO holders list. The site shows the source wherever it shows a label. ALGO Tables doesn't label private individuals.</li>
 </ul>
+<h2>Markets</h2>
+<ul>
+<li><strong>Coins</strong> are a list chosen by hand: Bitcoin and Ethereum as benchmarks and the blockchains that compete with Algorand or are often compared with it (Solana, Cardano, Stellar, Hedera, Avalanche, Aptos, Sui, NEAR and others), plus ALGO. Meme coins, exchange tokens, gold, stablecoins, tokenised funds and wrapped, staked or bridged copies of another coin are left out on purpose. They are coins, not whole blockchains, and a coin's market cap is CoinGecko's. The list is read about hourly.</li>
+<li><strong>2, 3 and 5 years</strong> come from Coinbase's public daily candles (the day's opening price against today's price), for the coins with a USD market there and old enough; others show a dash. A coin is only used if Coinbase's price a year ago is within a third of CoinGecko's, in case two coins share a symbol. These are read a few coins per run, once, since old days don't change.</li>
+<li><strong>Changes</strong> are a coin's current price against its price 1 hour, 24 hours, 7, 30 and 365 days ago from CoinGecko's list, and against the start of the day 90 and 180 days back from its daily prices, which are read a few coins per collector run, so a coin's 90 and 180 day figures can be blank for the first hour. A window ends now, so the 24-hour figure is a rolling day. <strong>Against BTC</strong> divides a coin's change by Bitcoin's over the same window.</li>
+<li><strong>Live prices:</strong> while the Markets page is open, the Price change and Against BTC tables ask for current prices (your browser asks directly, only while the tab is visible): CoinGecko about once a minute for every coin (one call that also gives the exact 1-hour and 24-hour changes, so those two windows are worked out fresh each minute), and Binance's public price stream for the coins it lists against USDT, which is treated as a dollar: the page takes the latest streamed price at each 15-second redraw (and asks Binance every 15 seconds in case the stream drops). A Binance price is used only if it is within 3% of CoinGecko's latest, in case two coins share a symbol. Each change is recomputed from the page's own numbers: a coin's price at the start of a window is its price divided by one plus its change, so a new price gives a new change. A table sorted by one of those columns stays sorted as they move. Green is a rise and red a fall, with a triangle for the direction and no sign (two decimals for the hour, one for the rest); the price itself stays plain and is redrawn once every 15 seconds with the latest price: the number changes and flashes green or red, fading to plain over about six seconds, then holds still and plain until the next redraw. The Where ALGO stands table and its places refresh with the rest of the site, not live. Prices under $1 show four significant digits. The Against BTC table also shows each coin's price in BTC (its dollar price over Bitcoin's), live the same way.</li>
+<li><strong>#</strong> is CoinGecko's market cap rank, so it skips the coins left out. <strong>Place</strong> is ALGO's rank by change among the coins with a figure for that window, shown once at least 20 have one: 1st had the best change. Prices only, from <a href="https://www.coingecko.com/">CoinGecko</a>; nothing here says what a price will do.</li>
+</ul>
+<h2>Technicals</h2>
+<ul>
+<li><strong>Candles</strong> come from Binance's public market-data endpoint (ALGO against USDT, which is treated as a dollar) or, for coins it doesn't list, from Coinbase's public candles. Each coin uses the first source whose latest price is within about a fifth of CoinGecko's, in case a symbol belongs to two coins. Daily candles are kept for the coin's whole history, with a few older pages read every run until they reach its first day; 5-minute and hourly candles are read each run for the last day and the last 12 days.</li>
+<li><strong>Range:</strong> the high and low over a window, from 5-minute candles for the last hour and day, hourly candles for 7 days and daily candles for 30 days to 5 years and all time. A coin shows a dash for a window longer than its history. <strong>From high</strong> and <strong>from low</strong> are the price against each; <strong>where in the range</strong> is 0% at the low and 100% at the high. The price is the latest candle's close, so a new high or low is counted at once. All time is the coin's history on that exchange, which can begin after the coin's very first trades.</li>
+<li><strong>RSI</strong> is Wilder's 14-period relative strength index of closing prices, from 0 to 100, and an <strong>average</strong> is the plain mean of the last 20, 50, 100 or 200 closes: hourly candles for the 1 hour readings, daily for the 1 day readings. These describe what the price has done; they are not buy or sell signals, and this site gives none.</li>
+<li><strong>Charts:</strong> ALGO's price is its daily close (today's is the latest price) on a log scale, with the plain average of its last 50 and 200 closes; the comparison rebases ALGO, Bitcoin, Ethereum and Solana to 100 on the first day of the range. Long ranges thin to about one point per few days so the page stays light. The charts are drawn when the site is built, so they move with the collector, not live.</li>
+<li><strong>Live:</strong> on the Technicals page, ALGO's range table is recomputed from the header price every 15 seconds. In the all-coins table, the price and the columns worked out from it (against the 50 and 200-day averages, from the 1-year and all-time highs, where in the 1-year range) follow Binance's price stream the same way for the coins it lists, with the price flashing green or red as on Markets; RSI, the averages themselves and the coins Binance doesn't list refresh with the collector.</li>
+</ul>
 <h2>Search</h2>
 <ul>
 <li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, and so does a link to an account without a page, such as a smaller one on Flows. Your browser asks Nodely's public API for it directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
 <li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows and Markets adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
 <li><strong>Sorting</strong> a table by a column puts it in the address, so a copied link opens the table sorted the same way, and the time-window links keep it.</li>
 <li><strong>Long tables</strong> show their first 100 rows, in whatever order they're sorted, with a button under them for the rest. Every row is on the page, so a table's find box, sorting and the watchlist reach all of them; the button remembers your choice per table.</li>
+</ul>
+<h2>Data status</h2>
+<ul>
+<li>The <a href="../status/index.html">status page</a> lists each part of the collector with when it last worked and, if its latest attempt failed, why. <strong>Failing</strong> means the latest attempt failed and it hasn't worked in the last hour; <strong>Retrying</strong> means it failed but worked within the hour; <strong>Paused</strong> means it reads from Nodely and the day's quota is used up. The failure notes are the first line of the error the collector got.</li>
+<li><strong>Nodely quota:</strong> chain data comes from Nodely's free API, which allows a fixed amount of responses per UTC day (5 GB until 1 January 2027, 2 GB after). Each run takes an even share of what is left of the day, so the day's quota lasts and chain data keeps updating; if Nodely says it is used up, chain data waits for the reset at 00:00 UTC while prices and candles carry on. The usage shown is what this collector has read, so it can sit a little under Nodely's own count.</li>
+<li><strong>History still filling</strong> shows how much older data the collector still has to read, a little per run.</li>
 </ul>
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
@@ -2425,16 +2435,6 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Accounts:</strong> names are the NFDs accounts set for themselves. The chain names protocol accounts and apps' own accounts; exchanges and the Foundation are labelled from Haystack's holders list, since the chain can't name them. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</li>
 <li><strong>Staking options:</strong> fees and accounts are read from each option's own contracts: Réti's registry, Folks Finance's xALGO app, Tinyman's tALGO app, the dualSTAKE contracts Myth Finance deployed, Valar's delegator contracts and Tardly's app, which stakes in one Réti pool already counted in Réti's total. Pact's pools holding 30,000 ALGO or more take part in consensus; Pact pays their rewards through its own program, so what an LP gets depends on that.</li>
 </ul>
-<h2>DeFi</h2>
-<p>The DeFi page reads DefiLlama's public API about every six hours: the value locked on Algorand each day (its chain total), the dollar stablecoins in circulation each day, and every protocol with funds on Algorand, ranked by what it holds there. Values are in US dollars as DefiLlama counts them. Growth over a month or a year is shown only where there is growth; the charts show the whole history. ALGO's market cap and rank come from CoinGecko's list.</p>
-${cross ? `<h2>Cross-checks</h2>
-<p>A few totals from this site beside <a href="${cross.source}">DefiLlama's</a> count of the same thing on Algorand, so you can see where two independent counts agree. DefiLlama's figures are read from its public API every few hours and are as of ${utc(cross.asOf)}; the other figures come from the tables on this site. Small gaps are expected: the two read at different moments, and each one decides for itself what counts.</p>
-${table('cross-checks', [
-  { key: 'label', label: 'What', html: (r) => `${esc(r.label)}<br><span class="muted">${esc(r.what)}</span>` },
-  { key: 'ours', label: 'ALGO Tables', num: true, fmt: (v) => (v > 0 ? `$${compact(v)}` : '—') },
-  { key: 'theirs', label: 'DefiLlama', num: true, fmt: (v) => (v > 0 ? `$${compact(v)}` : '—') },
-  { key: 'diff', label: 'Difference', num: true, fmt: (v) => (ok(v) ? `${v >= 0 ? '▲' : '▼'} ${Math.abs(v * 100).toFixed(1)}%` : '—') },
-], cross.rows, { sortable: false })}` : ''}
 <h2>Data and code</h2>
 <p>Every table is available as CSV and JSON, listed on the <a href="../data/index.html">Data page</a>. The collector is plain Node with no dependencies: <a href="${REPO}">${REPO.replace('https://', '')}</a>.</p>`;
   return page({ title: 'Method · ALGO Tables', description: 'How ALGO Tables computes its numbers.', depth: 1, active: 'Method', body, meta });
