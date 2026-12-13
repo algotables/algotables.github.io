@@ -1969,8 +1969,8 @@ function haystackButton(p) {
   const known = p.id in (POOLS.hay ?? {});
   const has = known ? POOLS.hay[p.id] === 1 : Object.values(POOLS.pools).some((x) => Number(x[1]) === p.id || Number(x[2]) === p.id);
   return has
-    ? `<div class="buy-row"><a class="buy" href="https://hay.app/asset/${p.id}" rel="noopener" target="_blank">Buy with Haystack<span aria-hidden="true">↗</span></a></div>`
-    : `<div class="buy-row"><button class="buy" type="button" disabled aria-describedby="buy-note">Buy with Haystack</button><p class="buy-note" id="buy-note">No liquidity pools on Pact or Tinyman for this token.</p></div>`;
+    ? { button: `<a class="buy" href="https://hay.app/asset/${p.id}" rel="noopener" target="_blank">Buy with Haystack<span aria-hidden="true">↗</span></a>`, note: '' }
+    : { button: `<button class="buy" type="button" disabled aria-describedby="buy-note">Buy with Haystack</button>`, note: `<p class="buy-note" id="buy-note">No liquidity pools on Pact or Tinyman for this token.</p>` };
 }
 function holdersSection(p) {
   const i = p.info;
@@ -2040,6 +2040,7 @@ ${body}
 function tokenPage({ p, tokens, meta }) {
   const r = '../../';
   const name = tokenName(p);
+  const buy = haystackButton(p);
   const best = ['24h', '7d', '30d', '60d', '90d', '1h'].find((w) => p.windows[w].transfers > 0 && p.windows[w].rank);
   const B = best && p.windows[best];
   const walletsText = best ? (isRolling(best) ? `${n0(B.wallets)} active wallets` : `about ${walletFmt(best)(B.wallets)} active wallets a day`) : '';
@@ -2063,12 +2064,12 @@ function tokenPage({ p, tokens, meta }) {
   ];
   const body = `
 <p class="crumbs"><a href="${r}tokens/index.html">All tokens</a></p>
-<h1>${esc(name)}</h1>
+<div class="title-row"><h1>${esc(name)}</h1>${buy.button}</div>
+${buy.note}
 <p class="subhead muted">${p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>
 ${finding}
 <p class="lede">How often this token moves, who holds the most, and how it's set up.</p>
 <p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.</p>
-${haystackButton(p)}
 <div class="tiles">
 ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActive(w24.rank)} of any token` : '')}
 ${tile('Active wallets, last 24 hours', n0(w24.wallets))}
