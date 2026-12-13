@@ -430,3 +430,4 @@ button.buy:disabled { cursor: not-allowed; color: var(--ink-2); background: var(
 .top nav .more-panel a { display: block; padding: 11px 14px; border-radius: 10px; font-size: 0.95rem; }
 .top nav { align-items: center; }
 .top nav .more { align-self: center; }
+.top nav .more { margin: 0; }
