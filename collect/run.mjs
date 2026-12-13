@@ -16,7 +16,6 @@ import { emptyDefi, refreshDefi, buildDefi } from './defi.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
 import { emptyPositions, refreshPositions } from './positions.mjs';
-import { buildMovers } from './movers.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
 import { emptyTech, refreshTech, buildTech } from './technicals.mjs';
 import { emptyBurnPools, refreshBurnPools, buildBurnPools } from './burnpools.mjs';
@@ -207,7 +206,6 @@ const cross = buildCross(Cx, {
   xalgo: ways.rows.find((r) => r.key === 'xalgo')?.staked && price.usd ? ways.rows.find((r) => r.key === 'xalgo').staked * price.usd : null,
   folks: lending?.totals ? lending.totals.deposits - lending.totals.borrowed : null,
 });
-const moversTable = buildMovers(tokens, apps);
 const manifest = {
   generatedAt: meta.generatedAt,
   chain: {
@@ -270,7 +268,7 @@ const health = {
   chain: { round: S.fwd, tip: typeof tip === 'number' ? tip : null, lastTime: S.lastTime ?? null },
   progress: { historyProgress: meta.historyProgress, historyDone: meta.historyDone, tokenDaysMissing: tokenDaysMissing(T, today), appDaysMissing: appDaysMissing(A, today), tokenArchiveDone: tokenArchiveDone(T, today), appArchiveDone: appArchiveDone(A, today), quantumRoundsToGo: Qm.back != null && Qm.back > quantumStart ? Qm.back - quantumStart : 0 },
 };
-await renderSite(`${OUT}/site`, { defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, movers: moversTable, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+await renderSite(`${OUT}/site`, { defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);

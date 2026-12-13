@@ -13,7 +13,6 @@ import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays, runAllowance } from './lib.mjs';
-import { movers as pickMovers, buildMovers } from './movers.mjs';
 import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
@@ -555,7 +554,7 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
 }
 const DEFI_SERIES = (start, step) => Array.from({ length: 400 }, (_, i) => ({ day: new Date(Date.UTC(2025, 10, 1) + i * 86400000).toISOString().slice(0, 10), value: Math.round(start + i * step) }));
 const defiFixture = buildDefi({ at: nowSec, tvl: DEFI_SERIES(50e6, 1e5), stable: DEFI_SERIES(80e6, 5e4), protocols: [{ name: 'Folks Finance Lending', slug: 'folks-finance-lending', category: 'Lending', tvl: 21e6 }, { name: 'Pact', slug: 'pact', category: 'Dexs', tvl: 9e6 }], protocolCount: 2 }, { coins: [{ id: 'algorand', cap: 900e6, rank: 70, price: 0.09 }] });
-await renderSite(`${dir}/site`, { defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+await renderSite(`${dir}/site`, { defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
@@ -609,22 +608,6 @@ const AZ = emptyApps();
 AZ.start = today;
 AZ.meta = { 600: { c: D1 } };
 applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
-{
-  const m = pickMovers([
-    { id: 1, now: 400, usual: 100 }, // four times as busy
-    { id: 2, now: 60, usual: 10 }, // six times, but a small base: still listed (60 wallets)
-    { id: 3, now: 30, usual: 1 }, // too few wallets
-    { id: 4, now: 90, usual: 60 }, // up, but not double
-    { id: 5, now: 20, usual: 400 }, // a fall
-    { id: 6, now: 5, usual: 50 }, // a fall, but too small a base
-    { id: 7, now: 80, usual: 0 }, // new
-  ]);
-  assert(m.up.map((x) => x.id).join() === '1,7,2' && m.down.map((x) => x.id).join() === '5' && m.up.find((x) => x.id === 7).ratio === null && m.up[0].change === 300, `movers pick: ${JSON.stringify(m)}`);
-}
-{
-  const moversHtml = await readFile(`${dir}/site/movers/index.html`, 'utf8');
-  assert(moversHtml.includes('<h1>Movers</h1>'), 'the Movers page renders');
-}
 {
   const lendHtml = await readFile(`${dir}/site/lending/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');

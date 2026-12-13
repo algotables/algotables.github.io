@@ -7,7 +7,6 @@ import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf, MIN_CHANGE } from './accounts.mjs';
 import { LOAN_APPS } from './positions.mjs';
-import { MIN_BUSY, MIN_USUAL } from './movers.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
 import { XALGO_APP, TALGO_APP, USDC as USDC_ID, TARDLY_POOL, TARDLY_APP } from './staking.mjs';
 import { FLOW_ASSETS } from './flows.mjs';
@@ -123,7 +122,6 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['flows/index.html', 'Flows'],
     ['bonfire/index.html', 'Bonfire'],
     ['accounts/index.html', 'Accounts'],
-    ['movers/index.html', 'Movers'],
     ['markets/index.html', 'Markets'],
     ['technicals/index.html', 'Technicals'],
     ['methodology/index.html', 'Method'],
@@ -410,7 +408,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ defi, sb, stake, tokens, apps, largest, reti, ways, flows, movers, lending, markets, technicals, health, quantum, burnList, meta }) {
+function homePage({ defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -458,7 +456,6 @@ ${xcard('💎', 'DeFi', 'defi/', 'Value locked, protocols and stablecoins.', def
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', '')}
-${xcard('🚀', 'Movers', 'movers/', "What's heating up right now.", '')}
 ${xcard('📈', 'Markets', 'markets/', "ALGO's price against the biggest coins.", '')}
 ${xcard('🔬', 'Technicals', 'technicals/', 'Ranges, RSI and moving averages, plainly read.', '')}
 ${xcard('🧭', 'Method', 'methodology/', 'How every number is made, and where it comes from.', '')}
@@ -486,7 +483,6 @@ export const DATA_FILES = [
   { page: 'DeFi', href: 'defi/', what: "Value locked in Algorand DeFi, the protocols behind it and dollar stablecoins, with a year of daily history, from DefiLlama.", files: ['defi.json'] },
   { page: 'Flows: ALGO', href: 'flows/', what: 'Payments of 100,000 ALGO or more, with who sent and received them, and the totals for each window.', files: ['flows.json', 'flows.csv'] },
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
-  { page: 'Movers', href: 'movers/', what: 'Tokens and projects busier or quieter than usual.', files: ['movers.json'] },
   { page: 'Data status', href: 'status/', what: 'Whether each part of the collector is working, when it last did, how much of Nodely\'s daily quota is used, and how much history is still filling.', files: ['health.json'] },
   { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json', 'technicals-charts.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
@@ -934,34 +930,6 @@ ${flowSwitcher(unit, usdc ? '../../' : '../')}`;
 }
 
 
-
-// Movers: tokens and projects busier or quieter than their usual.
-const moverColumns = (link, root) => [
-  { key: 'name', label: 'Name', html: (x) => link(x, root) },
-  { key: 'now', label: 'Wallets, last 24 hours', num: true, fmt: walletFmt('24h') },
-  { key: 'usual', label: 'Wallets, usual day', num: true, fmt: (v) => (v >= 10 ? n0(v) : n1(v)) },
-  { key: 'ratio', label: 'Compared with usual', num: true, html: (x) => (x.ratio == null ? 'New' : x.ratio >= 1 ? `${x.ratio.toFixed(1)}×` : `${Math.round(x.ratio * 100)}%`), value: (x) => x.ratio ?? 1e9, phone: false },
-];
-function moversPage({ mv, tokens, apps, meta }) {
-  const r = '../';
-  const tokenLink = (x, root) => tokenLinker(root, pageSet(tokens))(x);
-  const projectLinkCell = (x, root) => projectLink(apps, x, '24h', root);
-  const section = (kind, title, rows, link, empty) => (rows.length ? `<h3>${title}</h3>\n${table(`mv-${kind}-${title.startsWith('Busier') ? 'up' : 'down'}`, moverColumns(link, r), rows, { sorted: { key: 'now', dir: 'descending' } })}` : `<h3>${title}</h3>\n<p class="muted">${empty}</p>`);
-  const body = `
-${pageHero('MOVERS · WHAT IS HEATING UP', 'Movers', 'The tokens and projects drawing more wallets than usual right now.', [[n0(mv.tokens.up.length), 'Tokens busier than usual'], [n0(mv.projects.up.length), 'Projects busier than usual']])}
-<p class="lede">Tokens and projects busier than usual, right now.</p>
-<h2>Tokens</h2>
-${section('tokens', 'Busier than usual', mv.tokens.up, tokenLink, 'No token is at least twice as busy as usual.')}
-${section('tokens', 'Quieter than usual', mv.tokens.down, tokenLink, 'No token is down by half.')}
-<h2>Projects</h2>
-${section('projects', 'Busier than usual', mv.projects.up, projectLinkCell, 'No project is at least twice as busy as usual.')}
-${section('projects', 'Quieter than usual', mv.projects.down, projectLinkCell, 'No project is down by half.')}
-<p class="downloads">From the Tokens and Apps tables. A token or project not in their top 500 isn't covered. Download: <a href="${r}data/movers.json">JSON</a></p>`;
-  return page({ title: 'Movers · ALGO Tables', description: 'Algorand tokens and projects busier or quieter than usual: wallets active in the last 24 hours against the average day of the last 30.', depth: 1, active: 'Movers', body, meta });
-}
-function moversPendingPage({ meta }) {
-  return page({ title: 'Movers · ALGO Tables', description: 'Algorand tokens and projects busier or quieter than usual.', depth: 1, active: 'Movers', body: '<h1>Movers</h1>\n<p class="lede">Needs a month of token and app history. It appears when the tables have it.</p>', meta });
-}
 
 // Markets: ALGO's price against the other large coins over several windows.
 const signed = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`);
@@ -2254,10 +2222,6 @@ function methodologyPage({ meta, cross }) {
 <li><strong>No block or heartbeat:</strong> an account's page warns when its node has gone so long without either that a working node with its stake would do so less than 0.1% of the time. With <em>s</em> its share of online stake, the chance of no block in <em>r</em> rounds is (1 − <em>s</em>)<sup><em>r</em></sup>. The protocol counts a heartbeat like a block when it judges an account absent, and sets one just ahead when an account goes online, so a node that just came online isn't flagged.</li>
 <li>Other accounts have a page too: those in a move of 1M or more on Flows, the 10 largest holders of each token in the top ${HOLDER_PAGES_TOP} of any window, the addresses in those tokens' settings, and the accounts behind the projects on the Apps table. Each page shows what these tables know about the account, including the app it belongs to when it's an app's own account. Any other account opens the live lookup. Balances and full histories are on Lora.</li>
 </ul>
-<h2>Movers</h2>
-<ul>
-<li><strong>Busier or quieter</strong> compares a token's or project's wallets in the last 24 hours with its average day over the last 30 (the same wallet counts the Tokens and Apps tables show for those windows). A rise needs ${MIN_BUSY} wallets and at least double the usual; a fall needs ${MIN_USUAL} wallets on an average day and half or less today. The 24-hour window isn't a whole UTC day, so a token whose traffic is concentrated at certain hours can look busier or quieter than it is. Only the top 500 of each table are covered.</li>
-</ul>
 <h2>Quantum</h2>
 <ul>
 <li><strong>Falcon transactions</strong> are the transactions the indexer lists with a post-quantum signature (<code>pqsig</code>): native Falcon-1024 accounts, live on mainnet since August 20, 2026. The earlier way of using Falcon, a logic signature that checks the signature in a program, isn't counted. Algorand's own totals can differ for that reason, and in how they count.</li>
@@ -2377,7 +2341,6 @@ function methodologyPage({ meta, cross }) {
 <ul>
 <li><strong>Expected blocks:</strong> what an account's share of online stake predicts. An account with 1% of the stake should propose about 1% of blocks. Luck matters for small accounts, so the ratio only shows once 5 blocks are expected.</li>
 <li><strong>Réti, "paid stakers":</strong> what a validator's pools were paid over the window, less its commission, as a yearly rate of what is staked now. Over 30 days luck still moves small validators, so commission and blocks against expected are steadier guides. Pools under 30,000 ALGO are paid nothing for their blocks.</li>
-<li><strong>Movers:</strong> wallets active in the last 24 hours against the average day of the last 30. Only tokens and projects with enough traffic are listed: ${n0(MIN_BUSY)} wallets or more for a rise, ${n0(MIN_USUAL)} on an average day for a fall.</li>
 <li><strong>Tokens:</strong> a transfer is any asset transfer of a non-zero amount, including the ones apps make, such as DEX swaps. Active wallets are the addresses that sent or received the token. Names and units are set by each token's creator and aren't checked; the asset ID is what identifies a token.</li>
 <li><strong>Apps:</strong> a call is any application call, including apps calling each other. Wallets are the accounts that signed the transactions behind the calls. A project is every app one account deployed, directly or through apps it made, named when its team publishes the app's ID.</li>
 <li><strong>Technicals:</strong> RSI is Wilder's 14-period reading from 0 to 100 on closing prices. An average is the plain mean of the last 20, 50, 100 or 200 closes. "Price against it" is how far the price is above (▲) or below (▼) that average. Candles come from Binance (USDT treated as a dollar) or, for coins it doesn't list, Coinbase.</li>
@@ -2406,7 +2369,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -2424,7 +2387,7 @@ export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, m
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ defi, sb, stake, tokens, apps, largest, reti, ways, flows, movers: mv, lending, markets, technicals, health, quantum, burnList, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/validation/index.html`, securityPage({ sb, meta }));
   // The page used to live at /security-budget/; anyone with the old link lands on the new one.
@@ -2441,8 +2404,6 @@ export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, m
   }
   if (!flows) await writeOut(`${dir}/flows/index.html`, flowsPendingPage({ meta }));
   if (!flows?.usdc) await writeOut(`${dir}/flows/usdc/index.html`, flowsPendingPage({ meta, unit: 'USDC' }));
-  await writeOut(`${dir}/movers/index.html`, mv ? moversPage({ mv, tokens, apps, meta }) : moversPendingPage({ meta }));
-  if (mv) await writeOut(`${dir}/data/movers.json`, { generatedAt: meta.generatedAt, tokens: mv.tokens, projects: mv.projects });
   await writeOut(`${dir}/markets/index.html`, markets ? marketsPage({ mk: markets, meta }) : marketsPendingPage({ meta }));
   if (markets) await writeOut(`${dir}/data/markets.json`, { generatedAt: meta.generatedAt, source: 'CoinGecko', ...markets });
   if (health) {
