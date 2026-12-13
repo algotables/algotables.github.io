@@ -414,7 +414,6 @@ ${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the la
 <p>Who pays Algorand's validators, how much, and for how long.</p>
 <div class="tiles">
 ${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)}` : '')}
-${tile('FeeSink runway without top-ups', ok(h.runwayDays) ? `${n0(h.runwayDays)} days` : '—', ok(h.feeSink) ? `${compact(h.feeSink)} ALGO in the FeeSink` : '')}
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028` : '')}
 </div>
 <h2><a href="stake/index.html">Stake</a></h2>
