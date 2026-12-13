@@ -17,6 +17,7 @@ import { movers as pickMovers, buildMovers } from './movers.mjs';
 import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
+import { buildCross } from './crosscheck.mjs';
 import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';
 import { emptyBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
 import { isAlgoPool, readPoolState, buildBurnPools, VALIDATOR } from './burnpools.mjs';
@@ -598,7 +599,7 @@ const LIQ_CALL = {
   }
   globalThis.__qm = qm;
 }
-await renderSite(`${dir}/site`, { portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+await renderSite(`${dir}/site`, { cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, liquidations: globalThis.__liq, movers: buildMovers(tokens, apps), lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'security-budget/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/security-budget-monthly.csv', 'assets/app.js']) {
@@ -700,6 +701,12 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   {
     const sbHtml = await readFile(`${dir}/site/security-budget/index.html`, 'utf8');
     assert(sbHtml.includes('Paid (USD)') && sbHtml.includes('Dollars paid to validators each month') && sbHtml.includes('at each day'), 'Security Budget shows payouts in dollars');
+  }
+  {
+    const mh = await readFile(`${dir}/site/methodology/index.html`, 'utf8');
+    const cj = JSON.parse(await readFile(`${dir}/site/data/cross-checks.json`, 'utf8'));
+    assert(mh.includes('Cross-checks') && mh.includes('Stablecoins on Algorand') && mh.includes('▲ 0.4%') && mh.includes('▲ 2.4%') && cj.rows.length === 4 && cj.rows.find((r) => r.key === 'xalgo').diff === null, 'Method shows the cross-checks, with a blank where we have no number');
+    assert(buildCross({ at: null }, {}) === null, 'no cross-checks until DefiLlama has been read');
   }
   {
     const { readdir } = await import('node:fs/promises');

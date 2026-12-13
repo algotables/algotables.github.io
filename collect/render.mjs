@@ -515,6 +515,7 @@ export const DATA_FILES = [
   { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the amount burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
   { page: 'Account pages: Folks Finance loans', href: 'lookup/', what: "What each account has deposited as collateral and borrowed in Folks Finance loans, read from the loan apps' own records.", files: ['folks-loans.json'] },
   { page: 'Portfolio values', href: 'lookup/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings.', files: ['portfolio.json'] },
+  { page: 'Method', href: 'methodology/', what: "Our totals beside DefiLlama's for stablecoins, Réti, xALGO and Folks Finance lending.", files: ['cross-checks.json'] },
   { page: 'Quantum', href: 'quantum/', what: 'Transactions and accounts signing with Falcon, a post-quantum scheme: daily counts and the busiest accounts.', files: ['quantum.json'] },
   { page: 'Liquidations', href: 'liquidations/', what: 'Every liquidation in the last year, the loans closest to liquidation and the ALGO-fall ladder.', files: ['liquidations.json', 'liquidations.csv', 'loans-at-risk.csv'] },
   { page: 'The site itself', href: 'methodology/', what: "The search index, the build's version, and the data status: whether the last run passed its checks and any problems it listed.", files: ['search.json', 'version.json', 'manifest.json'] },
@@ -1061,7 +1062,7 @@ const STEP_INFO = {
   accounts: ['Account balances', 'Accounts'], names: ['Account names', 'Accounts'], 'largest accounts': ['Largest accounts', 'Accounts'], reti: ['Réti validators', 'Stake'], 'ways to stake': ['Ways to stake', 'Stake'],
   flows: ['Large payments', 'Flows'], 'loans near liquidation': ['Loans near liquidation', 'Lending'], 'lending pools': ['Lending pools', 'Lending'], stablecoins: ['Stablecoin supply', 'Lending'], liquidations: ['Liquidations', 'Lending'],
   'burn address tokens': ['Burn address tokens', 'Bonfire'], 'burn address pools': ['Burned liquidity pools', 'Bonfire'], history: ['Block history', 'Chain'], 'token history': ['Token history', 'Tokens'], 'token names': ['Token names', 'Tokens'], 'token pages': ['Token holders', 'Tokens'], 'token checks': ['Token checks', 'Tokens'],
-  'falcon transactions': ['Falcon transactions', 'Quantum'], 'falcon balances': ['Falcon balances', 'Quantum'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
+  'falcon transactions': ['Falcon transactions', 'Quantum'], 'falcon balances': ['Falcon balances', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
 };
 const NODELY_STEPS = new Set(['falcon balances', 'chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'loans near liquidation', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'liquidations', 'app calls', 'app names', 'app history']);
 const agoShort = (sec, now) => {
@@ -2400,7 +2401,7 @@ function appsPendingPage({ meta }) {
 const appsCSV = (apps) => toCSV(apps.appTable.map((r) => ({ ...r, project_name: apps.names[r.project] ?? null })), ['id', 'name', 'project', 'project_name', ...WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
 const projectsCSV = (apps) => toCSV(apps.projectTable, ['key', 'name', ...WINDOWS.flatMap((w) => [`calls_${w}`, `wallets_${w}`])]);
 
-function methodologyPage({ meta }) {
+function methodologyPage({ meta, cross }) {
   const body = `
 <h1>How the numbers are made</h1>
 <p class="lede">Everything here is computed from public chain data with a method anyone can repeat. ALGO Tables reports numbers and says how it got them; it doesn't take sides.</p>
@@ -2559,6 +2560,14 @@ function methodologyPage({ meta }) {
 <p>The bar at the top of each page counts down to the next refresh. When new data lands, an open page fetches the new version and swaps its content in without reloading, keeping your scroll position, filter boxes and open sections; it waits while you type, pauses while the tab is hidden, and falls back to a normal reload if anything is off. The Auto-update button turns this off, and a Refresh now button appears instead. The site is dark by default; the button in the header switches to light, and the choice is kept in your browser.</p>
 <p><strong>ALGO's price in the header and the tab title:</strong> next to the brand on every page, ALGO's price with an arrow and its change over the last 24 hours, and the same reading at the front of the browser tab's title, followed by the page and site names. Your browser listens to Binance's public price stream (ALGO against USDT, treated as a dollar), which pushes a new price about once a second (the header takes the latest one every 15 seconds), and asks the ticker every 15 seconds as a fallback, and CoinGecko if that fails. It keeps going in a background tab so the title stays current there; browsers slow a hidden tab's timers, often to about once a minute, and may freeze a tab they have put to sleep, in which case the title catches up when you return. The 24-hour change is Binance's rolling day: the price now against the price 24 hours ago. The price is redrawn once every 15 seconds: the number changes and flashes green or red, fading to plain over about six seconds, then holds still and plain until the next redraw; the change stays green or red.</p>
 <p><strong>Leaving the site:</strong> a link to another site first shows a reminder about phishing and wallet safety, with the address it is going to. Continue opens it; the tick box turns the reminder off for good in your browser. Links within ALGO Tables are not affected.</p>
+${cross ? `<h2>Cross-checks</h2>
+<p>A few of our totals beside <a href="${cross.source}">DefiLlama's</a> count of the same thing on Algorand, so you can see where two independent counts agree. DefiLlama's figures are read from its public API every few hours and are as of ${utc(cross.asOf)}; ours are from the tables on this site. Small gaps are expected: the two read at different moments, and each one decides for itself what counts.</p>
+${table('cross-checks', [
+  { key: 'label', label: 'What', html: (r) => `${esc(r.label)}<br><span class="muted">${esc(r.what)}</span>` },
+  { key: 'ours', label: 'ALGO Tables', num: true, fmt: (v) => (v > 0 ? `$${compact(v)}` : '—') },
+  { key: 'theirs', label: 'DefiLlama', num: true, fmt: (v) => (v > 0 ? `$${compact(v)}` : '—') },
+  { key: 'diff', label: 'Difference', num: true, fmt: (v) => (ok(v) ? `${v >= 0 ? '▲' : '▼'} ${Math.abs(v * 100).toFixed(1)}%` : '—') },
+], cross.rows, { sortable: false })}` : ''}
 <h2>Data and code</h2>
 <p>Every table is available as CSV and JSON, listed on the <a href="../data/index.html">Data page</a>. The collector is plain Node with no dependencies: <a href="${REPO}">${REPO.replace('https://', '')}</a>.</p>`;
   return page({ title: 'Method · ALGO Tables', description: 'How ALGO Tables computes its numbers.', depth: 1, active: 'Method', body, meta });
@@ -2569,7 +2578,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null }) {
+export async function renderSite(dir, { cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, liquidations = null, movers: mv = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -2625,6 +2634,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   const fk = folks ?? { at: null, owners: {} };
   await writeOut(`${dir}/data/folks-loans.json`, { generatedAt: meta.generatedAt, asOf: Object.keys(fk.owners).length ? fk.at || null : null, note: 'Every Folks Finance loan holding anything, by the account that owns it: [loan app, [[asset ID, collateral in the asset\'s base units]], [[asset ID, borrowed in base units]]]. Collateral and borrows include interest to the read time.', apps: LOAN_APPS, loans: fk.owners });
   if (portfolio) await writeOut(`${dir}/data/portfolio.json`, { generatedAt: meta.generatedAt, ...portfolio });
+  if (cross) await writeOut(`${dir}/data/cross-checks.json`, { generatedAt: meta.generatedAt, ...cross });
   if (quantum) await writeOut(`${dir}/data/quantum.json`, { generatedAt: meta.generatedAt, ...quantum });
   await writeOut(`${dir}/lending/index.html`, lending ? lendingPage({ g: lending, tokens, meta }) : lendingPendingPage({ meta }));
   if (lending) await writeOut(`${dir}/data/lending.json`, { generatedAt: meta.generatedAt, ...lending });
@@ -2666,7 +2676,7 @@ export async function renderSite(dir, { sb, stake, tokens, apps, meta, manifest,
   } else {
     await writeOut(`${dir}/apps/index.html`, appsPendingPage({ meta }));
   }
-  await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta }));
+  await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta, cross }));
   await writeOut(`${dir}/token/live/index.html`, liveTokenPage({ meta }));
   await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
   // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
