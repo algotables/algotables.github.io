@@ -10,7 +10,6 @@ import { LOAN_APPS } from './positions.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
 import { XALGO_APP, TALGO_APP, USDC as USDC_ID, TARDLY_POOL, TARDLY_APP } from './staking.mjs';
 import { FLOW_ASSETS } from './flows.mjs';
-import { MIN_STARS } from './builders.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
@@ -119,6 +118,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['stake/index.html', 'Stake'],
     ['tokens/index.html', 'Tokens'],
     ['apps/index.html', 'Apps'],
+    ['builders/index.html', 'Builders'],
     ['lending/index.html', 'Lending'],
     ['defi/index.html', 'DeFi'],
     ['flows/index.html', 'Flows'],
@@ -1365,10 +1365,17 @@ function buildersPage({ b, meta }) {
     { key: 'stars', label: 'Stars', num: true, fmt: n0 },
     { key: 'pushed', label: 'Last update', num: true, fmt: (v) => esc(v), phone: false },
   ];
+  const teamColumns = [
+    { key: 'name', label: 'Team', html: (x) => `<a href="${esc(x.url)}" rel="noopener">${esc(x.name)}</a>`, sort: (x) => x.name },
+    { key: 'updated30', label: 'Projects updated this month', num: true, fmt: n0 },
+    { key: 'total', label: 'Public projects', num: true, fmt: n0, phone: false },
+  ];
   const body = `
-${pageHero('BUILDERS · IN THE OPEN', 'Builders', 'Algorand projects on GitHub: how many were updated this month, and the busiest.', stats)}
+${pageHero('BUILDERS · IN THE OPEN', 'Builders', 'Algorand projects on GitHub: how many were updated this month, and who is shipping.', stats)}
 <p class="lede">${n0(b.updated30)} open-source projects tagged algorand were updated on GitHub in the last 30 days.</p>
-${b.top.length ? `<h2>Busiest this month</h2>\n${table('builders-top', columns, b.top, { sorted: { key: 'stars', dir: 'descending' } })}\n<p class="downloads">Projects tagged algorand on GitHub, updated in the last 30 days, with at least ${n0(MIN_STARS)} stars. Download: <a href="../data/builders.json">JSON</a></p>` : `<p class="downloads">Download: <a href="../data/builders.json">JSON</a></p>`}`;
+${b.teams.length ? `<h2>Teams</h2>\n${table('builders-teams', teamColumns, b.teams, { sorted: { key: 'updated30', dir: 'descending' } })}` : ''}
+${b.top.length ? `<h2>Busiest this month</h2>\n${table('builders-top', columns, b.top, { sorted: { key: 'stars', dir: 'descending' } })}` : ''}
+<p class="downloads">Teams: ${joinAnd(b.teams.map((t) => esc(t.name)))}, all their public projects that aren't forks or archived. Download: <a href="../data/builders.json">JSON</a></p>`;
   return page({ title: 'Builders · ALGO Tables', description: 'Open-source projects tagged algorand on GitHub: how many were updated this month and the busiest ones.', depth: 1, active: 'Builders', body, meta });
 }
 
@@ -2344,7 +2351,7 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Builders</h2>
 <ul>
-<li><strong>Projects</strong> are the public repositories on GitHub tagged algorand (the topic), counted by GitHub's own search: all of them, those pushed to in the last 30 days, and those created in the last 30 days and 12 months. Forks are not counted. A repository is named in the table only with at least ${MIN_STARS} stars. A tag is the owner's choice, so this is a measure of open-source activity, not of everything built on Algorand.</li>
+<li><strong>Projects</strong> are the public repositories on GitHub tagged algorand (the topic), counted by GitHub's own search: all of them, those pushed to in the last 30 days, and those created in the last 30 days and 12 months. Forks are not counted. A tag is the owner's choice, so the counts measure open-source activity, not everything built on Algorand.</li>\n<li><strong>Teams</strong> are the GitHub organisations of the Algorand project, the Algorand Foundation, TxnLab, Pera Wallet and Akita Labs. Each team's projects are all its public repositories that aren't forks or archived, counted as updated if pushed to in the last 30 days. "Busiest this month" is those projects ranked by stars.</li>
 </ul>
 <h2>Lending</h2>
 <ul>

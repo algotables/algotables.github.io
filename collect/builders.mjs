@@ -5,14 +5,15 @@ import { getJSON } from './lib.mjs';
 const EVERY = 6 * 3600;
 const DAY = 86400;
 const SEARCH = 'https://api.github.com/search/repositories';
-export const MIN_STARS = 20; // a repository is named only once it has this many stars
+// The teams whose repositories are listed: all their public, non-archived, non-forked projects.
+export const ORGS = [['algorand', 'Algorand'], ['algorandfoundation', 'Algorand Foundation'], ['TxnLab', 'TxnLab'], ['perawallet', 'Pera Wallet'], ['akita-protocol', 'Akita Labs']];
 
-export const emptyBuilders = () => ({ at: null, total: null, updated30: null, new30: null, new365: null, top: null });
+export const emptyBuilders = () => ({ at: null, total: null, updated30: null, new30: null, new365: null, orgs: null });
 
 const dayBefore = (nowSec, n) => new Date((nowSec - n * DAY) * 1000).toISOString().slice(0, 10);
 
 export async function refreshBuilders(B, nowSec) {
-  if (B.at && nowSec - B.at < EVERY) return 'fresh';
+  if (B.at && B.orgs && nowSec - B.at < EVERY) return 'fresh';
   const got = [];
   const count = async (key, q, label) => {
     try {
@@ -24,14 +25,19 @@ export async function refreshBuilders(B, nowSec) {
   await count('updated30', `topic:algorand pushed:>${dayBefore(nowSec, 30)}`, 'updated in 30 days');
   await count('new30', `topic:algorand created:>${dayBefore(nowSec, 30)}`, 'new in 30 days');
   await count('new365', `topic:algorand created:>${dayBefore(nowSec, 365)}`, 'new in a year');
-  try {
-    const j = await getJSON(`${SEARCH}?q=${encodeURIComponent(`topic:algorand pushed:>${dayBefore(nowSec, 30)} stars:>=${MIN_STARS}`)}&sort=stars&order=desc&per_page=20`);
-    const rows = (j.items ?? []).filter((x) => !x.archived && !x.fork).map((x) => ({
-      name: String(x.full_name), url: String(x.html_url), stars: Number(x.stargazers_count) || 0,
-      pushed: String(x.pushed_at).slice(0, 10), description: x.description ? String(x.description).slice(0, 140) : null,
-    }));
-    if (rows.length) { B.top = rows.slice(0, 15); got.push(`${rows.length} busy repositories`); }
-  } catch (e) { got.push(`busy repositories failed: ${e.message}`); }
+  B.orgs = B.orgs ?? {};
+  for (const [login] of ORGS) {
+    try {
+      const info = await getJSON(`https://api.github.com/orgs/${login}`);
+      const list = await getJSON(`https://api.github.com/orgs/${login}/repos?type=public&sort=pushed&direction=desc&per_page=100`);
+      const repos = (Array.isArray(list) ? list : []).filter((x) => !x.fork && !x.archived).map((x) => ({
+        name: String(x.full_name), url: String(x.html_url), stars: Number(x.stargazers_count) || 0, pushed: String(x.pushed_at).slice(0, 10),
+        description: x.description ? String(x.description).slice(0, 140) : null,
+      }));
+      B.orgs[login] = { total: Number(info.public_repos) || repos.length, repos };
+      got.push(`${login}: ${repos.length} repositories`);
+    } catch (e) { got.push(`${login} failed: ${e.message}`); }
+  }
   if (!got.some((g) => !g.includes('failed'))) throw new Error(got.join('; ') || 'nothing read');
   B.at = nowSec;
   return got.join('; ');
@@ -39,9 +45,16 @@ export async function refreshBuilders(B, nowSec) {
 
 export function buildBuilders(B) {
   if (!B?.at || !(B.updated30 > 0)) return null;
+  const since = new Date((B.at - 30 * DAY) * 1000).toISOString().slice(0, 10);
+  const teams = ORGS.filter(([login]) => B.orgs?.[login]).map(([login, name]) => {
+    const o = B.orgs[login];
+    const recent = o.repos.filter((r) => r.pushed >= since);
+    return { login, name, url: `https://github.com/${login}`, updated30: recent.length, total: o.total, recent };
+  });
+  const top = teams.flatMap((t) => t.recent).sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name)).slice(0, 15);
   return {
     asOf: B.at, source: 'https://github.com/topics/algorand',
     total: B.total, updated30: B.updated30, new30: B.new30, new365: B.new365,
-    top: (B.top ?? []).filter((x) => x.stars >= MIN_STARS),
+    teams: teams.map(({ recent, ...t }) => t), top,
   };
 }
