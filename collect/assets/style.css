@@ -377,6 +377,6 @@ a.xcard > .xa { position: absolute; }
 .foot-line a { font-weight: 600; }
 /* Closing band on the home page */
 .finale { margin-top: 64px; padding: 40px 32px; border-radius: 20px; text-align: center; border: 1px solid var(--rule); background: radial-gradient(120% 140% at 50% 0%, rgb(79 140 255 / 0.18), transparent 60%), var(--surface); }
-.finale h2 { margin-top: 8px; font-size: clamp(1.5rem, 3vw, 2.2rem); }
+.finale h2 { margin-top: 8px; padding-left: 0; border: 0; border-image: none; font-size: clamp(1.5rem, 3vw, 2.2rem); }
 .finale .lede { margin-left: auto; margin-right: auto; }
 .finale .cta { justify-content: center; }
