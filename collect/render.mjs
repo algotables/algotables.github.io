@@ -856,7 +856,7 @@ function flowsPage({ f, w, meta }) {
   const lead = W.accounts[0];
   const top = W.largest;
   const finding = W.moves
-    ? `${Phrase}, ${n0(W.moves)} ${plural(W.moves, f.noun)} of ${compact(f.min)} ${f.unit} or more moved ${compact(W.amount)} ${f.unit} between ${n0(W.accountCount)} accounts. ${nameOf(lead.address, lead.who, lead.name)} sent the most, ${compact(lead.sent)} ${f.unit} in ${n0(lead.out)} ${plural(lead.out, f.noun)}; the largest, ${compact(top.amount)} ${f.unit}, went from ${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}.`
+    ? `${Phrase}, ${compact(W.amount)} ${f.unit} moved in ${n0(W.moves)} large ${plural(W.moves, f.noun)}. ${nameOf(lead.address, lead.who, lead.name)} sent the most, ${compact(lead.sent)} ${f.unit}.`
     : `No ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}.`;
   const switcher = `<nav class="windows" aria-label="Time window">${FLOW_WINDOWS.map((x) => `<a href="${r}${flowPath(f.unit, x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
   const accountColumns = [
@@ -884,18 +884,17 @@ function flowsPage({ f, w, meta }) {
     { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },
     { key: 'amount', label: f.unit, num: true, fmt: n0 },
   ];
-  const reserve = usdc ? ' USDC leaving its reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token\'s own settings.' : '';
   const file = usdc ? 'flows-usdc' : 'flows';
   const none = (text) => `<p class="muted">${text}</p>`;
   const body = `
 ${pageHero(`${f.unit} · REAL MONEY MOVING`, 'Flows', usdc ? 'Large USDC transfers on Algorand, with the names on them.' : 'Large ALGO payments, with the exchanges, the Foundation, staking contracts and apps named.', W.moves ? [[n0(W.moves), `Large ${f.noun}s`, phrase], [`${compact(W.amount)} ${f.unit}`, 'Moved', phrase], [n0(W.accountCount), 'Accounts involved']] : [])}
 <p class="finding">${finding}</p>
-<p class="lede">${FLOWS_WHAT}. This page shows ${usdc ? 'USDC' : 'ALGO'}.${reserve} Exchanges and the Algorand Foundation are named from <a href="${r}methodology/index.html">cited labels</a>, staking contracts and apps from the chain, and other accounts by their own NFD where they have one. An exchange moving ${f.unit} between its own accounts shows up here too, so a ${f.noun} to or from an exchange isn't necessarily a customer's.</p>
+<p class="lede">${Noun}s of ${compact(f.min)} ${f.unit} or more. Exchanges moving ${f.unit} between their own accounts show up too.</p>
 ${flowSwitcher(f.unit, r, w)}
 ${switcher}
 ${W.partial
-  ? `<p class="notice">${f.archiveDone ? '' : f.archiveFrom ? `History is still being added: these totals reach back to ${utc(f.archiveFrom).slice(0, 7)} so far. ` : 'The years before the last one are still being added: for now these totals cover the last year. '}${w === 'all' ? '' : `This window starts on the first day of ${W.first ?? 'the month it falls in'}, so it can reach a few weeks past its name. `}Labelled accounts and group totals need every move, so they're only kept for the last year.</p>`
-  : (w === '1y' ? f.completeYear : f.complete) ? '' : `<p class="notice">History is still filling in: ${f.noun}s here go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far, and reach back ${w === '1y' ? f.keepDays : f.days} days as it fills.</p>`}
+  ? `<p class="notice">${f.archiveDone ? 'Labelled accounts and group totals cover the last year.' : 'Older history is still being added.'}</p>`
+  : (w === '1y' ? f.completeYear : f.complete) ? '' : `<p class="notice">Still filling in: ${f.noun}s go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far.</p>`}
 <div class="tiles">
 ${tile(`${Noun}s, ${label}`, n0(W.moves), `${compact(W.amount)} ${f.unit}${W.big ? `, ${n0(W.big)} over ${compact(f.page)}` : ''}`)}
 ${tile(`Accounts, ${label}`, n0(W.accountCount), 'sending or receiving')}
@@ -906,7 +905,7 @@ ${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n:
 ${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
 <input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
 ${table('flows-accounts', accountColumns, W.accounts, { sorted: { key: 'sent', dir: 'descending' }, star: (a) => `a:${a.address}` })}
-<p class="downloads">${W.accounts.length < W.accountCount ? `The ${n0(W.accounts.length)} that sent the most of ${n0(W.accountCount)} accounts` : `All ${n0(W.accountCount)} ${W.accountCount === 1 ? 'account' : 'accounts'}`} in a ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}, by what each sent in them. Find any of them by address, NFD or label and star it to watch it here and on the other tables. Smaller ${f.noun}s aren't counted.</p>` : none('None.')}
+<p class="downloads">${W.accounts.length < W.accountCount ? `The top ${n0(W.accounts.length)} of ${n0(W.accountCount)} accounts, by what each sent.` : `All ${n0(W.accountCount)} ${W.accountCount === 1 ? "account" : "accounts"}, by what each sent.`} Star one to watch it.</p>` : none('None.')}
 <h2>Largest, ${label}</h2>
 ${W.top.length ? table('flows-largest', flowColumns(r, f, YEAR_WINDOWS.has(w)), W.top, { sorted: { key: 'amount', dir: 'descending' } }) : none('None.')}
 <h2>Latest, ${label}</h2>
@@ -932,7 +931,7 @@ function flowsPendingPage({ meta, unit = 'ALGO' }) {
   const usdc = unit === 'USDC';
   const body = `
 <h1>Flows</h1>
-<p class="lede">${FLOWS_WHAT}, over the last 90 days. The first ${usdc ? 'transfers' : 'payments'} come in with the next collector run.</p>
+<p class="lede">The first ${usdc ? 'transfers' : 'payments'} come in with the next collector run.</p>
 ${flowSwitcher(unit, usdc ? '../../' : '../')}`;
   return page({ title: `Flows${usdc ? ', USDC' : ''} · ALGO Tables`, description: `${FLOWS_WHAT}, over the last 90 days.`, depth: usdc ? 2 : 1, active: 'Flows', body, meta });
 }
@@ -2408,6 +2407,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Apps:</strong> a call is any application call, including apps calling each other. Wallets are the accounts that signed the transactions behind the calls. A project is every app one account deployed, directly or through apps it made, named when its team publishes the app's ID.</li>
 <li><strong>Technicals:</strong> RSI is Wilder's 14-period reading from 0 to 100 on closing prices. An average is the plain mean of the last 20, 50, 100 or 200 closes. "Price against it" is how far the price is above (▲) or below (▼) that average. Candles come from Binance (USDT treated as a dollar) or, for coins it doesn't list, Coinbase.</li>
 <li><strong>Circulating supply:</strong> the total minus what the issuer's reserve holds (and for USDC, Circle's pre-mint reserve accounts) and what has been burned. Exchange accounts count as circulating. Only USDC and USDt are counted among stablecoins.</li>
+<li><strong>Flows:</strong> every payment of 100,000 ALGO or more and every transfer of 100,000 USDC or more, read from the chain, including the ones apps make and accounts closed out to another. Exchanges and the Algorand Foundation are named from cited labels, staking contracts and apps from the chain, and other accounts by their own NFD. An exchange moving funds between its own accounts shows up too, so a payment to or from an exchange isn't necessarily a customer's. USDC leaving the reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token's own settings. Payments between accounts with the same label are left out of the labelled-account totals.</li>
 <li><strong>Accounts:</strong> names are the NFDs accounts set for themselves. The chain names protocol accounts and apps' own accounts; exchanges and the Foundation are labelled from Haystack's holders list, since the chain can't name them. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</li>
 <li><strong>Staking options:</strong> fees and accounts are read from each option's own contracts: Réti's registry, Folks Finance's xALGO app, Tinyman's tALGO app, the dualSTAKE contracts Myth Finance deployed, Valar's delegator contracts and Tardly's app, which stakes in one Réti pool already counted in Réti's total. Pact's pools holding 30,000 ALGO or more take part in consensus; Pact pays their rewards through its own program, so what an LP gets depends on that.</li>
 </ul>
