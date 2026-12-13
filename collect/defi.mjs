@@ -78,7 +78,7 @@ export async function tinymanTotal(D, prices, reserveMs) {
     for (const a of j.accounts ?? []) {
       const held = a.assets ?? [];
       const lp = held.find((x) => BigInt(x.amount) > BIG);
-      if (lp) pools.push({ lp: lp['asset-id'], algo: Number(a.amount), held: held.filter((x) => BigInt(x.amount) <= BIG) });
+      if (lp) pools.push({ addr: a.address, lp: lp['asset-id'], algo: Number(a.amount), held: held.filter((x) => BigInt(x.amount) <= BIG) });
     }
     if (!j['next-token']) { next = null; break; }
     next = `&next=${j['next-token']}`;
@@ -91,6 +91,7 @@ export async function tinymanTotal(D, prices, reserveMs) {
   }
   let usd = 0;
   const each = [];
+  const list = []; // every pool: [account, side, side, dollars], for the token pages
   for (const p of pools) {
     const before = usd;
     const sides = p.held.map((x) => (P(x['asset-id']) && D.dec[x['asset-id']] !== undefined ? (Number(x.amount) / 10 ** D.dec[x['asset-id']]) * P(x['asset-id']) : null));
@@ -98,6 +99,7 @@ export async function tinymanTotal(D, prices, reserveMs) {
     if (p.held.length === 1) usd += priced.length ? priced[0] * 2 : Math.max(p.algo / 1e6 - 1, 0) * P(0) * 2; // an ALGO pair
     else if (priced.length) usd += priced.length === 2 ? priced[0] + priced[1] : priced[0] * 2;
     if (usd > before) each.push([p.lp, usd - before]);
+    list.push([p.addr, p.held.length === 1 ? 0 : p.held[0]['asset-id'], p.held.length === 1 ? p.held[0]['asset-id'] : p.held[1]?.['asset-id'] ?? 0, Math.round(usd - before)]);
   }
   // the biggest pools by liquidity, named by their liquidity token (shown on the Tokens page)
   const top = [];
@@ -105,28 +107,30 @@ export async function tinymanTotal(D, prices, reserveMs) {
     const name = (await getJSON(`${ALGOD}/v2/assets/${lp}`, { allow: [404] }))?.params?.name ?? null;
     top.push({ id: lp, name, usd: Math.round(v) });
   }
-  return { usd, pools: pools.length, top };
+  return { usd, pools: pools.length, top, list };
 }
 
 // Pact's pools, a page at a time (each pool carries its own dollar value).
 async function pactTotal() {
   let total = 0, seen = 0, count = Infinity;
   const each = [];
+  const list = []; // every pool: [account, side, side, dollars], for the token pages
+  const units = {};
   for (let offset = 0; offset < 30_000 && seen < count; offset += 500) {
     const j = await getJSON(`${PACT}?limit=500&offset=${offset}`);
     const page = j.results ?? [];
     if (!page.length) break;
-    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { total += Number(p.tvl_usd); if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.primary_asset?.unit_name && p.secondary_asset?.unit_name ? `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name} Pact pool` : (p.pool_asset.name ?? null), usd: Math.round(Number(p.tvl_usd)) }); }
+    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { total += Number(p.tvl_usd); list.push([p.on_chain_address, Number(p.primary_asset?.on_chain_id), Number(p.secondary_asset?.on_chain_id), Math.round(Number(p.tvl_usd))]); for (const a of [p.primary_asset, p.secondary_asset]) if (a?.unit_name) units[a.on_chain_id] = a.unit_name; if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.primary_asset?.unit_name && p.secondary_asset?.unit_name ? `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name} Pact pool` : (p.pool_asset.name ?? null), usd: Math.round(Number(p.tvl_usd)) }); }
     seen += page.length;
     count = Number(j.count) || seen;
     if (seen < count) await sleep(1000);
   }
   if (!(total > 0) || seen < count) throw new Error('incomplete');
-  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25) };
+  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units };
 }
 
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
-  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.top?.[0]?.name?.endsWith('pool') && D.tardly && nowSec - D.at < EVERY);
+  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.list && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && nowSec - D.alpha.at < 24 * 3600);
   if (!smallDue && !tinyDue && !alphaDue) return 'fresh';
@@ -220,4 +224,12 @@ export function recordDefiDay(D, defi, today) {
   const last = D.history.at(-1);
   if (last?.day === today) last.value = defi.tvl; else D.history.push({ day: today, value: defi.tvl });
   D.history = D.history.slice(-800);
+}
+
+// Every pool the collector has seen, for the token pages: { addr: [dex, sideA, sideB, dollars] } and the units Pact names its assets by.
+export function poolIndex(D) {
+  const pools = {};
+  for (const x of D?.tiny?.list ?? []) if (x[0]) pools[x[0]] = ['Tinyman', x[1], x[2], x[3]];
+  for (const x of D?.pact?.list ?? []) if (x[0]) pools[x[0]] = ['Pact', x[1], x[2], x[3]];
+  return { pools, units: D?.pact?.units ?? {} };
 }

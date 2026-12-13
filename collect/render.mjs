@@ -96,7 +96,13 @@ const stakerOf = (address) => {
   return pool ? { name: pool.name, note: `Réti pool ${pool.pool}`, pool } : STAKERS.get(address) ?? null;
 };
 const stakerTitle = (x) => `${x.name}, ${x.pool ? `pool ${x.pool.pool}` : x.note}`;
+// Liquidity pools (Tinyman and Pact), from the collector: { addr: [dex, sideA, sideB, dollars] }, and what each asset is called.
+let POOLS = { pools: {}, units: {} };
+const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
+const pairOf = (pool) => `${unitOfAsset(pool[1])}/${unitOfAsset(pool[2])}`;
 const accountLink = (address, name, root) => {
+  const pool = name ? null : POOLS.pools[address];
+  if (pool) return `<a class="addr name" href="${accountHref(address, root)}">${esc(pairOf(pool))}</a><span class="addr muted sub">${short(address)} · ${pool[0]} pool</span>`;
   const staker = stakerOf(address);
   const label = name || staker ? null : labelOf(address);
   if (label) return `<a class="addr name" href="${accountHref(address, root)}" title="Label from ${esc(label.source)}">${esc(label.label)}</a><span class="addr muted sub">${short(address)} · label</span>`;
@@ -1940,6 +1946,23 @@ const burnedLine = (i, p) => {
   const parts = [[7, '7 days'], [30, '30 days'], [90, '90 days']].filter(([d]) => i.burnedOver?.[d] != null).map(([d, label]) => `${amount(units(i.burnedOver[d], i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''} in the last ${label}`);
   return parts.length ? ` Burned: ${parts.join(', ')}, from the weekly readings.` : '';
 };
+// The liquidity pools a token is in, biggest first: each named by its pair, from Tinyman's pool accounts and Pact's pool list.
+function poolsSection(p) {
+  const rows = Object.entries(POOLS.pools)
+    .filter(([, x]) => Number(x[1]) === p.id || Number(x[2]) === p.id)
+    .map(([address, x]) => ({ address, dex: x[0], usd: x[3] }))
+    .sort((a, b) => b.usd - a.usd)
+    .slice(0, 20);
+  if (!rows.length) return '';
+  const columns = [
+    { key: 'address', label: 'Pool', html: (r) => accountLink(r.address, null, '../../') },
+    { key: 'dex', label: 'Exchange' },
+    { key: 'usd', label: 'Liquidity', num: true, fmt: (v) => (v > 0 ? usd(v) : '—') },
+  ];
+  return `<h2>Liquidity pools</h2>
+<p>Where ${esc(p.unit || p.name || 'this token')} trades: the biggest pools it is in, named by the pair, on Tinyman and Pact. Liquidity is what each pool holds, at the exchange's own prices.</p>
+${table('pools', columns, rows, { sorted: { key: 'usd', dir: 'descending' } })}`;
+}
 function holdersSection(p) {
   const i = p.info;
   const heading = '<h2>Largest holders</h2>';
@@ -1970,6 +1993,8 @@ function holdersSection(p) {
   ];
   return `${heading}
 <p>${sentence}${i.holders.length > 10 ? ` The ${n0(i.holders.length)} largest holders are listed below.` : ''}</p>
+${rows.length ? `<label class="search-label" for="holder-search">Find a holder</label>
+<input id="holder-search" class="search" type="search" placeholder="Name or address" data-filter="holders" autocomplete="off">` : ''}
 ${rows.length ? table('holders', columns, rows, { sorted: { key: 'units', dir: 'descending' } }) : ''}
 ${i.burned > 0 && i.total > 0 ? `<p class="burn-note">The <a href="${accountHref(BURN, '../../')}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's listed above but isn't part of the circulating supply. It's burned for good: ARC-54's burn address can never move what it receives.${burnedLine(i, p)}</p>` : ''}
 <p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Big holders are often DEX pools, lending apps or exchanges.</p>`;
@@ -2045,6 +2070,7 @@ ${i?.burnedOver?.[30] != null ? tile('Burned, last 30 days', `${compact(units(i.
 ${dailyChart(p.daily, p.monthly)}
 <h2>Activity by window</h2>
 ${table('windows', windowColumns, WINDOWS.map((w) => ({ w, ...p.windows[w] })), { sortable: false })}
+${poolsSection(p)}
 ${holdersSection(p)}
 ${factsSection(p)}
 <details class="more"><summary>Day by day</summary>
@@ -2055,7 +2081,7 @@ ${table('days', dayColumns, p.daily.slice(-91).reverse(), { sortable: false })}
     title: `${name}${p.name && p.unit && p.unit.toLowerCase() !== p.name.toLowerCase() ? ` (${p.unit})` : ''} · ALGO Tables`,
     description: `How often ${name} (ASA ${p.id}) moves on Algorand, who holds the most of it, and how it's set up.`,
     depth: 2,
-    active: 'Tokens',
+    active: null,
     body,
     meta,
   });
@@ -2449,8 +2475,9 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
+  POOLS = poolIdx ?? { pools: {}, units: {} };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   STAKERS = new Map(Object.entries(ways?.named ?? {}));

@@ -12,7 +12,7 @@ import { renderSite } from './render.mjs';
 import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyCross, refreshCross, buildCross } from './crosscheck.mjs';
-import { emptyDefi, refreshDefi, buildDefi, recordDefiDay } from './defi.mjs';
+import { emptyDefi, refreshDefi, buildDefi, recordDefiDay, poolIndex } from './defi.mjs';
 import { emptyBuilders, refreshBuilders, buildBuilders } from './builders.mjs';
 import { emptyCompare, refreshCompare, buildCompare } from './compare.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
@@ -292,7 +292,9 @@ const health = {
   chain: { round: S.fwd, tip: typeof tip === 'number' ? tip : null, lastTime: S.lastTime ?? null },
   progress: { historyProgress: meta.historyProgress, historyDone: meta.historyDone, tokenDaysMissing: tokenDaysMissing(T, today), appDaysMissing: appDaysMissing(A, today), tokenArchiveDone: tokenArchiveDone(T, today), appArchiveDone: appArchiveDone(A, today), quantumRoundsToGo: Qm.back != null && Qm.back > quantumStart ? Qm.back - quantumStart : 0 },
 };
-await renderSite(`${OUT}/site`, { builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+const poolIdx = poolIndex(Df);
+for (const [, a, b] of Object.values(poolIdx.pools)) for (const id of [a, b]) if (!poolIdx.units[id] && T.meta[id]) poolIdx.units[id] = T.meta[id].u || T.meta[id].n;
+await renderSite(`${OUT}/site`, { poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
