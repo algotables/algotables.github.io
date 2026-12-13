@@ -153,7 +153,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address or NFD" autocomplete="off" spellcheck="false">
 <ul class="results" hidden></ul>
 </div>
-<nav aria-label="Main">${links}</nav></div>${promoBar() ? `<div class="wrap">${promoBar()}</div>` : ''}</header>
+<nav aria-label="Main">${links}</nav></div></header>${promoBar() ? `<div class="wrap promos-wrap">${promoBar()}</div>` : ''}
 <main class="wrap">
 ${stale}${body}
 </main>

@@ -342,3 +342,8 @@ a.xcard:hover .xa { transform: translateX(4px); opacity: 1; color: var(--glow-b)
 .promo { display: inline-flex; align-items: center; gap: 4px; padding: 5px 13px; border: 1px solid var(--rule-2); border-radius: 999px; color: var(--ink-2); font-size: 0.8rem; }
 .promo strong { color: var(--ink); font-weight: 650; }
 .hero h1 { max-width: 19ch; font-size: clamp(2.3rem, 5.2vw, 4rem); }
+a.xcard > .xa { position: absolute; }
+.promos-wrap { padding-top: 14px; }
+.promos { padding: 0; }
+.top .bar { padding-bottom: 10px; }
+.top nav { margin-bottom: 0; }
