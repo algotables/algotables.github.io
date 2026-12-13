@@ -12,7 +12,7 @@ import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysM
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
-import { utcDay, addDays, runAllowance } from './lib.mjs';
+import { utcDay, addDays, runAllowance, getJSON } from './lib.mjs';
 import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
@@ -619,6 +619,17 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   try { await refreshHaystackPages(E, [1, 2], 1000); } catch { failed = true; }
   assert(failed && !E.hayPages.at, 'a refused Haystack check fails the step and stays due');
   globalThis.fetch = realFetch;
+}
+{
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return { ok: false, status: 429, headers: { get: () => '30' }, text: async () => 'slow down' }; };
+  let first = '';
+  let second = '';
+  try { await getJSON('https://api.coingecko.com/api/v3/ping'); } catch (e) { first = e.message; }
+  try { await getJSON('https://api.coingecko.com/api/v3/ping'); } catch (e) { second = e.message; }
+  globalThis.fetch = realFetch;
+  assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
 assert(token200.includes('Not collected yet'), 'a page without holders yet says so');
 assert(tokensHtml.includes('href="../token/100/"') && (await readFile(`${dir}/site/tokens/7d/index.html`, 'utf8')).includes('href="../../token/100/"'), 'leaderboards link to token pages from every depth');

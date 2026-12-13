@@ -77,7 +77,7 @@ export async function refreshCompare(C, nowSec) {
   }
   if (!C.pqAt || nowSec - C.pqAt >= PQ_EVERY) {
     try {
-      const res = await fetch(PQ_SOURCE, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; algotables)' }, signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(PQ_SOURCE, { headers: { 'user-agent': 'ALGO-Tables/2 (+https://algotables.github.io)' }, signal: AbortSignal.timeout(30_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       C.pq = parseReadiness(await res.text()); C.pqAt = nowSec; got.push('post-quantum status');
     } catch (e) { got.push(`post-quantum status failed: ${e.message}`); }

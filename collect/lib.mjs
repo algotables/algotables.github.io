@@ -39,15 +39,22 @@ export const msLeft = () => budget.maxMs - (Date.now() - budget.started);
 export const outOfTime = (reserveMs = 0) => msLeft() <= reserveMs;
 export const spent = (reserveMs = 0) => budget.nodely >= budget.maxBytes || budget.quotaOut || msLeft() <= reserveMs;
 
-let nextSlot = 0;
+// Each host gets its own pace: Nodely's 5 a second, the free public APIs much slower. A host that answers 429 (too many requests)
+// is left alone for as long as it asks, or a minute, and anything else wanting it in this run fails at once rather than queueing up.
+const HOST_GAP_MS = { 'api.coingecko.com': 3000, 'api.wise.com': 1500, 'api.nf.domains': 600, 'api.github.com': 600, 'mempool.space': 1000, 'api.llama.fi': 1000, 'stablecoins.llama.fi': 1000, 'api.pact.fi': 1000, 'mainnet.analytics.tinyman.org': 500, 'api.exchange.coinbase.com': 350, 'ethereum-rpc.publicnode.com': 1000 };
+const nextSlot = new Map();
+const coolingUntil = new Map();
+const hostKey = (url) => { const h = new URL(url).hostname; return h.endsWith('nodely.dev') ? 'nodely.dev' : h; };
 export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000 } = {}) {
   let lastError;
   const isNodely = url.includes('nodely.dev');
+  const host = hostKey(url);
   for (let attempt = 0; attempt < tries; attempt++) {
     if (isNodely && budget.quotaOut) throw new Error("Nodely's daily quota is used up");
-    const wait = nextSlot - Date.now();
+    if (!isNodely && (coolingUntil.get(host) ?? 0) > Date.now()) throw new Error(`${host} asked us to slow down, so it is left alone until later`);
+    const wait = (nextSlot.get(host) ?? 0) - Date.now();
     if (wait > 0) await sleep(wait);
-    nextSlot = Date.now() + GAP_MS;
+    nextSlot.set(host, Date.now() + (HOST_GAP_MS[host] ?? GAP_MS));
     budget.requests++;
     try {
       const res = await fetch(url, {
@@ -64,7 +71,14 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000 } =
       if (res.ok) return JSON.parse(text);
       if (allow.includes(res.status)) return null;
       lastError = new Error(`HTTP ${res.status} ${text.slice(0, 160)}`);
-      if (res.status < 500 && res.status !== 429) break; // retrying won't help
+      if (res.status === 429) {
+        const asked = Number(res.headers.get('retry-after'));
+        const pause = Math.min(Number.isFinite(asked) && asked > 0 ? asked * 1000 : 60_000, 120_000);
+        if (!isNodely) { coolingUntil.set(host, Date.now() + pause); break; }
+        await sleep(Math.min(pause, 30_000));
+        continue;
+      }
+      if (res.status < 500) break; // retrying won't help
     } catch (error) {
       lastError = error;
     }

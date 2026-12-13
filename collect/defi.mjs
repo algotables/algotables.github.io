@@ -233,6 +233,7 @@ const HAYSTACK_VALID = 'https://api.hay.app/api/assets/validAssets';
 export async function refreshHaystackPages(D, ids, nowSec) {
   const H = (D.hayPages ??= { at: null, ids: {} });
   if (H.at && nowSec - H.at < 6 * 3600 && ids.every((id) => id in H.ids)) return 'Haystack pages: up to date';
+  if (H.refusedAt && nowSec - H.refusedAt < 24 * 3600) return 'Haystack pages: refused the last request, not asking again for a day';
   const key = process.env.HAYSTACK_API_KEY;
   const fresh = {};
   let failed = null;
@@ -244,13 +245,16 @@ export async function refreshHaystackPages(D, ids, nowSec) {
         body: JSON.stringify({ assetIds: ids.slice(i, i + 100).map(String) }),
         signal: AbortSignal.timeout(30_000),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403 || res.status === 429) H.refusedAt = nowSec; // don't keep knocking
+        throw new Error(`HTTP ${res.status}`);
+      }
       for (const [id, v] of Object.entries((await res.json()).assets ?? {})) fresh[id] = v ? 1 : 0;
     } catch (e) { failed = e.message; }
     await sleep(400);
   }
   const have = Object.keys(fresh).length;
-  if (have) { H.ids = { ...H.ids, ...fresh }; if (!failed) H.at = nowSec; }
+  if (have) { H.ids = { ...H.ids, ...fresh }; if (!failed) { H.at = nowSec; H.refusedAt = null; } }
   if (failed) throw new Error(`Haystack pages: ${failed}${have ? ` after ${have} tokens` : ''}`);
   return `Haystack pages: ${have} tokens checked`;
 }

@@ -1642,7 +1642,10 @@ if (first) {
       paintTitle();
     };
     // Keeps running in a background tab too, so the title (which shows in the tab strip) stays current. The browser may slow a hidden tab's timers to about once a minute.
+    let streamAt = 0; // when Binance's stream last sent a price
+    let geckoAt = 0; // CoinGecko's free API is only asked about once a minute
     const pull = async () => {
+      if (Date.now() - streamAt < 30_000) return; // the stream is current; no need to ask as well
       try {
         const res = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=ALGOUSDT&type=MINI');
         if (res.ok) {
@@ -1654,6 +1657,8 @@ if (first) {
         throw new Error('binance');
       } catch {
         try {
+          if (Date.now() - geckoAt < 60_000) return;
+          geckoAt = Date.now();
           const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=algorand&vs_currencies=usd&include_24hr_change=true');
           if (!res.ok) return;
           const t = (await res.json()).algorand;
@@ -1680,7 +1685,7 @@ if (first) {
             const t = JSON.parse(e.data);
             const price = Number(t.c);
             const o = Number(t.o);
-            if (price > 0 && o > 0) show(price, (price / o - 1) * 100, o);
+            if (price > 0 && o > 0) { streamAt = Date.now(); show(price, (price / o - 1) * 100, o); }
           } catch { /* ignore a bad frame */ }
         };
         ws.onclose = () => { setTimeout(open, wait); wait = Math.min(wait * 2, 60_000); };
