@@ -414,7 +414,6 @@ ${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the la
 <p>Who pays Algorand's validators, how much, and for how long.</p>
 <div class="tiles">
 ${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)}` : '')}
-${tile('Fees collected, as a share of payouts', pct(h.feeShare30, 2), `${compact(h.fees30)} ALGO over the same days`)}
 ${tile('FeeSink runway without top-ups', ok(h.runwayDays) ? `${n0(h.runwayDays)} days` : '—', ok(h.feeSink) ? `${compact(h.feeSink)} ALGO in the FeeSink` : '')}
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028` : '')}
 </div>
@@ -545,10 +544,8 @@ function securityPage({ sb, meta }) {
     { key: 'payoutUsd', label: 'Paid (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), phone: false },
     { key: 'fees', label: 'Fees (ALGO)', num: true, fmt: n0 },
     { key: 'feesUsd', label: 'Fees (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), phone: false },
-    { key: 'feeShare', label: 'Fees ÷ payouts', num: true, fmt: (v) => pct(v, 2) },
     { key: 'txns', label: 'Transactions', num: true, fmt: n0, phone: false },
     { key: 'feePerTxn', label: 'Fee per txn (ALGO)', num: true, fmt: n4, phone: false },
-    { key: 'neededFeePerTxn', label: 'Fee per txn to replace the bonus', num: true, fmt: n4, phone: false },
     { key: 'bonusEnd', label: 'Bonus at month end', num: true, fmt: n2, phone: false },
   ];
   const topups = sb.topups.length
@@ -576,13 +573,11 @@ function securityPage({ sb, meta }) {
   ], [...sb.checks].sort((a, b) => byEnd(b).localeCompare(byEnd(a))), { sorted: { key: 'label', dir: 'descending' } });
   const body = `
 <h1>Security Budget</h1>
-${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days validators were paid ${compact(h.payout30)} ALGO, and fees covered ${pct(h.feeShare30, 2)} of it.</p>` : ''}
-<p class="lede">Every block pays its proposer from the FeeSink: half the block's fees plus a bonus the Foundation funds. The bonus started at 10 ALGO a block in January 2025 and drops 1% every million blocks, and the Foundation has committed to it through January 2028. This page tracks what the bonus costs, how much fees cover, and how long the FeeSink lasts.</p>
+${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days validators were paid ${compact(h.payout30)} ALGO.</p>` : ''}
+<p class="lede">Every block pays its proposer from the FeeSink: half the block's fees plus a bonus the Foundation funds. The bonus started at 10 ALGO a block in January 2025 and drops 1% every million blocks, and the Foundation has committed to it through January 2028. This page tracks what the bonus costs and how long the FeeSink lasts.</p>
 ${coverageNote(meta)}
 <div class="tiles">
 ${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, ok(h.payoutUsd30) ? `${usd(h.payoutUsd30)} at each day's price; ${usd(h.payout30 * h.priceUsd)} at today's` : h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)} at today's price` : '')}
-${tile('Fees collected, as a share of payouts', pct(h.feeShare30, 2), `${compact(h.fees30)} ALGO over the same days`)}
-${tile('Fee per transaction that would replace the bonus', ok(h.neededFeePerTxn) ? `${n2(h.neededFeePerTxn)} ALGO` : '—', ok(h.feeMultiple) ? `${n0(h.feeMultiple)} times today's average of ${n4(h.feePerTxn)} ALGO` : '')}
 ${tile('FeeSink balance', ok(h.feeSink) ? `${compact(h.feeSink)} ALGO` : '—', ok(h.runwayDays) ? `about ${n0(h.runwayDays)} days of payouts without a top-up` : '')}
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028, ${n0(h.daysToEnd)} days away` : '')}
 </div>
@@ -2407,7 +2402,6 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Paid to validators</strong> is the sum of each block's proposer payout. A block pays nothing when its proposer isn't eligible for rewards, which is why the share of blocks that pay out stays near the community's share of stake.</li>
 <li><strong>In dollars</strong>, each day's payouts and fees are multiplied by that day's ALGO price (CoinGecko: the day's last reading since this site began collecting it, and the day's opening price before that, for the past year), and a month is added up only when every one of its days has a price. The price is the market price of ALGO, so this is what the same ALGO was worth, not what the Foundation spent.</li>
 <li><strong>Fees</strong> are the fees collected in each block. All fees go to the FeeSink; half go back out to proposers.</li>
-<li><strong>Fee per transaction that would replace the bonus</strong> is twice the payouts divided by the transactions, because proposers receive half of fees.</li>
 <li><strong>FeeSink runway</strong> is the FeeSink balance divided by its average daily drain (payouts minus fees) over the last 7 full days. It assumes no top-ups.</li>
 <li><strong>Bonus projection</strong> applies the 1% drop per million blocks to today's bonus, at the last 30 days' block time, to the end of January 2028.</li>
 <li><strong>Top-ups</strong> are inferred from the FeeSink balance between updates; only changes above 100,000 ALGO count, and only when both updates were at the chain tip.</li>
