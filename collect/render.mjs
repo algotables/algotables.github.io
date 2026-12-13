@@ -573,11 +573,10 @@ function securityPage({ sb, meta }) {
   const body = `
 <h1>Security Budget</h1>
 ${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days validators were paid ${compact(h.payout30)} ALGO.</p>` : ''}
-<p class="lede">Every block pays its proposer from the FeeSink: half the block's fees plus a bonus the Foundation funds. The bonus started at 10 ALGO a block in January 2025 and drops 1% every million blocks, and the Foundation has committed to it through January 2028. This page tracks what the bonus costs and how long the FeeSink lasts.</p>
+<p class="lede">Every block pays its proposer from the FeeSink: half the block's fees plus a bonus the Foundation funds. The bonus started at 10 ALGO a block in January 2025 and drops 1% every million blocks, and the Foundation has committed to it through January 2028. This page tracks what the bonus costs.</p>
 ${coverageNote(meta)}
 <div class="tiles">
 ${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, ok(h.payoutUsd30) ? `${usd(h.payoutUsd30)} at each day's price; ${usd(h.payout30 * h.priceUsd)} at today's` : h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)} at today's price` : '')}
-${tile('FeeSink balance', ok(h.feeSink) ? `${compact(h.feeSink)} ALGO` : '—', ok(h.runwayDays) ? `about ${n0(h.runwayDays)} days of payouts without a top-up` : '')}
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028, ${n0(h.daysToEnd)} days away` : '')}
 </div>
 ${monthlyChart(sb.monthly)}
@@ -2401,7 +2400,6 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Paid to validators</strong> is the sum of each block's proposer payout. A block pays nothing when its proposer isn't eligible for rewards, which is why the share of blocks that pay out stays near the community's share of stake.</li>
 <li><strong>In dollars</strong>, each day's payouts and fees are multiplied by that day's ALGO price (CoinGecko: the day's last reading since this site began collecting it, and the day's opening price before that, for the past year), and a month is added up only when every one of its days has a price. The price is the market price of ALGO, so this is what the same ALGO was worth, not what the Foundation spent.</li>
 <li><strong>Fees</strong> are the fees collected in each block. All fees go to the FeeSink; half go back out to proposers.</li>
-<li><strong>FeeSink runway</strong> is the FeeSink balance divided by its average daily drain (payouts minus fees) over the last 7 full days. It assumes no top-ups.</li>
 <li><strong>Bonus projection</strong> applies the 1% drop per million blocks to today's bonus, at the last 30 days' block time, to the end of January 2028.</li>
 <li><strong>Top-ups</strong> are inferred from the FeeSink balance between updates; only changes above 100,000 ALGO count, and only when both updates were at the chain tip.</li>
 </ul>
