@@ -412,7 +412,7 @@ ${ok(h.blockTime) ? big(`${n1(h.blockTime)} s`, 'A new block, again and again', 
 ${ok(h.feePerTxn) && ok(h.priceUsd) ? big(feeUsd(h.feePerTxn * h.priceUsd), 'To send a transaction', `${n4(h.feePerTxn)} ALGO on average, last ${h.windowDays} days`, 'security-budget/index.html') : ''}
 ${ok(h.txns30) ? big(compact(h.txns30), 'Transactions, last 30 days', 'all settled on one chain', 'security-budget/index.html') : ''}
 ${ok(s.onlineStake) ? big(`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain', `${n0(s.proposers30)} accounts proposed blocks in ${s.windowDays.d30} days`, 'stake/index.html') : ''}
-${quantum ? big(n0(quantum.windows['24h'].transactions), 'Post-quantum transactions today', `${n0(quantum.windows['24h'].accounts)} accounts signing with Falcon`, 'quantum/index.html') : ''}
+${quantum ? big(n0(quantum.windows['24h'].transactions), 'Post-quantum transactions, last 24 hours', `${n0(quantum.windows['24h'].accounts)} accounts signing with Falcon`, 'quantum/index.html') : ''}
 ${lending?.stables?.total ? big(usd(lending.stables.total), 'In stablecoins on Algorand', 'USDC, USDt and more', 'lending/index.html') : ''}
 </div>
 </section>

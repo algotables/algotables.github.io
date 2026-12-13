@@ -306,3 +306,5 @@ h2:has(> a) { border-left-color: var(--glow-b); }
 .tile .value { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.01em; }
 .tile { border-top: 3px solid color-mix(in srgb, var(--glow-a) 70%, transparent); }
 @media (prefers-reduced-motion: reduce) { a.big { transition: none; } a.big:hover { transform: none; } }
+@media (min-width: 900px) { .bigstats { grid-template-columns: repeat(3, 1fr); } }
+.hero h1 { line-height: 1.12; padding-bottom: 0.08em; }
