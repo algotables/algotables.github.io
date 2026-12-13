@@ -651,13 +651,8 @@ function stakePage({ stake, reti, meta }) {
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
   const body = `
 ${pageHero('STAKE · ALGO STANDING GUARD', 'Stake', 'Billions of ALGO are online and securing the chain, and anyone can join them.', [[`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain'], [n0(s.proposers30), 'Accounts proposing blocks', `last ${s.windowDays.d30} days`], reti?.rows?.length ? [n0(reti.rows.length), 'Réti validators', 'open to everyone'] : null])}
-<p class="finding">${n0(s.proposers30)} different accounts proposed blocks in the last ${s.windowDays.d30} days, and anyone can run a node.</p>
 <p class="lede">Every account that proposed a block in the last ${s.windowDays.d90} days. "Expected" is what the account's current share of online stake predicts: an account with 1% of the stake should propose about 1% of blocks. Luck matters a lot for small accounts, so the ratio only shows once 5 blocks are expected.</p>
 ${coverageNote(meta)}
-<div class="tiles">
-${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
-${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30), `${n0(s.eligibleOnline)} of the online ones take rewards`)}
-</div>
 <p class="links">Not running a node? <a href="ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>
 <label class="search-label" for="stake-search">Find an account</label>
 <input id="stake-search" class="search" type="search" placeholder="Address or NFD name" data-filter="stake-table" autocomplete="off">
