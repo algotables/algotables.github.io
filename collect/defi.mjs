@@ -3,7 +3,7 @@
 // this site's own chain tables (passed to buildDefi); Haystack, Myth Finance and Pact are read here, at most every six hours.
 // Each part is read on its own, so one that fails doesn't hide the others.
 import { readFileSync } from 'node:fs';
-import { ALGOD, getJSON } from './lib.mjs';
+import { ALGOD, getJSON, sleep } from './lib.mjs';
 
 const EVERY = 6 * 3600;
 const MYTH = JSON.parse(readFileSync(new URL('../registry/dualstake.json', import.meta.url), 'utf8')).escrows;
@@ -16,15 +16,17 @@ export const emptyDefi = () => ({ at: null, hay: undefined, myth: undefined, pac
 
 // Pact's pools, a page at a time (each pool carries its own dollar value).
 async function pactTotal() {
-  let url = `${PACT}?limit=100`;
-  let total = 0, pages = 0;
-  while (url && pages < 80) {
-    const j = await getJSON(url);
-    for (const p of j.results ?? []) if (!p.is_deprecated && Number(p.tvl_usd) > 0) total += Number(p.tvl_usd);
-    url = j.next ? String(j.next) : null;
-    pages++;
+  let total = 0, seen = 0, count = Infinity;
+  for (let offset = 0; offset < 30_000 && seen < count; offset += 500) {
+    const j = await getJSON(`${PACT}?limit=500&offset=${offset}`);
+    const page = j.results ?? [];
+    if (!page.length) break;
+    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) total += Number(p.tvl_usd);
+    seen += page.length;
+    count = Number(j.count) || seen;
+    if (seen < count) await sleep(1000);
   }
-  if (!(total > 0) || pages >= 80) throw new Error('incomplete');
+  if (!(total > 0) || seen < count) throw new Error('incomplete');
   return total;
 }
 
