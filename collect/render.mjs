@@ -449,17 +449,17 @@ ${usdc ? big(usd(usdc.supply), 'USDC on Algorand', 'Send it to and from Kraken a
 ${xcard('⚛️', 'Quantum', 'quantum/', 'Post-quantum Falcon signing, live on mainnet.', quantum ? `${n0(quantum.windows['24h'].transactions)} Falcon transactions today` : '')}
 ${xcard('🛡️', 'Validation', 'validation/', 'What validators earn for securing every block.', ok(h.payout30) ? `${compact(h.payout30)} ALGO paid in ${h.windowDays} days` : '')}
 ${xcard('⚡', 'Stake', 'stake/', 'Everyone proposing blocks, and every way to stake.', ok(s.onlineStake) ? `${compact(s.onlineStake)} ALGO online` : '')}
-${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour to all time.', '')}
-${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', '')}
+${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour to all time.', t24?.tokens ? `${n0(t24.tokens)} tokens on the move today` : '')}
+${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', a24?.apps ? `${n0(a24.apps)} apps in use today` : '')}
 ${xcard('🏦', 'Lending', 'lending/', 'Folks Finance pools, rates and balances.', lending ? `${usd(lending.totals.deposits)} deposited` : '')}
 ${xcard('💎', 'DeFi', 'defi/', 'Value locked, protocols and stablecoins.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
-${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', '')}
-${xcard('📈', 'Markets', 'markets/', "ALGO's price against the biggest coins.", '')}
-${xcard('🔬', 'Technicals', 'technicals/', 'Ranges, RSI and moving averages, plainly read.', '')}
+${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', largest?.summary?.accounts ? `${n0(largest.summary.accounts)} accounts hold over ${compact(largest.min)} ALGO` : '')}
+${xcard('📈', 'Markets', 'markets/', "ALGO's price against the biggest coins.", markets?.rows?.length ? `${n0(markets.rows.length)} coins, live prices` : '')}
+${xcard('🔬', 'Technicals', 'technicals/', 'Ranges, RSI and moving averages, plainly read.', technicals?.rows?.length ? `${n0(technicals.rows.length)} coins charted` : '')}
 ${xcard('🧭', 'Method', 'methodology/', 'How every number is made, and where it comes from.', '')}
-${xcard('⬇️', 'Data', 'data/', 'Every table, free as JSON or CSV.', '')}
+${xcard('⬇️', 'Data', 'data/', 'Every table, free as JSON or CSV.', `${n0(DATA_FILES.reduce((n, f) => n + f.files.length, 0))} free data files`)}
 </div>
 ${todayBand}
 <section class="finale">
