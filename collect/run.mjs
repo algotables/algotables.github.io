@@ -75,7 +75,13 @@ const St = (await readState(`${STATE}/staking.json.gz`, null)) ?? emptyStaking()
 const F = (await readState(`${STATE}/flows.json.gz`, null)) ?? emptyFlows();
 const Lg = (await readState(`${STATE}/lending.json.gz`, null)) ?? emptyLending();
 // Asset names carried over from the retired liquidations state, then kept up to date on their own.
-const An = (await readState(`${STATE}/asset-names.json.gz`, null)) ?? { names: (await readState(`${STATE}/liquidations.json.gz`, null))?.names ?? {} };
+const AnSaved = await readState(`${STATE}/asset-names.json.gz`, null);
+const An = AnSaved ?? { names: (await readState(`${STATE}/liquidations.json.gz`, null))?.names ?? {} };
+if (AnSaved) {
+  // The names have their own file now, so the retired liquidations state and the health records of its steps can go.
+  await rm(`${STATE}/liquidations.json.gz`, { force: true });
+  for (const retired of ['loans near liquidation', 'liquidations', 'falcon balances']) delete Hs.steps[retired];
+}
 const Mk = (await readState(`${STATE}/markets.json.gz`, null)) ?? emptyMarkets();
 // Nodely's daily quota: what this UTC day has used, so a run takes an even share of what is left and a day that has
 // run out is skipped instead of failing step by step.
@@ -98,6 +104,8 @@ const Df = (await readState(`${STATE}/defi.json.gz`, null)) ?? emptyDefi();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
+// One small request every 6 hours, so it goes before the forward reads: they can use a whole run's allowance, which starved it.
+await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6, 60_000));
 if (tip) await step('new blocks', () => ingestForward(S, tip, trackFrom, 60_000));
 if (S.fwd != null) await step('token transfers', () => tokensForward(T, S.days, S.fwd, today, Number(process.env.TOKENS_FWD_MB || 900) * 1e6, 60_000));
 // Falcon forward first (cheap, keeps the 1-hour and 24-hour numbers current); the backfill further down takes what is left.
@@ -119,7 +127,6 @@ await step('names', async () => {
   await refreshNames(names, recent, nowSec, 125, 4 * 60_000);
   return `${Object.values(names).filter((n) => n.name).length} named`;
 });
-await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6, 60_000));
 await step('reti', () => refreshReti(R, nowSec, 60_000));
 await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
 await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));

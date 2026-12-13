@@ -624,6 +624,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
   assert(/lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-top/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /Folks Finance · 971388489/.test(lendHtml) && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and the biggest loans');
   assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
+  assert(!/Health under 1\.05|At risk if ALGO/.test(lendHtml), 'the Lending page carries no liquidation-risk columns');
   const bonfireHtml = await readFile(`${dir}/site/bonfire/index.html`, 'utf8');
   assert(bonfireHtml.includes('id="bonfire-table"') && bonfireHtml.includes('aria-current="page">Bonfire') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="bonfire/"'), 'the Bonfire page, its nav entry and its home section are built');
   const quantumHtml = await readFile(`${dir}/site/quantum/index.html`, 'utf8');

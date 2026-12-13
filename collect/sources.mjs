@@ -1,5 +1,5 @@
 // Off-header sources: proposer accounts (algod), names (NFD) and the ALGO price (CoinGecko).
-import { ALGOD, IDX, getJSON, spent } from './lib.mjs';
+import { ALGOD, IDX, getJSON, outOfTime, spent } from './lib.mjs';
 
 // Current stake and status for proposers, oldest-refreshed first, each at most every 6 hours.
 export async function refreshAccounts(accounts, addresses, nowSec, maxCount, reserveMs) {
@@ -104,7 +104,7 @@ export async function refreshBalances(B, nowSec, min, reserveMs) {
     let next = null;
     let round = null;
     do {
-      if (spent(reserveMs)) throw new Error('ran out of time listing the largest accounts');
+      if (spent(reserveMs)) throw new Error(outOfTime(reserveMs) ? 'ran out of time listing the largest accounts' : "this run's Nodely allowance was already used");
       const j = await getJSON(`${IDX}/v2/accounts?currency-greater-than=${min}&exclude=all&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
       round = j['current-round'] ?? round;
       for (const a of j.accounts) rows.push([a.address, a.amount, a.status ?? null, Boolean(a['incentive-eligible']), a['auth-addr'] ?? null]);

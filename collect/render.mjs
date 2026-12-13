@@ -1281,8 +1281,8 @@ function lendingPage({ g, tokens, meta }) {
   const cash = (v) => `$${compact(v)}`;
   const historyHtml = days.length >= 3
     ? `<h2>Over time</h2>
-${barChart({ rows: days, value: (d) => d.borrowed, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.borrowed)} borrowed of ${cash(d.deposits)} deposited`, aria: 'Dollars borrowed each day', labelLast: true, fmt: cash, caption: "Dollars borrowed from the pools, one snapshot a day. It moves with ALGO's price as well as with borrowing, since most of it is valued in ALGO." })}
-${table('lending-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'deposits', label: 'Deposited', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'loans', label: 'Open loans', num: true, fmt: n0, phone: false }, { key: 'under105', label: 'Health under 1.05', num: true, fmt: n0, phone: false }, { key: 'fall10', label: 'At risk if ALGO falls 10%', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`), phone: false }, { key: 'fall20', label: 'At risk if ALGO falls 20%', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`) }], [...g.history].reverse().slice(0, 60), { sorted: { key: 'day', dir: 'descending' } })}`
+${days[days.length - 1].borrowed >= days[0].borrowed ? barChart({ rows: days, value: (d) => d.borrowed, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.borrowed)} borrowed of ${cash(d.deposits)} deposited`, aria: 'Dollars borrowed each day', labelLast: true, fmt: cash, caption: "Dollars borrowed from the pools, one snapshot a day. It moves with ALGO's price as well as with borrowing, since most of it is valued in ALGO." }) : ''}
+${table('lending-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'deposits', label: 'Deposited', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'loans', label: 'Open loans', num: true, fmt: n0, phone: false }], [...g.history].reverse().slice(0, 60), { sorted: { key: 'day', dir: 'descending' } })}`
     : '<h2>Over time</h2>\n<p class="muted">A snapshot is kept each day; charts appear once there are three.</p>';
   const st = g.stables;
   const sdays = st?.history.slice(-90) ?? [];
@@ -1296,7 +1296,7 @@ ${table('lending-stables', [
       { key: 'inFolks', label: 'Deposited in Folks Finance', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`), phone: false },
       { key: 'share', label: 'Share lent out', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)), phone: false },
     ], st.coins, { sorted: { key: 'supply', dir: 'descending' } })}
-${sdays.length >= 3 ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC and USDt in circulation`, aria: 'Dollar stablecoins in circulation each day', labelLast: true, fmt: cash, caption: 'USDC and USDt in circulation, one reading a day. Stablecoins are worth a dollar each, so no price is needed.' }) : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
+${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC and USDt in circulation`, aria: 'Dollar stablecoins in circulation each day', labelLast: true, fmt: cash, caption: 'USDC and USDt in circulation, one reading a day. Stablecoins are worth a dollar each, so no price is needed.' }) : '') : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
 <p class="muted">Circulating means issued and not held in reserve. How it's counted is on <a href="${r}methodology/index.html">Method</a>.</p>`
     : '';
   const body = `
