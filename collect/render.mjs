@@ -114,7 +114,7 @@ function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
   const links = [
     ['quantum/index.html', 'Quantum'],
-    ['security-budget/index.html', 'Security Budget'],
+    ['security-budget/index.html', 'Validation'],
     ['stake/index.html', 'Stake'],
     ['tokens/index.html', 'Tokens'],
     ['apps/index.html', 'Apps'],
@@ -165,6 +165,10 @@ ${stale}${body}
 `);
 }
 
+const big = (value, label, note, href) =>
+  `<a class="big" href="${href}"><span class="bv">${value}</span><span class="bl">${esc(label)}</span><span class="bn">${esc(note)}</span></a>`;
+// A fee in dollars, with enough digits to show how small it is: $0.00011.
+const feeUsd = (v) => (ok(v) ? `$${v >= 0.01 ? v.toFixed(3) : v.toFixed(5).replace(/0+$/, '')}` : '—');
 const tile = (label, value, note = '') =>
   `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${value}</div>${note ? `<div class="note">${note}</div>` : ''}</div>`;
 
@@ -399,10 +403,21 @@ function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, liquida
   // Each kind of large move over a window: how many, and how much moved.
   const moved = (f, w, label) => tile(`${label}, last ${w === '24h' ? '24 hours' : '30 days'}`, n0(f.windows[w].moves), `${compact(f.windows[w].amount)} ${f.unit}`);
   const body = `
-<h1>ALGO Tables</h1>
-<p class="lede">Independent tables built straight from the Algorand chain and refreshed every 15 minutes. Each page says how its numbers are made, and every table downloads as CSV or JSON.</p>
+<section class="hero">
+<p class="kicker">ALGORAND, LIVE FROM THE CHAIN</p>
+<h1>Final in one block. Fractions of a cent. Quantum-ready today.</h1>
+<p class="lede">${ok(h.blockTime) ? `Algorand settles a block every ${n1(h.blockTime)} seconds, ` : 'Algorand settles every block for good, '}charges ${ok(h.feePerTxn) && ok(h.priceUsd) ? `about ${feeUsd(h.feePerTxn * h.priceUsd)} a transaction` : 'next to nothing a transaction'}, and is already signing with post-quantum Falcon on mainnet. Don't take our word for it: every number here is counted straight from the chain every 15 minutes, every page says how, and every table downloads as CSV or JSON.</p>
+<div class="bigstats">
+${ok(h.blockTime) ? big(`${n1(h.blockTime)} s`, 'A new block, again and again', 'final the moment it lands', 'security-budget/index.html') : ''}
+${ok(h.feePerTxn) && ok(h.priceUsd) ? big(feeUsd(h.feePerTxn * h.priceUsd), 'To send a transaction', `${n4(h.feePerTxn)} ALGO on average, last ${h.windowDays} days`, 'security-budget/index.html') : ''}
+${ok(h.txns30) ? big(compact(h.txns30), 'Transactions, last 30 days', 'all settled on one chain', 'security-budget/index.html') : ''}
+${ok(s.onlineStake) ? big(`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain', `${n0(s.proposers30)} accounts proposed blocks in ${s.windowDays.d30} days`, 'stake/index.html') : ''}
+${quantum ? big(n0(quantum.windows['24h'].transactions), 'Post-quantum transactions today', `${n0(quantum.windows['24h'].accounts)} accounts signing with Falcon`, 'quantum/index.html') : ''}
+${lending?.stables?.total ? big(usd(lending.stables.total), 'In stablecoins on Algorand', 'USDC, USDt and more', 'lending/index.html') : ''}
+</div>
+</section>
 <h2><a href="quantum/index.html">Quantum</a></h2>
-<p>How much of Algorand is already signing with Falcon, a post-quantum signature scheme: transactions and accounts, counted from the chain.</p>
+<p>Algorand isn't waiting for the quantum era. Accounts are signing with Falcon, a post-quantum signature scheme, on mainnet right now: every transaction and account, counted from the chain.</p>
 ${quantum ? `<div class="tiles">
 ${tile('Falcon transactions', n0(quantum.windows['24h'].transactions), 'last 24 hours')}
 ${tile('Falcon transactions', n0(quantum.windows['7d'].transactions), 'last 7 days')}
@@ -410,30 +425,30 @@ ${tile('Falcon accounts', n0(quantum.windows['24h'].accounts), 'active in the la
 ${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the last 30 days')}
 </div>
 <p class="downloads"><a href="quantum/index.html">Daily counts and the busiest accounts</a></p>` : '<p class="muted">Collecting the first days.</p>'}
-<h2><a href="security-budget/index.html">Security Budget</a></h2>
-<p>Who pays Algorand's validators, how much, and for how long.</p>
+<h2><a href="security-budget/index.html">Validation</a></h2>
+<p>Every block pays the people who secure Algorand, round the clock. Watch the millions of ALGO that flow to validators.</p>
 <div class="tiles">
 ${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)}` : '')}
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028` : '')}
 </div>
 <h2><a href="stake/index.html">Stake</a></h2>
-<p>Every account that proposed a block in the last 90 days, and how its blocks compare with its stake.</p>
+<p>Billions of ALGO are online and securing the chain. Every account that proposed a block in the last 90 days is here, with how its blocks compare with its stake.</p>
 <div class="tiles">
 ${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
 ${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30))}
 </div>
 ${ways ? `<p class="links">Not running a node? <a href="stake/ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="stake/reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>` : ''}
 <h2><a href="tokens/index.html">Tokens</a></h2>
-<p>The most active tokens by transfers, from the last hour to all time, with a page for each of the busiest: activity day by day, largest holders and settings.</p>
+<p>Algorand is busy. The most active tokens by transfers, from the last hour to all time, with a page for each of the busiest: activity day by day, largest holders and settings.</p>
 ${tokens ? table('home-tokens', tokenColumns('24h', tokenLinker('', pageSet(tokens))).filter((c) => c.key !== 'share'), tokens.windows['24h'].rows.slice(0, 5), { sorted: { key: 'transfers', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="tokens/index.html">All tokens and windows</a></p>` : '<p class="muted">Collecting the first day of transfers.</p>'}
 <h2><a href="apps/index.html">Apps</a></h2>
-<p>Which apps people actually use, by the wallets that signed for them, grouped into projects.</p>
+<p>What people are building and using on Algorand: the apps with the most wallets behind them, grouped into projects.</p>
 ${apps ? table('home-apps', projectColumns(apps, '24h', '').filter((c) => c.key !== 'share'), apps.windows['24h'].projectRows.slice(0, 5), { sorted: { key: 'wallets', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="apps/index.html">All projects, apps and windows</a></p>` : '<p class="muted">Collecting the first days of app calls.</p>'}
 <h2><a href="accounts/index.html">Accounts</a></h2>
-<p>The largest ALGO balances, and how much of them is online.</p>
+<p>The biggest believers: the largest ALGO balances, and how much of each is online securing the chain.</p>
 ${largest ? table('home-accounts', accountColumns(largest, '').filter((c) => ['rank', 'address', 'algo', 'share', 'status'].includes(c.key)), largest.rows.slice(0, 5), { sorted: { key: 'algo', dir: 'descending' } }) + `<p class="downloads"><a href="accounts/index.html">Every account over ${compact(largest.min)} ALGO</a></p>` : '<p class="muted">Listing the largest accounts.</p>'}
 <h2><a href="flows/index.html">Flows</a></h2>
-<p>Every payment of 100,000 ALGO or more, and every transfer of 100,000 USDC or more, with exchanges, the Foundation, staking contracts and apps named.</p>
+<p>Real money moving on Algorand: every payment of 100,000 ALGO or more, and every transfer of 100,000 USDC or more, with exchanges, the Foundation, staking contracts and apps named.</p>
 ${flows ? `<div class="tiles">
 ${moved(flows.algo, '24h', 'Large ALGO payments')}
 ${moved(flows.algo, '30d', 'Large ALGO payments')}
@@ -442,7 +457,7 @@ ${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
 </div>
 <p class="downloads"><a href="flows/index.html">ALGO payments</a> · <a href="flows/usdc/index.html">USDC transfers</a></p>` : '<p class="muted">Collecting the first large payments.</p>'}
 <h2><a href="movers/index.html">Movers</a></h2>
-<p>What's busier or quieter than usual: wallets active in the last 24 hours against the average day of the last 30.</p>
+<p>What's heating up on Algorand: wallets active in the last 24 hours against the average day of the last 30.</p>
 ${movers && (movers.tokens.up.length || movers.projects.up.length) ? `${movers.tokens.up.length ? `<h3>Tokens</h3>\n${table('home-mv-tokens', moverColumns((x, root) => tokenLinker(root, pageSet(tokens))(x), '').filter((c) => c.key !== 'usual'), movers.tokens.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}${movers.projects.up.length ? `<h3>Projects</h3>\n${table('home-mv-projects', moverColumns((x, root) => projectLink(apps, x, '24h', root), '').filter((c) => c.key !== 'usual'), movers.projects.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}
 <p class="downloads"><a href="movers/index.html">All movers, up and down</a></p>` : '<p class="muted">Needs a month of token and app history.</p>'}
 <h2><a href="markets/index.html">Markets</a></h2>
@@ -462,7 +477,7 @@ ${tile('Last year', n0(liquidations.windows['1y'].count), `${n0(liquidations.win
 </div>
 <p class="downloads"><a href="liquidations/index.html">Recent liquidations and totals by asset and loan app</a></p>` : '<p class="muted">Collecting the first liquidations.</p>'}
 <h2><a href="lending/index.html">Lending</a></h2>
-<p>What Folks Finance's pools hold: deposits, borrows and the rates on each asset.</p>
+<p>Money at work on Algorand: what Folks Finance's pools hold, with deposits, borrows and the rates on each asset.</p>
 ${lending ? `<div class="tiles">
 ${tile('Deposited', usd(lending.totals.deposits), `${n0(lending.rows.length)} pools`)}
 ${tile('Borrowed', usd(lending.totals.borrowed), pct(lending.totals.utilisation, 0) + ' of deposits')}
@@ -470,7 +485,7 @@ ${tile('Open loans', n0(lending.loans), 'borrowing $10 or more')}
 </div>
 <p class="downloads"><a href="lending/index.html">Every pool, its rates and who owes the most</a></p>` : '<p class="muted">Collecting the first pools.</p>'}
 <h2><a href="bonfire/index.html">Bonfire</a></h2>
-<p>What has been burned at the ARC-54 burn address, ALGO and tokens, valued, with a daily history.</p>
+<p>Gone for good: everything burned at the ARC-54 burn address, ALGO and tokens, valued, with a daily history.</p>
 ${burnList ? `<div class="tiles">
 ${tile('Burned, in ALGO', n0(burnList.valueAlgo), 'about, all tokens valued')}
 ${tile('Tokens burned', n0(burnList.count), `${n0(burnList.priced)} have a price`)}
@@ -494,7 +509,7 @@ ${tile('Tokens burned', n0(burnList.count), `${n0(burnList.priced)} have a price
 
 // Every file under /data, by the page it comes from. The tests check this list against what a build writes.
 export const DATA_FILES = [
-  { page: 'Security Budget', href: 'security-budget/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['security-budget.json', 'security-budget-monthly.csv', 'security-budget-daily.csv'] },
+  { page: 'Validation', href: 'security-budget/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['security-budget.json', 'security-budget-monthly.csv', 'security-budget-daily.csv'] },
   { page: 'Stake', href: 'stake/', what: 'Every account that proposed a block in the last 90 days: stake, blocks, expected blocks, pay and suspensions.', files: ['stake.json', 'stake.csv'] },
   { page: 'Staking ways', href: 'stake/ways/', what: 'The ways to stake ALGO (a node, a Réti pool, liquid staking and others) with their fees, size and yearly rates.', files: ['staking.json', 'staking.csv'] },
   { page: 'Réti validators', href: 'stake/reti/', what: "Réti Pooling's validators: pools, staked ALGO, commission and limits.", files: ['reti.json', 'reti.csv'] },
@@ -571,12 +586,14 @@ function securityPage({ sb, meta }) {
     { key: 'source', label: 'Published by', html: (r) => `<a href="${esc(r.source)}">${esc(r.by)}</a>`, phone: false, wrap: true },
   ], [...sb.checks].sort((a, b) => byEnd(b).localeCompare(byEnd(a))), { sorted: { key: 'label', dir: 'descending' } });
   const body = `
-<h1>Security Budget</h1>
-${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days validators were paid ${compact(h.payout30)} ALGO.</p>` : ''}
-<p class="lede">Every block pays its proposer from the FeeSink: half the block's fees plus a bonus the Foundation funds. The bonus started at 10 ALGO a block in January 2025 and drops 1% every million blocks, and the Foundation has committed to it through January 2028. This page tracks what the bonus costs.</p>
+<h1>Validation</h1>
+${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days Algorand paid its validators ${compact(h.payout30)} ALGO${ok(h.payoutUsd30) ? `, ${usd(h.payoutUsd30)} at each day's price,` : ''} for securing the chain.</p>` : ''}
+<p class="lede">Every single block pays the validator who proposed it: half the block's fees plus a bonus the Foundation funds. The bonus started at 10 ALGO a block in January 2025 and drops 1% every million blocks, and the Foundation has committed to it through January 2028. Here is what that adds up to, month after month.</p>
 ${coverageNote(meta)}
 <div class="tiles">
 ${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, ok(h.payoutUsd30) ? `${usd(h.payoutUsd30)} at each day's price; ${usd(h.payout30 * h.priceUsd)} at today's` : h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)} at today's price` : '')}
+${ok(h.txns30) ? tile(`Transactions secured, last ${h.windowDays} days`, compact(h.txns30), ok(h.feePerTxn) ? `${n4(h.feePerTxn)} ALGO a transaction on average` : '') : ''}
+${ok(h.blockTime) ? tile('A new block every', `${n1(h.blockTime)} seconds`, 'on average, last 30 days') : ''}
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028, ${n0(h.daysToEnd)} days away` : '')}
 </div>
 ${monthlyChart(sb.monthly)}
@@ -593,7 +610,7 @@ ${holdings}
 <h2>Checks against published figures</h2>
 <p>Validator payouts summed from block headers, next to the totals the Foundation and Blockworks published for the same periods.</p>
 ${checks}`;
-  return page({ title: 'Security Budget · ALGO Tables', description: "Who pays Algorand's validators, how much fees cover, and how long the FeeSink lasts.", depth: 1, active: 'Security Budget', body, meta });
+  return page({ title: 'Validation · ALGO Tables', description: "Millions of ALGO a month go to the people who secure Algorand: what validators earn, block by block.", depth: 1, active: 'Validation', body, meta });
 }
 
 function stakePage({ stake, reti, meta }) {
@@ -619,7 +636,7 @@ function stakePage({ stake, reti, meta }) {
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
   const body = `
 <h1>Stake</h1>
-<p class="finding">${n0(s.proposers30)} accounts proposed blocks in the last ${s.windowDays.d30} days.</p>
+<p class="finding">${n0(s.proposers30)} different accounts proposed blocks in the last ${s.windowDays.d30} days, and anyone can run a node.</p>
 <p class="lede">Every account that proposed a block in the last ${s.windowDays.d90} days. "Expected" is what the account's current share of online stake predicts: an account with 1% of the stake should propose about 1% of blocks. Luck matters a lot for small accounts, so the ratio only shows once 5 blocks are expected.</p>
 ${coverageNote(meta)}
 <div class="tiles">
@@ -2395,7 +2412,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>ALGO price</strong> from CoinGecko, used only to show rough dollar figures.</li>
 <li><strong>Foundation holdings and published totals</strong>, copied by hand from the Foundation's transparency reports and monthly reports into <a href="${REPO}/tree/main/registry">a file in the repo</a>.</li>
 </ul>
-<h2>Security Budget</h2>
+<h2>Validation</h2>
 <ul>
 <li><strong>Paid to validators</strong> is the sum of each block's proposer payout. A block pays nothing when its proposer isn't eligible for rewards, which is why the share of blocks that pay out stays near the community's share of stake.</li>
 <li><strong>In dollars</strong>, each day's payouts and fees are multiplied by that day's ALGO price (CoinGecko: the day's last reading since this site began collecting it, and the day's opening price before that, for the past year), and a month is added up only when every one of its days has a price. The price is the market price of ALGO, so this is what the same ALGO was worth, not what the Foundation spent.</li>
