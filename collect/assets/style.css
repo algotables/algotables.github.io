@@ -404,7 +404,7 @@ body:has(.update-toast) .to-top { bottom: 104px; }
 @media (max-width: 760px) { .promos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .promos::-webkit-scrollbar { display: none; } .promo { flex: none; white-space: nowrap; } }
 
 /* Buy with Haystack, on token pages */
-.title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; }
+.title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; margin: 40px 0 10px; }
 .title-row h1 { margin: 0; }
 .buy { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 999px; border: 1px solid transparent; font: inherit; font-weight: 600; font-size: 0.95rem; color: #06120f; text-decoration: none; background: linear-gradient(90deg, var(--glow-b), var(--glow-a)); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08) inset, 0 6px 22px rgb(46 230 166 / 0.18); transition: transform 0.15s, box-shadow 0.15s, filter 0.15s; }
 a.buy:hover { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12) inset, 0 8px 28px rgb(79 140 255 / 0.3); }
@@ -412,3 +412,4 @@ a.buy:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .buy span { font-size: 0.9em; opacity: 0.8; }
 button.buy:disabled { cursor: not-allowed; color: var(--ink-2); background: var(--surface-2); border-color: var(--rule-2); box-shadow: none; opacity: 0.8; }
 .buy-note { margin: 6px 0 0; color: var(--ink-2); font-size: 0.88rem; }
+@media (max-width: 520px) { .title-row { margin-top: 32px; gap: 8px 14px; } .buy { padding: 8px 16px; font-size: 0.88rem; } }
