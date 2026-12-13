@@ -2,13 +2,14 @@
 // (Nodely) or the protocol's own API, and the headline is the sum of the rows. Réti, xALGO and Folks Finance come from
 // this site's own chain tables (passed to buildDefi); Haystack, Myth Finance and Pact are read here, at most every six hours.
 // Each part is read on its own, so one that fails doesn't hide the others.
-import { readFileSync } from 'node:fs';
 import { ALGOD, IDX, getJSON, sleep, spent } from './lib.mjs';
 import { TARDLY_POOL } from './staking.mjs';
 import { appAddress } from './apps.mjs';
 
 const EVERY = 6 * 3600;
-const MYTH = JSON.parse(readFileSync(new URL('../registry/dualstake.json', import.meta.url), 'utf8')).escrows;
+// Myth Finance dualSTAKE: every token is its own contract, made by Myth's deployer account (recognised by its fee settings),
+// and the ALGO it holds sits in the contract's own account.
+const MYTH_DEPLOYER = 'MYTHMYTHKXT2K5ZVHNTFMNXVKN6QFM4RBUFLHAKNTHQLW3R66CMBALOO7M';
 
 // Haystack's staking escrow: the HAY it holds, at Tinyman's HAY price.
 export const HAY_ID = 3160000000;
@@ -138,9 +139,18 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
     if (staked > 0 && price > 0) { D.hay = { staked, price }; got.push('Haystack'); } else D.hay = null;
   } catch (e) { D.hay = null; got.push(`Haystack failed: ${e.message}`); }
   try {
+    const contracts = [];
+    let next = '';
+    for (let page = 0; page < 20; page++) {
+      const j = await getJSON(`${IDX}/v2/accounts/${MYTH_DEPLOYER}/created-applications?limit=100${next}`);
+      for (const app of j.applications ?? []) if (!app.deleted && (app.params?.['global-state'] ?? []).some((g) => Buffer.from(g.key, 'base64').toString() === 'noderunner_fee_bps')) contracts.push(app.id);
+      if (!j['next-token']) { next = null; break; }
+      next = `&next=${j['next-token']}`;
+    }
+    if (next !== null) throw new Error('incomplete');
     let algo = 0;
-    for (const x of MYTH) algo += Number((await getJSON(`${ALGOD}/v2/accounts/${x.address}?exclude=all`)).amount) / 1e6;
-    if (algo > 0) { D.myth = { algo }; got.push('Myth Finance'); } else D.myth = null;
+    for (const id of contracts) algo += Number((await getJSON(`${ALGOD}/v2/accounts/${appAddress(id)}?exclude=all`)).amount) / 1e6;
+    if (algo > 0) { D.myth = { algo, contracts: contracts.length }; got.push('Myth Finance'); } else D.myth = null;
   } catch (e) { D.myth = null; got.push(`Myth failed: ${e.message}`); }
   try { D.pact = { usd: await pactTotal() }; got.push('Pact'); } catch (e) { D.pact = null; got.push(`Pact failed: ${e.message}`); }
   try {
