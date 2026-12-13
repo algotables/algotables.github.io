@@ -23,7 +23,7 @@ export async function refreshCross(C, nowSec) {
 export function buildCross(C, ours) {
   if (!C?.at) return null;
   const rows = [
-    { key: 'stable', label: 'Stablecoins on Algorand', ours: ours.stable, theirs: C.stable, what: 'USDC and USDt supply here; every dollar stablecoin there.' },
+    { key: 'stable', label: 'Stablecoins on Algorand', ours: ours.stable, theirs: C.stable, what: 'USDC supply here; every dollar stablecoin there.' },
     { key: 'reti', label: 'Réti staking pools', ours: ours.reti, theirs: C.tvl.reti, what: 'ALGO staked in Réti pools at the current price.' },
     { key: 'xalgo', label: 'xALGO liquid staking', ours: ours.xalgo, theirs: C.tvl.xalgo, what: "ALGO staked through Folks Finance's xALGO at the current price." },
     { key: 'folks', label: 'Folks Finance lending', ours: ours.folks, theirs: C.tvl.folks, what: 'Pool deposits less what is borrowed.' },

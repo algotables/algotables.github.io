@@ -495,7 +495,7 @@ export const DATA_FILES = [
   { page: 'Data status', href: 'status/', what: 'Whether each part of the collector is working, when it last did, how much of Nodely\'s daily quota is used, and how much history is still filling.', files: ['health.json'] },
   { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json', 'technicals-charts.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
-  { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the biggest loans, the daily snapshots and USDC and USDt supply.", files: ['lending.json'] },
+  { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the daily snapshots and USDC supply.", files: ['lending.json'] },
   { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the amount burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
   { page: 'Account pages: Folks Finance loans', href: 'accounts/', what: "What each account has deposited as collateral and borrowed in Folks Finance loans, read from the loan apps' own records.", files: ['folks-loans.json'] },
   { page: 'Portfolio values', href: 'accounts/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings.', files: ['portfolio.json'] },
@@ -1279,7 +1279,7 @@ ${table('lending-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'deposits', 
   const st = g.stables;
   const sdays = st?.history.slice(-90) ?? [];
   const stablesHtml = st?.coins.length
-    ? `<h2>Stablecoins on Algorand</h2>
+    ? `<h2>USDC on Algorand</h2>
 ${table('lending-stables', [
       { key: 'unit', label: 'Stablecoin', html: (x) => link({ id: x.id, name: x.name, unit: x.unit }), sort: (x) => x.unit },
       { key: 'supply', label: 'In circulation', num: true, fmt: (v) => `$${n0(v)}` },
@@ -1288,7 +1288,7 @@ ${table('lending-stables', [
       { key: 'inFolks', label: 'Deposited in Folks Finance', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`), phone: false },
       { key: 'share', label: 'Share lent out', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)), phone: false },
     ], st.coins, { sorted: { key: 'supply', dir: 'descending' } })}
-${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC and USDt in circulation`, aria: 'Dollar stablecoins in circulation each day', labelLast: true, fmt: cash, caption: 'USDC and USDt in circulation, one reading a day. Stablecoins are worth a dollar each, so no price is needed.' }) : '') : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
+${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC in circulation`, aria: 'USDC in circulation each day', labelLast: true, fmt: cash, caption: 'USDC in circulation, one reading a day. It is worth a dollar each, so no price is needed.' }) : '') : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
 <p class="muted">Circulating means issued and not held in reserve. How it's counted is on <a href="${r}methodology/index.html">Method</a>.</p>`
     : '';
   const body = `
@@ -2354,7 +2354,7 @@ function methodologyPage({ meta, cross }) {
 <ul>
 <li><strong>Pools</strong> are read from each Folks Finance v2 pool app's own state: total deposits, total variable and stable borrows, and the borrow and deposit rates, which are yearly rates the pool has set from its utilisation. Dollar values use the oracle prices Folks Finance's loan apps use. A pool whose asset has no oracle price is listed without a value. Utilisation is borrowed over deposited.</li>
 <li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), and the open loans. History starts when this site began keeping it and isn't backfilled.</li>
-<li><strong>Stablecoins</strong> are USDC and USDt only. Each is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and, for USDC, Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
+<li><strong>USDC</strong> is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
 </ul>
 <h2>DeFi</h2>
 <p>The DeFi page reads DefiLlama's public API about every six hours: the value locked on Algorand each day (its chain total), the dollar stablecoins in circulation each day, and every protocol with funds on Algorand, ranked by what it holds there. Values are in US dollars as DefiLlama counts them. Growth over a month or a year is shown only where there is growth; the charts show the whole history. ALGO's market cap and rank come from CoinGecko's list.</p>

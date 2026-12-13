@@ -1,7 +1,37 @@
 {
-  "note": "Protocols left out of the DeFi table because DefiLlama's figure for them can't be trusted. Matched by name, case-insensitive. Edit by hand.",
+  "note": "Protocols left out of the DeFi table because their DefiLlama figure can't be checked against the chain, or is known to be wrong. Matched by name, case-insensitive. Edit by hand.",
   "hidden": [
-    { "name": "Messina Liquid Staking", "why": "DefiLlama's figure is a round $1,123,000 that the project itself doesn't match." },
-    { "name": "Algofi Lend", "why": "Algofi wound down in 2023; the figure is a leftover." }
+    {
+      "name": "Messina Liquid Staking",
+      "why": "DefiLlama's figure is a round $1,123,000 that the project itself doesn't match."
+    },
+    {
+      "name": "Algofi Lend",
+      "why": "Algofi wound down in 2023; the figure is a leftover."
+    },
+    {
+      "name": "Lofty",
+      "why": "Its figure is Lofty's own valuation of tokenised real estate, not value locked on-chain, so it can't be checked."
+    },
+    {
+      "name": "Portal",
+      "why": "DefiLlama has no current reading behind the figure."
+    },
+    {
+      "name": "Alpha Arcade",
+      "why": "Can't be checked against the chain."
+    },
+    {
+      "name": "Myth Finance dualSTAKE",
+      "why": "Can't be checked against the chain."
+    },
+    {
+      "name": "DorkFi",
+      "why": "Can't be checked against the chain."
+    },
+    {
+      "name": "Biatec DEX",
+      "why": "Can't be checked against the chain."
+    }
   ]
 }

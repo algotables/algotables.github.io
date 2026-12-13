@@ -1,0 +1,18 @@
+{
+  "note": "Folks Finance pools left off the Lending page because the Folks Finance app doesn't offer them (checked on app.folks.finance/deposit on 2026-12-13), or because they are being delisted. Keyed by pool app ID. Edit by hand.",
+  "hidden": [
+    { "pool": 971372700, "unit": "USDt", "why": "Not offered in the app; trades far below a dollar." },
+    { "pool": 1060585819, "unit": "GARD", "why": "Deprecated pool, not offered in the app." },
+    { "pool": 1247053569, "unit": "EURS", "why": "Stasis Euro is no longer supported." },
+    { "pool": 1166982094, "unit": "MPL", "why": "Maple token is no longer supported." },
+    { "pool": 1044267181, "unit": "OPUL", "why": "Deprecated pool, not offered in the app." },
+    { "pool": 1216434571, "unit": "LINK", "why": "Not offered in the app." },
+    { "pool": 1166980669, "unit": "SOL", "why": "Not offered in the app." },
+    { "pool": 1166977433, "unit": "WAVAX", "why": "Not offered in the app." },
+    { "pool": 1067289273, "unit": "WBTC", "why": "Older WBTC pool; the app offers the newer one." },
+    { "pool": 1067289481, "unit": "WETH", "why": "Older WETH pool; the app offers the newer one." },
+    { "pool": 971370097, "unit": "gALGO", "why": "Not offered in the app." },
+    { "pool": 1258515734, "unit": "GOLD$", "why": "Meld's gold is being delisted from Folks Finance (collateral reaches zero on 4 January)." },
+    { "pool": 1258524099, "unit": "SILVER$", "why": "Meld's silver is being delisted from Folks Finance (collateral reaches zero on 4 January)." }
+  ]
+}

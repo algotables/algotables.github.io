@@ -5,15 +5,19 @@
 import { LOAN_APPS, globalState, loanPools, oraclePrices, ORACLE } from './positions.mjs';
 import { spent, getJSON, IDX, ALGOD } from './lib.mjs';
 import { BURN } from './tokens.mjs';
+import { readFileSync } from 'node:fs';
+
+// Pools the Folks Finance app doesn't offer, or is delisting (registry/folks-hidden.json): left off the page and out of its totals.
+const HIDDEN_POOLS = new Set(JSON.parse(readFileSync(new URL('../registry/folks-hidden.json', import.meta.url), 'utf8')).hidden.map((x) => String(x.pool)));
 
 const u64 = (hex, i) => (typeof hex === 'string' && hex.length >= (i + 1) * 16 ? Number(BigInt(`0x${hex.slice(i * 16, i * 16 + 16)}`)) : 0);
 const KEY = { i: '69', v: '76', s: '73', co: '636f' };
 
 export const emptyLending = () => ({ at: null, pools: {}, history: {}, stables: { at: null, now: {}, days: {} } });
 
-// The two big dollar stablecoins on Algorand. Circulating supply is what the issuer's reserve account
+// The dollar stablecoin Folks Finance lends (USDt is left out: the app doesn't offer it and it trades far below a dollar). Circulating supply is what the issuer's reserve account
 // doesn't hold (the total, minus the reserve's balance and the burn address's), the way ARC-54 reads it, and Circle's pre-mint reserve for USDC.
-export const STABLES = [{ id: 31566704, unit: 'USDC', name: 'USDC' }, { id: 312769, unit: 'USDt', name: 'Tether USDt' }];
+export const STABLES = [{ id: 31566704, unit: 'USDC', name: 'USDC' }];
 export const STABLE_DAYS = 400;
 // Circle's pre-mint reserve accounts for USDC: coins minted and parked ahead of demand, not yet in anyone's hands
 // (labelled "Pre-mint reserve" on explorers; Binance and other exchange accounts are in circulation).
@@ -107,6 +111,7 @@ export function buildLending(G, P, names = {}) {
   if (!G?.at) return null;
   const meta = (asset) => ({ unit: asset === 0 ? 'ALGO' : names[asset]?.u ?? null, name: asset === 0 ? 'Algorand' : names[asset]?.n ?? null, decimals: asset === 0 ? 6 : names[asset]?.d ?? 6 });
   const rows = Object.entries(G.pools)
+    .filter(([pool]) => !HIDDEN_POOLS.has(String(pool)))
     .map(([pool, p]) => {
       const m = meta(p.asset);
       const scale = 10 ** m.decimals;

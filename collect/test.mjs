@@ -463,7 +463,7 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
     const SG = { stables: { at: nowSec, now: { 31566704: 110e6, 312769: 40e6 }, days: { [day(31)]: { 31566704: 100e6 }, [day(8)]: { 31566704: 105e6, 312769: 40e6 }, [day(0)]: { 31566704: 110e6, 312769: 40e6 } } } };
     const sb = buildStables(SG, [{ id: 31566704, deposits: 11e6 }]);
     const usdc = sb.coins.find((c) => c.unit === 'USDC');
-    assert(sb.total === 150e6 && Math.abs(usdc.change7d - (110 / 105 - 1)) < 1e-9 && Math.abs(usdc.change30d - 0.1) < 1e-9 && Math.abs(usdc.share - 0.1) < 1e-9 && sb.coins.find((c) => c.unit === 'USDt').inFolks === null && sb.history.length === 3, `stablecoin supply: ${JSON.stringify(sb)}`);
+    assert(sb.total === 110e6 && Math.abs(usdc.change7d - (110 / 105 - 1)) < 1e-9 && Math.abs(usdc.change30d - 0.1) < 1e-9 && Math.abs(usdc.share - 0.1) < 1e-9 && sb.history.length === 3, `stablecoin supply: ${JSON.stringify(sb)}`);
     assert(buildStables({ stables: { at: null, now: {}, days: {} } }) === null, 'no stablecoin readings, no section');
     G.stables = SG.stables;
   }
@@ -626,7 +626,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
 {
   const lendHtml = await readFile(`${dir}/site/lending/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(/lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('Stablecoins on Algorand') && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and stablecoins');
+  assert(/lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('USDC on Algorand') && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and stablecoins');
   assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
   assert(!/Who owes the most|lending-top/.test(lendHtml) && !/Health under 1\.05|At risk if ALGO/.test(lendHtml), 'the Lending page carries no liquidation-risk columns');
   const bonfireHtml = await readFile(`${dir}/site/bonfire/index.html`, 'utf8');
