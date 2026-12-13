@@ -170,6 +170,7 @@ export function buildDefi(D, markets, own = {}) {
   const rows = [
     { name: 'Réti Pooling', url: 'https://reti.nodely.io', category: 'Staking Pools', tvl: own.reti },
     { name: 'xALGO Liquid Staking', url: 'https://folks.finance/xalgo', category: 'Liquid Staking', tvl: own.xalgo },
+    { name: 'tALGO Liquid Staking', url: 'https://app.tinyman.org/liquid-stake', category: 'Liquid Staking', tvl: own.talgo },
     { name: 'Folks Finance Lending', url: 'https://folks.finance', category: 'Lending', tvl: own.folks },
     { name: 'Alpha Arcade', url: 'https://alphaarcade.com', category: 'Prediction Market', tvl: D.alpha?.usd },
     { name: 'Tinyman', url: 'https://tinyman.org', category: 'Dexs', tvl: D.tiny?.usd },

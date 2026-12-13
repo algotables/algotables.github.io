@@ -223,6 +223,7 @@ const cross = buildCross(Cx, {
 const defi = buildDefi(Df, Mk, {
   reti: reti?.summary?.staked && price.usd ? reti.summary.staked * price.usd : null,
   xalgo: ways.rows.find((r) => r.key === 'xalgo')?.staked && price.usd ? ways.rows.find((r) => r.key === 'xalgo').staked * price.usd : null,
+  talgo: ways.rows.find((r) => r.key === 'talgo')?.staked && price.usd ? ways.rows.find((r) => r.key === 'talgo').staked * price.usd : null,
   folks: lending?.totals ? lending.totals.deposits - lending.totals.borrowed : null,
   usdc: lending?.stables?.total ?? null,
   algoUsd: price.usd ?? null,
