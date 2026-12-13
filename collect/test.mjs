@@ -17,7 +17,7 @@ import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
-import { buildDefi, appAddress } from './defi.mjs';
+import { buildDefi } from './defi.mjs';
 import { buildBuilders } from './builders.mjs';
 import { buildCompare, totalCost, parseReadiness } from './compare.mjs';
 import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';

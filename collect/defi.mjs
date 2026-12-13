@@ -2,10 +2,10 @@
 // (Nodely) or the protocol's own API, and the headline is the sum of the rows. Réti, xALGO and Folks Finance come from
 // this site's own chain tables (passed to buildDefi); Haystack, Myth Finance and Pact are read here, at most every six hours.
 // Each part is read on its own, so one that fails doesn't hide the others.
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ALGOD, IDX, getJSON, sleep, spent } from './lib.mjs';
 import { TARDLY_POOL } from './staking.mjs';
+import { appAddress } from './apps.mjs';
 
 const EVERY = 6 * 3600;
 const MYTH = JSON.parse(readFileSync(new URL('../registry/dualstake.json', import.meta.url), 'utf8')).escrows;
@@ -23,18 +23,6 @@ const TINYMAN_APP = 1002541853; // Tinyman v2's validator app: every pool accoun
 export const ALPHA_CREATOR = '5P5Y6HTWUNG2E3VXBQDZN3ENZD3JPAIR5PKT3LOYJAPAUKOLFD6KANYTRY';
 const USDC_ID = 31566704;
 const KEEP_AFTER_END = 30 * 86400;
-
-// An application's account address: SHA-512/256 of "appID" and the id, plus a 4-byte checksum, in base32.
-export function appAddress(id) {
-  const n = Buffer.alloc(8);
-  n.writeBigUInt64BE(BigInt(id));
-  const h = createHash('sha512-256').update(Buffer.concat([Buffer.from('appID'), n])).digest();
-  const bytes = Buffer.concat([h, createHash('sha512-256').update(h).digest().subarray(28)]);
-  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  let bits = 0, v = 0, out = '';
-  for (const b of bytes) { v = ((v << 8) | b) & 0xffff; bits += 8; while (bits >= 5) { out += A[(v >>> (bits - 5)) & 31]; bits -= 5; } }
-  return bits ? out + A[(v << (5 - bits)) & 31] : out;
-}
 
 const stateUint = (app, key) => { const x = (app.params?.['global-state'] ?? []).find((g) => Buffer.from(g.key, 'base64').toString() === key); return x ? Number(x.value.uint) : 0; };
 
