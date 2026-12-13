@@ -2,6 +2,12 @@
   "label": "Worth a look",
   "promos": [
     {
+      "name": "Pera Wallet",
+      "text": "hold and swap ALGO",
+      "url": "https://perawallet.app/",
+      "show": true
+    },
+    {
       "name": "Tardly",
       "text": "no-loss lottery",
       "url": "https://algotard.io/tardly",
@@ -9,16 +15,9 @@
       "sponsored": true
     },
     {
-      "name": "Buy ALGO",
-      "text": "with Haystack",
-      "url": "https://links.hay.app/invite?ref=y2VlOScUU4YPHlZAI6FQI",
-      "show": true,
-      "sponsored": true
-    },
-    {
-      "name": "Pera Wallet",
-      "text": "hold and swap ALGO",
-      "url": "https://perawallet.app/",
+      "name": "Haystack",
+      "text": "charts, swaps and portfolio",
+      "url": "https://hay.app/",
       "show": true
     },
     {
@@ -28,15 +27,15 @@
       "show": true
     },
     {
-      "name": "Akita Hyperspace",
-      "text": "social, wallet and agents",
-      "url": "https://akita.community/",
-      "show": true
-    },
-    {
       "name": "ZeroSignal",
       "text": "private AI",
       "url": "https://zerosignal.ai",
+      "show": true
+    },
+    {
+      "name": "Akita Hyperspace",
+      "text": "social, wallet and agents",
+      "url": "https://akita.community/",
       "show": true
     },
     {
