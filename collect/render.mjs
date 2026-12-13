@@ -1409,8 +1409,7 @@ function quantumPage({ qm, w, meta }) {
 <div class="tiles">
 ${tile('New accounts', n0(st.newLast7), 'first seen in the last 7 full days')}
 </div>
-${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', labelLast: true, caption: `Every account that has signed with Falcon, counted from the day it was first seen${qm.complete ? '' : ' (older days are still being read, so early days can only rise)'}. Hover a column for its numbers.` })}
-${A.some((d) => d.share != null) ? barChart({ rows: A.filter((d) => d.share != null), value: (d) => d.share, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}${d.partial ? ' so far' : ''}: ${pct(d.share, 2)} of all transactions on Algorand`, aria: 'Falcon share of all transactions each day', labelLast: true, fmt: (v) => pct(v, 1), caption: "Falcon transactions as a share of every transaction on the chain that day. A minting or airdrop campaign from a few accounts can lift it for a day, so read it next to the account count above." }) : ''}`
+${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', labelLast: true, caption: `Every account that has signed with Falcon, counted from the day it was first seen${qm.complete ? '' : ' (older days are still being read, so early days can only rise)'}. Hover a column for its numbers.` })}`
     : '';
   const body = `
 <h1>Quantum</h1>
@@ -2394,7 +2393,7 @@ const projectsCSV = (apps) => toCSV(apps.projectTable, ['key', 'name', ...WINDOW
 function methodologyPage({ meta, cross }) {
   const body = `
 <h1>How the numbers are made</h1>
-<p class="lede">Everything here is computed from public chain data with a method anyone can repeat. ALGO Tables reports numbers and says how it got them; it doesn't take sides.</p>
+<p class="lede">Everything here is computed from public chain data with a method anyone can repeat. ALGO Tables reports numbers and says how it got them.</p>
 <h2>Where the data comes from</h2>
 <ul>
 <li><strong>Block headers</strong> from Nodely's free Algorand indexer: every block's proposer, payout, fees, bonus and the accounts suspended in it, back to the start of staking rewards in January 2025.</li>
@@ -2432,7 +2431,7 @@ function methodologyPage({ meta, cross }) {
 <ul>
 <li><strong>Falcon transactions</strong> are the transactions the indexer lists with a post-quantum signature (<code>pqsig</code>): native Falcon-1024 accounts, live on mainnet since August 20, 2026. The earlier way of using Falcon, a logic signature that checks the signature in a program, isn't counted. Algorand's own totals can differ for that reason, and in how they count.</li>
 <li><strong>Windows:</strong> the last hour and 24 hours are counted from 5-minute buckets of the last two days; the longer windows are whole UTC days ending today, so they include today so far. A window only appears once the chain has been live that long, and Since launch is everything from August 20, 2026. Active accounts are different senders in the window.</li>
-<li><strong>Adoption</strong> counts each account on the day it was first seen signing with Falcon (cumulative), and Falcon's share is its transactions over every transaction on the chain that day (the chain's own daily count, available from January 2025). <strong>Still active</strong> is accounts that signed within the last 30 days; <strong>used once</strong> is accounts with a single transaction. Early days can only rise until the history is fully read.</li>
+<li><strong>Adoption</strong> counts each account on the day it was first seen signing with Falcon (cumulative). Early days can only rise until the history is fully read.</li>
 <li><strong>Accounts</strong> are the sender of those transactions. Days are UTC days. A page of the indexer's answers is about 5 MB, so the first collection reads the history backwards from today a few days at a time and takes about a day; the page says so until it has reached the start.</li>
 </ul>
 <h2>Bonfire</h2>
