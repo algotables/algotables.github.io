@@ -31,7 +31,7 @@ async function pactTotal() {
 }
 
 export async function refreshDefi(D, nowSec) {
-  if (D.at && D.hay !== undefined && D.myth !== undefined && D.pact !== undefined && nowSec - D.at < EVERY) return 'fresh';
+  if (D.at && D.hay && D.myth && D.pact && nowSec - D.at < EVERY) return 'fresh';
   const got = [];
   try {
     const held = await getJSON(`${ALGOD}/v2/accounts/${HAY_ESCROW}/assets/${HAY_ID}`);
