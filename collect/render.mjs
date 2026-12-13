@@ -158,8 +158,12 @@ function page({ title, description, depth, active, body, meta, root }) {
 ${stale}${body}
 </main>
 <footer class="wrap foot">
-<p>Chain data through round ${n0(meta.round)}${meta.lastTime ? ` (${utc(meta.lastTime)})` : ''}, refreshed about every 15 minutes from Algorand blocks, asset transfers and app calls via Nodely's free API. <a href="${r}methodology/index.html">How the numbers are made</a> · <a href="${r}data/index.html">Data</a> · <a href="${r}status/index.html">Data status</a> · <a href="${REPO}">Code</a></p>
-<p>ALGO Tables is independent and free. Tips go to <a href="https://app.nf.domains/name/algotables.algo">algotables.algo</a>.</p>
+<div class="foot-top">
+<div class="foot-brand"><img src="${r}assets/favicon.svg" alt="" width="36" height="36"><div><strong>ALGO Tables</strong><span>Every number straight from the Algorand chain.</span></div></div>
+<nav class="foot-links" aria-label="Footer"><a href="${r}quantum/index.html">Quantum</a><a href="${r}validation/index.html">Validation</a><a href="${r}stake/index.html">Stake</a><a href="${r}apps/index.html">Apps</a><a href="${r}lending/index.html">Lending</a><a href="${r}data/index.html">Data</a><a href="${r}methodology/index.html">Method</a><a href="${r}status/index.html">Status</a><a href="${REPO}">Code</a></nav>
+</div>
+<p class="foot-live"><span class="pulse" aria-hidden="true"></span>Live through round ${n0(meta.round)}${meta.lastTime ? ` · ${utc(meta.lastTime)}` : ''} · refreshed every 15 minutes from Nodely's free API</p>
+<p class="foot-line">Independent. Free. Open source. Made by Algorand believers, for everyone who wants to see the chain for themselves. Show some love at <a href="https://app.nf.domains/name/algotables.algo">algotables.algo</a>.</p>
 </footer>
 </body>
 </html>
@@ -410,6 +414,20 @@ function homePage({ sb, stake, tokens, apps, largest, reti, ways, flows, movers,
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
   const moved = (f, w, label) => tile(`${label}, last ${w === '24h' ? '24 hours' : '30 days'}`, n0(f.windows[w].moves), `${compact(f.windows[w].amount)} ${f.unit}`);
+  const t24 = tokens?.windows?.['24h'];
+  const a24 = apps?.windows?.['24h'];
+  const fees30Usd = ok(h.txns30) && ok(h.feePerTxn) && ok(h.priceUsd) ? h.txns30 * h.feePerTxn * h.priceUsd : null;
+  const todayBand = `<h2 class="explore-head">Algorand today</h2>
+<p class="lede">What happened on the chain in the last 24 hours, counted block by block.</p>
+<div class="bigstats">
+${ok(h.blockTime) ? big(n0(Math.round(86400 / h.blockTime)), 'Blocks a day', `one every ${n1(h.blockTime)} seconds, each final`, 'validation/index.html') : ''}
+${a24?.apps ? big(n0(a24.apps), 'Apps in use', `${n0(a24.projects)} projects, ${compact(a24.total)} app calls`, 'apps/index.html') : ''}
+${t24?.tokens ? big(n0(t24.tokens), 'Tokens on the move', `${compact(t24.total)} transfers`, 'tokens/index.html') : ''}
+${quantum?.adoptionStats?.newLast7 ? big(n0(quantum.adoptionStats.newLast7), 'New post-quantum accounts this week', 'adopting Falcon', 'quantum/index.html') : ''}
+${flows ? big(`${compact(flows.algo.windows['24h'].amount)} ALGO`, 'In large payments', `${n0(flows.algo.windows['24h'].moves)} payments of 100,000 or more`, 'flows/index.html') : ''}
+${fees30Usd != null ? big(usd(fees30Usd), `Total fees for ${compact(h.txns30)} transactions`, `last ${h.windowDays} days`, 'validation/index.html') : ''}
+</div>
+`;
   const body = `
 <section class="hero">
 <p class="kicker">LIVE FROM THE CHAIN · ROUND ${n0(meta.round)}</p>
@@ -441,86 +459,13 @@ ${xcard('🚀', 'Movers', 'movers/', "What's heating up right now.", '')}
 ${xcard('📈', 'Markets', 'markets/', "ALGO's price against the biggest coins.", '')}
 ${xcard('🔬', 'Technicals', 'technicals/', 'Ranges, RSI and moving averages, plainly read.', '')}
 </div>
-<h2><a href="quantum/index.html">Quantum</a></h2>
-<p>Algorand isn't waiting for the quantum era. Accounts are signing with Falcon, a post-quantum signature scheme, on mainnet right now: every transaction and account, counted from the chain.</p>
-${quantum ? `<div class="tiles">
-${tile('Falcon transactions', n0(quantum.windows['24h'].transactions), 'last 24 hours')}
-${tile('Falcon transactions', n0(quantum.windows['7d'].transactions), 'last 7 days')}
-${tile('Falcon accounts', n0(quantum.windows['24h'].accounts), 'active in the last 24 hours')}
-${tile('Falcon accounts', n0(quantum.windows['30d'].accounts), 'active in the last 30 days')}
-</div>
-<p class="downloads"><a href="quantum/index.html">Daily counts and the busiest accounts</a></p>` : '<p class="muted">Collecting the first days.</p>'}
-<h2><a href="validation/index.html">Validation</a></h2>
-<p>Every block pays the people who secure Algorand, round the clock. Watch the millions of ALGO that flow to validators.</p>
-<div class="tiles">
-${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)}` : '')}
-${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028` : '')}
-</div>
-<h2><a href="stake/index.html">Stake</a></h2>
-<p>Billions of ALGO are online and securing the chain. Every account that proposed a block in the last 90 days is here, with how its blocks compare with its stake.</p>
-<div class="tiles">
-${tile('Online stake', `${compact(s.onlineStake)} ALGO`)}
-${tile(`Accounts proposing, last ${s.windowDays.d30} days`, n0(s.proposers30))}
-</div>
-${ways ? `<p class="links">Not running a node? <a href="stake/ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="stake/reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>` : ''}
-<h2><a href="tokens/index.html">Tokens</a></h2>
-<p>Algorand is busy. The most active tokens by transfers, from the last hour to all time, with a page for each of the busiest: activity day by day, largest holders and settings.</p>
-${tokens ? table('home-tokens', tokenColumns('24h', tokenLinker('', pageSet(tokens))).filter((c) => c.key !== 'share'), tokens.windows['24h'].rows.slice(0, 5), { sorted: { key: 'transfers', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="tokens/index.html">All tokens and windows</a></p>` : '<p class="muted">Collecting the first day of transfers.</p>'}
-<h2><a href="apps/index.html">Apps</a></h2>
-<p>What people are building and using on Algorand: the apps with the most wallets behind them, grouped into projects.</p>
-${apps ? table('home-apps', projectColumns(apps, '24h', '').filter((c) => c.key !== 'share'), apps.windows['24h'].projectRows.slice(0, 5), { sorted: { key: 'wallets', dir: 'descending' } }) + `<p class="downloads">Last 24 hours. <a href="apps/index.html">All projects, apps and windows</a></p>` : '<p class="muted">Collecting the first days of app calls.</p>'}
-<h2><a href="lending/index.html">Lending</a></h2>
-<p>Money at work on Algorand: what Folks Finance's pools hold, with deposits, borrows and the rates on each asset.</p>
-${lending ? `<div class="tiles">
-${tile('Deposited', usd(lending.totals.deposits), `${n0(lending.rows.length)} pools`)}
-${tile('Borrowed', usd(lending.totals.borrowed), pct(lending.totals.utilisation, 0) + ' of deposits')}
-${tile('Open loans', n0(lending.loans), 'borrowing $10 or more')}
-</div>
-<p class="downloads"><a href="lending/index.html">Every pool, its rates and who owes the most</a></p>` : '<p class="muted">Collecting the first pools.</p>'}
-<h2><a href="flows/index.html">Flows</a></h2>
-<p>Real money moving on Algorand: every payment of 100,000 ALGO or more, and every transfer of 100,000 USDC or more, with exchanges, the Foundation, staking contracts and apps named.</p>
-${flows ? `<div class="tiles">
-${moved(flows.algo, '24h', 'Large ALGO payments')}
-${moved(flows.algo, '30d', 'Large ALGO payments')}
-${flows.usdc ? `${moved(flows.usdc, '24h', 'Large USDC transfers')}
-${moved(flows.usdc, '30d', 'Large USDC transfers')}` : ''}
-</div>
-<p class="downloads"><a href="flows/index.html">ALGO payments</a> · <a href="flows/usdc/index.html">USDC transfers</a></p>` : '<p class="muted">Collecting the first large payments.</p>'}
-<h2><a href="bonfire/index.html">Bonfire</a></h2>
-<p>Gone for good: everything burned at the ARC-54 burn address, ALGO and tokens, valued, with a daily history.</p>
-${burnList ? `<div class="tiles">
-${tile('Burned, in ALGO', n0(burnList.valueAlgo), 'about, all tokens valued')}
-${tile('Tokens burned', n0(burnList.count), `${n0(burnList.priced)} have a price`)}
-</div>
-<p class="downloads"><a href="bonfire/index.html">Every token burned and what it is worth</a></p>` : '<p class="muted">Collecting the first readings.</p>'}
-<h2><a href="accounts/index.html">Accounts</a></h2>
-<p>The biggest believers: the largest ALGO balances, and how much of each is online securing the chain.</p>
-${largest ? table('home-accounts', accountColumns(largest, '').filter((c) => ['rank', 'address', 'algo', 'share', 'status'].includes(c.key)), largest.rows.slice(0, 5), { sorted: { key: 'algo', dir: 'descending' } }) + `<p class="downloads"><a href="accounts/index.html">Every account over ${compact(largest.min)} ALGO</a></p>` : '<p class="muted">Listing the largest accounts.</p>'}
-<h2><a href="movers/index.html">Movers</a></h2>
-<p>What's heating up on Algorand: wallets active in the last 24 hours against the average day of the last 30.</p>
-${movers && (movers.tokens.up.length || movers.projects.up.length) ? `${movers.tokens.up.length ? `<h3>Tokens</h3>\n${table('home-mv-tokens', moverColumns((x, root) => tokenLinker(root, pageSet(tokens))(x), '').filter((c) => c.key !== 'usual'), movers.tokens.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}${movers.projects.up.length ? `<h3>Projects</h3>\n${table('home-mv-projects', moverColumns((x, root) => projectLink(apps, x, '24h', root), '').filter((c) => c.key !== 'usual'), movers.projects.up.slice(0, 5), { sorted: { key: 'now', dir: 'descending' } })}` : ''}
-<p class="downloads"><a href="movers/index.html">All movers, up and down</a></p>` : '<p class="muted">Needs a month of token and app history.</p>'}
-<h2><a href="markets/index.html">Markets</a></h2>
-<p>How ALGO's price has moved against the largest coins over a day, week, month, 90 days, 180 days, a year and, for coins Coinbase trades, 2, 3 and 5 years.</p>
-${markets ? `${table('home-markets', WHERE_COLUMNS.filter((c) => c.key !== 'vsBtc'), WHERE_ALGO(markets), { sortable: false })}
-<p class="downloads"><a href="markets/index.html">Every coin and window, and against BTC</a></p>` : '<p class="muted">Collecting the first prices.</p>'}
-<h2><a href="technicals/index.html">Technicals</a></h2>
-<p>Where ALGO's price sits between its highs and lows from the last hour to all time, with RSI and moving averages. Measurements, not signals.</p>
-${technicals ? `${table('home-technicals', [{ key: 'window', label: 'Window', html: (x) => esc(TECH_LABEL[x.window]) }, { key: 'fromLow', label: 'From low', num: true, fmt: arrowed(1), tone: true }, { key: 'pos', label: 'Where in the range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) }], technicals.windows.filter((w) => ['24h', '30d', '1y', 'All'].includes(w)).map((w) => techRange(technicals.rows.find((x) => x.id === 'algorand'), w)), { sortable: false })}
-<p class="downloads"><a href="technicals/index.html">Every window, the indicators and every coin</a></p>` : '<p class="muted">Reading the first candles.</p>'}
-<h2><a href="status/index.html">Data status</a></h2>
-<p>${health ? (health.nodely.out ? "Chain data is paused until Nodely's daily quota resets; prices and candles are still updating." : 'Every part of the collector, and when it last worked.') : 'Whether each part of the collector is working.'} <a href="status/index.html">See the status page</a>.</p>
-<h2>Done well elsewhere</h2>
-<ul class="elsewhere">
-<li><a href="https://lora.algokit.io">Lora</a> for accounts, assets, apps and transactions</li>
-<li><a href="https://hay.app">Haystack</a> for prices, charts and swaps</li>
-<li><a href="https://perawallet.app/">Pera Wallet</a> for a wallet to hold, send and swap ALGO and tokens</li>
-<li><a href="https://defillama.com/chain/algorand">DefiLlama</a> for DeFi TVL and fees</li>
-<li><a href="https://app.nf.domains">NFDomains</a> for .algo names</li>
-<li><a href="https://reti.nodely.io">Réti Pooling</a> for staking with a validator's pool</li>
-<li><a href="https://akita.community/">Akita Hyperspace</a> for social posts, a wallet, shared-wallet guilds and AI agents in one Algorand app</li>
-<li><a href="https://zerosignal.ai">ZeroSignal</a> for private AI, paid per question and settled on Algorand</li>
-</ul>`;
+${todayBand}
+<section class="finale">
+<p class="kicker">BUILT DIFFERENT</p>
+<h2>One chain. Final every block. Open to everyone.</h2>
+<p class="lede">Every number on this site is read straight from the Algorand chain, refreshed every 15 minutes, and free to download. Pick a door above and look for yourself.</p>
+<div class="cta"><a class="btn primary" href="quantum/index.html">Start with Quantum <span aria-hidden="true">→</span></a><a class="btn" href="data/index.html">Download the data</a></div>
+</section>`;
   return page({ title: 'ALGO Tables: independent Algorand data', description: 'Independent tables built from the Algorand chain: who pays validators, how stake performs, and more.', depth: 0, active: 'Home', body, meta });
 }
 

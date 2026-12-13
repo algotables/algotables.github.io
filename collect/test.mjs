@@ -584,7 +584,7 @@ const token200 = await readFile(`${dir}/site/token/200/index.html`, 'utf8');
 assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;</h1>') && token100.includes('bob&lt;i&gt;.<wbr>algo') && !token100.includes('<i>.algo'), 'token page names are escaped');
 assert(token100.includes('can move this token out of any account') && token100.includes("no one can freeze holders' balances") && token100.includes('<svg viewBox'), 'settings and chart on the page');
 assert(token200.includes('Not collected yet'), 'a page without holders yet says so');
-assert(tokensHtml.includes('href="../token/100/"') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="token/100/"') && (await readFile(`${dir}/site/tokens/7d/index.html`, 'utf8')).includes('href="../../token/100/"'), 'leaderboards link to token pages from every depth');
+assert(tokensHtml.includes('href="../token/100/"') && (await readFile(`${dir}/site/tokens/7d/index.html`, 'utf8')).includes('href="../../token/100/"'), 'leaderboards link to token pages from every depth');
 const tokenJson = JSON.parse(await readFile(`${dir}/site/data/token/100.json`, 'utf8'));
 const boardJson = JSON.parse(await readFile(`${dir}/site/data/tokens.json`, 'utf8'));
 assert(tokenJson.daily.day.length === 366 && tokenJson.daily.lastDayPartial && JSON.stringify(boardJson.pages.sort()) === JSON.stringify([100, 200]), 'page data downloads');
@@ -593,11 +593,10 @@ assert(holdersHtml.indexOf('Burn address (Bonfire)') < holdersHtml.indexOf('HOLD
 const appsHtml = await readFile(`${dir}/site/apps/index.html`, 'utf8');
 assert(appsHtml.includes('Test &lt;DEX&gt;') && !appsHtml.includes('<DEX>') && appsHtml.includes(`lookup/?address=${appAddress(600)}"`) || appsHtml.includes(`/account/${appAddress(600)}/"`), 'app and project names are escaped, and an app links to its account page here');
 assert((await readFile(`${dir}/site/apps/7d/index.html`, 'utf8')).includes('Collected so far: 1 of 7 days'), 'daily app windows say what they cover');
-assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-apps"'), 'home page lists the top projects');
 const projectHtml = await readFile(`${dir}/site/project/test-dex/index.html`, 'utf8');
 assert(projectHtml.includes('<h1>Test &lt;DEX&gt;</h1>') && !projectHtml.includes('<DEX>') && projectHtml.includes('href="https://lora.algokit.io/mainnet/application/600"') && projectHtml.includes(`href="../../account/${D1}/"`), 'project pages escape the name and link apps and accounts');
 assert(projectHtml.includes('the 2nd most of any project') && projectHtml.includes('collected for 1 day so far'), 'project pages rank the project and say what is collected');
-assert(appsHtml.includes('href="../project/test-dex/"') && appsHtml.includes(`href="../project/${D2}/"`) && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="project/test-dex/"'), 'every listed project links to its page');
+assert(appsHtml.includes('href="../project/test-dex/"') && appsHtml.includes(`href="../project/${D2}/"`), 'every listed project links to its page');
 const appsJson = JSON.parse(await readFile(`${dir}/site/data/apps.json`, 'utf8'));
 const projectJson = JSON.parse(await readFile(`${dir}/site/data/project/test-dex.json`, 'utf8'));
 assert(!('projectPages' in appsJson) && appsJson.projectSlugs['name:Test <DEX>'] === 'test-dex' && projectJson.apps[0].id === 600 && projectJson.windows['24h'].wallets === 2 && projectJson.daily.at(-2).wallets === 2, 'project data downloads');
@@ -666,7 +665,6 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
     const dataHtml = await readFile(`${dir}/site/data/index.html`, 'utf8');
     assert(dataHtml.includes('<h1>Data</h1>') && dataHtml.includes('data/lending.json') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="data/"'), 'the Data page renders and the footer links it');
   }
-  assert(homeHtml.includes('akita.community'), 'the home page lists Akita');
 }
 await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today), meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
 {
@@ -688,7 +686,7 @@ assert(deployerHtml.includes('App deployer') && deployerHtml.includes('href="../
 assert(!/style="/.test(holderHtml + appAccountHtml + deployerHtml), 'account pages have no inline styles');
 const accountsHtml = await readFile(`${dir}/site/accounts/index.html`, 'utf8');
 assert(accountsHtml.includes('whale&lt;b&gt;.<wbr>algo') && !accountsHtml.includes('<b>.algo') && accountsHtml.includes('FeeSink') && accountsHtml.includes('href="../project/test-dex/"') && accountsHtml.includes(`href="../account/${WHALE}/"`), 'the Accounts table names, labels and links its accounts');
-assert((accountsHtml.includes('accounts holding over') && accountsHtml.includes('online securing the chain')) && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-accounts"'), 'the Accounts finding and the home page list');
+assert((accountsHtml.includes('accounts holding over') && accountsHtml.includes('online securing the chain')), 'the Accounts finding and the home page list');
 const whaleHtml = await readFile(`${dir}/site/account/${WHALE}/index.html`, 'utf8');
 assert(whaleHtml.includes('the largest balance on Algorand') && whaleHtml.includes('it has been rekeyed') && whaleHtml.includes('href="../../accounts/"') && whaleHtml.includes('Largest ALGO balance'), 'a whale gets a page with its balance');
 assert((await readFile(`${dir}/site/account/${proposers[1]}/index.html`, 'utf8')).includes('<h2>ALGO balance</h2>') && (await readFile(`${dir}/site/account/SINK/index.html`, 'utf8')).includes('This is the FeeSink'), 'proposer and protocol pages show their balance');
@@ -745,7 +743,6 @@ for (const file of ['index.html', 'stake/index.html', 'flows/usdc/index.html', `
 assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('<a class="brand" href="./"'), 'the home page links to itself');
 {
   const home = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(home.includes('<h2><a href="flows/">Flows</a></h2>') && home.includes('Large USDC transfers, last 30 days') && home.includes('href="stake/ways/">Compare the ways to stake</a>') && !home.includes('Coming next'), 'the home page sums up Flows and links to the ways to stake');
 }
 // Every page carries the commit it was built from, and data/version.json names it, for the update notice.
 const build = process.env.GITHUB_SHA.slice(0, 12);
@@ -905,8 +902,7 @@ console.log('all checks passed; output in', dir);
 
 {
   const home = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(home.indexOf('<h2><a href="quantum/') < home.indexOf('<h2><a href="validation/'), 'Quantum is the first section on the home page');
-  assert(home.indexOf('<h2><a href="bonfire/') < home.indexOf('<h2><a href="status/') && home.indexOf('<h2><a href="status/') < home.indexOf('Done well elsewhere'), 'Data status is the last data section on the home page');
+  assert(home.includes('Algorand today') && home.includes('class="explore"') && !home.includes('Done well elsewhere') && home.includes('foot-live') && home.includes('algotables.algo'), 'home: Explore grid, today band, new footer, no Done well elsewhere');
 }
 
 {

@@ -359,3 +359,24 @@ a.xcard > .xa { position: absolute; }
 .ps .bv { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.12; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; background: linear-gradient(100deg, #fff 10%, var(--glow-a) 60%, var(--glow-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ps .bl { margin-top: 4px; font-weight: 650; }
 .ps .bn { color: var(--ink-2); font-size: 0.82rem; }
+
+/* Footer */
+.foot { position: relative; margin-top: 72px; padding-top: 40px; border-top: 0; }
+.foot::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--glow-a), var(--glow-b), var(--glow-c), transparent); }
+.foot-top { display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: center; justify-content: space-between; }
+.foot-brand { display: flex; align-items: center; gap: 12px; }
+.foot-brand img { border-radius: 9px; }
+.foot-brand strong { display: block; font-size: 1.05rem; color: var(--ink); }
+.foot-brand span { color: var(--ink-2); font-size: 0.85rem; }
+.foot-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.foot-links a { color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 0.88rem; }
+.foot-links a:hover { color: var(--ink); }
+.foot-live { display: flex; align-items: center; gap: 10px; margin-top: 28px; color: var(--ink-2); }
+.foot-live .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--glow-b); animation: pulse 2s ease-out infinite; flex: none; }
+.foot-line { color: var(--ink-2); max-width: 60ch; }
+.foot-line a { font-weight: 600; }
+/* Closing band on the home page */
+.finale { margin-top: 64px; padding: 40px 32px; border-radius: 20px; text-align: center; border: 1px solid var(--rule); background: radial-gradient(120% 140% at 50% 0%, rgb(79 140 255 / 0.18), transparent 60%), var(--surface); }
+.finale h2 { margin-top: 8px; font-size: clamp(1.5rem, 3vw, 2.2rem); }
+.finale .lede { margin-left: auto; margin-right: auto; }
+.finale .cta { justify-content: center; }
