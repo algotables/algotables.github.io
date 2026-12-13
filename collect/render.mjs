@@ -1407,7 +1407,6 @@ function quantumPage({ qm, w, meta }) {
   const adoptionHtml = A.length >= 3
     ? `<h2>Adoption</h2>
 <div class="tiles">
-${st.share30 != null ? tile('Share of all transactions', pct(st.share30, 2), `Falcon's share over the last 30 full days${st.share7 != null ? `; ${pct(st.share7, 2)} over 7` : ''}`) : ''}
 ${tile('New accounts', n0(st.newLast7), 'first seen in the last 7 full days')}
 ${st.stillActive != null ? tile('Still active', pct(st.stillActive, 0), 'of every account seen signed in the last 30 days') : ''}
 </div>
