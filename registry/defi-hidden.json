@@ -32,6 +32,10 @@
     {
       "name": "Biatec DEX",
       "why": "Can't be checked against the chain."
+    },
+    {
+      "name": "gALGO Liquid Governance",
+      "why": "Folks Finance retired gALGO when liquid staking moved to xALGO."
     }
   ]
 }
