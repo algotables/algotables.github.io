@@ -115,7 +115,7 @@ async function pactTotal() {
 }
 
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
-  const smallDue = !(D.at && D.hay && D.myth && D.pact && D.tardly && nowSec - D.at < EVERY);
+  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && nowSec - D.alpha.at < 24 * 3600);
   if (!smallDue && !tinyDue && !alphaDue) return 'fresh';
