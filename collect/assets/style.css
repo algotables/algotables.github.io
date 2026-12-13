@@ -347,3 +347,15 @@ a.xcard > .xa { position: absolute; }
 .promos { padding: 0; }
 .top .bar { padding-bottom: 10px; }
 .top nav { margin-bottom: 0; }
+
+/* Page banners: every main page opens with one proud line and its strongest numbers. */
+.phero { position: relative; isolation: isolate; margin: 28px 0 8px; padding: clamp(24px, 4vw, 44px); border: 1px solid rgb(255 255 255 / 0.09); border-radius: 24px; background: radial-gradient(700px 300px at 0% 0%, rgb(79 140 255 / 0.24), transparent 70%), radial-gradient(520px 280px at 100% 100%, rgb(46 230 166 / 0.13), transparent 70%), var(--surface); box-shadow: 0 30px 80px -40px rgb(79 140 255 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.07); overflow: hidden; }
+.phero::after { content: ""; position: absolute; z-index: -1; right: -100px; top: -140px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgb(155 107 255 / 0.4), transparent 65%); filter: blur(46px); }
+.phero .kicker { display: inline-block; margin: 0; padding: 5px 12px; border: 1px solid rgb(46 230 166 / 0.35); border-radius: 999px; background: rgb(46 230 166 / 0.08); color: var(--glow-b); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; }
+.phero h1 { margin: 16px 0 8px; font-size: clamp(2.2rem, 5vw, 3.6rem); line-height: 1.05; letter-spacing: -0.04em; padding-bottom: 0.06em; background: linear-gradient(100deg, #fff 10%, #cfe0ff 40%, var(--glow-a) 75%, var(--glow-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.phero .tagline { max-width: 60ch; margin: 0; color: var(--ink); opacity: 0.85; font-size: 1.15rem; line-height: 1.5; }
+.pstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 26px; }
+.ps { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border: 1px solid rgb(255 255 255 / 0.09); border-radius: 16px; background: rgb(7 8 14 / 0.55); }
+.ps .bv { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.12; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; background: linear-gradient(100deg, #fff 10%, var(--glow-a) 60%, var(--glow-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ps .bl { margin-top: 4px; font-weight: 650; }
+.ps .bn { color: var(--ink-2); font-size: 0.82rem; }

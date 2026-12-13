@@ -166,6 +166,11 @@ ${stale}${body}
 `);
 }
 
+// A page's opening banner: what it is in one proud line, and the strongest true numbers on it. The h1 stays the page's name.
+const pageHero = (kicker, title, tagline, stats = []) => {
+  const list = stats.filter((x) => x && x[0] && x[0] !== '—');
+  return `<section class="phero"><p class="kicker">${esc(kicker)}</p><h1>${title}</h1><p class="tagline">${tagline}</p>${list.length ? `<div class="pstats">${list.map(([v, l, n]) => `<div class="ps"><span class="bv">${v}</span><span class="bl">${esc(l)}</span>${n ? `<span class="bn">${esc(n)}</span>` : ''}</div>`).join('')}</div>` : ''}</section>`;
+};
 const xcard = (icon, title, href, blurb, stat) =>
   `<a class="xcard" href="${href}index.html"><span class="xi" aria-hidden="true">${icon}</span><span class="xa" aria-hidden="true">→</span><span class="xt">${title}</span><span class="xd">${esc(blurb)}</span>${stat ? `<span class="xs">${stat}</span>` : ''}</a>`;
 const big = (value, label, note, href) =>
@@ -486,16 +491,8 @@ ${markets ? `${table('home-markets', WHERE_COLUMNS.filter((c) => c.key !== 'vsBt
 <p class="downloads"><a href="markets/index.html">Every coin and window, and against BTC</a></p>` : '<p class="muted">Collecting the first prices.</p>'}
 <h2><a href="technicals/index.html">Technicals</a></h2>
 <p>Where ALGO's price sits between its highs and lows from the last hour to all time, with RSI and moving averages. Measurements, not signals.</p>
-${technicals ? `${table('home-technicals', [{ key: 'window', label: 'Window', html: (x) => esc(TECH_LABEL[x.window]) }, { key: 'fromHigh', label: 'From high', num: true, fmt: arrowed(1), tone: true }, { key: 'fromLow', label: 'From low', num: true, fmt: arrowed(1), tone: true }, { key: 'pos', label: 'Where in the range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) }], technicals.windows.filter((w) => ['24h', '30d', '1y', 'All'].includes(w)).map((w) => techRange(technicals.rows.find((x) => x.id === 'algorand'), w)), { sortable: false })}
+${technicals ? `${table('home-technicals', [{ key: 'window', label: 'Window', html: (x) => esc(TECH_LABEL[x.window]) }, { key: 'fromLow', label: 'From low', num: true, fmt: arrowed(1), tone: true }, { key: 'pos', label: 'Where in the range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) }], technicals.windows.filter((w) => ['24h', '30d', '1y', 'All'].includes(w)).map((w) => techRange(technicals.rows.find((x) => x.id === 'algorand'), w)), { sortable: false })}
 <p class="downloads"><a href="technicals/index.html">Every window, the indicators and every coin</a></p>` : '<p class="muted">Reading the first candles.</p>'}
-<h2><a href="liquidations/index.html">Liquidations</a></h2>
-<p>Every loan liquidated on Folks Finance, the largest lender on Algorand: who was liquidated, who liquidated them and what was taken.</p>
-${liquidations ? `<div class="tiles">
-${tile('Last 24 hours', n0(liquidations.windows['24h'].count), `${n0(liquidations.windows['24h'].escrows)} loans`)}
-${tile('Last 30 days', n0(liquidations.windows['30d'].count), `${n0(liquidations.windows['30d'].escrows)} loans`)}
-${tile('Last year', n0(liquidations.windows['1y'].count), `${n0(liquidations.windows['1y'].escrows)} loans`)}
-</div>
-<p class="downloads"><a href="liquidations/index.html">Recent liquidations and totals by asset and loan app</a></p>` : '<p class="muted">Collecting the first liquidations.</p>'}
 <h2><a href="lending/index.html">Lending</a></h2>
 <p>Money at work on Algorand: what Folks Finance's pools hold, with deposits, borrows and the rates on each asset.</p>
 ${lending ? `<div class="tiles">
@@ -606,14 +603,12 @@ function securityPage({ sb, meta }) {
     { key: 'source', label: 'Published by', html: (r) => `<a href="${esc(r.source)}">${esc(r.by)}</a>`, phone: false, wrap: true },
   ], [...sb.checks].sort((a, b) => byEnd(b).localeCompare(byEnd(a))), { sorted: { key: 'label', dir: 'descending' } });
   const body = `
-<h1>Validation</h1>
+${pageHero('VALIDATION · SECURING EVERY BLOCK', 'Validation', 'Every single block pays the validator who proposed it, round the clock, with nobody switching it on.', [ok(h.payout30) ? [`${compact(h.payout30)} ALGO`, 'Paid to validators', `last ${h.windowDays} days`] : null, ok(h.txns30) ? [compact(h.txns30), 'Transactions secured', `last ${h.windowDays} days`] : null, ok(h.blockTime) ? [`${n1(h.blockTime)} s`, 'A new block every', 'on average'] : null])}
 ${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days Algorand paid its validators ${compact(h.payout30)} ALGO${ok(h.payoutUsd30) ? `, ${usd(h.payoutUsd30)} at each day's price,` : ''} for securing the chain.</p>` : ''}
 <p class="lede">Every single block pays the validator who proposed it: half the block's fees plus a bonus the Foundation funds. The bonus started at 10 ALGO a block in January 2025 and drops 1% every million blocks, and the Foundation has committed to it through January 2028. Here is what that adds up to, month after month.</p>
 ${coverageNote(meta)}
 <div class="tiles">
 ${tile(`Paid to validators, last ${h.windowDays} days`, `${compact(h.payout30)} ALGO`, ok(h.payoutUsd30) ? `${usd(h.payoutUsd30)} at each day's price; ${usd(h.payout30 * h.priceUsd)} at today's` : h.priceUsd ? `about ${usd(h.payout30 * h.priceUsd)} at today's price` : '')}
-${ok(h.txns30) ? tile(`Transactions secured, last ${h.windowDays} days`, compact(h.txns30), ok(h.feePerTxn) ? `${n4(h.feePerTxn)} ALGO a transaction on average` : '') : ''}
-${ok(h.blockTime) ? tile('A new block every', `${n1(h.blockTime)} seconds`, 'on average, last 30 days') : ''}
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028, ${n0(h.daysToEnd)} days away` : '')}
 </div>
 ${monthlyChart(sb.monthly)}
@@ -655,7 +650,7 @@ function stakePage({ stake, reti, meta }) {
   ];
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
   const body = `
-<h1>Stake</h1>
+${pageHero('STAKE · ALGO STANDING GUARD', 'Stake', 'Billions of ALGO are online and securing the chain, and anyone can join them.', [[`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain'], [n0(s.proposers30), 'Accounts proposing blocks', `last ${s.windowDays.d30} days`], reti?.rows?.length ? [n0(reti.rows.length), 'Réti validators', 'open to everyone'] : null])}
 <p class="finding">${n0(s.proposers30)} different accounts proposed blocks in the last ${s.windowDays.d30} days, and anyone can run a node.</p>
 <p class="lede">Every account that proposed a block in the last ${s.windowDays.d90} days. "Expected" is what the account's current share of online stake predicts: an account with 1% of the stake should propose about 1% of blocks. Luck matters a lot for small accounts, so the ratio only shows once 5 blocks are expected.</p>
 ${coverageNote(meta)}
@@ -951,7 +946,7 @@ function flowsPage({ f, w, meta }) {
   const file = usdc ? 'flows-usdc' : 'flows';
   const none = (text) => `<p class="muted">${text}</p>`;
   const body = `
-<h1>Flows</h1>
+${pageHero(`${f.unit} · REAL MONEY MOVING`, 'Flows', usdc ? 'Large USDC transfers on Algorand, with the names on them.' : 'Large ALGO payments, with the exchanges, the Foundation, staking contracts and apps named.', W.moves ? [[n0(W.moves), `Large ${f.noun}s`, phrase], [`${compact(W.amount)} ${f.unit}`, 'Moved', phrase], [n0(W.accountCount), 'Accounts involved']] : [])}
 <p class="finding">${finding}</p>
 <p class="lede">${FLOWS_WHAT}. This page shows ${usdc ? 'USDC' : 'ALGO'}.${reserve} Exchanges and the Algorand Foundation are named from <a href="${r}methodology/index.html">cited labels</a>, staking contracts and apps from the chain, and other accounts by their own NFD where they have one. An exchange moving ${f.unit} between its own accounts shows up here too, so a ${f.noun} to or from an exchange isn't necessarily a customer's.</p>
 ${flowSwitcher(f.unit, r, w)}
@@ -1015,7 +1010,7 @@ function moversPage({ mv, tokens, apps, meta }) {
   const projectLinkCell = (x, root) => projectLink(apps, x, '24h', root);
   const section = (kind, title, rows, link, empty) => (rows.length ? `<h3>${title}</h3>\n${table(`mv-${kind}-${title.startsWith('Busier') ? 'up' : 'down'}`, moverColumns(link, r), rows, { sorted: { key: 'now', dir: 'descending' } })}` : `<h3>${title}</h3>\n<p class="muted">${empty}</p>`);
   const body = `
-<h1>Movers</h1>
+${pageHero('MOVERS · WHAT IS HEATING UP', 'Movers', 'The tokens and projects drawing more wallets than usual right now.', [[n0(mv.tokens.up.length), 'Tokens busier than usual'], [n0(mv.projects.up.length), 'Projects busier than usual']])}
 <p class="lede">Tokens and projects busier or quieter than usual: the wallets active in the last 24 hours against the average day of the last 30. Only those with enough traffic to mean something are listed: ${n0(MIN_BUSY)} wallets or more for a rise, and ${n0(MIN_USUAL)} on an average day for a fall.</p>
 <h2>Tokens</h2>
 ${section('tokens', 'Busier than usual', mv.tokens.up, tokenLink, 'No token is at least twice as busy as usual.')}
@@ -1061,7 +1056,7 @@ function marketsPage({ mk, meta }) {
   const yearChange = where.find((w) => w.window === '1y')?.change;
   const finding = yr && yearChange != null ? `Over the last year ALGO moved ${signed(yearChange)} in dollars, ${placeOf(yr.rank)} of ${yr.of} coins here, ahead of ${n0(yr.beaten)}.` : 'ALGO against the other large coins.';
   const body = `
-<h1>Markets</h1>
+${pageHero('MARKETS · ALGO AMONG THE LARGEST', 'Markets', 'ALGO next to the biggest coins in crypto, priced live.', [])}
 <p class="finding">${finding}</p>
 <p class="lede">ALGO's price change over a day, week, month, 90 days, 180 days, a year, 2, 3 and 5 years, next to the blockchains that compete with it and the largest as benchmarks. Prices only: this says how a coin's price moved, not why, and nothing about what it will do.</p>
 <p class="muted" id="markets-live">The two tables further down follow prices live, every 15 seconds for coins on Binance (from its live price stream) and about once a minute for the rest, while this page is open; this table refreshes with the rest of the site every 15 minutes.</p>
@@ -1323,7 +1318,7 @@ function technicalsPage({ tk, meta }) {
   const y = techRange(algo, '1y');
   const finding = y.pos != null ? `ALGO is ${pct(y.pos, 0)} of the way up its 1-year range, ${pct(Math.abs(y.fromHigh), 0)} below its 1-year high.` : 'ALGO against its own highs and lows.';
   const body = `
-<h1>Technicals</h1>
+${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI and moving averages for ALGO, plainly read.", [])}
 <p class="finding">${finding}</p>
 <p class="lede">Where ALGO's price sits in its range over every window from the last hour to all time, and plain readings from its price history: RSI and moving averages on hourly and daily candles. These are measurements, not buy or sell signals, and nothing here says what a price will do.</p>
 <p class="muted" id="technicals-live">The ranges follow ALGO's price live, and the all-coins table follows each coin's price, redrawn every 15 seconds while this page is open; highs, lows and indicators refresh with the rest of the site every 15 minutes.</p>
@@ -1396,14 +1391,8 @@ ${sdays.length >= 3 ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mar
     : '';
   const body = `
 ${lendingTabs('Lending', r)}
-<h1>Lending</h1>
+${pageHero('LENDING · MONEY AT WORK', 'Lending', 'Real deposits earning real yield on Algorand, in the largest lender on the chain.', [[usd(t.deposits), 'Deposited', `${n0(g.rows.length)} pools`], [usd(t.borrowed), 'Put to work', `${pct(t.utilisation, 0)} of deposits`], [n0(g.loans), 'Open loans']])}
 <p class="lede">What Folks Finance's lending pools hold and charge: ${usd(t.deposits)} deposited and ${usd(t.borrowed)} borrowed across ${n0(g.rows.length)} pools, ${pct(t.utilisation, 0)} of deposits in use. Folks Finance is the largest lender on Algorand.</p>
-<div class="tiles">
-${tile('Deposited', usd(t.deposits), `${n0(g.rows.length)} pools`)}
-${tile('Borrowed', usd(t.borrowed), `${pct(t.utilisation, 0)} of deposits`)}
-${tile('Open loans', n0(g.loans), 'borrowing $10 or more')}
-${g.topLoans.length ? tile('Top 10 loans', pct(g.topShare, 0), 'of the debt') : ''}
-</div>
 ${stablesHtml}
 <h2>Pools</h2>
 ${table('lending-pools', columns, g.rows, { sorted: { key: 'borrowed', dir: 'descending' } })}
@@ -1442,7 +1431,7 @@ ${tile('New accounts', n0(st.newLast7), 'first seen in the last 7 full days')}
 ${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', labelLast: true, caption: `Every account that has signed with Falcon, counted from the day it was first seen${qm.complete ? '' : ' (older days are still being read, so early days can only rise)'}. Hover a column for its numbers.` })}`
     : '';
   const body = `
-<h1>Quantum</h1>
+${pageHero('POST-QUANTUM · LIVE ON MAINNET', 'Quantum', "Post-quantum Algorand isn't a roadmap. It's mainnet: real transactions, signed by real accounts, every day.", [[n0(qm.windows['24h'].transactions), 'Falcon transactions', 'last 24 hours'], [n0(qm.transactionsTotal), 'Falcon transactions in total', qm.complete ? 'since August 20, 2026' : 'counted so far'], [n0(qm.accountsSeen), 'Accounts signing with Falcon', qm.complete ? 'since August 20, 2026' : 'seen so far']])}
 <p class="lede">Since August 20, 2026 Algorand accounts can sign with Falcon-1024, a signature scheme built to resist quantum computers. These accounts are opt-in and exist alongside normal ones. This counts the transactions they sign and the accounts behind them, straight from the chain. ${esc(finding)}</p>
 <div class="tiles">
 ${tile(`Transactions ${WINDOW_PHRASE[w]}`, `${n0(W.transactions)}${W.partial ? '+' : ''}`, `from ${n0(W.accounts)} ${plural(W.accounts, 'account')}`)}
@@ -1475,7 +1464,7 @@ function bonfirePage({ bl, meta }) {
 ${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(days[0].day)}. It moves with prices and pool depth as well as with new burns.` })}`
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
-<h1>Bonfire</h1>
+${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned'], algoRow ? [n0(algoRow[4]), 'ALGO burned'] : null])}
 <p class="lede">Bonfire is the ARC-54 burn address: anything sent there can never move again. This adds up what has been burned there, ALGO and tokens, including what sits inside the Tinyman and Pact liquidity tokens burned with it.</p>
 <div class="tiles">
 ${tile('Burned, in ALGO', n0(bl.valueAlgo), `about, across ${n0(bl.priced)} priced tokens and ALGO`)}
@@ -1944,12 +1933,10 @@ ${c.down.length ? `<p class="muted">Fell, against ${c.from}</p>\n${table(`ch-${c
 ${c.crossed ? `<p class="muted">${n0(c.crossed)} ${plural(c.crossed, 'account')} newly over ${compact(L.min)} ALGO since ${c.from}, not ranked.</p>` : ''}`).join('\n')}`
     : '<h2>Biggest changes</h2>\n<p class="muted">Needs a day of snapshots; the first comparison appears tomorrow.</p>';
   const body = `
-<h1>Accounts</h1>
-<p class="finding">The 10 largest accounts hold ${of(s.top10)} of all ALGO. The ${n0(s.accounts)} accounts with over ${compact(L.min)} hold ${of(s.held)}, and ${pct(s.onlineAlgo / s.held)} of that is online.${s.exchanges.accounts || s.foundation.accounts ? ` Accounts labelled as exchanges hold ${of(s.exchanges.algo)}, and the Algorand Foundation's ${of(s.foundation.algo)}.` : ''}</p>
+${pageHero('ACCOUNTS · BELIEVERS, ONLINE', 'Accounts', 'The biggest ALGO balances, and how much of them is online securing the chain.', [[n0(s.accounts), `Accounts over ${compact(L.min)} ALGO`], [pct(s.onlineAlgo / s.held), 'Of their ALGO is online', `${n0(s.online)} accounts`], [n0(s.eligible), 'Accounts taking rewards']])}
+<p class="finding">The ${n0(s.accounts)} accounts holding over ${compact(L.min)} ALGO hold ${of(s.held)} of all ALGO, and ${pct(s.onlineAlgo / s.held)} of that is online securing the chain.</p>
 <p class="lede">Every account holding over ${compact(L.min)} ALGO, largest first, checked every 6 hours. Online means the account's ALGO counts toward consensus. Names are the NFDs accounts set for themselves. The chain names protocol accounts and apps' own accounts; exchanges and the Foundation are labelled from Haystack's holders list, since the chain can't name them.</p>
 <div class="tiles">
-${tile('Held by the 10 largest', of(s.top10), `${compact(s.top10)} ALGO`)}
-${tile('Held by the 100 largest', of(s.top100), `${compact(s.top100)} ALGO`)}
 ${tile(`Accounts over ${compact(L.min)} ALGO`, n0(s.accounts), `${of(s.held)} of all ALGO`)}
 ${tile('Online, of their ALGO', pct(s.onlineAlgo / s.held), `${n0(s.online)} accounts, ${n0(s.eligible)} taking rewards`)}
 </div>
@@ -2048,7 +2035,7 @@ function tokensPage({ tokens, w, meta }) {
   // Until a daily window is fully collected, say what the numbers actually cover.
   const phrase = phraseFor(tokens, w, meta);
   const body = `
-<h1>Tokens</h1>
+${pageHero('TOKENS · ALGORAND IS BUSY', 'Tokens', 'Every transfer, every token, counted straight off the chain.', [[n0(W.total), `Transfers ${phrase}`], [n0(W.tokens), 'Assets that moved', 'NFTs included'], top ? [esc(tokenName(top)), 'The most active token', `${n0(top.transfers)} transfers`] : null])}
 ${top ? `<p class="finding">${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.</p>` : ''}
 <p class="lede">Algorand tokens ranked by how often they moved. A transfer is any asset transfer of a non-zero amount, including the ones apps make, such as DEX swaps. Active wallets are the addresses that sent or received the token. Every token listed here has its own page, with activity day by day and its largest holders.</p>
 ${switcher}
@@ -2165,9 +2152,7 @@ function tokenPage({ p, tokens, meta }) {
   const w30 = p.windows['30d'];
   const i = p.info;
   const n = i?.accountsOverTenthPercent;
-  const holdersTile = i?.circulating > 0 && i.holders.length
-    ? tile(n >= 10 ? 'Held by the 10 largest holders' : 'Held by accounts with over 0.1% each', pct(i.holders.slice(0, 10).reduce((sum, h) => sum + h.amount, 0) / i.circulating), n >= 10 ? 'of the circulating supply' : `${n0(n)} of them, of the circulating supply`)
-    : '';
+  const holdersTile = '';
   const windowColumns = [
     { key: 'w', label: 'Window', fmt: (v) => WINDOW_LABEL[v] },
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
@@ -2286,7 +2271,7 @@ ${switcher}
     return page({ title: `Apps, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The Algorand apps and projects used by the most wallets ${WINDOW_PHRASE[w]}.`, depth, active: 'Apps', body, meta });
   }
   const body = `
-<h1>Apps</h1>
+${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and using on Algorand, by the wallets that show up.', [[n0(W.total), `App calls ${phrase}`], [n0(W.projects), 'Projects used'], top ? [esc(projectName(apps, top.key)), 'Used by the most wallets', walletsText] : null])}
 ${finding}
 <p class="lede">Algorand apps ranked by how many wallets used them. A call is any application call, including the ones apps make to each other, such as a DEX router calling a pool. Wallets are the accounts that signed the transactions behind the calls. A project is every app one account deployed, directly or through apps it made, named when its team publishes the app's ID.</p>
 ${switcher}

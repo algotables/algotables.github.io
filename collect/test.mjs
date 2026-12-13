@@ -709,7 +709,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   }
   assert(/liq-liquidators/.test(liqHtml) && liqHtml.includes('Who liquidates'), 'the liquidators are ranked');
   assert(liqHtml.includes('Closest to liquidation') && /liq-loans/.test(liqHtml) && /liq-ladder/.test(liqHtml), 'the loans closest to liquidation are listed');
-  assert(homeHtml.includes('href="liquidations/"') && homeHtml.includes('akita.community'), 'the home page has a Liquidations section and Akita');
+  assert(homeHtml.includes('akita.community'), 'the home page lists Akita');
 }
 await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today), meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true } });
 {
@@ -731,7 +731,7 @@ assert(deployerHtml.includes('App deployer') && deployerHtml.includes('href="../
 assert(!/style="/.test(holderHtml + appAccountHtml + deployerHtml), 'account pages have no inline styles');
 const accountsHtml = await readFile(`${dir}/site/accounts/index.html`, 'utf8');
 assert(accountsHtml.includes('whale&lt;b&gt;.<wbr>algo') && !accountsHtml.includes('<b>.algo') && accountsHtml.includes('FeeSink') && accountsHtml.includes('href="../project/test-dex/"') && accountsHtml.includes(`href="../account/${WHALE}/"`), 'the Accounts table names, labels and links its accounts');
-assert(accountsHtml.includes('The 10 largest accounts hold 19.0% of all ALGO') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-accounts"'), 'the Accounts finding and the home page list');
+assert((accountsHtml.includes('accounts holding over') && accountsHtml.includes('online securing the chain')) && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('id="home-accounts"'), 'the Accounts finding and the home page list');
 const whaleHtml = await readFile(`${dir}/site/account/${WHALE}/index.html`, 'utf8');
 assert(whaleHtml.includes('the largest balance on Algorand') && whaleHtml.includes('it has been rekeyed') && whaleHtml.includes('href="../../accounts/"') && whaleHtml.includes('Largest ALGO balance'), 'a whale gets a page with its balance');
 assert((await readFile(`${dir}/site/account/${proposers[1]}/index.html`, 'utf8')).includes('<h2>ALGO balance</h2>') && (await readFile(`${dir}/site/account/SINK/index.html`, 'utf8')).includes('This is the FeeSink'), 'proposer and protocol pages show their balance');
