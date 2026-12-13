@@ -111,21 +111,22 @@ export async function tinymanTotal(D, prices, reserveMs) {
 // Pact's pools, a page at a time (each pool carries its own dollar value).
 async function pactTotal() {
   let total = 0, seen = 0, count = Infinity;
+  const each = [];
   for (let offset = 0; offset < 30_000 && seen < count; offset += 500) {
     const j = await getJSON(`${PACT}?limit=500&offset=${offset}`);
     const page = j.results ?? [];
     if (!page.length) break;
-    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) total += Number(p.tvl_usd);
+    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { total += Number(p.tvl_usd); if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.pool_asset.name ?? null, usd: Math.round(Number(p.tvl_usd)) }); }
     seen += page.length;
     count = Number(j.count) || seen;
     if (seen < count) await sleep(1000);
   }
   if (!(total > 0) || seen < count) throw new Error('incomplete');
-  return total;
+  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25) };
 }
 
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
-  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact && D.tardly && nowSec - D.at < EVERY);
+  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.top && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && nowSec - D.alpha.at < 24 * 3600);
   if (!smallDue && !tinyDue && !alphaDue) return 'fresh';
@@ -162,7 +163,7 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
     for (const id of contracts) algo += Number((await getJSON(`${ALGOD}/v2/accounts/${appAddress(id)}?exclude=all`)).amount) / 1e6;
     if (algo > 0) { D.myth = { algo, contracts: contracts.length }; got.push('Myth Finance'); } else D.myth = null;
   } catch (e) { D.myth = null; got.push(`Myth failed: ${e.message}`); }
-  try { D.pact = { usd: await pactTotal() }; got.push('Pact'); } catch (e) { D.pact = null; got.push(`Pact failed: ${e.message}`); }
+  try { D.pact = await pactTotal(); got.push('Pact'); } catch (e) { D.pact = null; got.push(`Pact failed: ${e.message}`); }
   try {
     const algo = Number((await getJSON(`${ALGOD}/v2/accounts/${TARDLY_POOL}?exclude=all`)).amount) / 1e6;
     if (algo > 0) { D.tardly = { algo }; got.push('Tardly'); } else D.tardly = null;
@@ -204,7 +205,7 @@ export function buildDefi(D, markets, own = {}) {
     asOf: D.at,
     tvl, tvlGrowth: { d30: growth(30), d365: growth(365) },
     stable: own.usdc ?? null,
-    pools: D.tiny?.top ?? [],
+    pools: [...(D.tiny?.top ?? []).map((x) => ({ ...x, dex: 'Tinyman' })), ...(D.pact?.top ?? []).map((x) => ({ ...x, dex: 'Pact' }))].sort((a, b) => b.usd - a.usd).slice(0, 30),
     protocolCount: rows.filter((x) => !x.inside).length,
     protocols: rows,
     tvlSeries: history,

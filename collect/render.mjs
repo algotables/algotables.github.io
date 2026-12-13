@@ -1907,9 +1907,9 @@ ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) =>
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
-${pools.length ? `<h2>Biggest Tinyman liquidity pools</h2>
-<p class="muted">Pool tokens move only when someone adds or removes liquidity, so a deep pool can sit low on the activity ranking above. Here the pools are ranked by what they hold, counted from the pool accounts on the chain at Tinyman's asset prices.</p>
-${table('pool-table', [{ key: 'name', label: 'Pool token', html: (x) => `<a href="${lora.asset(x.id)}" rel="noopener">${esc(x.name ?? x.id)}</a>`, wrap: true }, { key: 'usd', label: 'Liquidity', num: true, fmt: (v) => usd(v) }], pools, { sorted: { key: 'usd', dir: 'descending' } })}` : ''}
+${pools.length ? `<h2>Biggest liquidity pools</h2>
+<p class="muted">Pool tokens move only when someone adds or removes liquidity, so a deep pool can sit low on the activity ranking above. Here the pools of Tinyman and Pact are ranked by what they hold: Tinyman's from the pool accounts on the chain at its own asset prices, Pact's from its own pool list.</p>
+${table('pool-table', [{ key: 'name', label: 'Pool token', html: (x) => `<a href="${lora.asset(x.id)}" rel="noopener">${esc(x.name ?? x.id)}</a>`, wrap: true }, { key: 'dex', label: 'DEX' }, { key: 'usd', label: 'Liquidity', num: true, fmt: (v) => usd(v) }], pools, { sorted: { key: 'usd', dir: 'descending' } })}` : ''}
 <p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} assets that moved. ` : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
 }
