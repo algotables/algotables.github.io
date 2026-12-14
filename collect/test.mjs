@@ -644,6 +644,7 @@ assert((await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('class
   assert(t.transfers === 2 && t.sent === 7 && t.received === 3, "a holder's week counts transfers of this token only, inner ones included, and ignores zero-amount opt-ins");
 }
 assert(/<th[^>]*>Transfers<\/th>/.test(token100) && token100.includes('Sent') && token100.includes('Received') && token100.includes('Net') && token100.includes('+4'), 'the holders table has Transfers, Sent, Received and Net columns');
+assert(!(await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('TinymanPool'), 'pool receipts are not listed as tokens on the Tokens page');
 assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>/.test(token100) && /Status<\/a><a href="[^"]*methodology\/"[^>]*>Method<\/a><a href="https:\/\/github.com/.test(token100), 'Method moved out of the menu and sits in the footer between Status and GitHub');
 assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {

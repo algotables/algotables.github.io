@@ -217,7 +217,7 @@ export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs, de
   const want = new Set(ids);
   for (const id of Object.keys(T.pages)) if (!want.has(id) && nowSec - T.pages[id].at > WEEK) delete T.pages[id];
   const needsDeep = (id) => Number(deep.has(id) && T.pages[id] && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0); // the busiest tokens get their 500 holders first
-  const due = ids.filter((id) => !T.pages[id] || nowSec - T.pages[id].at > WEEK || (deep.has(id) && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0)).sort((a, b) => needsDeep(b) - needsDeep(a) || (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
+  const due = ids.filter((id) => !T.pages[id] || nowSec - T.pages[id].at > WEEK || (deep.has(id) && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0) || (T.pages[id].act === undefined && !T.pages[id].gone && T.pages[id].circ > 0)).sort((a, b) => needsDeep(b) - needsDeep(a) || (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
   const done = [];
   for (const id of due) {
     if (spent(reserveMs)) break;

@@ -1927,6 +1927,8 @@ function tokenCoverage(tokens, w, meta) {
   return `<p class="notice">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${c.from ? ` (${esc(c.from)} to ${esc(c.to)})` : ''}. The rest fills in as the collector works back through older days.</p>`;
 }
 
+// Liquidity-pool receipts (Tinyman, Pact) aren't tokens people use; their pools show on the pages of the tokens inside them.
+const isPoolToken = (t) => /^TinymanPool|PACT LP|^TMPOOL/i.test(`${t.name ?? ''} ${t.unit ?? ''}`);
 function tokensPage({ tokens, w, meta }) {
   const depth = w === '24h' ? 1 : 2;
   const r = '../'.repeat(depth);
@@ -1945,7 +1947,7 @@ ${tokenCoverage(tokens, w, meta)}
 ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), monthly: monthsFor(w, tokens.monthly, W.coverage.from), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
-${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.slice(0, 500), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
+${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.filter((t) => !isPoolToken(t)).slice(0, 500).map((t, k) => ({ ...t, rank: k + 1 })), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
 <p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} assets that moved. ` : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
 }
@@ -2414,6 +2416,7 @@ function methodologyPage({ meta, cross }) {
 <h2>Token pages</h2>
 <ul>
 <li><strong>The transfers chart</strong> on a token's page has buttons for 7, 30, 60, 90 and 180 days and a year, drawn one column a day from the same daily counts as the table below it (days not collected yet are blank), and All, one column a month since the first collected. A month adds up only the days collected so far, and a token the archive trimmed out of an old month counts 0 there, so early months can read low until the history is complete. There is no 1 hour or 24 hour chart: those windows keep totals, not a series. Each range is drawn when the site is built, so the buttons only switch between them.</li>
+<li><strong>Pool receipts</strong> (Tinyman and Pact pool tokens) are left out of the Tokens table; each pool shows on the page of the tokens inside it.</li>
 <li><strong>Holder activity</strong>: for the 10 largest holders of each token with a page, the indexer's transfers of that token over the last 7 days are tallied each week: how many, and how much the account sent and received (DEX swaps included), net being received minus sent. An account too busy to read in two indexer pages is left blank rather than estimated.</li>
 <li><strong>Buy or add liquidity on Haystack</strong> (and the small Haystack button on each row of the Tokens table) links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
