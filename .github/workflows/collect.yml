@@ -37,6 +37,7 @@ jobs:
         id: collect
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # a higher rate limit for GitHub's public search
+          HAYSTACK_API_KEY: ${{ secrets.HAYSTACK_API_KEY }} # Haystack's free-tier API key; used for its public asset list and prediction market list
           ALPHA_API_KEY: ${{ secrets.ALPHA_API_KEY }} # read-only; used only for Alpha Arcade's public market list (links, odds, reward pools)
           LOFTY_API_KEY: ${{ secrets.LOFTY_API_KEY }} # read-only; used only for Lofty's public property and pool listings
           ZILLODATA_API_KEY: ${{ secrets.ZILLODATA_API_KEY }} # used only to read Zillow's estimate for each Lofty property, a few a run

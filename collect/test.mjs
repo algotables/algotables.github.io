@@ -21,6 +21,7 @@ import { buildCross } from './crosscheck.mjs';
 import { refreshLofty, buildLofty } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions } from './defi.mjs';
+import { emptyHayMarkets, refreshHayMarkets, buildHayMarkets, compactHayMarket } from './haymarkets.mjs';
 import { buildDefi, refreshHaystackPages, tallyFeesIn } from './defi.mjs';
 import { buildYield } from './yield.mjs';
 import { tallyTransfers } from './tokens.mjs';
@@ -646,9 +647,26 @@ const alphaApi = { at: 5, markets: [compactMarket({ title: 'Will it rain?', slug
 assert(alphaApi.markets[0].slug === 'will-it-rain' && alphaApi.markets[0].usdcDay === 30 && alphaApi.markets[0].alphaDay === 3000 && alphaApi.markets[0].options[0].p === 0.62 && alphaApi.markets[0].end === 4_000_000_000 && alphaKey("Will it rain?") === alphaKey('will  it RAIN'), 'Alpha markets are compacted: slug, odds as fractions, reward pools in dollars and ALPHA');
 assert(compactMarket({ title: 'Old', slug: 'old', endTs: 5 }, 1000) === null && compactMarket({ title: 'No slug', endTs: 4e9 }, 1000) === null, 'ended markets and markets without a link are dropped');
 assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing read');
+// Haystack's price markets: a key is needed, a market is read once and kept half an hour, finished ones are dropped.
+{
+  const rf = globalThis.fetch; const urls = []; const keys = [];
+  const item = (id, end, over = {}) => ({ marketId: String(id), status: 'active', outcome: 'unresolved', startTime: end - 3600, endTime: end, startPrice: '250000', oraclePrice: '260000', yesPool: '3000000', noPool: '1000000', totalVolume: '4000000', predictionCount: '12', feedName: 'ALGO', feedCategory: 'asa', currency: 'USD', decimals: '6', ...over });
+  globalThis.fetch = async (u, init) => { urls.push(String(u)); keys.push(init?.headers?.['X-API-Key'] ?? init?.headers?.['x-api-key']); const body = { markets: [item(1, 2000), item(2, 500), item(3, 3000, { status: 'resolved' })], cachedAt: 1 }; return { ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body, headers: { get: () => null } }; };
+  const H = emptyHayMarkets();
+  assert(await refreshHayMarkets(H, 1000, undefined) === 'no key' && !urls.length, 'without a key Haystack markets are left alone');
+  await refreshHayMarkets(H, 1000, 'k');
+  assert(urls.length === 1 && urls[0] === 'https://api.hay.app/markets/list?status=active' && keys[0] === 'k', 'one read of the public market list, key in the header');
+  assert(H.markets.length === 1 && H.markets[0].id === '1' && H.markets[0].startPrice === 0.25 && H.markets[0].yesShare === 0.75, 'open markets kept, prices scaled by decimals, the pool split worked out');
+  assert(await refreshHayMarkets(H, 1500, 'k') === 'fresh' && urls.length === 1, 'a list read within half an hour is not read again');
+  globalThis.fetch = rf;
+  assert(buildHayMarkets(H, 3000) === null && buildHayMarkets(H, 1500).count === 1 && compactHayMarket({ marketId: '9', endTime: String(2_000_000_000_000) }, 5)?.end === 2_000_000_000, 'finished markets drop out; millisecond times are read');
+  const pg = buildPredictions({ alpha: { at: 5, open: [] } }, 1000, null);
+  globalThis.__hay = buildHayMarkets(H, 1500);
+  assert(pg === null, 'no Alpha markets means no Alpha rows');
+}
 const predictionsFixture = buildPredictions({ alpha: { at: 5, open: [{ title: 'Will it rain?', id: 1, end: 4_000_000_000, usd: 1234.5, options: 1 }, { title: 'Unlisted', id: 2, end: 4_000_000_000, usd: 10, options: 1 }] } }, 1000, alphaApi);
 assert(predictionsFixture.count === 2 && predictionsFixture.rows[0].slug === 'will-it-rain' && !predictionsFixture.rows[1].slug, 'predictions counts open markets');
-await renderSite(`${dir}/site`, { lofty: loftyFixture, predictions: predictionsFixture, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+await renderSite(`${dir}/site`, { lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
@@ -700,6 +718,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   const pred = await readFile(`${dir}/site/prediction/1/index.html`, 'utf8');
   const pred2 = await readFile(`${dir}/site/prediction/2/index.html`, 'utf8');
   const earnP = await readFile(`${dir}/site/earn/index.html`, 'utf8');
+  assert(pr.includes('Price markets on Haystack') && pr.includes('Predict on Haystack') && pr.includes('75%') && pr.includes('not a probability'), 'the Predictions page lists Haystack price markets, with the pool split described honestly');
   assert(pr.includes('href="../prediction/1/"') && pred.includes('https://www.alphaarcade.com/market/will-it-rain') && pred.includes('Trade on Alpha Arcade') && pred.includes('Earn on Alpha Arcade') && pred.includes('62%') && pred.includes('$30 USDC a day') && pred2.includes('href="https://www.alphaarcade.com"') && !pred2.includes('Earn on Alpha Arcade'), 'each prediction has its page: trade link to its Alpha market, odds, and the reward pool');
   assert(earnP.includes('Market making') && earnP.includes('https://www.alphaarcade.com/market/will-it-rain') && earnP.includes('Earn on Alpha Arcade'), 'Earn lists Alpha reward pools');
   const poolRow = yieldFixture.pools.find((r) => r.addr);

@@ -473,7 +473,7 @@ ${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand
 ${xcard('💎', 'DeFi', 'defi/', 'Value locked and the protocols behind it.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
 ${yields ? xcard('🌱', 'Earn', 'earn/', 'Lending and pools with measured rates, each one a click from Haystack.', `${n0(yields.ways)} ways to earn`) : ''}
 ${lofty ? xcard('🏠', 'Properties', 'properties/', 'Rental homes owned as Algorand tokens.', `${n0(lofty.properties)} properties, ${usd(lofty.monthlyRent)} rent a month`) : ''}
-${predictions ? xcard('🔮', 'Predictions', 'predictions/', 'Open markets on what happens next.', `${usd(predictions.usd)} in ${n0(predictions.count)} markets`) : ''}
+${predictions ? xcard('🔮', 'Predictions', 'predictions/', 'Open markets on what happens next.', (predictions.count ? `${usd(predictions.usd)} in ${n0(predictions.count)} markets` : `${n0(predictions.hay?.count ?? 0)} price markets`) + (predictions.count && predictions.hay ? ` and ${n0(predictions.hay.count)} on Haystack` : '')) : ''}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', largest?.summary?.accounts ? `${n0(largest.summary.accounts)} accounts hold over ${compact(largest.min)} ALGO` : '')}
@@ -495,7 +495,7 @@ ${todayBand}
 // Every file under /data, by the page it comes from. The tests check this list against what a build writes.
 export const DATA_FILES = [
   { page: 'Properties', href: 'properties/', what: "Lofty's tokenised rental properties: total investment, monthly rent, projected yield and pool size.", files: ['properties.json'] },
-  { page: 'Predictions', href: 'predictions/', what: 'Open Alpha Arcade markets with the USDC each holds.', files: ['predictions.json'] },
+  { page: 'Predictions', href: 'predictions/', what: 'Open Alpha Arcade markets with the USDC each holds, and Haystack price markets.', files: ['predictions.json'] },
   { page: 'Earn', href: 'earn/', what: 'Measured ways to earn that Haystack can do: Folks Finance lending and Pact pools, with the yearly rate and what is in each.', files: ['earn.json'] },
   { page: 'Validation', href: 'validation/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['validation.json', 'validation-monthly.csv', 'validation-daily.csv'] },
   { page: 'Stake', href: 'stake/', what: 'Every account that proposed a block in the last 90 days: stake, blocks, expected blocks and pay.', files: ['stake.json', 'stake.csv'] },
@@ -1601,12 +1601,30 @@ const leader = (x) => {
   if (top) return { label: top.title, p: top.p };
   return x.p > 0 ? { label: 'Yes', p: x.p } : null;
 };
+// Haystack's up-or-down markets on a price feed, from its public API.
+function hayMarketsSection(h) {
+  const left = (end) => { const s = Math.max(0, end - Math.floor(Date.now() / 1000)); return s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`; };
+  const px = (v, cur) => (v == null ? '—' : `${cur === 'USD' ? '$' : ''}${v >= 100 ? n0(v) : v >= 1 ? v.toFixed(2) : v.toPrecision(3)}${cur && cur !== 'USD' ? ` ${esc(cur)}` : ''}`);
+  const columns = [
+    { key: 'feed', label: 'Feed', html: (x) => `${esc(x.feed || 'Market ' + x.id)}${x.cat ? `<span class="muted sub">${esc(x.cat)}</span>` : ''}`, sort: (x) => x.feed },
+    { key: 'end', label: 'Ends', fmt: (v) => utc(v), value: (x) => x.end, phone: false },
+    { key: 'left', label: 'Time left', html: (x) => left(x.end), value: (x) => x.end },
+    { key: 'startPrice', label: 'Start price', num: true, html: (x) => px(x.startPrice, x.cur), value: (x) => x.startPrice ?? 0, phone: false },
+    { key: 'price', label: 'Price now', num: true, html: (x) => px(x.price, x.cur), value: (x) => x.price ?? 0 },
+    { key: 'yesShare', label: 'Higher side of the pool', num: true, html: (x) => (x.yesShare == null ? '—' : pct(x.yesShare, 0)), value: (x) => x.yesShare ?? 0, phone: false },
+    { key: 'n', label: 'Predictions', num: true, fmt: (v) => n0(v), phone: false },
+    { key: 'go', label: '', html: () => '<a class="buy small" href="https://hay.app" rel="noopener" target="_blank">Predict on Haystack<span aria-hidden="true">↗</span></a>', sort: () => 0 },
+  ];
+  return `<h2>Price markets on Haystack</h2>\n${table('hay-markets', columns, h.rows, { sorted: { key: 'end', dir: 'ascending' } })}`;
+}
+
 function predictionsPage({ p, meta }) {
   const go = (x) => `<a class="buy small" href="${esc(alphaMarketUrl(x))}" rel="noopener" target="_blank">Trade on Alpha Arcade<span aria-hidden="true">↗</span></a>`;
   const stats = [
-    [n0(p.count), 'Open markets with money in them', 'on Alpha Arcade'],
-    [`$${compact(p.usd)}`, 'USDC in them'],
+    p.count ? [n0(p.count), 'Open markets with money in them', 'on Alpha Arcade'] : null,
+    p.count ? [`$${compact(p.usd)}`, 'USDC in them'] : null,
     p.soon ? [n0(p.soon), 'Closing this week'] : null,
+    p.hay ? [n0(p.hay.count), 'Price markets open', 'on Haystack'] : null,
   ].filter(Boolean);
   const columns = [
     { key: 'title', label: 'Market', html: (x) => `<a class="tok" href="../prediction/${x.id}/">${esc(x.title)}</a>${x.options > 1 ? `<span class="muted sub">${n0(x.options)} options</span>` : ''}`, sort: (x) => x.title },
@@ -1617,8 +1635,9 @@ function predictionsPage({ p, meta }) {
   ];
   const body = `
 ${pageHero('PREDICTIONS · ON ALGORAND', 'Predictions', 'Markets on what happens next, settled on Algorand.', stats)}
-${table('predictions', columns, p.rows, { sorted: { key: 'usd', dir: 'descending' } })}
-<p class="downloads">Markets are found on the chain from Alpha Arcade's market creator and counted by the USDC each one holds; the biggest ${n0(p.rows.length)} are listed. Links, odds and reward pools are Alpha Arcade's own, from its public market list. Download: <a href="../data/predictions.json">JSON</a></p>`;
+${p.rows.length ? table('predictions', columns, p.rows, { sorted: { key: 'usd', dir: 'descending' } }) : ''}
+${p.hay ? hayMarketsSection(p.hay) : ''}
+<p class="downloads">${p.rows.length ? `Markets are found on the chain from Alpha Arcade's market creator and counted by the USDC each one holds; the biggest ${n0(p.rows.length)} are listed. Links, odds and reward pools are Alpha Arcade's own, from its public market list. ` : ''}${p.hay ? `Haystack's price markets are Haystack's own, from its public API: each asks whether a price will be higher or lower when its window ends, and the pool share is the split of money between the two sides, not a probability. They are read about every half hour. ` : ''}Download: <a href="../data/predictions.json">JSON</a></p>`;
   return page({ title: 'Predictions · ALGO Tables', description: 'Open prediction markets on Algorand: Alpha Arcade markets, with the USDC each one holds, read from the chain.', depth: 1, active: 'Predictions', body, meta });
 }
 

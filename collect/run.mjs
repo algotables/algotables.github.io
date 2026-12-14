@@ -16,6 +16,7 @@ import { buildYield } from './yield.mjs';
 import { emptyLofty, refreshLofty, buildLofty } from './lofty.mjs';
 import { emptyZillo, refreshZillo } from './zillo.mjs';
 import { emptyAlpha, refreshAlpha, buildAlphaRewards } from './alpha.mjs';
+import { emptyHayMarkets, refreshHayMarkets, buildHayMarkets } from './haymarkets.mjs';
 import { emptyDefi, refreshDefi, refreshHaystackPages, buildDefi, recordDefiDay, poolIndex, buildPredictions } from './defi.mjs';
 import { emptyBuilders, refreshBuilders, buildBuilders } from './builders.mjs';
 import { emptyCompare, refreshCompare, buildCompare } from './compare.mjs';
@@ -108,6 +109,7 @@ const Df = (await readState(`${STATE}/defi.json.gz`, null)) ?? emptyDefi();
 const Lo = (await readState(`${STATE}/lofty.json.gz`, null)) ?? emptyLofty();
 const Al = (await readState(`${STATE}/alpha.json.gz`, null)) ?? emptyAlpha();
 const Zi = (await readState(`${STATE}/zillow.json.gz`, null)) ?? emptyZillo();
+const Hm = (await readState(`${STATE}/haymarkets.json.gz`, null)) ?? emptyHayMarkets();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
@@ -116,6 +118,7 @@ await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6,
 await step('defi', () => refreshDefi(Df, nowSec, 60_000)); // before the forward reads, so Tinyman's daily 15 MB scan has allowance left
 await step('lofty', () => refreshLofty(Lo, nowSec));
 await step('alpha', () => refreshAlpha(Al, nowSec));
+await step('haystack markets', () => refreshHayMarkets(Hm, nowSec));
 await step('zillow', async () => refreshZillo(Zi, nowSec, Lo.props, undefined, undefined, JSON.parse(await readFile(new URL('../registry/zillow-zpids.json', import.meta.url), 'utf8').catch(() => '{}')), JSON.parse(await readFile(new URL('../registry/zillow-checked.json', import.meta.url), 'utf8').catch(() => '{}')), JSON.parse(await readFile(new URL('../registry/zillow-readings.json', import.meta.url), 'utf8').catch(() => '{}'))));
 if (tip) await step('new blocks', () => ingestForward(S, tip, trackFrom, 60_000));
 if (S.fwd != null) await step('token transfers', () => tokensForward(T, S.days, S.fwd, today, Number(process.env.TOKENS_FWD_MB || 900) * 1e6, 60_000));
@@ -306,7 +309,9 @@ const health = {
   chain: { round: S.fwd, tip: typeof tip === 'number' ? tip : null, lastTime: S.lastTime ?? null },
   progress: { historyProgress: meta.historyProgress, historyDone: meta.historyDone, tokenDaysMissing: tokenDaysMissing(T, today), appDaysMissing: appDaysMissing(A, today), tokenArchiveDone: tokenArchiveDone(T, today), appArchiveDone: appArchiveDone(A, today), quantumRoundsToGo: Qm.back != null && Qm.back > quantumStart ? Qm.back - quantumStart : 0 },
 };
-const predictions = buildPredictions(Df, nowSec, Al);
+const predictionsAlpha = buildPredictions(Df, nowSec, Al);
+const hayMarkets = buildHayMarkets(Hm, nowSec);
+const predictions = hayMarkets ? { ...(predictionsAlpha ?? { asOf: Hm.at, count: 0, usd: 0, soon: 0, rows: [] }), hay: hayMarkets } : predictionsAlpha;
 const yields = buildYield({ ways, lending, pact: Df.pact, tinyRates: Df.tinyRates, algoUsd: price.usd, hay: Df.hay, hayFees: Df.hayFees, alphaStake: Df.alphaStake, lofty, alphaRewards: buildAlphaRewards(Al, 15, predictions?.rows ?? []) });
 const poolIdx = poolIndex(Df);
 for (const [, a, b] of Object.values(poolIdx.pools)) for (const id of [a, b]) if (!poolIdx.units[id] && T.meta[id]) poolIdx.units[id] = T.meta[id].u || T.meta[id].n;
@@ -326,6 +331,7 @@ await writeOut(`${STATE}/defi.json.gz`, Df);
 await writeOut(`${STATE}/lofty.json.gz`, Lo);
 await writeOut(`${STATE}/alpha.json.gz`, Al);
 await writeOut(`${STATE}/zillow.json.gz`, Zi);
+await writeOut(`${STATE}/haymarkets.json.gz`, Hm);
 await writeOut(`${STATE}/compare.json.gz`, Cp);
 await writeOut(`${STATE}/builders.json.gz`, Bu);
 await writeOut(`${STATE}/lending.json.gz`, Lg);
