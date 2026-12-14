@@ -5,9 +5,16 @@ import { getJSON } from './lib.mjs';
 
 const REFRESH = 30 * 86400;
 const RETRY_MISS = 60 * 86400;
-const PER_RUN = 8; // by address costs 3 credits, so a run spends at most about 25
+const PER_RUN = 15; // by ID costs 1 credit and by address 3
 const RESERVE = 25; // credits left alone, so the plan never runs dry on this site's account
 const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
+
+// Is the record Zillow returned really this property? The zip code and the street number must both agree with Lofty's listing.
+export function sameHome(p, k) {
+  const ours = String(p.addr ?? '').match(/\d+/)?.[0];
+  const theirs = String(k.street ?? '').match(/\d+/)?.[0];
+  return Boolean(k.zip && String(p.zip ?? '').slice(0, 5) === k.zip && ours != null && ours === theirs);
+}
 
 export const emptyZillo = () => ({ at: null, by: {} });
 
@@ -20,6 +27,10 @@ function keep(d, at) {
     sold: num(z.lastSoldPrice),
     soldOn: z.dateSold ? String(z.dateSold).slice(0, 10) : null,
     assessed: num(z.taxAssessedValue),
+    street: z.address?.streetAddress ?? z.listingAddress?.street ?? null,
+    zip: String(z.address?.zipcode ?? z.listingAddress?.zipCode ?? '').slice(0, 5) || null,
+    type: typeof z.homeType === 'string' ? z.homeType : null,
+    chk: 2,
     url: typeof z.propertyUrl === 'string' && z.propertyUrl.startsWith('https://www.zillow.com/') ? z.propertyUrl : null,
     at,
   };
@@ -35,10 +46,16 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
     .filter((p) => known[p.slug] !== null)
     .filter((p) => p.addr && p.city && p.state && p.zip)
     .map((p) => ({ p, e: Z.by[p.id] }))
-    .filter(({ p, e }) => !e || (known[p.slug] != null && num(known[p.slug]) !== e.zpid) || (e.miss ? known[p.slug] != null || nowSec - e.at > RETRY_MISS : nowSec - e.at > REFRESH))
+    .filter(({ p, e }) => {
+      if (!e || (known[p.slug] != null && num(known[p.slug]) !== e.zpid)) return true;
+      const age = nowSec - e.at;
+      if (e.miss) return known[p.slug] != null || age > RETRY_MISS;
+      if (e.bad) return age > RETRY_MISS;
+      return e.chk !== 2 || age > REFRESH; // a record kept before the address check is read once more and checked
+    })
     .sort((a, b) => (a.e?.at ?? 0) - (b.e?.at ?? 0))
     .slice(0, PER_RUN);
-  let read = 0, missed = 0, stopped = '';
+  let read = 0, missed = 0, wrong = 0, stopped = '';
   // /v1/me is free: it says how many credits are left, and the lookups stop before the last few.
   try {
     const me = await getJSON(`${root}/v1/me`, { headers, tries: 1 });
@@ -54,7 +71,9 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
       else d = await getJSON(`${root}/v1/properties/by-address?address=${encodeURIComponent(`${p.addr}, ${p.city}, ${p.state} ${p.zip}`)}`, { headers, tries: 2, allow: [404] });
       if (!d) { Z.by[p.id] = { miss: true, at: nowSec }; missed++; continue; }
       const k = keep(d, nowSec);
-      Z.by[p.id] = k.zpid ? k : { miss: true, at: nowSec };
+      if (!k.zpid) Z.by[p.id] = { miss: true, at: nowSec };
+      else if (!sameHome(p, k)) { Z.by[p.id] = { bad: true, zpid: k.zpid, street: k.street, at: nowSec }; wrong++; console.log(`zillow: zpid ${k.zpid} is ${k.street} ${k.zip}, not ${p.addr} ${p.zip}`); continue; }
+      else Z.by[p.id] = k;
       read++;
     } catch (error) {
       stopped = String(error.message).slice(0, 120);
@@ -62,5 +81,5 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
     }
   }
   Z.at = nowSec;
-  return `${read} read, ${missed} not found, ${due.length - read - missed} left${stopped ? `; stopped: ${stopped}` : ''}`;
+  return `${read} read, ${missed} not found, ${wrong} not the same home, ${due.length - read - missed} left${stopped ? `; stopped: ${stopped}` : ''}`;
 }

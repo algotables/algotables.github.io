@@ -14,7 +14,7 @@ import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays, runAllowance, getJSON } from './lib.mjs';
 import { DATA_FILES } from './render.mjs';
-import { refreshZillo, emptyZillo } from './zillo.mjs';
+import { refreshZillo, emptyZillo, sameHome } from './zillo.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
@@ -586,7 +586,7 @@ await (async () => {
   const seen = [];
   globalThis.fetch = async (url) => {
     seen.push(String(url));
-    const body = { data: { zpid: 77, zestimate: 60000, rentZestimate: 450, lastSoldPrice: 40000, dateSold: '2022-06-15T00:00:00.000Z', propertyUrl: 'https://www.zillow.com/homedetails/x/77_zpid/' }, request_id: 'r' };
+    const body = { data: { zpid: 77, address: { streetAddress: '1 Main St', zipcode: '78701' }, homeType: 'SINGLE_FAMILY', zestimate: 60000, rentZestimate: 450, lastSoldPrice: 40000, dateSold: '2022-06-15T00:00:00.000Z', propertyUrl: 'https://www.zillow.com/homedetails/x/77_zpid/' }, request_id: 'r' };
     return { ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body, headers: { get: () => null } };
   };
   const props = [{ id: 'p1', addr: '1 Main St', city: 'Austin', state: 'TX', zip: '78701' }, { id: 'p2', addr: '2 Oak' }];
@@ -600,6 +600,11 @@ await (async () => {
   assert(again.startsWith('0 read') && paid().length === 1, 'a property read within the month is not read again');
   const merged = buildLofty({ at: 5, props: [{ id: 'p1', invested: 1 }], pools: [] }, Z);
   assert(merged.rows[0].zest === 60000 && merged.rows[0].zrent === 450 && merged.rows[0].zurl.startsWith('https://www.zillow.com/'), 'Zillow estimates join the property rows');
+  assert(sameHome({ addr: '1 Main St', zip: '78701' }, { street: '1 Main St', zip: '78701' }) && !sameHome({ addr: '1 Main St', zip: '78701' }, { street: '9 Main St', zip: '78701' }) && !sameHome({ addr: '1 Main St', zip: '78701' }, { street: '1 Main St', zip: '78702' }) && !sameHome({ addr: '1 Main St', zip: '78701' }, { zip: '78701' }), 'a Zillow record counts only when its zip code and street number match the listing');
+  const unchecked = buildLofty({ at: 5, props: [{ id: 'p1', invested: 1 }], pools: [] }, { by: { p1: { zpid: 1, zest: 5, at: 1 } } });
+  const multi = buildLofty({ at: 5, props: [{ id: 'p1', invested: 1 }], pools: [] }, { by: { p1: { zpid: 1, zest: 5, chk: 2, type: 'MULTI_FAMILY', at: 1 } } });
+  const wrongHome = buildLofty({ at: 5, props: [{ id: 'p1', invested: 1 }], pools: [] }, { by: { p1: { bad: true, zpid: 1, at: 1 } } });
+  assert(unchecked.rows[0].zest == null && wrongHome.rows[0].zest == null && multi.rows[0].zest == null && multi.rows[0].zmulti === true, 'unchecked, mismatched and multi-family records show no Zillow estimate');
   const Z2 = structuredClone(Z);
   await refreshZillo(Z2, 3000, props, 'k', 'https://api.zillodata.com', { [props[0].slug]: null });
   assert(!Z2.by.p1, 'a property marked null in the ID list loses its Zillow figures');
