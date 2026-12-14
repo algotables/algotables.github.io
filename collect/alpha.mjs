@@ -42,10 +42,12 @@ export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   const headers = { 'x-api-key': key };
   const out = [];
   let cursor;
+  let shape = '';
   for (let page = 0; page < 20; page++) {
     const j = await getJSON(`${API}/get-live-markets-cached?limit=500${cursor ? `&lastEvaluatedKey=${encodeURIComponent(cursor)}` : ''}`, { headers });
     const list = Array.isArray(j) ? j : j?.markets;
     if (!Array.isArray(list)) throw new Error('unexpected market list');
+    if (!shape && list[0]) shape = ` fields: ${Object.keys(list[0]).join(',')}${list.find((m) => Array.isArray(m.options) && m.options.length) ? ` | option fields: ${Object.keys(list.find((m) => Array.isArray(m.options) && m.options.length).options[0]).join(',')}` : ''}`;
     for (const m of list) { const c = compactMarket(m, nowSec); if (c) out.push(c); }
     cursor = !Array.isArray(j) && typeof j?.lastEvaluatedKey === 'string' ? j.lastEvaluatedKey : null;
     if (!cursor) break;
@@ -53,7 +55,7 @@ export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   if (!out.length) throw new Error('no markets read');
   A.markets = out;
   A.at = nowSec;
-  return `${out.length} markets`;
+  return `${out.length} markets${shape}`;
 }
 
 // Markets that pay liquidity rewards, biggest USDC pool first, for Earn.
