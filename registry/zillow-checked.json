@@ -352,11 +352,13 @@
  "333-Illinois-Ave_Lorain-Ohio-44052": {
   "zpid": 34531868,
   "as": "differs",
-  "zillow": "Sum of Zillow's two records for the building (upper and lower unit): 6 beds and 2 baths like Lofty, 1,812 sq ft against Lofty's 3,251"
+  "zillow": "Sum of Zillow's two records for the building (upper and lower unit): 6 beds and 2 baths like Lofty, 1,812 sq ft against Lofty's 3,251",
+  "manual": true
  },
  "7542-and-7656-S-Colfax-Ave_Chicago-IL-60649": {
   "zpid": 2117930543,
   "as": "differs",
-  "zillow": "Sum of Zillow's records for 7542 and 7656 S Colfax, the two buildings in Lofty's listing; Zillow lists 7656 as 3 beds and 2 baths, so this total may be off"
+  "zillow": "Sum of Zillow's records for 7542 and 7656 S Colfax, the two buildings in Lofty's listing; Zillow lists 7656 as 3 beds and 2 baths, so this total may be off",
+  "manual": true
  }
 }

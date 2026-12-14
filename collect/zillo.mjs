@@ -65,7 +65,7 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
     if (e?.zpid === r.zpid && e.at >= readAt && !r.force) continue;
     Z.by[p.id] = { zpid: r.zpid, zest: r.zest ?? null, rentZ: r.rent ?? null, chk: 2, url: `https://www.zillow.com/homedetails/${r.zpid}_zpid/`, at: readAt, note: c.as === 'differs' ? c.zillow : undefined };
   }
-  const settled = (p) => ['hide', 'multi'].includes(checked[p.slug]?.as) && checked[p.slug].zpid === num(known[p.slug]);
+  const settled = (p) => (['hide', 'multi'].includes(checked[p.slug]?.as) || checked[p.slug]?.manual) && checked[p.slug].zpid === num(known[p.slug]); // hidden, multi-family and hand-summed buildings are never paid for
   const due = (props ?? [])
     .filter((p) => known[p.slug] !== null && !settled(p))
     .filter((p) => p.addr && p.city && p.state && p.zip)
