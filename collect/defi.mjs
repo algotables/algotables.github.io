@@ -3,6 +3,7 @@
 // this site's own chain tables (passed to buildDefi); Haystack, Myth Finance and Pact are read here, at most every six hours.
 // Each part is read on its own, so one that fails doesn't hide the others.
 import { ALGOD, IDX, getJSON, sleep, spent } from './lib.mjs';
+import { alphaKey } from './alpha.mjs';
 import { TARDLY_POOL } from './staking.mjs';
 import { appAddress } from './apps.mjs';
 
@@ -382,8 +383,12 @@ export function poolIndex(D) {
 }
 
 // The Predictions page: open Alpha Arcade markets with money in them, or null before the first read.
-export function buildPredictions(D, nowSec = Math.floor(Date.now() / 1000)) {
-  const rows = (D?.alpha?.open ?? []).filter((m) => m.end > nowSec);
+export function buildPredictions(D, nowSec = Math.floor(Date.now() / 1000), api = null) {
+  const by = new Map((api?.markets ?? []).map((m) => [alphaKey(m.title), m]));
+  const rows = (D?.alpha?.open ?? []).filter((m) => m.end > nowSec).map((m) => {
+    const a = by.get(alphaKey(m.title));
+    return a ? { ...m, slug: a.slug, vol: a.vol, choices: a.options, p: a.p, usdcDay: a.usdcDay, alphaDay: a.alphaDay } : m;
+  });
   if (!rows.length) return null;
   return {
     asOf: D.alpha.at,

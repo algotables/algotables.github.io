@@ -1428,12 +1428,21 @@ function earnPage({ y, meta, lend = '' }) {
     { key: 'go', label: '', html: go, sort: () => 0 },
   ];
   const section = (id, title, blurb, rows, what) => (rows.length ? `<h2>${title}</h2>\n<p class="lede">${blurb}</p>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' } })}` : '');
+  const alphaUrl = (x) => (x.slug ? `https://www.alphaarcade.com/market/${x.slug}` : 'https://www.alphaarcade.com');
+  const rewardCols = [
+    { key: 'title', label: 'Market', html: (x) => `<strong>${esc(x.title)}</strong><span class="muted sub">Alpha Arcade${x.end ? ` · closes ${utc(x.end).slice(0, 10)}` : ''}</span>`, sort: (x) => x.title },
+    { key: 'usdcDay', label: 'USDC a day', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
+    { key: 'alphaDay', label: 'ALPHA a day', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
+    { key: 'go', label: '', html: (x) => `<a class="buy small" href="${esc(alphaUrl(x))}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
+  ];
+  const rewardsSection = y.rewards?.length ? `<h2>Market making</h2>\n<p class="lede">Alpha Arcade pays for resting orders near a market's midpoint. These are the biggest daily reward pools, as Alpha lists them: pools shared by those who qualify, not a yearly rate.</p>\n${table('earn-rewards', rewardCols, y.rewards, { sorted: { key: 'usdcDay', dir: 'descending' } })}` : '';
   const body = `
 ${pageHero('EARN · MEASURED', 'Earn', 'Put USDC and ALGO to work on Algorand. Rates are measured, and each one ends at Haystack.', stats)}
 ${section('earn-stake', 'Stake', 'Put ALGO, HAY or ALPHA to work. ALGO\'s rate is what stakers were actually paid over 30 days, after the provider\'s fee; HAY and ALPHA stakers share the USDC fees their platform takes in.', y.stake, 'Asset')}
 ${section('earn-lending', 'Lend', 'Deposit and earn from borrowers. The rate is the pool\'s own, read from the chain. Where Folks Finance has a second, isolated pool for an asset, it is listed separately.', y.lending, 'Asset')}
 ${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC and history</summary>\n${lend}\n</details>` : ''}
 ${section('earn-pools', 'Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate (Lofty\'s own 30-day rate for its property pools), plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).', y.pools, 'Pool')}
+${rewardsSection}
 <p class="downloads">Only ways with $10K or more in them. Rates move with activity and are not a promise. Other ways to stake ALGO are on the <a href="../stake/">Stake page</a>. Download: <a href="../data/earn.json">JSON</a></p>`;
   return page({ title: 'Earn · ALGO Tables', description: 'Where USDC and ALGO earn on Algorand, with each rate measured from the chain and Pact, and a button to earn it on Haystack.', depth: 1, active: 'Earn', body, meta });
 }
@@ -1538,15 +1547,22 @@ ${poolsSection({ id: 0, unit: 'ALGO', name: 'ALGO' })}
 }
 
 // Predictions: open Alpha Arcade markets, with the USDC in each, read from the chain.
+const alphaMarketUrl = (x) => (x.slug ? `https://www.alphaarcade.com/market/${x.slug}` : 'https://www.alphaarcade.com');
+const leader = (x) => {
+  const top = (x.choices ?? []).filter((o) => o.p > 0).sort((a, b) => b.p - a.p)[0];
+  if (top) return { label: top.title, p: top.p };
+  return x.p > 0 ? { label: 'Yes', p: x.p } : null;
+};
 function predictionsPage({ p, meta }) {
-  const go = () => `<a class="buy small" href="https://www.alphaarcade.com" rel="noopener" target="_blank">Trade on Alpha Arcade<span aria-hidden="true">↗</span></a>`;
+  const go = (x) => `<a class="buy small" href="${esc(alphaMarketUrl(x))}" rel="noopener" target="_blank">Trade on Alpha Arcade<span aria-hidden="true">↗</span></a>`;
   const stats = [
     [n0(p.count), 'Open markets with money in them', 'on Alpha Arcade'],
     [`$${compact(p.usd)}`, 'USDC in them'],
     p.soon ? [n0(p.soon), 'Closing this week'] : null,
   ].filter(Boolean);
   const columns = [
-    { key: 'title', label: 'Market', html: (x) => `<strong>${esc(x.title)}</strong>${x.options > 1 ? `<span class="muted sub">${n0(x.options)} options</span>` : ''}`, sort: (x) => x.title },
+    { key: 'title', label: 'Market', html: (x) => `<a class="tok" href="../prediction/${x.id}/">${esc(x.title)}</a>${x.options > 1 ? `<span class="muted sub">${n0(x.options)} options</span>` : ''}`, sort: (x) => x.title },
+    { key: 'p', label: 'Leading', num: true, html: (x) => { const l = leader(x); return l ? `${pct(l.p, 0)}<span class="muted sub">${esc(l.label)}</span>` : '—'; }, value: (x) => leader(x)?.p ?? 0, phone: false },
     { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
     { key: 'usd', label: 'USDC in it', num: true, fmt: (v) => `$${n0(v)}` },
     { key: 'go', label: '', html: go, sort: () => 0 },
@@ -1554,8 +1570,34 @@ function predictionsPage({ p, meta }) {
   const body = `
 ${pageHero('PREDICTIONS · ON ALGORAND', 'Predictions', 'Markets on what happens next, settled on Algorand.', stats)}
 ${table('predictions', columns, p.rows, { sorted: { key: 'usd', dir: 'descending' } })}
-<p class="downloads">Markets are found on the chain from Alpha Arcade's market creator and counted by the USDC each one holds; the biggest ${n0(p.rows.length)} are listed. Odds are not shown: they live in each market's order book. Download: <a href="../data/predictions.json">JSON</a></p>`;
+<p class="downloads">Markets are found on the chain from Alpha Arcade's market creator and counted by the USDC each one holds; the biggest ${n0(p.rows.length)} are listed. Links, odds and reward pools are Alpha Arcade's own, from its public market list. Download: <a href="../data/predictions.json">JSON</a></p>`;
   return page({ title: 'Predictions · ALGO Tables', description: 'Open prediction markets on Algorand: Alpha Arcade markets, with the USDC each one holds, read from the chain.', depth: 1, active: 'Predictions', body, meta });
+}
+
+// One prediction market: its facts, its options, and where to trade and earn on it.
+function predictionPage({ x, meta }) {
+  const url = alphaMarketUrl(x);
+  const l = leader(x);
+  const tiles = [
+    tile('USDC in it', `$${n0(x.usd)}`, 'held by the market, from the chain'),
+    x.vol > 0 ? tile('Traded', `$${n0(x.vol)}`, "Alpha Arcade's figure") : '',
+    x.end ? tile('Closes', utc(x.end).slice(0, 10)) : '',
+    l ? tile('Leading', pct(l.p, 0), l.label) : '',
+  ].join('');
+  const optCols = [
+    { key: 'title', label: 'Option', html: (o) => `<strong>${esc(o.title)}</strong>`, sort: (o) => o.title },
+    { key: 'p', label: 'Chance', num: true, fmt: (v) => (v > 0 ? pct(v, 0) : '—') },
+  ];
+  const rewarded = x.usdcDay > 0 || x.alphaDay > 0;
+  const body = `
+<p class="crumbs"><a href="../../predictions/">All predictions</a></p>
+<div class="title-row"><h1>${esc(x.title)}</h1><a class="buy" href="${esc(url)}" rel="noopener" target="_blank">Trade on Alpha Arcade<span aria-hidden="true">↗</span></a></div>
+<p class="subhead muted">Prediction market on Alpha Arcade${x.options > 1 ? ` · ${n0(x.options)} options` : ''}</p>
+<div class="tiles">${tiles}</div>
+${x.choices?.length ? `<h2>Options</h2>\n${table('prediction-options', optCols, x.choices, { sorted: { key: 'p', dir: 'descending' } })}` : ''}
+${rewarded ? `<h2>Earn on it</h2>\n<p>Alpha Arcade pays for resting orders near this market's midpoint: ${x.usdcDay > 0 ? `a reward pool of $${n0(x.usdcDay)} USDC a day` : ''}${x.usdcDay > 0 && x.alphaDay > 0 ? ' and ' : ''}${x.alphaDay > 0 ? `${n0(x.alphaDay)} ALPHA a day` : ''}, shared by those who qualify. It is a pool, not a yearly rate. <a class="buy small" href="${esc(url)}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a></p>` : ''}
+<p class="downloads">USDC held is read from the chain; links, odds and reward pools are Alpha Arcade's own. Odds are not a promise.</p>`;
+  return page({ title: `${x.title} · ALGO Tables`, description: `${x.title}: an open prediction market on Algorand, with what is in it and where to trade it.`, depth: 2, active: 'Predictions', body, meta });
 }
 
 // Quantum: Falcon (post-quantum) signatures in use on Algorand, counted from the chain.
@@ -2565,7 +2607,7 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Predictions</h2>
 <ul>
-<li>The Predictions page finds Alpha Arcade's markets on the chain (every contract its market creator made, read for its question, close time and the USDC it holds). Multi-choice markets are one contract per option, so they are listed once with their options added up. Odds are not shown. Haystack's prediction markets will be added when they can be read from the chain.</li>
+<li>The Predictions page finds Alpha Arcade's markets on the chain (every contract its market creator made, read for its question, close time and the USDC it holds). Multi-choice markets are one contract per option, so they are listed once with their options added up. Each market has its own page, with the link to trade it, its odds and its liquidity-reward pool, all taken from Alpha Arcade's public market list (read with a read-only key, every few hours); the same reward pools make up the Market making table on Earn. A reward pool is what Alpha pays for resting orders near a market's midpoint, so it is shown as a pool and not as a yearly rate. Haystack's prediction markets will be added when they can be read from the chain.</li>
 </ul>
 <h2>Earn</h2>
 <ul>
@@ -2743,6 +2785,7 @@ export async function renderSite(dir, { lofty = null, predictions = null, yields
   }
   if (predictions) {
     await writeOut(`${dir}/predictions/index.html`, predictionsPage({ p: predictions, meta }));
+    for (const x of predictions.rows) await writeOut(`${dir}/prediction/${x.id}/index.html`, predictionPage({ x, meta }));
     await writeOut(`${dir}/data/predictions.json`, { generatedAt: meta.generatedAt, ...predictions });
   }
   if (yields) {

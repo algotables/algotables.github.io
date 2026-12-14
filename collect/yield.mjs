@@ -7,7 +7,7 @@ const HAY = 'https://hay.app';
 // The staking Haystack lists under Yield: Folks Finance's xALGO and Tinyman's tALGO.
 const STAKING = { xalgo: ['Folks Finance liquid staking (get xALGO)', 'Folks Finance'], talgo: ['Tinyman liquid staking (get tALGO)', 'Tinyman'] };
 
-export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFees, alphaStake, lofty }) {
+export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFees, alphaStake, lofty, alphaRewards = null }) {
   const stake = [];
   for (const w of ways?.rows ?? []) {
     const [name, provider] = STAKING[w.key] ?? [];
@@ -64,5 +64,6 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFe
     ways: rows.length,
     best: { name: best.name, provider: best.provider, rate: best.rate },
     usd: rows.reduce((t, r) => t + r.usd, 0),
+    rewards: alphaRewards?.rows ?? [],
   };
 }

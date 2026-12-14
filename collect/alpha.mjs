@@ -1,0 +1,64 @@
+// Alpha Arcade's market list from its documented partner API (the one its SDK uses), with the read-only key kept in the
+// repository's secrets (ALPHA_API_KEY). Only the public market list is read: each market's link slug, odds, volume and
+// liquidity-reward pools. Never an account's orders or positions. Reward pools are what Alpha pays for resting orders
+// near the midpoint (USDC a day, ALPHA a day), not a yearly rate, so no APY is claimed.
+import { getJSON } from './lib.mjs';
+
+const API = 'https://platform.alphaarcade.com/api';
+const EVERY = 3 * 3600;
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+export const alphaKey = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+export const emptyAlpha = () => ({ at: null, markets: [] });
+
+// A probability may come as a fraction or a percent.
+const prob = (v) => (v > 1 ? v / 100 : v);
+
+export function compactMarket(m, nowSec) {
+  const title = String(m?.title ?? m?.topic ?? '').trim();
+  const opts = Array.isArray(m?.options) ? m.options : [];
+  const rewarded = opts.some((o) => num(o.totalRewards) > 0 || num(o.alphaLpRewards?.dailyMicro) > 0);
+  // A parent's pool is never added to its outcomes' pools.
+  const pools = rewarded ? opts : [m];
+  const usdc = pools.reduce((t, o) => t + num(o.totalRewards), 0) / 1e6;
+  const alpha = pools.reduce((t, o) => t + num(o.alphaLpRewards?.dailyMicro), 0) / 1e6;
+  const ends = Number(m?.endTs) > 1e11 ? Number(m.endTs) / 1000 : Number(m?.endTs) || 0;
+  if (!title || !m?.slug || (ends && ends < nowSec)) return null;
+  return {
+    title,
+    slug: String(m.slug),
+    end: Math.round(ends) || null,
+    vol: Math.round(num(m.volume)),
+    options: opts.slice(0, 12).map((o) => ({ title: String(o.title ?? ''), p: prob(num(o.yesProb)) })).filter((o) => o.title),
+    p: !opts.length && m.yesProb != null ? prob(num(m.yesProb)) : null,
+    usdcDay: Math.round(usdc * 100) / 100,
+    alphaDay: Math.round(alpha),
+  };
+}
+
+export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
+  if (!key) return 'no key';
+  if (A.at && nowSec - A.at < EVERY && A.markets?.length) return 'fresh';
+  const headers = { 'x-api-key': key };
+  const out = [];
+  let cursor;
+  for (let page = 0; page < 20; page++) {
+    const j = await getJSON(`${API}/get-live-markets-cached?limit=500${cursor ? `&lastEvaluatedKey=${encodeURIComponent(cursor)}` : ''}`, { headers });
+    const list = Array.isArray(j) ? j : j?.markets;
+    if (!Array.isArray(list)) throw new Error('unexpected market list');
+    for (const m of list) { const c = compactMarket(m, nowSec); if (c) out.push(c); }
+    cursor = !Array.isArray(j) && typeof j?.lastEvaluatedKey === 'string' ? j.lastEvaluatedKey : null;
+    if (!cursor) break;
+  }
+  if (!out.length) throw new Error('no markets read');
+  A.markets = out;
+  A.at = nowSec;
+  return `${out.length} markets`;
+}
+
+// Markets that pay liquidity rewards, biggest USDC pool first, for Earn.
+export function buildAlphaRewards(A, limit = 15) {
+  const rows = (A?.markets ?? []).filter((m) => m.usdcDay > 0 || m.alphaDay > 0)
+    .sort((a, b) => b.usdcDay - a.usdcDay || b.alphaDay - a.alphaDay).slice(0, limit);
+  return rows.length ? { asOf: A.at, rows } : null;
+}

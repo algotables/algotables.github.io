@@ -54,5 +54,5 @@ Corrections to names, labels and registry entries are the easiest way to help: o
 MIT, see `LICENSE.md`.
 
 - **Properties** (`/properties/`, `/property/<asset>/`): Lofty's tokenised rental properties from its public API (a read-only key in the `LOFTY_API_KEY` repository secret; only listings and pools are read).
-- **Predictions** (`/predictions/`): open Alpha Arcade markets found on the chain, with the USDC each holds.
+- **Predictions** (`/predictions/`, `/prediction/<app id>/`): open Alpha Arcade markets found on the chain, with the USDC each holds; links, odds and liquidity-reward pools come from Alpha's public market list (`collect/alpha.mjs`, read-only key in the `ALPHA_API_KEY` repository secret, public market list only). Reward pools also appear on Earn as Market making.
 - **ALGO** (`/token/0/`): the native coin's page, in the same place as every token's; it links the price, staking, earning and pools held elsewhere on the site.

@@ -37,6 +37,7 @@ jobs:
         id: collect
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # a higher rate limit for GitHub's public search
+          ALPHA_API_KEY: ${{ secrets.ALPHA_API_KEY }} # read-only; used only for Alpha Arcade's public market list (links, odds, reward pools)
           LOFTY_API_KEY: ${{ secrets.LOFTY_API_KEY }} # read-only; used only for Lofty's public property and pool listings
         run: node collect/run.mjs out
       - name: Publish to the site branch
