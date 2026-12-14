@@ -13,7 +13,7 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Accounts**: look up any address for balances, tokens, block proposals, Folks Finance loans and Haystack staking, read live in your browser.
 - **Flows**: where ALGO and USDC moved, by window.
 - **Compare**: post-quantum status, cost and time to final on Algorand next to Bitcoin, Ethereum and Solana, and what banks and apps charge to send money abroad.
-- **Builders**: how many open-source projects tagged algorand were updated on GitHub this month, the teams shipping (Algorand, the Foundation, TxnLab, Pera, Akita Labs, Galaxy Pay, Folks Finance, GoPlausible, Tinyman) and their busiest projects.
+- **Builders**: how many open-source projects tagged algorand were updated on GitHub this month, the teams shipping (Algorand, TxnLab, Pera, Akita Labs, Galaxy Pay, Folks Finance, GoPlausible, Tinyman) and their busiest projects.
 - **DeFi**: value locked on Algorand, counted from the protocols themselves (chain and each protocol's own API).
 - **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins.
 - **Earn**: staking, lending, pools (Pact, Tinyman, Lofty) and Alpha Arcade market making, each rate measured from the chain or Pact's fees, each row linking to the matching Haystack page. It also holds Folks Finance's full pool table (deposits, borrows, utilisation, rates), USDC supply and their daily history.
@@ -41,7 +41,7 @@ The site itself is static HTML with one small script (`collect/assets/app.js`) a
 ## Repo layout
 
 - `collect/`: the collector (`run.mjs`), one module per data area (`activity`, `tokens`, `apps`, `flows`, `lending`, `markets`, `technicals`, `quantum`, `defi`, `compare`, `builders`, `lofty`, `alpha`, `zillo`, ...), the renderer (`render.mjs`) and the assets (`collect/assets/`).
-- `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), the Algorand Foundation's published figures (`foundation.json`), the promo bar (`promos.json`), protocols and Folks Finance pools left off the DeFi and Lending pages (`folks-hidden.json`) and a dated copy of DefiLlama's post-quantum readiness table (`quantum-readiness.json`), used when the live page can't be read. The teams listed on Builders are a short constant in `collect/builders.mjs`.
+- `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), Algorand's published figures (`foundation.json`), the promo bar (`promos.json`), protocols and Folks Finance pools left off the DeFi and Lending pages (`folks-hidden.json`) and a dated copy of DefiLlama's post-quantum readiness table (`quantum-readiness.json`), used when the live page can't be read. The teams listed on Builders are a short constant in `collect/builders.mjs`.
 
 ## Running it
 

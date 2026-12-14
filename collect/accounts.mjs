@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const ROLES = ['creator', 'manager', 'reserve', 'freeze', 'clawback'];
 export const REWARDS_POOL = '737777777777777777777777777777777777777777777777777UFEJ2CI';
 
-// Exchanges and the Foundation, which the chain can't name: each label cites its source.
+// Exchanges and Algorand, which the chain can't name: each label cites its source.
 let LABELS = JSON.parse(readFileSync(new URL('../registry/labels.json', import.meta.url), 'utf8')).accounts;
 export const useLabels = (labels) => (LABELS = labels);
 export const labelOf = (address) => LABELS[address] ?? null;

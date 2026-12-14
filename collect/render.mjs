@@ -15,7 +15,7 @@ import { PQ_SOURCE as PQ_SOURCE_URL } from './compare.mjs';
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
 const TIP_ADDRESS = 'AT5FZJ3SMNUA5EBVFB65TJ4T4T6KJZUFTXQFRXITQKXFBIGHJLPETATYUM';
-// Chain links go to Lora, the Algorand Foundation's open-source explorer.
+// Chain links go to Lora, Algorand's open-source explorer.
 const LORA = 'https://lora.algokit.io/mainnet';
 const lora = {
   account: (address) => `${LORA}/account/${address}`,
@@ -177,7 +177,7 @@ ${stale}${body}
 <nav class="foot-links" aria-label="Footer"><a href="${r}data/index.html">Data</a><a href="${r}status/index.html">Status</a><a href="${r}methodology/index.html"${active === 'Method' ? ' aria-current="page"' : ''}>Method</a><a href="${REPO}">GitHub</a><a href="https://x.com/algotables">X</a></nav>
 </div>
 <p class="foot-live"><span class="pulse" aria-hidden="true"></span>Live through round ${n0(meta.round)}${meta.lastTime ? ` · ${utc(meta.lastTime)}` : ''} · refreshed every 15 minutes from Nodely's free API</p>
-<p class="foot-line">An independent, free, open-source project by a member of the Algorand community, for anyone who wants to see the chain for themselves. Not run by the Algorand Foundation. Tips welcome at <a href="${r}lookup/?address=AT5FZJ3SMNUA5EBVFB65TJ4T4T6KJZUFTXQFRXITQKXFBIGHJLPETATYUM">algotables.algo</a>.</p>
+<p class="foot-line">An independent, free, open-source project by a member of the Algorand community, for anyone who wants to see the chain for themselves. Not run by Algorand. Tips welcome at <a href="${r}lookup/?address=AT5FZJ3SMNUA5EBVFB65TJ4T4T6KJZUFTXQFRXITQKXFBIGHJLPETATYUM">algotables.algo</a>.</p>
 </footer>
 </body>
 </html>
@@ -560,7 +560,7 @@ function securityPage({ sb, meta }) {
     : `<p class="muted">None seen since tracking began${meta.firstSample ? ` on ${esc(meta.firstSample)}` : ''}.</p>`;
   const holdings = table('holdings', [
     { key: 'date', label: 'Quarter end' },
-    { key: 'algo', label: 'Foundation ALGO', num: true, fmt: n0 },
+    { key: 'algo', label: 'Algorand ALGO', num: true, fmt: n0 },
     { key: 'change', label: 'Change from previous', num: true, fmt: (v) => (ok(v) ? (v > 0 ? '+' : '') + n0(v) : '—') },
     { key: 'usdInvestments', label: 'Investments (USD)', num: true, fmt: (v) => (ok(v) ? usd(v) : '—'), phone: false },
     { key: 'source', label: 'Source', html: (r) => `<a href="${esc(r.source)}">report</a>${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ''}`, phone: false, wrap: true },
@@ -590,11 +590,11 @@ ${table('monthly', monthlyColumns, [...sb.monthly].reverse(), { sorted: { key: '
 <h2>Top-ups into the FeeSink</h2>
 <p>A top-up is FeeSink balance growth that fees and payouts don't explain, measured between two updates. Amounts under 100,000 ALGO are ignored.</p>
 ${topups}
-<h2>Foundation holdings</h2>
-<p>As reported in the Foundation's quarterly transparency reports (their figures are in thousands). Quarters without a published figure are left out.</p>
+<h2>Algorand holdings</h2>
+<p>As reported in Algorand's quarterly transparency reports (their figures are in thousands). Quarters without a published figure are left out.</p>
 ${holdings}
 <h2>Checks against published figures</h2>
-<p>Validator payouts summed from block headers, next to the totals the Foundation and Blockworks published for the same periods.</p>
+<p>Validator payouts summed from block headers, next to the totals Algorand and Blockworks published for the same periods.</p>
 ${checks}`;
   return page({ title: 'Validation · ALGO Tables', description: "Millions of ALGO a month go to the people who secure Algorand: what validators earn, block by block.", depth: 1, active: 'Validation', body, meta });
 }
@@ -733,7 +733,7 @@ ${factRows}
   return page({ title: `${v.name} · Réti · ALGO Tables`, description: `Réti validator ${v.id} on Algorand: its pools, stakers, commission, and what its pools paid stakers over the last 30 days.`, depth: 3, active: 'Stake', body, meta });
 }
 
-// Ways to stake: each way on the Algorand Foundation's list, with what it paid over 30 days where the chain
+// Ways to stake: each way on Algorand's list, with what it paid over 30 days where the chain
 // shows whose accounts stake for it.
 const FOUNDATION_STAKING = 'https://algorand.co/staking-rewards/';
 const NOT_MEASURED = [
@@ -763,7 +763,7 @@ function waysPage({ ways, meta }) {
 <p class="crumbs"><a href="${r}stake/index.html">Stake</a></p>
 <h1>Ways to stake</h1>
 ${ok(b.yearly) ? `<p class="finding">Over the last ${b.days} days staking paid ${yearlyFmt(b.yearly)} a year to accounts taking rewards.${paid.length ? ` After fees, ${joinAnd(paid)}.` : ''}</p>` : ''}
-<p class="lede">Every way to stake on the <a href="${FOUNDATION_STAKING}">Algorand Foundation's list</a>, and what each paid over the last ${b.days} days where the chain shows whose accounts stake for it. Only accounts holding 30,000 ALGO or more that opt in are paid, so anyone with less stakes through someone else's account. Rates are yearly, after each one's fee, and measured from the blocks those accounts proposed, so over 30 days luck moves them a little.</p>
+<p class="lede">Every way to stake on <a href="${FOUNDATION_STAKING}">Algorand's list</a>, and what each paid over the last ${b.days} days where the chain shows whose accounts stake for it. Only accounts holding 30,000 ALGO or more that opt in are paid, so anyone with less stakes through someone else's account. Rates are yearly, after each one's fee, and measured from the blocks those accounts proposed, so over 30 days luck moves them a little.</p>
 <div class="tiles">
 ${tile(`Staking paid, last ${b.days} days`, ok(b.yearly) ? `${yearlyFmt(b.yearly)} a year` : '—', 'to accounts taking rewards, before fees')}
 ${tile('Staked through the ways below', `${compact(ways.summary.staked)} ALGO`, `${pct(ways.summary.share)} of online stake`)}
@@ -783,7 +783,7 @@ ${table('ways-unmeasured', [
 
 // Flows: every payment of 100,000 ALGO or more, and every transfer of 100,000 USDC or more, over 90 days,
 // with each side named where a label or the chain says whose it is. ALGO is at flows/, USDC at flows/usdc/.
-const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
+const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
 // Flows reach back a year, past the 90 days of Tokens and Apps.
 const FLOW_WINDOWS = WINDOWS;
 const flowPath = (unit, w = '24h') => `flows/${unit === 'USDC' ? 'usdc/' : ''}${w === '24h' ? '' : `${w}/`}index.html`;
@@ -889,7 +889,7 @@ function flowsPage({ f, w, meta }) {
     { key: 'count', label: `${Noun}s`, num: true, value: (a) => a.out + a.in, fmt: n0, phone: false },
   ];
   const labelColumns = [
-    { key: 'name', label: 'Labelled as', html: (x) => `<a href="${r}accounts/?filter=${encodeURIComponent(x.name)}">${esc(x.name)}</a><span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Foundation'}</span>` },
+    { key: 'name', label: 'Labelled as', html: (x) => `<a href="${r}accounts/?filter=${encodeURIComponent(x.name)}">${esc(x.name)}</a><span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Algorand'}</span>` },
     { key: 'sent', label: `Sent (${f.unit})`, num: true, fmt: n0 },
     { key: 'received', label: `Received (${f.unit})`, num: true, fmt: n0 },
     { key: 'moves', label: `${Noun}s`, num: true, fmt: n0, phone: false },
@@ -908,7 +908,7 @@ function flowsPage({ f, w, meta }) {
   const file = usdc ? 'flows-usdc' : 'flows';
   const none = (text) => `<p class="muted">${text}</p>`;
   const body = `
-${pageHero(`${f.unit} · REAL MONEY MOVING`, 'Flows', usdc ? 'Large USDC transfers on Algorand, with the names on them.' : 'Large ALGO payments, with the exchanges, the Foundation, staking contracts and apps named.', W.moves ? [[n0(W.moves), `Large ${f.noun}s`, phrase], [`${compact(W.amount)} ${f.unit}`, 'Moved', phrase], [n0(W.accountCount), 'Accounts involved']] : [])}
+${pageHero(`${f.unit} · REAL MONEY MOVING`, 'Flows', usdc ? 'Large USDC transfers on Algorand, with the names on them.' : 'Large ALGO payments, with the exchanges, Algorand, staking contracts and apps named.', W.moves ? [[n0(W.moves), `Large ${f.noun}s`, phrase], [`${compact(W.amount)} ${f.unit}`, 'Moved', phrase], [n0(W.accountCount), 'Accounts involved']] : [])}
 <p class="finding">${finding}</p>
 <p class="lede">${Noun}s of ${compact(f.min)} ${f.unit} or more. Exchanges moving ${f.unit} between their own accounts show up too.</p>
 ${flowSwitcher(f.unit, r, w)}
@@ -938,7 +938,7 @@ ${W.partial ? none('Only kept for the last year.') : W.pairs.length ? table('flo
 ${table('flows-days', dayColumns, [...f.daily].reverse(), { sortable: false })}
 </details>
 <p class="downloads">Download: <a href="${r}data/${file}.csv">CSV</a> (every ${f.noun} of the last ${f.days} days, whichever window this is) · <a href="${r}data/${file}.json">JSON</a></p>`;
-  const description = `${FLOWS_WHAT}, ${phrase}: who sent the most, the largest and latest, with exchanges, the Foundation${usdc ? ', the USDC reserve' : ''}, staking contracts and apps named.`;
+  const description = `${FLOWS_WHAT}, ${phrase}: who sent the most, the largest and latest, with exchanges, Algorand${usdc ? ', the USDC reserve' : ''}, staking contracts and apps named.`;
   return page({ title: `Flows, ${usdc ? 'USDC, ' : ''}${WINDOW_SHORT[w]} · ALGO Tables`, description, depth, active: 'Flows', body, meta });
 }
 
@@ -1896,7 +1896,7 @@ function trackedPage(a, apps, meta) {
               ? flowFinding(label, a.flow ? FLOW_ASSETS.algo : FLOW_ASSETS.usdc, a.flow ?? a.usdcFlow)
               : '';
   const kinds = [
-    a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${a.label.from}` : null,
+    a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Algorand'} account, labelled by ${a.label.from}` : null,
     b?.protocol ? 'Protocol account' : null,
     b ? `${nthLargest(b.rank).replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} ALGO balance` : null,
     bonfire ? 'Burn address (Bonfire)' : staker ? staker.note : a.app ? 'App account' : null,
@@ -1960,7 +1960,7 @@ function proposerPage(a, apps, meta) {
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">All accounts</a></p>
 <h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
-<p class="subhead muted">${a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Foundation'} account, labelled by ${esc(a.label.from)} · ` : ''}${staker ? `${esc(staker.note)} · ` : ''}Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
+<p class="subhead muted">${a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Algorand'} account, labelled by ${esc(a.label.from)} · ` : ''}${staker ? `${esc(staker.note)} · ` : ''}Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
 ${quietFinding(p)}${finding}
 <p class="lede">This account's blocks against what its stake predicts, and what it was paid.</p>
 <p class="links">Its transactions and holdings are on <a href="${lora.account(p.address)}">Lora</a>.</p>
@@ -2562,7 +2562,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Accounts and supply</strong> from Nodely's free algod API: each proposer's balance, status and reward eligibility, online stake, and the FeeSink balance.</li>
 <li><strong>Names</strong> from the NFD API, verified links only, for proposers, the accounts on token pages and the deployers behind apps.</li>
 <li><strong>ALGO price</strong> from CoinGecko, used only to show rough dollar figures.</li>
-<li><strong>Foundation holdings and published totals</strong>, copied by hand from the Foundation's transparency reports and monthly reports into <a href="${REPO}/tree/main/registry">a file in the repo</a>.</li>
+<li><strong>Algorand holdings and published totals</strong>, copied by hand from Algorand's transparency reports and monthly reports into <a href="${REPO}/tree/main/registry">a file in the repo</a>.</li>
 </ul>
 <h2>Quantum</h2>
 <ul>
@@ -2581,7 +2581,7 @@ function methodologyPage({ meta, cross }) {
 <h2>Validation</h2>
 <ul>
 <li><strong>Paid to validators</strong> is the sum of each block's proposer payout. A block pays nothing when its proposer isn't eligible for rewards, which is why the share of blocks that pay out stays near the community's share of stake.</li>
-<li><strong>In dollars</strong>, each day's payouts and fees are multiplied by that day's ALGO price (CoinGecko: the day's last reading since this site began collecting it, and the day's opening price before that, for the past year), and a month is added up only when every one of its days has a price. The price is the market price of ALGO, so this is what the same ALGO was worth, not what the Foundation spent.</li>
+<li><strong>In dollars</strong>, each day's payouts and fees are multiplied by that day's ALGO price (CoinGecko: the day's last reading since this site began collecting it, and the day's opening price before that, for the past year), and a month is added up only when every one of its days has a price. The price is the market price of ALGO, so this is what the same ALGO was worth, not what Algorand spent.</li>
 <li><strong>Fees</strong> are the fees collected in each block. All fees go to the FeeSink; half go back out to proposers.</li>
 <li><strong>Bonus projection</strong> applies the 1% drop per million blocks to today's bonus, at the last 30 days' block time, to the end of January 2028.</li>
 <li><strong>Top-ups</strong> are inferred from the FeeSink balance between updates; only changes above 100,000 ALGO count, and only when both updates were at the chain tip.</li>
@@ -2599,7 +2599,7 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Ways to stake</h2>
 <ul>
-<li><strong>The list</strong> follows the <a href="https://algorand.co/staking-rewards/">Algorand Foundation's staking page</a>. A way is measured when the chain shows which accounts stake for it; the others are listed with the reason they aren't.</li>
+<li><strong>The list</strong> follows the <a href="https://algorand.co/staking-rewards/">Algorand's staking page</a>. A way is measured when the chain shows which accounts stake for it; the others are listed with the reason they aren't.</li>
 <li><strong>Accounts:</strong> xALGO's proposers are listed in box "pr" of Folks Finance's app (${XALGO_APP}), tALGO's accounts in Tinyman's app (${TALGO_APP}) as account_0 to account_4, dualSTAKE's contracts are the apps Myth Finance deployed that hold dualSTAKE settings, Valar's delegators are the accounts in live delegator contracts listed by its node runners' ads, and Pact's are its pool apps holding 30,000 ALGO or more. Réti is described below.</li>
 <li><strong>Fees</strong> come from the same contracts: xALGO's fee (four decimals) and tALGO's protocol fee are shares of rewards, as are dualSTAKE's platform and node runner fees. Valar's node runners charge a fee per round in ALGO or USDC; a year of it, with USDC at today's ALGO price, is taken off as a share of stake.</li>
 <li><strong>Paid a year, after fees</strong> is what those accounts were paid over Stake's last 30 days, divided by their stake now and scaled to a year, less the fee. "Staking paid" is the same for any account taking rewards on average: the pay of a paid block times a year's blocks, over online stake. Accounts that don't propose blocks in 90 days aren't counted.</li>
@@ -2645,7 +2645,7 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Builders</h2>
 <ul>
-<li><strong>Projects</strong> are the public repositories on GitHub tagged algorand (the topic), counted by GitHub's own search: all of them, those pushed to in the last 30 days, and those created in the last 30 days and 12 months. Forks are not counted. A tag is the owner's choice, so the counts measure open-source activity, not everything built on Algorand.</li>\n<li><strong>Teams</strong> are the GitHub organisations of the Algorand project, the Algorand Foundation, TxnLab, Pera Wallet, Akita Labs, Galaxy Pay, Folks Finance and GoPlausible. Each team's projects are all its public repositories that aren't forks or archived, counted as updated if pushed to in the last 30 days. "Busiest this month" is those projects ranked by stars.</li>
+<li><strong>Projects</strong> are the public repositories on GitHub tagged algorand (the topic), counted by GitHub's own search: all of them, those pushed to in the last 30 days, and those created in the last 30 days and 12 months. Forks are not counted. A tag is the owner's choice, so the counts measure open-source activity, not everything built on Algorand.</li>\n<li><strong>Teams</strong> are the GitHub organisations of the Algorand project, Algorand, TxnLab, Pera Wallet, Akita Labs, Galaxy Pay, Folks Finance and GoPlausible. Each team's projects are all its public repositories that aren't forks or archived, counted as updated if pushed to in the last 30 days. "Busiest this month" is those projects ranked by stars.</li>
 </ul>
 <h2>Lending</h2>
 <ul>
@@ -2681,7 +2681,7 @@ ${table('cross-checks', [
 <ul>
 <li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
 <li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
-<li><strong>Names:</strong> exchanges and the Algorand Foundation from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
+<li><strong>Names:</strong> exchanges and Algorand from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
 <li><strong>Windows</strong> run from the last hour to the last year, as on Tokens and Apps, and Flows adds 2, 3 and 5 years and All; each section of a Flows page covers its window, except the day-by-day table, which shows every day collected. Account pages and the CSV cover the last 90 days. The 1y page lists the 3,000 accounts that sent the most. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
 <li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. Every such account is listed, so the find box reaches all of them.</li>
 <li><strong>Labelled accounts</strong> leave out moves between two accounts with the same label. Labels cover only the largest accounts, so a move from a labelled exchange account to one of the same exchange's unlabelled accounts still counts as sent.</li>
@@ -2701,7 +2701,7 @@ ${table('cross-checks', [
 <li><strong>Staked in Haystack</strong> on an account page is read from the chain when the page opens: the Haystack staking app (3321763884) keeps a box for each staker, named by the account's public key, and the first 8 bytes of it are the HAY staked (6 decimals). It shows the stake only, not rewards waiting to be claimed, and is valued like the holdings above.</li>
 <li><strong>Holdings</strong> on an account page are valued in ALGO the way the Bonfire page values what is burned: what the amount would fetch sold into the Tinyman and Pact pools for that token, not price times amount, with the Tinyman and Pact liquidity tokens the account holds opened up into their share of each pool. Tokens whose pools hold under $1,000 on one side are left out and counted as a number. Prices and depths are read about twice a day (<code>data/portfolio.json</code>). The balance in the opening sentence follows the live chain balance when it differs from the six-hourly snapshot, with the snapshot's figure beside it.</li>
 <li><strong>Online</strong> is the account's participation status, and <strong>takes rewards</strong> its incentive eligibility, as on Stake.</li>
-<li><strong>What it is</strong> comes from the chain where it can: the FeeSink and the rewards pool are protocol accounts, and an app's own account is named by its app and project. Exchanges and the Algorand Foundation can't be named from the chain, so their labels come from <a href="${REPO}/blob/main/registry/labels.json">a file in the repo</a> that cites a source for each, today Haystack's ALGO holders list. The site shows the source wherever it shows a label. ALGO Tables doesn't label private individuals.</li>
+<li><strong>What it is</strong> comes from the chain where it can: the FeeSink and the rewards pool are protocol accounts, and an app's own account is named by its app and project. Exchanges and Algorand can't be named from the chain, so their labels come from <a href="${REPO}/blob/main/registry/labels.json">a file in the repo</a> that cites a source for each, today Haystack's ALGO holders list. The site shows the source wherever it shows a label. ALGO Tables doesn't label private individuals.</li>
 </ul>
 <h2>Markets</h2>
 <ul>
@@ -2745,8 +2745,8 @@ ${table('cross-checks', [
 <li><strong>Apps:</strong> a call is any application call, including apps calling each other. Wallets are the accounts that signed the transactions behind the calls. A project is every app one account deployed, directly or through apps it made, named when its team publishes the app's ID.</li>
 <li><strong>Technicals:</strong> RSI is Wilder's 14-period reading from 0 to 100 on closing prices. An average is the plain mean of the last 20, 50, 100 or 200 closes. "Price against it" is how far the price is above (▲) or below (▼) that average. Candles come from Binance (USDT treated as a dollar) or, for coins it doesn't list, Coinbase.</li>
 <li><strong>Circulating supply:</strong> the total minus what the issuer's reserve holds (and for USDC, Circle's pre-mint reserve accounts) and what has been burned. Exchange accounts count as circulating. Only USDC and USDt are counted among stablecoins.</li>
-<li><strong>Flows:</strong> every payment of 100,000 ALGO or more and every transfer of 100,000 USDC or more, read from the chain, including the ones apps make and accounts closed out to another. Exchanges and the Algorand Foundation are named from cited labels, staking contracts and apps from the chain, and other accounts by their own NFD. An exchange moving funds between its own accounts shows up too, so a payment to or from an exchange isn't necessarily a customer's. USDC leaving the reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token's own settings. Payments between accounts with the same label are left out of the labelled-account totals.</li>
-<li><strong>Accounts:</strong> names are the NFDs accounts set for themselves. The chain names protocol accounts and apps' own accounts; exchanges and the Foundation are labelled from Haystack's holders list, since the chain can't name them. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</li>
+<li><strong>Flows:</strong> every payment of 100,000 ALGO or more and every transfer of 100,000 USDC or more, read from the chain, including the ones apps make and accounts closed out to another. Exchanges and Algorand are named from cited labels, staking contracts and apps from the chain, and other accounts by their own NFD. An exchange moving funds between its own accounts shows up too, so a payment to or from an exchange isn't necessarily a customer's. USDC leaving the reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token's own settings. Payments between accounts with the same label are left out of the labelled-account totals.</li>
+<li><strong>Accounts:</strong> names are the NFDs accounts set for themselves. The chain names protocol accounts and apps' own accounts; exchanges and Algorand are labelled from Haystack's holders list, since the chain can't name them. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</li>
 <li><strong>Staking options:</strong> fees and accounts are read from each option's own contracts: Réti's registry, Folks Finance's xALGO app, Tinyman's tALGO app, the dualSTAKE contracts Myth Finance deployed, Valar's delegator contracts and Tardly's app, which stakes in one Réti pool already counted in Réti's total. Pact's pools holding 30,000 ALGO or more take part in consensus; Pact pays their rewards through its own program, so what an LP gets depends on that.</li>
 </ul>
 <h2>Data and code</h2>

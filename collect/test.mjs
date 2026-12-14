@@ -309,7 +309,7 @@ const BAL = {
     [new Date((nowSec - 8 * 86400) * 1000).toISOString().slice(0, 10)]: { [WHALE]: 9_500_000, SINK: 5_000_000 },
   },
 };
-useLabels({ [WHALE]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [proposers[2]]: { label: 'Algorand Foundation', kind: 'foundation', from: 'Testsource', source: "Testsource's list" } });
+useLabels({ [WHALE]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [proposers[2]]: { label: 'Algorand', kind: 'foundation', from: 'Testsource', source: "Testsource's list" } });
 const largest = buildLargest({ B: BAL, total: 100_000_000e6, feeSink: S.feeSink, appIds: appAccounts(AP), apps });
 assert(largest.rows.map((r) => r.address).join() === [WHALE, 'SINK', proposers[1], appAddress(600)].join() && largest.rows[0].share === 0.09 && largest.rows[1].what.label === 'FeeSink' && largest.rows[3].what.projectSlug === 'test-dex', `largest accounts: ${JSON.stringify(largest.rows.map((r) => [r.rank, r.address.slice(0, 5), r.what]))}`);
 {
@@ -368,7 +368,7 @@ assert(Math.abs(way.reti.net - v1.net) < 1e-12 && ways.rows.slice(1).every((w, k
 // Flows: large payments with each side named; payments between accounts with the same label left out.
 const OTHER = `OTHER${'Z'.repeat(53)}`;
 const EX2 = `EXTWO${'Q'.repeat(53)}`;
-useLabels({ [WHALE]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [EX2]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [proposers[2]]: { label: 'Algorand Foundation', kind: 'foundation', from: 'Testsource', source: "Testsource's list" } });
+useLabels({ [WHALE]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [EX2]: { label: 'Ex<change>', kind: 'exchange', from: 'Testsource', source: "Testsource's list" }, [proposers[2]]: { label: 'Algorand', kind: 'foundation', from: 'Testsource', source: "Testsource's list" } });
 const RESERVE = `RESERVE${'Q'.repeat(51)}`;
 const FL = { fwd: S.fwd, back: 100, floor: 100, names: { [OTHER]: { at: nowSec, name: 'other<i>.algo' } }, moves: [
   [S.fwd - 90, nowSec - 20 * 86_400, WHALE, EX2, 1_000_000e6],
@@ -907,14 +907,14 @@ const accountsCsv = await readFile(`${dir}/site/data/accounts.csv`, 'utf8');
 assert(accountsCsv.includes('Exchange: Ex<change> (label from Testsource)') && accountsCsv.includes('app 600 (Test <DEX>)') && !accountsCsv.includes('undefined'), `the Accounts CSV says what each account is: ${accountsCsv.split('\n').slice(1, 5).join(' | ')}`);
 assert(/Testsource labels this account as Ex&lt;change&gt; \(an exchange\)/.test(whaleHtml) && /Source: Testsource(&#39;|')s list/.test(whaleHtml), 'the account page explains its label and names the source');
 const labelledHtml = await readFile(`${dir}/site/account/${proposers[2]}/index.html`, 'utf8');
-assert(stakeHtml.includes(`>Algorand Foundation</a><span class="addr muted sub">${proposers[2].slice(0, 5)}`) && labelledHtml.includes('<h1>Algorand Foundation</h1>') && labelledHtml.includes('Foundation account, labelled by Testsource'), 'a labelled proposer shows its label on Stake and its page');
+assert(stakeHtml.includes(`>Algorand</a><span class="addr muted sub">${proposers[2].slice(0, 5)}`) && labelledHtml.includes('<h1>Algorand</h1>') && labelledHtml.includes('Algorand account, labelled by Testsource'), 'a labelled proposer shows its label on Stake and its page');
 // Search: every page has the box, and the index lists everything with a page.
 for (const w of ['2y', '3y', '5y', 'all']) assert(await readFile(`${dir}/site/flows/${w}/index.html`, 'utf8').then((h) => h.includes('Only kept for the last year.') && h.includes('class="windows"') && h.includes('Who sent the most')), `a Flows page exists for ${w}`);
 assert(await readFile(`${dir}/site/flows/1y/index.html`, 'utf8').then((h) => h.includes('Who sent the most, last year') && h.includes('aria-current="page">1y</a>')), 'a Flows page exists for 1y');
 assert(await readFile(`${dir}/site/flows/all/index.html`, "utf8").then((h) => /\d{4}\/\d\d\/\d\d \d\d:\d\d/.test(h)), "long Flows windows show the year");
 assert(await readFile(`${dir}/site/flows/7d/index.html`, "utf8").then((h) => !/\d{4}\/\d\d\/\d\d \d\d:\d\d/.test(h)), "short Flows windows leave the year out");
 const searchIndex = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'utf8'));
-assert(searchIndex.accounts.some(([a, n]) => a === proposers[1] && n === 'test<script>.algo') && searchIndex.accounts.some(([a, n]) => a === proposers[2] && n === 'Algorand Foundation') && searchIndex.accounts.some(([a]) => a === WHALE) && searchIndex.accounts.length === new Set(searchIndex.accounts.map(([a]) => a)).size, 'the search index lists every account page once');
+assert(searchIndex.accounts.some(([a, n]) => a === proposers[1] && n === 'test<script>.algo') && searchIndex.accounts.some(([a, n]) => a === proposers[2] && n === 'Algorand') && searchIndex.accounts.some(([a]) => a === WHALE) && searchIndex.accounts.length === new Set(searchIndex.accounts.map(([a]) => a)).size, 'the search index lists every account page once');
 assert(JSON.stringify(searchIndex.tokens.find(([id]) => id === 100)) === JSON.stringify([100, 'Test <b>Coin</b>', 'TST', 2]) && searchIndex.projects.some(([slug]) => slug === 'test-dex') && searchIndex.apps.some(([id, , slug]) => id === 600 && slug === 'test-dex'), `the search index lists tokens, projects and apps: ${JSON.stringify(searchIndex.tokens)}`);
 assert(token100.includes('<div class="site-search" role="search" data-root="../../">') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('data-root=""') && (await readFile(`${dir}/site/lookup/index.html`, 'utf8')).includes('id="lookup"'), 'every page has the search box, and the lookup page exists');
 {

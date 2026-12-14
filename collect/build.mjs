@@ -66,7 +66,7 @@ export function monthlyRows(daily) {
   return rows;
 }
 
-// Our totals next to the figures the Foundation (and Blockworks) published, once our data covers the period.
+// Our totals next to the figures Algorand (and Blockworks) published, once our data covers the period.
 function checks(reported, daily, S) {
   const byDate = new Map(daily.map((d) => [d.date, d]));
   const oldest = daily[0]?.date;

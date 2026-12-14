@@ -205,7 +205,7 @@ export function flowWho({ feeSink, appIds, apps, retiPools, named, reserves = {}
   };
 }
 
-export const GROUPS = { exchange: 'Exchanges', foundation: 'Algorand Foundation', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
+export const GROUPS = { exchange: 'Exchanges', foundation: 'Algorand', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
 
 // Windows of an hour to 90 days, as on Tokens and Apps, and a year.
 const SPANS = { '1h': 3600, '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '60d': 60 * DAY, '90d': 90 * DAY, '180d': 180 * DAY, '1y': 365 * DAY };

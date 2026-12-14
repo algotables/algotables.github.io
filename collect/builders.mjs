@@ -6,7 +6,7 @@ const EVERY = 6 * 3600;
 const DAY = 86400;
 const SEARCH = 'https://api.github.com/search/repositories';
 // The teams whose repositories are listed: all their public, non-archived, non-forked projects.
-export const ORGS = [['algorand', 'Algorand'], ['algorandfoundation', 'Algorand Foundation'], ['TxnLab', 'TxnLab'], ['algonode', 'Nodely'], ['perawallet', 'Pera Wallet'], ['akita-protocol', 'Akita Labs'], ['GalaxyPay', 'Galaxy Pay'], ['Folks-Finance', 'Folks Finance'], ['GoPlausible', 'GoPlausible'], ['tinymanorg', 'Tinyman']];
+export const ORGS = [['algorand', 'Algorand'], ['algorandfoundation', 'Algorand (core repos)'], ['TxnLab', 'TxnLab'], ['algonode', 'Nodely'], ['perawallet', 'Pera Wallet'], ['akita-protocol', 'Akita Labs'], ['GalaxyPay', 'Galaxy Pay'], ['Folks-Finance', 'Folks Finance'], ['GoPlausible', 'GoPlausible'], ['tinymanorg', 'Tinyman']];
 
 export const emptyBuilders = () => ({ at: null, total: null, updated30: null, new30: null, new365: null, orgs: null });
 
