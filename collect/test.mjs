@@ -17,7 +17,7 @@ import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
-import { buildDefi, refreshHaystackPages, loftyTotal, LOFTY_CREATOR, USDL_ID } from './defi.mjs';
+import { buildDefi, refreshHaystackPages, loftyTotal, LOFTY_CREATOR, USDL_ID, tallyFeesIn } from './defi.mjs';
 import { buildYield } from './yield.mjs';
 import { tallyTransfers } from './tokens.mjs';
 import { buildBuilders } from './builders.mjs';
@@ -610,6 +610,10 @@ assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;</h1>') && token100.in
 assert(token100.includes('can move this token out of any account') && token100.includes("no one can freeze holders' balances") && token100.includes('<svg viewBox'), 'settings and chart on the page');
 assert(token100.includes('<a class="buy" href="https://hay.app/asset/100"') && token100.includes('Buy or earn yield on Haystack'), 'a token in a pool gets a live Buy or earn yield on Haystack link');
 assert(token200.includes('<button class="buy" type="button" disabled') && token200.includes('No liquidity pools on Pact or Tinyman for this token') && !token200.includes('hay.app/asset/200'), 'a token Haystack has no page for gets a greyed-out button and the reason');
+{
+  const mk = (r, a, id = 31566704) => ({ 'asset-transfer-transaction': { 'asset-id': id, receiver: r, amount: a } });
+  assert(tallyFeesIn([mk('S', 5e6), mk('X', 9e6), mk('S', 1e6, 7), { 'inner-txns': [mk('S', 2e6)] }], 'S') === 7, 'staking fees count USDC received by the pool, inner transfers included');
+}
 {
   const realFetch = globalThis.fetch;
   const asset = (creator) => ({ asset: { params: { creator } } });
