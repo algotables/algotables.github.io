@@ -431,3 +431,8 @@ button.buy:disabled { cursor: not-allowed; color: var(--ink-2); background: var(
 .top nav { align-items: center; }
 .top nav .more { align-self: center; }
 .top nav .more { margin: 0; }
+
+/* Earn page */
+.cta-row { margin: 22px 0 6px; }
+.buy.small { padding: 6px 14px; font-size: 0.85rem; white-space: nowrap; }
+td .sub, th .sub { display: block; font-size: 0.8rem; margin-top: 2px; }

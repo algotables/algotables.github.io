@@ -571,8 +571,8 @@ const defiFixture = buildDefi({ at: nowSec, alpha: { usd: 170000 }, tiny: { usd:
   const partial = buildDefi({ at: nowSec, pact: null, hay: null, myth: null, history: [] }, { coins: [] }, { reti: 5e6, xalgo: null, folks: null });
   assert(partial.protocols.length === 1 && partial.tvl === 5e6 && buildDefi({ at: nowSec }, null, {}) === null, 'a protocol that cannot be read is left out, and nothing is shown with nothing counted');
 }
-const yieldFixture = buildYield({ ways: { rows: [{ key: 'reti', name: 'Réti pools', provider: 'Réti', url: 'https://reti.nodely.io', staked: 1e9, net: 0.045 }, { key: 'node', name: 'Your own node', net: 0.05 }, { key: 'xalgo', name: 'xALGO', provider: 'Folks Finance', url: 'https://folks.finance', staked: 2e8, net: 0.041 }, { key: 'tardly', name: 'Tardly', staked: 5e7, net: 0.2 }] }, lending: { asOf: nowSec, rows: [{ unit: 'USDC', id: 31566704, depositRate: 0.032, depositsUsd: 9e6 }, { unit: 'DUST', id: 5, depositRate: 0.5, depositsUsd: 500 }] }, pact: { fees: [{ name: 'ALGO/USDC', usd: 100000, fees7: 234 }, { name: 'X/Y', usd: 50000, fees7: 0 }] }, algoUsd: 0.1 });
-assert(yieldFixture.ways === 5 || yieldFixture.ways === 4, 'yield rows exist');
+const yieldFixture = buildYield({ lending: { asOf: nowSec, rows: [{ unit: 'USDC', id: 31566704, depositRate: 0.032, depositsUsd: 9e6 }, { unit: 'DUST', id: 5, depositRate: 0.5, depositsUsd: 500 }, { unit: 'OLD', id: 6, depositRate: 0.1, depositsUsd: 9e6, depreciated: true }] }, pact: { fees: [{ name: 'ALGO/USDC', usd: 100000, fees7: 234 }, { name: 'X/Y', usd: 50000, fees7: 0 }] } });
+assert(yieldFixture.ways === 2, 'earn rows exist: one lending pool and one pool');
 await renderSite(`${dir}/site`, { yields: yieldFixture, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
@@ -634,17 +634,16 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   globalThis.fetch = realFetch;
   assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
-assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z]+<\/a>){5}<\/div>/.test(token100), 'the menu has a More list holding the five quieter pages');
+assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z]+<\/a>){6}<\/div>/.test(token100), 'the menu has a More list holding the six quieter pages');
 assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>/.test(token100) && /Status<\/a><a href="[^"]*methodology\/"[^>]*>Method<\/a><a href="https:\/\/github.com/.test(token100), 'Method moved out of the menu and sits in the footer between Status and GitHub');
-assert(token100.includes('>Yield</a>') && token100.includes('href="../../yield/"'), 'the menu links to Yield when there is a Yield page');
+assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {
-  const yieldHtml = await readFile(`${dir}/site/yield/index.html`, 'utf8');
+  const yieldHtml = await readFile(`${dir}/site/earn/index.html`, 'utf8');
   const names = yieldFixture.rows.map((r) => r.name);
-  assert(!names.some((n) => /node|Tardly|DUST|X\/Y/.test(n)) && names.includes('Réti pools') && names.includes('USDC lending') && names.includes('ALGO/USDC pool'), 'yield lists measured ways only: no solo node, lottery, tiny pools or zero-fee pools');
-  assert(yieldFixture.rows.every((r, i, a) => i === 0 || a[i - 1].rate >= r.rate), 'yield rows are ranked by rate');
-  assert(Math.abs(yieldFixture.rows.find((r) => r.name === 'ALGO/USDC pool').rate - (234 * 365) / 7 / 100000) < 1e-9, 'a Pact pool rate is its 7-day fees scaled to a year over what it holds');
-  assert(yieldHtml.includes('<h1>Yield</h1>') && yieldHtml.includes('Réti pools') && !/DefiLlama/.test(yieldHtml) && !/style="/.test(yieldHtml), 'the Yield page renders the ways without DefiLlama');
-  assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="yield/"') || (await readFile(`${dir}/site/index.html`, 'utf8')).includes('yield/'), 'the home page has a Yield card');
+  assert(names.join() === 'ALGO/USDC,USDC' && yieldFixture.rows.every((r) => r.url.startsWith('https://hay.app/')), 'earn lists measured ways only (no tiny, deprecated or zero-fee ones), each pointing at a Haystack page');
+  assert(Math.abs(yieldFixture.rows[0].rate - (234 * 365) / 7 / 100000) < 1e-9, 'a Pact pool rate is its 7-day fees scaled to a year over what it holds');
+  assert(yieldHtml.includes('<h1>Earn</h1>') && (yieldHtml.match(/Earn on Haystack/g) || []).length >= 2 && yieldHtml.includes('href="https://hay.app/yield"') && !/DefiLlama/.test(yieldHtml) && !/style="/.test(yieldHtml), 'the Earn page renders with Haystack buttons and no DefiLlama');
+  assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('earn/'), 'the home page has an Earn card');
 }
 assert(token200.includes('Not collected yet'), 'a page without holders yet says so');
 assert(tokensHtml.includes('href="../token/100/"') && (await readFile(`${dir}/site/tokens/7d/index.html`, 'utf8')).includes('href="../../token/100/"'), 'leaderboards link to token pages from every depth');

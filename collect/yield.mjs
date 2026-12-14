@@ -1,31 +1,32 @@
-// The Yield page: every way to earn on Algorand whose rate can be measured, ranked by what it really pays.
-// Nothing quoted: staking is what the accounts were paid over 30 days (the Stake page's measure), lending is the pool's own
-// on-chain rate, and a Pact pool is the fees it earned over 7 days as a yearly rate on what it holds.
+// The Earn page: the ways to earn that Haystack can do, with each rate measured here rather than quoted.
+// Lending is the Folks Finance pool's own on-chain rate; a Pact pool is the fees it earned over 7 days as a yearly rate.
+// Staking ways stay on the Stake page: Haystack doesn't offer them.
 const FLOOR = 10_000; // dollars in it: a tiny pool's rate isn't a way to earn
 const HEADLINE_FLOOR = 100_000;
+export const HAY = { yield: 'https://hay.app/yield', pools: 'https://hay.app/pools' };
 
-export function buildYield({ ways, lending, pact, algoUsd }) {
-  const rows = [];
-  for (const w of ways?.rows ?? []) {
-    if (['node', 'tardly', 'pact'].includes(w.key)) continue; // solo staking has no pool, Tardly is a lottery, Pact's pools are rows below
-    if (!(w.net > 0) || !(w.staked > 0) || !(algoUsd > 0)) continue;
-    const usd = w.staked * algoUsd;
-    if (usd >= FLOOR) rows.push({ group: 'Staking', measure: 'paid over the last 30 days, as a yearly rate, after fees', name: w.name, provider: w.provider, url: w.url, rate: w.net, usd });
-  }
+export function buildYield({ lending, pact }) {
+  const lend = [];
   for (const r of lending?.rows ?? []) {
     if (r.depreciated || !(r.depositRate > 0) || !(r.depositsUsd >= FLOOR)) continue;
-    rows.push({ group: 'Lending', measure: "the pool's own deposit rate on the chain right now", name: `${r.unit ?? `Asset ${r.id}`} lending`, provider: 'Folks Finance', url: 'https://folks.finance', rate: r.depositRate, usd: r.depositsUsd });
+    lend.push({ kind: 'Lending', name: r.unit ?? `Asset ${r.id}`, provider: 'Folks Finance', how: 'on-chain deposit rate', rate: r.depositRate, usd: r.depositsUsd, url: HAY.yield });
   }
+  const pools = [];
   for (const p of pact?.fees ?? []) {
     const rate = (p.fees7 * 365) / 7 / p.usd;
-    if (rate > 0 && p.usd >= FLOOR) rows.push({ group: 'Liquidity pool', measure: 'fees the pool earned over 7 days, as a yearly rate', name: `${p.name} pool`, provider: 'Pact', url: 'https://pact.fi', rate, usd: p.usd });
+    if (rate > 0 && p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: '7-day fees, yearly', rate, usd: p.usd, url: HAY.pools });
   }
+  const byRate = (a, b) => b.rate - a.rate;
+  lend.sort(byRate);
+  pools.sort(byRate);
+  const rows = [...lend, ...pools].sort(byRate);
   if (!rows.length) return null;
-  rows.sort((a, b) => b.rate - a.rate);
   const best = rows.find((r) => r.usd >= HEADLINE_FLOOR) ?? rows[0];
   return {
     asOf: lending?.asOf ?? null,
     rows,
+    lending: lend,
+    pools,
     ways: rows.length,
     best: { name: best.name, provider: best.provider, rate: best.rate },
     usd: rows.reduce((t, r) => t + r.usd, 0),
