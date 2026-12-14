@@ -43,8 +43,8 @@ export function tallyFeesIn(txns, address) {
   return usd;
 }
 export async function alphaStakeTotal(nowSec) {
-  const acct = await getJSON(`${ALGOD}/v2/accounts/${ALPHA_STAKE}?exclude=all`);
-  const alpha = Number((acct.assets ?? []).find((a) => a['asset-id'] === ALPHA_ID)?.amount ?? 0) / 1e6;
+  const held = await getJSON(`${ALGOD}/v2/accounts/${ALPHA_STAKE}/assets/${ALPHA_ID}`, { allow: [404] });
+  const alpha = Number(held?.['asset-holding']?.amount ?? 0) / 1e6;
   const prices = await getJSON(TINYMAN_PRICES);
   const price = Number(prices?.[ALPHA_ID]?.price);
   if (!(alpha > 0) || !(price > 0)) throw new Error('no stake or price');
