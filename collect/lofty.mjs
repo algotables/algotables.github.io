@@ -11,16 +11,18 @@ export const emptyLofty = () => ({ at: null, props: [], pools: [] });
 
 export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   if (!key) return 'no key';
-  if (L.at && L.poolsScaled === 2 && L.v === 3 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; fields: ${L.shape}`;
+  if (L.at && L.poolsScaled === 2 && L.v === 4 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; sample: ${L.sample}`;
   const headers = { Authorization: `Bearer ${key}` };
   const props = [];
   let shape = '';
+  let sample = '';
   for (let page = 1; page <= 60; page++) {
     const j = await getJSON(`${API}/properties?page=${page}&pageSize=100`, { headers });
     const list = j?.result?.properties ?? [];
     if (!shape && list[0]) shape = Object.keys(list[0]).join(',') + Object.entries(list[0]).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => ` | ${k}: ${Object.keys(v).join(',')}`).join('');
     for (const p of list) {
       if (!p?.id) continue;
+      if (!sample && /Sederholm/i.test(p.slug ?? '')) sample = ['sale_price', 'total_investment', 'monthly_rent', 'taxes', 'insurance', 'management_fees', 'utilities', 'curr_maintenance_reserve', 'cap_rate', 'coc', 'irr', 'cash_flow', 'projected_annual_cash_flow', 'projected_rental_yield', 'projected_annual_return', 'appreciation', 'tokens'].map((k) => `${k}=${p[k]}`).join(' ');
       props.push({
         id: p.id,
         slug: p.slug ?? null,
@@ -40,6 +42,16 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
         baths: num(p.baths),
         sqft: num(p.sqft),
         built: num(p.year_built),
+        zip: p.zipcode ?? null,
+        sale: num(p.sale_price),
+        taxes: num(p.taxes),
+        ins: num(p.insurance),
+        mgmt: num(p.management_fees),
+        util: num(p.utilities),
+        maint: num(p.curr_maintenance_reserve),
+        flow: num(p.projected_annual_cash_flow),
+        ret: num(p.projected_annual_return),
+        occ: p.is_occupied ?? null,
       });
     }
     if (!j?.result?.meta?.next || !list.length) break;
@@ -60,9 +72,10 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   L.pools = pools;
   L.poolsScaled = 2;
   L.shape = shape;
-  L.v = 3;
+  L.sample = sample;
+  L.v = 4;
   L.at = nowSec;
-  return `${props.length} properties, ${pools.length} pools`;
+  return `${props.length} properties, ${pools.length} pools; sample: ${sample}`;
 }
 
 const median = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
