@@ -652,7 +652,7 @@ assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"')
   const names = yieldFixture.rows.map((r) => r.name);
   assert(names.join() === 'ALGO/USDC,USDC' && yieldFixture.rows.every((r) => r.url.startsWith('https://hay.app/')), 'earn lists measured ways only (no tiny, deprecated or zero-fee ones), each pointing at a Haystack page');
   assert(Math.abs(yieldFixture.rows[0].rate - (234 * 365) / 7 / 100000) < 1e-9, 'a Pact pool rate is its 7-day fees scaled to a year over what it holds');
-  assert(yieldHtml.includes('<h1>Earn</h1>') && (yieldHtml.match(/Earn on Haystack/g) || []).length >= 2 && yieldHtml.includes('href="https://hay.app/yield"') && !/DefiLlama/.test(yieldHtml) && !/style="/.test(yieldHtml), 'the Earn page renders with Haystack buttons and no DefiLlama');
+  assert(yieldHtml.includes('<h1>Earn</h1>') && (yieldHtml.match(/Earn on Haystack/g) || []).length >= 2 && !/DefiLlama/.test(yieldHtml) && !/style="/.test(yieldHtml), 'the Earn page renders with Haystack buttons and no DefiLlama');
   assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('earn/'), 'the home page has an Earn card');
 }
 assert(token200.includes('Not collected yet'), 'a page without holders yet says so');

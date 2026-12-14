@@ -182,7 +182,6 @@ ${stale}${body}
 }
 
 // A page's opening banner: what it is in one proud line, and the strongest true numbers on it. The h1 stays the page's name.
-const HAY_YIELD = 'https://hay.app/yield';
 const pageHero = (kicker, title, tagline, stats = []) => {
   const list = stats.filter((x) => x && x[0] && x[0] !== '—');
   return `<section class="phero"><p class="kicker">${esc(kicker)}</p><h1>${title}</h1><p class="tagline">${tagline}</p>${list.length ? `<div class="pstats">${list.map(([v, l, n]) => `<div class="ps"><span class="bv">${v}</span><span class="bl">${esc(l)}</span>${n ? `<span class="bn">${esc(n)}</span>` : ''}</div>`).join('')}</div>` : ''}</section>`;
@@ -1425,7 +1424,6 @@ function earnPage({ y, meta, lend = '' }) {
   const section = (id, title, blurb, rows, what) => (rows.length ? `<h2>${title}</h2>\n<p class="lede">${blurb}</p>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' } })}` : '');
   const body = `
 ${pageHero('EARN · MEASURED', 'Earn', 'Put USDC and ALGO to work on Algorand. Rates are measured, and each one ends at Haystack.', stats)}
-<div class="cta-row"><a class="buy" href="${HAY_YIELD}" rel="noopener" target="_blank">See every way to earn on Haystack<span aria-hidden="true">↗</span></a></div>
 ${section('earn-lending', 'Lend', 'Deposit and earn from borrowers. The rate is the pool\'s own, read from the chain.', y.lending, 'Asset')}
 ${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC and history</summary>\n${lend}\n</details>` : ''}
 ${section('earn-pools', 'Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate. Farm rewards, where a pool has them, come on top and are shown on Haystack.', y.pools, 'Pool')}
