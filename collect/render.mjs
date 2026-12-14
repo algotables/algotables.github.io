@@ -1912,6 +1912,7 @@ function tokenColumns(w, link) {
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) },
     { key: 'share', label: 'Share of all transfers', num: true, fmt: share, phone: false },
+    { key: 'hay', label: '', html: (t) => (hayHas(t.id) ? `<a class="buy small" href="https://hay.app/asset/${t.id}" rel="noopener" target="_blank">Haystack<span aria-hidden="true">↗</span></a>` : ''), sort: () => 0, phone: false },
   ];
 }
 
@@ -1997,10 +1998,9 @@ ${table('pools', columns, rows, { sorted: { key: 'usd', dir: 'descending' } })}`
 }
 // "Buy or add liquidity on Haystack": a link when the token has a page on hay.app, a greyed-out button saying why not when it doesn't.
 // Haystack's own API says which tokens have a page; if that wasn't read, a token in a Tinyman or Pact pool counts as having one.
+const hayHas = (id) => (id in (POOLS.hay ?? {}) ? POOLS.hay[id] === 1 : Object.values(POOLS.pools).some((x) => Number(x[1]) === id || Number(x[2]) === id));
 function haystackButton(p) {
-  const known = p.id in (POOLS.hay ?? {});
-  const has = known ? POOLS.hay[p.id] === 1 : Object.values(POOLS.pools).some((x) => Number(x[1]) === p.id || Number(x[2]) === p.id);
-  return has
+  return hayHas(p.id)
     ? { button: `<a class="buy" href="https://hay.app/asset/${p.id}" rel="noopener" target="_blank">Buy or add liquidity on Haystack<span aria-hidden="true">↗</span></a>`, note: '' }
     : { button: `<button class="buy" type="button" disabled aria-describedby="buy-note">Buy or add liquidity on Haystack</button>`, note: `<p class="buy-note" id="buy-note">No liquidity pools on Pact or Tinyman for this token.</p>` };
 }
@@ -2402,7 +2402,7 @@ function methodologyPage({ meta, cross }) {
 <h2>Token pages</h2>
 <ul>
 <li><strong>The transfers chart</strong> on a token's page has buttons for 7, 30, 60, 90 and 180 days and a year, drawn one column a day from the same daily counts as the table below it (days not collected yet are blank), and All, one column a month since the first collected. A month adds up only the days collected so far, and a token the archive trimmed out of an old month counts 0 there, so early months can read low until the history is complete. There is no 1 hour or 24 hour chart: those windows keep totals, not a series. Each range is drawn when the site is built, so the buttons only switch between them.</li>
-<li><strong>Buy or add liquidity on Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
+<li><strong>Buy or add liquidity on Haystack</strong> (and the small Haystack button on each row of the Tokens table) links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
 <li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>

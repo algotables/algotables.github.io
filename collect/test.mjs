@@ -635,6 +635,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
 assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z]+<\/a>){6}<\/div>/.test(token100), 'the menu has a More list holding the six quieter pages');
+assert((await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('class="buy small" href="https://hay.app/asset/100"'), 'a token with a Haystack page has a Haystack button in the Tokens table');
 assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>/.test(token100) && /Status<\/a><a href="[^"]*methodology\/"[^>]*>Method<\/a><a href="https:\/\/github.com/.test(token100), 'Method moved out of the menu and sits in the footer between Status and GitHub');
 assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {
