@@ -1494,6 +1494,7 @@ function propertiesPage({ l, meta }) {
     [cash(l.invested), 'Total investment', 'across every property, as Lofty lists it'],
     [cash(l.monthlyRent), 'Rent a month', 'across every property, as Lofty lists it'],
     l.medianYield > 0 ? [`${n1(l.medianYield)}%`, 'Median projected rental yield', "Lofty's projection"] : null,
+    l.rows.some((x) => x.zest > 0) ? [n0(l.rows.filter((x) => x.zest > 0).length), 'With a Zillow estimate', "not every property is on Zillow"] : null,
     l.poolUsd > 0 ? [cash(l.poolUsd), 'In trading pools', `${n0(l.pools)} pools`] : null,
   ].filter(Boolean);
   const columns = [
@@ -1501,6 +1502,9 @@ function propertiesPage({ l, meta }) {
     { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'rent', label: 'Rent a month', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'yieldPct', label: 'Projected yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—') },
+    { key: 'gross', label: 'Gross rent yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—'), phone: false },
+    { key: 'zest', label: 'Zillow estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
+    { key: 'zrent', label: 'Zillow rent estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'pool', label: 'Pool', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
   ];
   const body = `
@@ -1509,7 +1513,7 @@ ${pageHero('PROPERTIES · ON ALGORAND', 'Properties', 'Rental homes owned as Alg
 <label class="search-label" for="property-search">Find a property</label>
 <input id="property-search" class="search" type="search" placeholder="Address, city or state" data-filter="properties" autocomplete="off">
 ${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' }, star: (x) => `h:${x.id}` })}
-<p class="downloads">Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>. Download: <a href="../data/properties.json">JSON</a></p>`;
+<p class="downloads">Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Gross rent yield is a year of rent over the total investment, calculated here. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>. Download: <a href="../data/properties.json">JSON</a></p>`;
   return page({ title: 'Properties · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Properties', body, meta });
 }
 

@@ -672,6 +672,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
 {
   const re = await readFile(`${dir}/site/properties/index.html`, 'utf8');
   assert(re.includes('id="property-search"') && re.includes('data-filter="properties"') && re.includes('data-w="h:p1"'), 'Properties has a Find a property box and a watchlist star on each row');
+  assert(re.includes('Gross rent yield') && re.includes('Zillow estimate') && re.includes('Zillow rent estimate'), 'Properties shows gross rent yield and the Zillow estimates');
   const prop = await readFile(`${dir}/site/token/5/index.html`, 'utf8');
   const pr = await readFile(`${dir}/site/predictions/index.html`, 'utf8');
   const home0 = await readFile(`${dir}/site/index.html`, 'utf8');
