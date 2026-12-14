@@ -17,7 +17,7 @@ import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
-import { buildDefi, refreshHaystackPages } from './defi.mjs';
+import { buildDefi, refreshHaystackPages, loftyTotal, LOFTY_CREATOR, USDL_ID } from './defi.mjs';
 import { buildYield } from './yield.mjs';
 import { tallyTransfers } from './tokens.mjs';
 import { buildBuilders } from './builders.mjs';
@@ -610,6 +610,24 @@ assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;</h1>') && token100.in
 assert(token100.includes('can move this token out of any account') && token100.includes("no one can freeze holders' balances") && token100.includes('<svg viewBox'), 'settings and chart on the page');
 assert(token100.includes('<a class="buy" href="https://hay.app/asset/100"') && token100.includes('Buy or earn yield on Haystack'), 'a token in a pool gets a live Buy or earn yield on Haystack link');
 assert(token200.includes('<button class="buy" type="button" disabled') && token200.includes('No liquidity pools on Pact or Tinyman for this token') && !token200.includes('hay.app/asset/200'), 'a token Haystack has no page for gets a greyed-out button and the reason');
+{
+  const realFetch = globalThis.fetch;
+  const asset = (creator) => ({ asset: { params: { creator } } });
+  const accts = { POOL1: { assets: [{ 'asset-id': USDL_ID, amount: 5e6 }, { 'asset-id': 11, amount: 9 }] }, USER: { 'sig-type': 'msig', assets: [{ 'asset-id': USDL_ID, amount: 7e6 }, { 'asset-id': 11, amount: 1 }] }, OTHER: { assets: [{ 'asset-id': USDL_ID, amount: 3e6 }, { 'asset-id': 12, amount: 1 }] }, TWO: { assets: [{ 'asset-id': USDL_ID, amount: 2e6 }, { 'asset-id': 11, amount: 1 }, { 'asset-id': 13, amount: 1 }] } };
+  let reads = 0;
+  globalThis.fetch = async (url) => {
+    reads++;
+    const u = String(url);
+    const json = u.includes(`/assets/${USDL_ID}/balances`) ? { balances: Object.entries({ POOL1: 5e6, USER: 7e6, OTHER: 3e6, TWO: 2e6 }).map(([address, amount]) => ({ address, amount })) } : u.includes('/v2/accounts/') ? { account: accts[u.split('/v2/accounts/')[1].split('?')[0]] } : u.endsWith('/assets/11') ? asset(LOFTY_CREATOR) : asset('SOMEONE');
+    return { ok: true, status: 200, json: async () => json, text: async () => JSON.stringify(json), headers: { get: () => null } };
+  };
+  const L = await loftyTotal({}, 1000, 0);
+  assert(L.pools === 1 && L.usd === 5 && L.known.POOL1 === 1 && L.known.USER === 0 && L.known.OTHER === 0 && L.known.TWO === 0, "Lofty pools are keyless accounts holding USDL and one token made by Lofty; users, other tokens and multi-token holders are not");
+  const before = reads;
+  const L2 = await loftyTotal({ lofty: L }, 2000, 0);
+  assert(reads - before === 1 && L2.usd === 5, 'a known holder is not looked up again');
+  globalThis.fetch = realFetch;
+}
 {
   const realFetch = globalThis.fetch;
   const asked = [];
