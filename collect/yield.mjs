@@ -1,31 +1,48 @@
-// The Earn page: the ways to earn that Haystack can do, with each rate measured here rather than quoted.
-// Lending is the Folks Finance pool's own on-chain rate; a Pact pool is the fees it earned over 7 days as a yearly rate.
-// Staking ways stay on the Stake page: Haystack doesn't offer them.
+// The Earn page: the ways to earn that Haystack offers, with each rate measured here rather than quoted.
+// Staking is what the accounts were paid (the Stake page's measure), lending is the Folks Finance pool's own on-chain rate,
+// and a Pact pool is the fees it earned over 7 days as a yearly rate. Each row links to its own page on Haystack.
 const FLOOR = 10_000; // dollars in it: a tiny pool's rate isn't a way to earn
 const HEADLINE_FLOOR = 100_000;
-export const HAY = { yield: 'https://hay.app/yield', pools: 'https://hay.app/pools' };
+const HAY = 'https://hay.app';
+// The staking Haystack lists under Yield: Folks Finance's xALGO and Tinyman's tALGO.
+const STAKING = { xalgo: ['xALGO staking', 'Folks Finance'], talgo: ['tALGO staking', 'Tinyman'] };
 
-export function buildYield({ lending, pact }) {
+export function buildYield({ ways, lending, pact, algoUsd }) {
+  const stake = [];
+  for (const w of ways?.rows ?? []) {
+    const [name, provider] = STAKING[w.key] ?? [];
+    if (!name || !(w.net > 0) || !(w.staked > 0) || !(algoUsd > 0)) continue;
+    const usd = w.staked * algoUsd;
+    if (usd >= FLOOR) stake.push({ kind: 'Stake', name, provider, how: 'paid over 30 days, yearly, after fees', rate: w.net, usd, url: `${HAY}/asset/0` });
+  }
+  // Folks Finance has a main pool and an isolated pool for some assets: the biggest pool of an asset is the main one.
   const lend = [];
+  const byAsset = new Map();
   for (const r of lending?.rows ?? []) {
     if (r.depreciated || !(r.depositRate > 0) || !(r.depositsUsd >= FLOOR)) continue;
-    lend.push({ kind: 'Lending', name: r.unit ?? `Asset ${r.id}`, provider: 'Folks Finance', how: 'on-chain deposit rate', rate: r.depositRate, usd: r.depositsUsd, url: HAY.yield });
+    byAsset.set(r.id, [...(byAsset.get(r.id) ?? []), r]);
+  }
+  for (const [id, pools] of byAsset) {
+    pools.sort((a, b) => b.depositsUsd - a.depositsUsd);
+    pools.forEach((r, k) => lend.push({ kind: 'Lend', name: r.unit ?? `Asset ${id}`, provider: k === 0 ? 'Folks Finance lending' : 'Folks Finance lending (isolated)', how: 'on-chain deposit rate', rate: r.depositRate, usd: r.depositsUsd, url: `${HAY}/asset/${id}` }));
   }
   const pools = [];
   for (const p of pact?.fees ?? []) {
     if (p.type === 'CLAMM') continue; // a concentrated pool's fees over its TVL isn't what a depositor earns: that depends on the range chosen
     const rate = (p.fees7 * 365) / 7 / p.usd;
-    if (rate > 0 && p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: '7-day fees, yearly', rate, usd: p.usd, url: HAY.pools });
+    if (rate > 0 && p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: '7-day fees, yearly; farm rewards extra', rate, usd: p.usd, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
   }
   const byRate = (a, b) => b.rate - a.rate;
+  stake.sort(byRate);
   lend.sort(byRate);
   pools.sort(byRate);
-  const rows = [...lend, ...pools].sort(byRate);
+  const rows = [...stake, ...lend, ...pools].sort(byRate);
   if (!rows.length) return null;
   const best = rows.find((r) => r.usd >= HEADLINE_FLOOR) ?? rows[0];
   return {
     asOf: lending?.asOf ?? null,
     rows,
+    stake,
     lending: lend,
     pools,
     ways: rows.length,
