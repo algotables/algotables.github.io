@@ -1470,26 +1470,28 @@ function propertyPage({ x, pages, meta }) {
   const home = loftyHome(x);
   const poolUrl = loftyPool(x);
   const hasToken = x.asset && pages.has(x.asset);
+  const cap = (v) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : '');
   const stats = [
-    x.invested > 0 ? [`$${compact(x.invested)}`, 'Total investment', "as Lofty lists it"] : null,
-    x.rent > 0 ? [`$${n0(x.rent)}`, 'Rent a month', "as Lofty lists it"] : null,
-    x.yieldPct > 0 ? [`${n1(x.yieldPct)}%`, 'Projected rental yield', "Lofty's projection"] : null,
-    x.tokens > 0 ? [n0(x.tokens), 'Tokens', x.sold > 0 ? `${n0(x.sold)} sold` : ''] : null,
+    x.invested > 0 ? tile('Total investment', `$${compact(x.invested)}`, 'what Lofty raised for it') : null,
+    x.rent > 0 ? tile('Rent a month', `$${n0(x.rent)}`, "Lofty's figure") : null,
+    x.yieldPct > 0 ? tile('Projected rental yield', `${n1(x.yieldPct)}%`, 'a projection, a year') : null,
+    x.tokens > 0 ? tile('Tokens', n0(x.tokens), x.sold >= x.tokens ? 'all sold' : x.sold > 0 ? `${n0(x.sold)} sold` : '') : null,
   ].filter(Boolean);
   const poolCols = [
-    { key: 'name', label: 'Pool', html: () => `<strong>${esc(x.addr ?? 'Pool')}</strong><span class="muted sub">Lofty pool · USD and property tokens</span>`, sort: () => 0 },
-    { key: 'pool', label: 'Liquidity', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
-    { key: 'apyUsd', label: 'USD yearly rate', num: true, fmt: (v) => (v > 0 ? pct(v, 1) : '—') },
+    { key: 'name', label: 'Pool', html: () => `<strong>${esc(x.addr ?? 'Pool')}</strong><span class="muted sub">USD and this property's tokens</span>`, sort: () => 0 },
+    { key: 'pool', label: 'TVL', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
+    { key: 'apyUsd', label: 'Yearly rate, 30 days', num: true, fmt: (v) => (v > 0 ? pct(v, 1) : '—') },
     { key: 'go', label: '', html: () => `<a class="buy small" href="${esc(poolUrl)}" rel="noopener" target="_blank">Earn on Lofty<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
   ];
   const body = `
 <p><a href="../">All properties</a></p>
 <h1>${esc(x.addr ?? 'Property')} <a class="buy" href="${esc(home)}" rel="noopener" target="_blank">Buy on Lofty<span aria-hidden="true">↗</span></a></h1>
-<p class="muted">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(x.type)}` : ''}${x.unit ? ` · ${esc(x.unit)}` : ''}${x.asset ? ` · ASA ${x.asset}` : ''}</p>
-${stats.length ? `<div class="stats">${stats.map(([v, k, sub]) => `<div class="stat"><span class="muted">${esc(k)}</span><strong>${esc(v)}</strong>${sub ? `<span class="muted sub">${esc(sub)}</span>` : ''}</div>`).join('')}</div>` : ''}
-${hasToken ? `<p>Every property is an Algorand token: see its <a href="../../token/${x.asset}/">token page</a> for transfers and holders.</p>` : ''}
-${poolUrl ? `<h2>Liquidity pool</h2>\n<p>Where this property trades: Lofty's own pool, holding USD and the property's tokens.</p>\n${table('property-pool', poolCols, [x], {})}` : ''}
-<p class="downloads">Figures are Lofty's, read from its public listings; a projection is not a promise.</p>`;
+<p class="muted">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(cap(x.type))}` : ''}${x.unit ? ` · ${esc(x.unit)}` : ''}</p>
+<p>A rental property owned through tokens on Algorand: each token is a share of it, and rent is paid to holders through Lofty.</p>
+${stats.length ? `<div class="tiles">${stats.join('')}</div>` : ''}
+${hasToken ? `<p>The property is the Algorand token <a href="../../token/${x.asset}/">${esc(x.unit ?? 'token')}</a>: see its holders and transfers.</p>` : ''}
+${poolUrl ? `<h2>Earn on it</h2>\n<p>Put USD and this property's tokens into Lofty's pool and earn trading fees. The rate is Lofty's own 30-day figure.</p>\n${table('property-pool', poolCols, [x], {})}` : ''}
+<p class="downloads">Figures are Lofty's, from its public listings. Projections are estimates, not promises.</p>`;
   return page({ title: `${x.addr ?? 'Property'} · ALGO Tables`, description: `${x.addr ?? 'A property'}${x.city ? ` in ${x.city}` : ''}: a tokenised rental property on Algorand, with its rent, projected yield and Lofty pool.`, depth: 2, active: 'Properties', body, meta });
 }
 
