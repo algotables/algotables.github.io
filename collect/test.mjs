@@ -600,6 +600,9 @@ await (async () => {
   assert(again.startsWith('0 read') && paid().length === 1, 'a property read within the month is not read again');
   const merged = buildLofty({ at: 5, props: [{ id: 'p1', invested: 1 }], pools: [] }, Z);
   assert(merged.rows[0].zest === 60000 && merged.rows[0].zrent === 450 && merged.rows[0].zurl.startsWith('https://www.zillow.com/'), 'Zillow estimates join the property rows');
+  const Z2 = structuredClone(Z);
+  await refreshZillo(Z2, 3000, props, 'k', 'https://api.zillodata.com', { [props[0].slug]: null });
+  assert(!Z2.by.p1, 'a property marked null in the ID list loses its Zillow figures');
 })();
 const loftyFixture = await (async () => {
   const realFetch = globalThis.fetch;

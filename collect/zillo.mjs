@@ -29,7 +29,10 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
   if (!key || !/^https:\/\//.test(base)) return 'no key set';
   const headers = { Authorization: `Bearer ${key}` };
   const root = base.replace(/\/+$/, '');
+  // null in the list of IDs means "no Zillow figures for this one": anything kept for it is dropped.
+  for (const p of props ?? []) if (known[p.slug] === null) delete Z.by[p.id];
   const due = (props ?? [])
+    .filter((p) => known[p.slug] !== null)
     .filter((p) => p.addr && p.city && p.state && p.zip)
     .map((p) => ({ p, e: Z.by[p.id] }))
     .filter(({ p, e }) => !e || (known[p.slug] != null && num(known[p.slug]) !== e.zpid) || (e.miss ? known[p.slug] != null || nowSec - e.at > RETRY_MISS : nowSec - e.at > REFRESH))

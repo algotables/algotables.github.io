@@ -1,5 +1,5 @@
 {
-  "_about": "Optional. Zillow property IDs by Lofty property slug (the last part of lofty.ai/property_deal/<slug>) or by id. A lookup by ID costs 1 credit instead of 3 by address.",
+  "_about": "Zillow property IDs by Lofty property slug (the last part of lofty.ai/property_deal/<slug>). A lookup by ID costs 1 credit. null means no Zillow figures for that property: it is not on Zillow, or it spans several Zillow pages.",
   "5604-Brownfield-Dr-(32-Units)_Lubbock-TX-79414": 83783627,
   "6601-E-Hearn-Rd_Scottsdale-AZ-85254": 8025771,
   "9-Country-Club-Ln-N_Briarcliff-Manor-NY-10510": 466409648,
@@ -51,7 +51,7 @@
   "1106-29th-Ave_Rock-Island-IL-61201": 5204310,
   "323-E-9th-St_Davenport-IA-52803": 76855720,
   "0-E-45Th-St_Jacksonville-FL-32208": 444664387,
-  "217-W-Stone-St_Gibsonburg-OH-43431": 75099964,
+  "217-W-Stone-St_Gibsonburg-OH-43431": null,
   "3493-W-119th-St_Cleveland-OH-44111": 33359170,
   "566-Nash-St_Akron-OH-44306": 35454031,
   "6422-Mount-Ave_St.-Louis-MO-63121": 2718927,
@@ -60,5 +60,19 @@
   "1278-E-187th-St_Cleveland-OH-44110": 33404151,
   "62-Liberty-St_Tiffin-OH-44883": 119044053,
   "615-Rose-Ln_Davenport-IA-52802": 96894671,
-  "8848-N-95th-St-K_Milwaukee-WI-53224": 345393038
+  "8848-N-95th-St-K_Milwaukee-WI-53224": 345393038,
+  "755-Robinwood-Dr_Florissant-MO-63033": 2630579,
+  "917-Pawnee-Ave_Memphis-TN-38109": 42245796,
+  "1317-South-Solano-Dr_Las-Cruces-NM-88001": null,
+  "1411-Clarke-Ave-SW_Roanoke-VA-24016": null,
+  "5541-S-Peoria-St_Chicago-IL-60621": null,
+  "Earl-DAO_--": null,
+  "8143-S-Sangamon-St_Chicago-IL-60620": null,
+  "8201-Madison-Ave_Cleveland-Ohio-44102": null,
+  "326-332-S-Alcott-St_Denver-CO-80219": null,
+  "7542-and-7656-S-Colfax-Ave_Chicago-IL-60649": null,
+  "2820-Rucker-Ave_Everett-WA-98201": null,
+  "428-Cross-St_Akron-OH-44311": null,
+  "84-Madison-Ave_Albany-NY-12202": null,
+  "12615-Jackson-Ave_Grandview-MO-64030": null
 }
