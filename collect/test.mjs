@@ -591,12 +591,13 @@ await (async () => {
   };
   const props = [{ id: 'p1', addr: '1 Main St', city: 'Austin', state: 'TX', zip: '78701' }, { id: 'p2', addr: '2 Oak' }];
   const Z = emptyZillo();
-  assert(await refreshZillo(Z, 1000, props, undefined, undefined) === 'no key or address set' && !seen.length, 'without a key or address Zillow is left alone');
-  await refreshZillo(Z, 1000, props, 'k', 'https://zillo.example');
+  assert(await refreshZillo(Z, 1000, props, undefined, undefined) === 'no key set' && !seen.length, 'without a key Zillow is left alone');
+  await refreshZillo(Z, 1000, props, 'k', 'https://api.zillodata.com');
   globalThis.fetch = realFetch;
-  assert(seen.length === 1 && seen[0].startsWith('https://zillo.example/v1/properties/by-address?address=1%20Main%20St') && Z.by.p1.zest === 60000 && !Z.by.p2, 'one lookup per property with a full address, the estimate kept');
-  const again = await refreshZillo(Z, 2000, props, 'k', 'https://zillo.example');
-  assert(again.startsWith('0 read') && seen.length === 1, 'a property read within the month is not read again');
+  const paid = () => seen.filter((u) => !u.endsWith('/v1/me'));
+  assert(paid().length === 1 && paid()[0].startsWith('https://api.zillodata.com/v1/properties/by-address?address=1%20Main%20St') && Z.by.p1.zest === 60000 && !Z.by.p2, 'one lookup per property with a full address, the estimate kept');
+  const again = await refreshZillo(Z, 2000, props, 'k', 'https://api.zillodata.com');
+  assert(again.startsWith('0 read') && paid().length === 1, 'a property read within the month is not read again');
   const merged = buildLofty({ at: 5, props: [{ id: 'p1', invested: 1 }], pools: [] }, Z);
   assert(merged.rows[0].zest === 60000 && merged.rows[0].zrent === 450 && merged.rows[0].zurl.startsWith('https://www.zillow.com/'), 'Zillow estimates join the property rows');
 })();
