@@ -32,7 +32,7 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
   const due = (props ?? [])
     .filter((p) => p.addr && p.city && p.state && p.zip)
     .map((p) => ({ p, e: Z.by[p.id] }))
-    .filter(({ e }) => !e || (e.miss ? known[p.slug] != null || nowSec - e.at > RETRY_MISS : nowSec - e.at > REFRESH))
+    .filter(({ p, e }) => !e || (known[p.slug] != null && num(known[p.slug]) !== e.zpid) || (e.miss ? known[p.slug] != null || nowSec - e.at > RETRY_MISS : nowSec - e.at > REFRESH))
     .sort((a, b) => (a.e?.at ?? 0) - (b.e?.at ?? 0))
     .slice(0, PER_RUN);
   let read = 0, missed = 0, stopped = '';
@@ -46,7 +46,7 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
   for (const { p, e } of due) {
     try {
       let d;
-      const zpid = e?.zpid ?? num(known[p.slug] ?? known[p.id]);
+      const zpid = num(known[p.slug] ?? known[p.id]) ?? e?.zpid;
       if (zpid) d = await getJSON(`${root}/v1/properties/${zpid}`, { headers, tries: 2, allow: [404] });
       else d = await getJSON(`${root}/v1/properties/by-address?address=${encodeURIComponent(`${p.addr}, ${p.city}, ${p.state} ${p.zip}`)}`, { headers, tries: 2, allow: [404] });
       if (!d) { Z.by[p.id] = { miss: true, at: nowSec }; missed++; continue; }
