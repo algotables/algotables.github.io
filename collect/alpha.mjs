@@ -29,7 +29,7 @@ export function compactMarket(m, nowSec) {
     slug: String(m.slug),
     end: Math.round(ends) || null,
     vol: Math.round(num(m.volume)),
-    options: opts.slice(0, 12).map((o) => ({ title: String(o.title ?? ''), p: prob(num(o.yesProb)) })).filter((o) => o.title),
+    options: opts.slice(0, 12).map((o) => ({ title: String(o.label ?? o.title ?? ''), p: prob(num(o.yesProb ?? o.percentage)) })).filter((o) => o.title),
     p: !opts.length && m.yesProb != null ? prob(num(m.yesProb)) : null,
     usdcDay: Math.round(usdc * 100) / 100,
     alphaDay: Math.round(alpha),
