@@ -16,8 +16,7 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Builders**: how many open-source projects tagged algorand were updated on GitHub this month, the teams shipping (Algorand, the Foundation, TxnLab, Pera, Akita Labs, Galaxy Pay, Folks Finance, GoPlausible) and their busiest projects.
 - **DeFi**: value locked on Algorand, counted from the protocols themselves (chain and each protocol's own API).
 - **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins.
-- **Lending**: Folks Finance pools, rates and balances.
-- **Earn**: the ways to earn that Haystack can do (Folks lending, Pact pools), each rate measured from the chain or Pact's fees, each row linking to the matching Haystack page.
+- **Earn**: the ways to earn that Haystack can do (Folks lending, Pact pools), each rate measured from the chain or Pact's fees, each row linking to the matching Haystack page. It also holds Folks Finance's full pool table (deposits, borrows, utilisation, rates), USDC supply and their daily history.
 - **Bonfire**: burn pools and burn lists.
 - **Data status**: what's fresh, what's paused and why.
 

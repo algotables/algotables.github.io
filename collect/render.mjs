@@ -132,7 +132,6 @@ function page({ title, description, depth, active, body, meta, root }) {
   ];
   // The quieter pages sit under More.
   const MORE = [
-    ['lending/index.html', 'Lending'],
     ['builders/index.html', 'Builders'],
     ['flows/index.html', 'Flows'],
     ['bonfire/index.html', 'Bonfire'],
@@ -456,7 +455,7 @@ ${ok(h.feePerTxn) && ok(h.priceUsd) ? big(feeUsd(h.feePerTxn * h.priceUsd), 'To 
 ${ok(h.txns30) ? big(compact(h.txns30), 'Transactions, last 30 days', 'all settled on one chain', 'validation/index.html') : ''}
 ${ok(s.onlineStake) ? big(`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain', `${n0(s.proposers30)} accounts proposed blocks in ${s.windowDays.d30} days`, 'stake/index.html') : ''}
 ${quantum ? big(n0(quantum.windows['24h'].transactions), 'Post-quantum transactions, last 24 hours', `${n0(quantum.windows['24h'].accounts)} accounts signing with Falcon`, 'quantum/index.html') : ''}
-${usdc ? big(usd(usdc.supply), 'USDC on Algorand', 'Send it to and from Kraken and Coinbase', 'lending/index.html') : ''}
+${usdc ? big(usd(usdc.supply), 'USDC on Algorand', 'Send it to and from Kraken and Coinbase', 'earn/index.html') : ''}
 </div>
 </section>
 <h2 class="explore-head">Explore Algorand</h2>
@@ -469,7 +468,6 @@ ${xcard('⚡', 'Stake', 'stake/', 'Everyone proposing blocks, and every way to s
 ${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour to all time.', t24?.tokens ? `${n0(t24.tokens)} tokens on the move today` : '')}
 ${xcard('🛠️', 'Builders', 'builders/', 'What is being built on Algorand, in the open.', builders ? `${n0(builders.updated30)} projects updated this month` : '')}
 ${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', a24?.apps ? `${n0(a24.apps)} apps in use today` : '')}
-${xcard('🏦', 'Lending', 'lending/', 'Folks Finance pools, rates and balances.', lending ? `${usd(lending.totals.deposits)} deposited` : '')}
 ${xcard('💎', 'DeFi', 'defi/', 'Value locked and the protocols behind it.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
 ${yields ? xcard('🌱', 'Earn', 'earn/', 'Lending and pools with measured rates, each one a click from Haystack.', `${n0(yields.ways)} ways to earn`) : ''}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
@@ -508,7 +506,7 @@ export const DATA_FILES = [
   { page: 'Data status', href: 'status/', what: 'Whether each part of the collector is working, when it last did, how much of Nodely\'s daily quota is used, and how much history is still filling.', files: ['health.json'] },
   { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json', 'technicals-charts.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
-  { page: 'Lending', href: 'lending/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the daily snapshots and USDC supply.", files: ['lending.json'] },
+  { page: 'Earn (Folks lending)', href: 'earn/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the daily snapshots and USDC supply.", files: ['lending.json'] },
   { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the amount burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
   { page: 'Account pages: Folks Finance loans', href: 'accounts/', what: "What each account has deposited as collateral and borrowed in Folks Finance loans, read from the loan apps' own records.", files: ['folks-loans.json'] },
   { page: 'Portfolio values', href: 'accounts/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings.', files: ['portfolio.json'] },
@@ -1265,7 +1263,7 @@ function technicalsPendingPage({ meta }) {
 }
 
 // Lending on Folks Finance: what each pool holds and charges, and who owes the most.
-function lendingPage({ g, tokens, meta }) {
+function lendingPage({ g, tokens, meta, parts = false }) {
   const r = '../';
   const link = tokenLinker(r, tokens ? pageSet(tokens) : new Set());
   const assetCell = (x) => (x.id === 0 ? '<span class="name">ALGO</span><span class="muted sub">native asset</span>' : link({ id: x.id, name: x.name, unit: x.unit }));
@@ -1304,18 +1302,8 @@ ${table('lending-stables', [
 ${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC in circulation`, aria: 'USDC in circulation each day', labelLast: true, fmt: cash, caption: 'USDC in circulation, one reading a day. It is worth a dollar each, so no price is needed.' }) : '') : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
 <p class="muted">Circulating means issued and not held in reserve. How it's counted is on <a href="${r}methodology/index.html">Method</a>.</p>`
     : '';
-  const body = `
-${pageHero('LENDING · MONEY AT WORK', 'Lending', 'Real deposits earning real yield on Algorand, in the largest lender on the chain.', [[usd(t.deposits), 'Deposited', `${n0(g.rows.length)} pools`], [usd(t.borrowed), 'Put to work', `${pct(t.utilisation, 0)} of deposits`], [n0(g.loans), 'Open loans']])}
-<p class="lede">${usd(t.deposits)} deposited and ${usd(t.borrowed)} put to work across ${n0(g.rows.length)} pools in Folks Finance, the largest lender on Algorand.</p>
-${stablesHtml}
-<h2>Pools</h2>
-${table('lending-pools', columns, g.rows, { sorted: { key: 'borrowed', dir: 'descending' } })}
-${historyHtml}
-<p class="downloads">Rates are yearly. ${t.unpriced ? `${n0(t.unpriced)} ${plural(t.unpriced, 'pool')} without an oracle price ${t.unpriced === 1 ? 'is' : 'are'} not valued. ` : ''}Download: <a href="${r}data/lending.json">JSON</a></p>`;
-  return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand: deposits, borrows, utilisation and rates for each asset.", depth: 1, active: 'Lending', body, meta });
-}
-function lendingPendingPage({ meta }) {
-  return page({ title: 'Lending · ALGO Tables', description: "Folks Finance's lending pools on Algorand.", depth: 1, active: 'Lending', body: '<h1>Lending</h1>\n<p class="lede">The first pools come in with the next collector run.</p>', meta });
+  if (parts) return `<div class="lend-stats"><span><strong>${usd(t.deposits)}</strong> deposited</span><span><strong>${usd(t.borrowed)}</strong> put to work</span><span><strong>${pct(t.utilisation, 0)}</strong> utilisation</span><span><strong>${n0(g.loans)}</strong> open loans</span></div>\n${stablesHtml}\n<h2>Pools</h2>\n${table('lending-pools', columns, g.rows, { sorted: { key: 'borrowed', dir: 'descending' } })}\n${historyHtml}\n<p class="muted">Rates are yearly. ${t.unpriced ? `${n0(t.unpriced)} ${plural(t.unpriced, 'pool')} without an oracle price ${t.unpriced === 1 ? 'is' : 'are'} not valued. ` : ''}Download: <a href="${r}data/lending.json">JSON</a></p>`;
+  return '';
 }
 
 // Compare: what a payment costs and how long it takes, on Algorand and next to other chains and the banks.
@@ -1420,7 +1408,7 @@ ${d.protocols.length ? `<h2>Protocols</h2>\n${table('defi-protocols', columns, d
 }
 
 // Earn: the ways to earn that Haystack can do, each rate measured here, each row ending at Haystack.
-function earnPage({ y, meta }) {
+function earnPage({ y, meta, lend = '' }) {
   const cash = (v) => `$${compact(v)}`;
   const go = (x) => `<a class="buy small" href="${esc(x.url)}" rel="noopener" target="_blank">Earn on Haystack<span aria-hidden="true">↗</span></a>`;
   const stats = [
@@ -1439,6 +1427,7 @@ function earnPage({ y, meta }) {
 ${pageHero('EARN · MEASURED', 'Earn', 'Put USDC and ALGO to work on Algorand. Rates are measured, and each one ends at Haystack.', stats)}
 <div class="cta-row"><a class="buy" href="${HAY_YIELD}" rel="noopener" target="_blank">See every way to earn on Haystack<span aria-hidden="true">↗</span></a></div>
 ${section('earn-lending', 'Lend', 'Deposit and earn from borrowers. The rate is the pool\'s own, read from the chain.', y.lending, 'Asset')}
+${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC and history</summary>\n${lend}\n</details>` : ''}
 ${section('earn-pools', 'Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate. Farm rewards, where a pool has them, come on top and are shown on Haystack.', y.pools, 'Pool')}
 <p class="downloads">Only ways with $10K or more in them. Rates move with activity and are not a promise. Staking ALGO is on the <a href="../stake/">Stake page</a>. Download: <a href="../data/earn.json">JSON</a></p>`;
   return page({ title: 'Earn · ALGO Tables', description: 'Where USDC and ALGO earn on Algorand, with each rate measured from the chain and Pact, and a button to earn it on Haystack.', depth: 1, active: 'Earn', body, meta });
@@ -2607,7 +2596,7 @@ export async function renderSite(dir, { yields = null, poolIdx = null, builders 
     await writeOut(`${dir}/data/compare.json`, { generatedAt: meta.generatedAt, ...compare });
   }
   if (yields) {
-    await writeOut(`${dir}/earn/index.html`, earnPage({ y: yields, meta }));
+    await writeOut(`${dir}/earn/index.html`, earnPage({ y: yields, meta, lend: lending ? lendingPage({ g: lending, tokens, meta, parts: true }) : '' }));
     await writeOut(`${dir}/data/earn.json`, { generatedAt: meta.generatedAt, ...yields });
   }
   if (defi) {
@@ -2615,7 +2604,6 @@ export async function renderSite(dir, { yields = null, poolIdx = null, builders 
     await writeOut(`${dir}/data/defi.json`, { generatedAt: meta.generatedAt, ...defi });
   }
   if (quantum) await writeOut(`${dir}/data/quantum.json`, { generatedAt: meta.generatedAt, ...quantum });
-  await writeOut(`${dir}/lending/index.html`, lending ? lendingPage({ g: lending, tokens, meta }) : lendingPendingPage({ meta }));
   if (lending) await writeOut(`${dir}/data/lending.json`, { generatedAt: meta.generatedAt, ...lending });
   for (const a of accounts) {
     await writeOut(`${dir}/account/${a.address}/index.html`, accountPage({ a, apps, meta }));

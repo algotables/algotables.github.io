@@ -436,3 +436,11 @@ button.buy:disabled { cursor: not-allowed; color: var(--ink-2); background: var(
 .cta-row { margin: 22px 0 6px; }
 .buy.small { padding: 6px 14px; font-size: 0.85rem; white-space: nowrap; }
 td .sub, th .sub { display: block; font-size: 0.8rem; margin-top: 2px; }
+.fold { margin: 18px 0; border: 1px solid var(--rule-2); border-radius: 14px; background: rgb(255 255 255 / 0.03); }
+.fold > summary { cursor: pointer; list-style: none; padding: 14px 18px; font-weight: 600; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "+"; float: right; color: var(--ink-2); }
+.fold[open] > summary::after { content: "−"; }
+.fold > :not(summary) { margin-left: 18px; margin-right: 18px; }
+.lend-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 6px 0 10px; color: var(--ink-2); }
+.lend-stats strong { color: var(--ink); }

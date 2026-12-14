@@ -1,5 +1,5 @@
 {
-  "note": "Folks Finance pools left off the Lending page because the Folks Finance app doesn't offer them (checked on app.folks.finance/deposit on 2026-12-13), or because they are being delisted. Keyed by pool app ID. Edit by hand.",
+  "note": "Folks Finance pools left off the Earn page's Folks Finance tables because the Folks Finance app doesn't offer them (checked on app.folks.finance/deposit on 2026-12-13), or because they are being delisted. Keyed by pool app ID. Edit by hand.",
   "hidden": [
     { "pool": 971372700, "unit": "USDt", "why": "Not offered in the app; trades far below a dollar." },
     { "pool": 1060585819, "unit": "GARD", "why": "Deprecated pool, not offered in the app." },

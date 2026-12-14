@@ -636,7 +636,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   globalThis.fetch = realFetch;
   assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
-assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z]+<\/a>){6}<\/div>/.test(token100), 'the menu has a More list holding the six quieter pages');
+assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z]+<\/a>){5}<\/div>/.test(token100), 'the menu has a More list holding the five quieter pages');
 assert((await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('class="buy small" href="https://hay.app/asset/100"'), 'a token with a Haystack page has a Haystack button in the Tokens table');
 {
   const txns = [{ 'tx-type': 'axfer', sender: A, 'asset-transfer-transaction': { 'asset-id': 100, amount: 7, receiver: B } }, { 'tx-type': 'appl', sender: B, 'inner-txns': [{ 'tx-type': 'axfer', sender: B, 'asset-transfer-transaction': { 'asset-id': 100, amount: 3, receiver: A } }, { 'tx-type': 'axfer', sender: B, 'asset-transfer-transaction': { 'asset-id': 999, amount: 50, receiver: A } }, { 'tx-type': 'axfer', sender: A, 'asset-transfer-transaction': { 'asset-id': 100, amount: 0, receiver: A } }] }];
@@ -679,10 +679,10 @@ AZ.start = today;
 AZ.meta = { 600: { c: D1 } };
 applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
 {
-  const lendHtml = await readFile(`${dir}/site/lending/index.html`, 'utf8');
+  const lendHtml = await readFile(`${dir}/site/earn/index.html`, 'utf8');
   const homeHtml = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(/lending-days/.test(lendHtml) && lendHtml.includes('<h1>Lending</h1>') && /lending-pools/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('USDC on Algorand') && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and stablecoins');
-  assert(homeHtml.includes('href="lending/"'), 'the home page has a Lending section');
+  assert(/lending-days/.test(lendHtml) && lendHtml.includes('<h1>Earn</h1>') && /lending-pools/.test(lendHtml) && /lending-stables/.test(lendHtml) && lendHtml.includes('USDC on Algorand') && /class="tok"[^>]*>Folks X<\/a>/.test(lendHtml), 'the Lending page lists pools and stablecoins');
+  assert(!homeHtml.includes('href="lending/"') && !(await stat(`${dir}/site/lending/index.html`).then(() => true, () => false)), 'Lending lives inside Earn: no page of its own and no link to one');
   assert(!/Who owes the most|lending-top/.test(lendHtml) && !/Health under 1\.05|At risk if ALGO/.test(lendHtml), 'the Lending page carries no liquidation-risk columns');
   const bonfireHtml = await readFile(`${dir}/site/bonfire/index.html`, 'utf8');
   assert(bonfireHtml.includes('id="bonfire-table"') && bonfireHtml.includes('aria-current="page">Bonfire') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="bonfire/"'), 'the Bonfire page, its nav entry and its home section are built');
