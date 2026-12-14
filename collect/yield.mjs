@@ -13,6 +13,7 @@ export function buildYield({ lending, pact }) {
   }
   const pools = [];
   for (const p of pact?.fees ?? []) {
+    if (p.type === 'CLAMM') continue; // a concentrated pool's fees over its TVL isn't what a depositor earns: that depends on the range chosen
     const rate = (p.fees7 * 365) / 7 / p.usd;
     if (rate > 0 && p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: '7-day fees, yearly', rate, usd: p.usd, url: HAY.pools });
   }
