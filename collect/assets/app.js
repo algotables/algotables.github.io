@@ -1780,7 +1780,10 @@ keepMenuPlace();
   document.addEventListener('click', (e) => {
     const d = menu();
     if (!d) return;
-    if (e.target.closest('summary') && e.target.closest('details.more')) requestAnimationFrame(() => d.open && place(d));
+    const ga = (name, params) => { if (typeof gtag === 'function') gtag('event', name, params); };
+    const link = e.target.closest('.more-panel a');
+    if (link) ga('more_menu_link', { link_text: link.textContent.trim().slice(0, 40) });
+    if (e.target.closest('summary') && e.target.closest('details.more')) requestAnimationFrame(() => { if (d.open) { place(d); ga('more_menu_open'); } });
     else if (d.open) d.open = false;
   });
   document.addEventListener('keydown', (e) => {
