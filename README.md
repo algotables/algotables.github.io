@@ -55,3 +55,4 @@ MIT, see `LICENSE.md`.
 
 - **Properties** (`/properties/`, `/property/<asset>/`): Lofty's tokenised rental properties from its public API (a read-only key in the `LOFTY_API_KEY` repository secret; only listings and pools are read).
 - **Predictions** (`/predictions/`): open Alpha Arcade markets found on the chain, with the USDC each holds.
+- **ALGO** (`/token/0/`): the native coin's page, in the same place as every token's; it links the price, staking, earning and pools held elsewhere on the site.

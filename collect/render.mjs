@@ -1504,6 +1504,40 @@ ${b.pool}
   return page({ title: `${x.addr ?? 'Property'} · ALGO Tables`, description: `${x.addr ?? 'A property'}${x.city ? ` in ${x.city}` : ''}: a tokenised rental property on Algorand, with its rent, projected yield and Lofty pool.`, depth: 2, active: 'Properties', body, meta });
 }
 
+// ALGO's own page, at the same address as every token's: /token/0/. It gathers what the rest of the site holds on ALGO.
+function algoPage({ mk, yields, meta }) {
+  const row = mk?.rows?.find((x) => x.id === 'algorand');
+  const where = mk ? WHERE_ALGO(mk) : [];
+  const change = (w) => where.find((x) => x.window === w)?.change;
+  const priceText = row?.price > 0 ? `$${row.price >= 1 ? row.price.toFixed(2) : row.price.toFixed(4)}` : null;
+  const stakeRows = (yields?.stake ?? []).filter((x) => x.name === 'ALGO');
+  const tiles = [
+    priceText ? tile('Price', priceText, 'from Markets') : '',
+    ok(change('24h')) ? tile('24 hours', arrowed(1)(change('24h')), 'in dollars') : '',
+    ok(change('1y')) ? tile('1 year', arrowed(1)(change('1y')), 'in dollars') : '',
+    stakeRows.length ? tile('Staking ALGO', `up to ${pct(Math.max(...stakeRows.map((x) => x.rate)), 1)}`, 'liquid staking, a year') : '',
+  ].join('');
+  const go = (href, title, what) => `<li><a href="../../${href}"><strong>${title}</strong></a> ${what}</li>`;
+  const body = `
+<p class="crumbs"><a href="../../tokens/index.html">All tokens</a></p>
+<div class="title-row"><h1>ALGO</h1><a class="buy" href="https://hay.app/asset/0" rel="noopener" target="_blank">Buy or earn yield on Haystack<span aria-hidden="true">↗</span></a></div>
+<p class="subhead muted">Algorand's native coin · asset 0</p>
+<p class="lede">The coin that pays every fee on Algorand and secures it through staking.</p>
+<div class="tiles">${tiles}</div>
+<h2>Everything on ALGO</h2>
+<ul class="links">
+${go('markets/', 'Markets', "ALGO's price against the biggest coins, from a day to five years.")}
+${go('stake/', 'Stake', 'who proposes blocks and the ALGO staked.')}
+${go('earn/', 'Earn', 'every way to earn with ALGO: staking, lending and pools.')}
+${go(FLOW_PATH.ALGO, 'Flows', 'large ALGO payments, in and out of exchanges.')}
+${go('accounts/', 'Accounts', 'look up any account and what it holds.')}
+${go('quantum/', 'Quantum', 'where post-quantum rekeying stands.')}
+</ul>
+${poolsSection({ id: 0, unit: 'ALGO', name: 'ALGO' })}
+<p class="links">Its transactions are on <a href="${lora.asset(0)}">Lora</a>.</p>`;
+  return page({ title: 'ALGO · ALGO Tables', description: "ALGO, Algorand's native coin: its price, ways to stake and earn with it, and the pools it trades in.", depth: 2, active: 'Tokens', body, meta });
+}
+
 // Predictions: open Alpha Arcade markets, with the USDC in each, read from the chain.
 function predictionsPage({ p, meta }) {
   const go = () => `<a class="buy small" href="https://www.alphaarcade.com" rel="noopener" target="_blank">Trade on Alpha Arcade<span aria-hidden="true">↗</span></a>`;
@@ -2021,7 +2055,7 @@ function tokensPage({ tokens, w, meta }) {
   const body = `
 ${pageHero('TOKENS · ALGORAND IS BUSY', 'Tokens', 'Every transfer, every token, counted straight off the chain.', [[n0(W.total), 'Transfers', phrase], [n0(W.tokens), 'Assets that moved', 'NFTs included'], top ? [esc(tokenName(top)), 'The most active token', `${n0(top.transfers)} transfers`] : null])}
 ${top ? `<p class="finding">${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.</p>` : ''}
-<p class="lede">Algorand tokens ranked by how often they move. Each one has its own page.</p>
+<p class="lede">Algorand tokens ranked by how often they move. Each one has its own page, and so does <a href="../token/0/">ALGO</a>.</p>
 ${switcher}
 ${tokenCoverage(tokens, w, meta)}
 ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), monthly: monthsFor(w, tokens.monthly, W.coverage.from), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
@@ -2500,6 +2534,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>The transfers chart</strong> on a token's page has buttons for 7, 30, 60, 90 and 180 days and a year, drawn one column a day from the same daily counts as the table below it (days not collected yet are blank), and All, one column a month since the first collected. A month adds up only the days collected so far, and a token the archive trimmed out of an old month counts 0 there, so early months can read low until the history is complete. There is no 1 hour or 24 hour chart: those windows keep totals, not a series. Each range is drawn when the site is built, so the buttons only switch between them.</li>
 <li><strong>Pool receipts</strong> (Tinyman and Pact pool tokens) are left out of the Tokens table; each pool shows on the page of the tokens inside it.</li>
 <li><strong>Holder activity</strong>: for the 10 largest holders of each token with a page, the indexer's transfers of that token over the last 7 days are tallied each week: how many, and how much the account sent and received (DEX swaps included), net being received minus sent. An account too busy to read in two indexer pages is left blank rather than estimated.</li>
+<li><strong>ALGO</strong> has a page like every token's, at /token/0/: its price, where to stake and earn it, and its pools.</li>
 <li><strong>Buy or earn yield on Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
@@ -2651,6 +2686,7 @@ export async function renderSite(dir, { lofty = null, predictions = null, yields
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
+  await writeOut(`${dir}/token/0/index.html`, algoPage({ mk: markets, yields, meta }));
   const loftyByAsset = new Map((lofty?.rows ?? []).filter((x) => x.asset).map((x) => [Number(x.asset), x]));
   await writeOut(`${dir}/index.html`, homePage({ lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
