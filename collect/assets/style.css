@@ -195,17 +195,18 @@ tr.mark td { background: color-mix(in srgb, var(--series-1) 9%, transparent); fo
 
 td.up { color: var(--up); }
 td.down { color: var(--down); }
-td.flash-up { animation: flash-up 6.4s ease-out; }
-td.flash-down { animation: flash-down 6.4s ease-out; }
-@keyframes flash-up { from { color: var(--up); } to { color: var(--ink); } }
-@keyframes flash-down { from { color: var(--down); } to { color: var(--ink); } }
+td.flash-up { animation: flash-up 6.4s linear; }
+td.flash-down { animation: flash-down 6.4s linear; }
+/* A flash eases in over about half a second, holds, then eases out, so the colour never snaps. */
+@keyframes flash-up { 0% { color: var(--ink); animation-timing-function: ease-out; } 8% { color: var(--up); } 35% { color: var(--up); animation-timing-function: ease-in-out; } 100% { color: var(--ink); } }
+@keyframes flash-down { 0% { color: var(--ink); animation-timing-function: ease-out; } 8% { color: var(--down); } 35% { color: var(--down); animation-timing-function: ease-in-out; } 100% { color: var(--ink); } }
 .ticker { display: inline-flex; align-items: baseline; gap: 0.35em; font-size: 0.95rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ticker[hidden] { display: none; }
 .ticker .tk-price { padding: 1px 5px; border-radius: 5px; font-weight: 600; }
 .ticker .tk-change.up { color: var(--up); }
 .ticker .tk-change.down { color: var(--down); }
-.ticker .flash-up { animation: flash-up 6.4s ease-out; }
-.ticker .flash-down { animation: flash-down 6.4s ease-out; }
+.ticker .flash-up { animation: flash-up 6.4s linear; }
+.ticker .flash-down { animation: flash-down 6.4s linear; }
 @media (max-width: 520px) { .ticker { font-size: 0.85rem; } }
 .leave-veil { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(3px); }
 .leave-card { position: relative; width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 22px 22px 18px; text-align: center; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.4); }
@@ -453,3 +454,9 @@ td .sub, th .sub { display: block; font-size: 0.8rem; margin-top: 2px; }
 .promo-arrow:hover { background: rgb(79 140 255 / 0.18); border-color: var(--glow-a); }
 .promo-arrow[hidden] { display: none; }
 @media (max-width: 760px) { .promo-rail .promos { overflow-x: auto; } }
+
+/* Every colour change eases: up and down tones when a figure turns, row and link hovers, buttons and fields. */
+td, th, .ticker .tk-change, .tile .big, .tile strong, .card tbody tr > *, .subnav a, .windows a, .foot-links a, .site-search .results a, button, .star, .show-all, .watch-filter, .all-cols, .leave-go, .updatebar button { transition: color 0.35s ease, background-color 0.25s ease, border-color 0.25s ease, opacity 0.25s ease; }
+a.buy { transition: transform 0.18s ease, filter 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease; }
+.site-search input { transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease; }
+@media (prefers-reduced-motion: reduce) { td, th, button, .star { transition: none; } }
