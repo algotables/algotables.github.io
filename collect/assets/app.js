@@ -284,6 +284,8 @@ function findMatches(text) {
     if (n && n.startsWith(lower)) return 2;
     return haystack.includes(lower) ? 1 : 0;
   };
+  // ALGO is the native coin, not a token with a page of its own, so it is offered here: its price and charts are on Markets.
+  if ('algo'.startsWith(lower) && lower.length >= 2 || 'algorand'.startsWith(lower) && lower.length >= 3) scored.push([4, { kind: 'Coin', name: 'ALGO', sub: 'Algorand · price and charts', href: `${root}markets/`, key: 'algo' }]);
   if (searchIndex) {
     for (const [address, name, hay] of searchIndex.accounts) {
       const s = address === upper ? 5 : score(name, hay);
