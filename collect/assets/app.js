@@ -1046,7 +1046,7 @@ const showStars = () => {
     const kind = table.querySelector('button.star')?.dataset.w.split(':')[0];
     const here = new Set([...table.querySelectorAll('button.star')].map((s) => s.dataset.w));
     const missing = kind ? [...watched].filter((k) => k.startsWith(`${kind}:`) && !here.has(k)).length : 0;
-    const noun = { a: 'account', t: 'token', p: 'project', x: 'app', v: 'validator' }[kind] ?? 'item';
+    const noun = { a: 'account', t: 'token', p: 'project', x: 'app', v: 'validator', l: 'pool' }[kind] ?? 'item';
     const text = !on ? null
       : !n && !missing ? 'Nothing starred in this table yet. Press ☆ beside a name to add it, then this button shows only your starred rows.'
       : !missing ? null

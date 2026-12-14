@@ -302,9 +302,9 @@ const health = {
   chain: { round: S.fwd, tip: typeof tip === 'number' ? tip : null, lastTime: S.lastTime ?? null },
   progress: { historyProgress: meta.historyProgress, historyDone: meta.historyDone, tokenDaysMissing: tokenDaysMissing(T, today), appDaysMissing: appDaysMissing(A, today), tokenArchiveDone: tokenArchiveDone(T, today), appArchiveDone: appArchiveDone(A, today), quantumRoundsToGo: Qm.back != null && Qm.back > quantumStart ? Qm.back - quantumStart : 0 },
 };
-const yields = buildYield({ ways, lending, pact: Df.pact, tinyRates: Df.tinyRates, algoUsd: price.usd, hay: Df.hay, hayFees: Df.hayFees, alphaStake: Df.alphaStake, lofty, alphaRewards: buildAlphaRewards(Al) });
-const poolIdx = poolIndex(Df);
 const predictions = buildPredictions(Df, nowSec, Al);
+const yields = buildYield({ ways, lending, pact: Df.pact, tinyRates: Df.tinyRates, algoUsd: price.usd, hay: Df.hay, hayFees: Df.hayFees, alphaStake: Df.alphaStake, lofty, alphaRewards: buildAlphaRewards(Al, 15, predictions?.rows ?? []) });
+const poolIdx = poolIndex(Df);
 for (const [, a, b] of Object.values(poolIdx.pools)) for (const id of [a, b]) if (!poolIdx.units[id] && T.meta[id]) poolIdx.units[id] = T.meta[id].u || T.meta[id].n;
 await renderSite(`${OUT}/site`, { lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
 await writeOut(`${STATE}/chain.json.gz`, S);

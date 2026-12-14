@@ -38,15 +38,15 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFe
     const fees = (p.fees7 * 365) / 7 / p.usd;
     const farm = pact?.farms?.[p.pid] ?? 0; // Pact's own published farm rate, where the pool has a live farm
     const rate = fees + farm;
-    if (rate > 0 && p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: farm > 0 ? `fees ${(fees * 100).toFixed(1)}% + farm ${(farm * 100).toFixed(1)}%` : '7-day fees, yearly', fees, farm, rate, usd: p.usd, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
+    if (rate > 0 && p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: farm > 0 ? `fees ${(fees * 100).toFixed(1)}% + farm ${(farm * 100).toFixed(1)}%` : '7-day fees, yearly', fees, farm, rate, usd: p.usd, addr: p.addr ?? null, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
   }
   for (const [addr, t] of Object.entries(tinyRates?.pools ?? {})) {
     const rate = t.fees + t.farm;
-    if (rate > 0 && t.usd >= FLOOR) pools.push({ kind: 'Pool', name: t.name, provider: 'Tinyman', how: t.farm > 0 ? `fees ${(t.fees * 100).toFixed(1)}% + farm ${(t.farm * 100).toFixed(1)}%` : 'fees, yearly (Tinyman)', fees: t.fees, farm: t.farm, rate, usd: t.usd, url: `${HAY}/pools/tinyman/${addr}` });
+    if (rate > 0 && t.usd >= FLOOR) pools.push({ kind: 'Pool', name: t.name, provider: 'Tinyman', how: t.farm > 0 ? `fees ${(t.fees * 100).toFixed(1)}% + farm ${(t.farm * 100).toFixed(1)}%` : 'fees, yearly (Tinyman)', fees: t.fees, farm: t.farm, rate, usd: t.usd, addr, url: `${HAY}/pools/tinyman/${addr}` });
   }
   // Lofty's own pools: the USD side of each property's pool, at Lofty's 30-day rate. Small pools are listed with their size.
   for (const r of lofty?.rows ?? []) {
-    if (r.poolId && r.apyUsd > 0 && r.usdSide >= 500) pools.push({ kind: 'Pool', name: `${r.addr ?? 'Property'} / USD`, provider: 'Lofty', how: '30-day rate, USD side', rate: r.apyUsd, usd: r.pool ?? r.usdSide, url: `https://amm.lofty.ai/deposit/${r.poolId}`, cta: 'Earn on Lofty' });
+    if (r.poolId && r.apyUsd > 0 && r.usdSide >= 500) pools.push({ kind: 'Pool', name: `${r.addr ?? 'Property'} / USD`, provider: 'Lofty', how: '30-day rate, USD side', rate: r.apyUsd, usd: r.pool ?? r.usdSide, poolId: r.poolId, asset: r.asset ?? null, url: `https://amm.lofty.ai/deposit/${r.poolId}`, cta: 'Earn on Lofty' });
   }
   const byRate = (a, b) => b.rate - a.rate;
   stake.sort(byRate);

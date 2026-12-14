@@ -98,6 +98,7 @@ const stakerOf = (address) => {
 const stakerTitle = (x) => `${x.name}, ${x.pool ? `pool ${x.pool.pool}` : x.note}`;
 // Liquidity pools (Tinyman and Pact), from the collector: { addr: [dex, sideA, sideB, dollars] }, and what each asset is called.
 let POOLS = { pools: {}, units: {}, hay: {} };
+let EARN_POOLS = new Map(); // address (or Lofty pool id) -> the Earn row, for rates and pool pages
 let HAS = { earn: false, properties: false, predictions: false }; // pages that exist this run, so the menu never links to one that doesn't
 const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
 const pairOf = (pool) => `${unitOfAsset(pool[1])}/${unitOfAsset(pool[2])}`;
@@ -1413,6 +1414,18 @@ ${d.protocols.length ? `<h2>Protocols</h2>\n${table('defi-protocols', columns, d
 }
 
 // Earn: the ways to earn that Haystack can do, each rate measured here, each row ending at Haystack.
+// The pool table, the same on Earn and on a token's page: pool, exchange, yearly rate, TVL, button.
+// href(row) is where the pool's name goes, if it has a page.
+const poolButton = (r) => (r.url ? `<a class="buy small" href="${esc(r.url)}" rel="noopener" target="_blank">${esc(r.cta ?? 'Earn on Haystack')}<span aria-hidden="true">↗</span></a>` : '');
+const poolHref = (r, root) => (r.provider === 'Lofty' ? (r.asset ? `${root}token/${r.asset}/` : null) : r.addr ? `${root}pool/${r.addr}/` : null);
+const poolColumns = (root) => [
+  { key: 'name', label: 'Pool', html: (r) => { const h = poolHref(r, root); return `${h ? `<a class="tok" href="${esc(h)}">${esc(r.name)}</a>` : `<strong>${esc(r.name)}</strong>`}${r.sub ? `<span class="muted sub">${esc(r.sub)}</span>` : ''}`; }, sort: (r) => r.name },
+  { key: 'provider', label: 'Exchange', phone: false },
+  { key: 'rate', label: 'Yearly rate', num: true, html: (r) => (r.rate > 0 ? `${pct(r.rate, 1)}<span class="muted sub">${esc(r.how ?? '')}</span>` : '—'), value: (r) => r.rate ?? -1 },
+  { key: 'usd', label: 'TVL', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+  { key: 'go', label: '', html: poolButton, sort: () => 0 },
+];
+
 function earnPage({ y, meta, lend = '' }) {
   const cash = (v) => `$${compact(v)}`;
   const go = (x) => `<a class="buy small" href="${esc(x.url)}" rel="noopener" target="_blank">${esc(x.cta ?? 'Earn on Haystack')}<span aria-hidden="true">↗</span></a>`;
@@ -1430,7 +1443,7 @@ function earnPage({ y, meta, lend = '' }) {
   const section = (id, title, blurb, rows, what) => (rows.length ? `<h2>${title}</h2>\n<p class="lede">${blurb}</p>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' } })}` : '');
   const alphaUrl = (x) => (x.slug ? `https://www.alphaarcade.com/market/${x.slug}` : 'https://www.alphaarcade.com');
   const rewardCols = [
-    { key: 'title', label: 'Market', html: (x) => `<strong>${esc(x.title)}</strong><span class="muted sub">Alpha Arcade${x.end ? ` · closes ${utc(x.end).slice(0, 10)}` : ''}</span>`, sort: (x) => x.title },
+    { key: 'title', label: 'Market', html: (x) => `${x.page ? `<a class="tok" href="../prediction/${x.page}/">${esc(x.title)}</a>` : `<strong>${esc(x.title)}</strong>`}<span class="muted sub">Alpha Arcade${x.end ? ` · closes ${utc(x.end).slice(0, 10)}` : ''}</span>`, sort: (x) => x.title },
     { key: 'usdcDay', label: 'USDC a day', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'alphaDay', label: 'ALPHA a day', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
     { key: 'go', label: '', html: (x) => `<a class="buy small" href="${esc(alphaUrl(x))}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
@@ -1441,10 +1454,33 @@ ${pageHero('EARN · MEASURED', 'Earn', 'Put USDC and ALGO to work on Algorand. R
 ${section('earn-stake', 'Stake', 'Put ALGO, HAY or ALPHA to work. ALGO\'s rate is what stakers were actually paid over 30 days, after the provider\'s fee; HAY and ALPHA stakers share the USDC fees their platform takes in.', y.stake, 'Asset')}
 ${section('earn-lending', 'Lend', 'Deposit and earn from borrowers. The rate is the pool\'s own, read from the chain. Where Folks Finance has a second, isolated pool for an asset, it is listed separately.', y.lending, 'Asset')}
 ${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC and history</summary>\n${lend}\n</details>` : ''}
-${section('earn-pools', 'Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate (Lofty\'s own 30-day rate for its property pools), plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).', y.pools, 'Pool')}
+${y.pools.length ? `<h2>Pools</h2>\n<p class="lede">${'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate (Lofty\'s own 30-day rate for its property pools), plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).'}</p>\n<label class="search-label" for="pool-search">Find a pool</label>\n<input id="pool-search" class="search" type="search" placeholder="Pair, exchange or property" data-filter="earn-pools" autocomplete="off">\n${table('earn-pools', poolColumns('../'), y.pools, { sorted: { key: 'rate', dir: 'descending' }, rowKey: (r) => String(r.addr ?? r.poolId), star: (r) => `l:${r.addr ?? r.poolId}` })}` : ''}
 ${rewardsSection}
 <p class="downloads">Only ways with $10K or more in them. Rates move with activity and are not a promise. Other ways to stake ALGO are on the <a href="../stake/">Stake page</a>. Download: <a href="../data/earn.json">JSON</a></p>`;
   return page({ title: 'Earn · ALGO Tables', description: 'Where USDC and ALGO earn on Algorand, with each rate measured from the chain and Pact, and a button to earn it on Haystack.', depth: 1, active: 'Earn', body, meta });
+}
+
+// One pool: the numbers behind its Earn row, the tokens in it, and where to earn on it.
+function poolPage({ x, pages, meta }) {
+  const info = POOLS.pools[x.addr];
+  const tokenLink = (id) => {
+    const name = esc(unitOfAsset(id));
+    return Number(id) === 0 || pages.has(Number(id)) ? `<a class="tok" href="../../token/${Number(id)}/">${name}</a>` : `<a class="tok" href="${lora.asset(id)}">${name}</a>`;
+  };
+  const tiles = [
+    tile('Yearly rate', pct(x.rate, 1), x.how ?? ''),
+    x.fees > 0 ? tile('From fees', pct(x.fees, 1), 'trading fees, yearly') : '',
+    x.farm > 0 ? tile('From the farm', pct(x.farm, 1), "the exchange's published farm rate") : '',
+    tile('TVL', `$${n0(x.usd)}`, 'what the pool holds'),
+  ].join('');
+  const body = `
+<p class="crumbs"><a href="../../earn/">Earn</a></p>
+<div class="title-row"><h1>${esc(x.name)}</h1>${poolButton({ ...x, url: x.url })}</div>
+<p class="subhead muted">${esc(x.provider)} pool · ${short(x.addr)}</p>
+<div class="tiles">${tiles}</div>
+${info ? `<p>Holds ${tokenLink(info[1])} and ${tokenLink(info[2])}. Its account is on <a href="${accountHref(x.addr, '../../')}">its account page</a> and <a href="${lora.account(x.addr)}">Lora</a>.</p>` : ''}
+<p class="downloads">The rate is last week's fees as a yearly rate${x.farm > 0 ? ', plus the farm rate the exchange publishes' : ''}. Rates move with activity and are not a promise.</p>`;
+  return page({ title: `${x.name} (${x.provider}) · ALGO Tables`, description: `${x.name} on ${x.provider}: its yearly rate, TVL and where to earn on it.`, depth: 2, active: 'Earn', body, meta });
 }
 
 // Properties: tokenised rental property on Algorand (Lofty). Each property is an Algorand token, so the pages work like token pages.
@@ -2083,7 +2119,7 @@ function tokenCoverage(tokens, w, meta) {
 }
 
 // Liquidity-pool receipts (Tinyman, Pact) aren't tokens people use; their pools show on the pages of the tokens inside them.
-const isPoolToken = (t) => /^TinymanPool|PACT LP|^TMPOOL/i.test(`${t.name ?? ''} ${t.unit ?? ''}`);
+const isPoolToken = (t) => /^TinymanPool|PACT LP|^TMPOOL|-LH-LP-|^HLT\d|^BLP$/i.test(`${t.name ?? ''} ${t.unit ?? ''}`);
 function tokensPage({ tokens, w, meta }) {
   const depth = w === '24h' ? 1 : 2;
   const r = '../'.repeat(depth);
@@ -2137,19 +2173,27 @@ const burnedLine = (i, p) => {
 function poolsSection(p) {
   const rows = Object.entries(POOLS.pools)
     .filter(([, x]) => Number(x[1]) === p.id || Number(x[2]) === p.id)
-    .map(([address, x]) => ({ address, dex: x[0], usd: x[3], url: /^(Pact|Tinyman)$/.test(x[0]) ? `https://hay.app/pools/${x[0].toLowerCase()}/${address}` : (x[4] ?? null), cta: x[0] === 'Lofty' ? 'Earn on Lofty' : 'Earn on Haystack' }))
+    .map(([address, x]) => {
+      const e = EARN_POOLS.get(address);
+      const lofty = x[0] === 'Lofty';
+      return {
+        name: pairOf(x),
+        sub: `${short(address)}`,
+        provider: x[0],
+        addr: e?.addr ?? null,
+        rate: e?.rate ?? null,
+        how: e?.how ?? '',
+        usd: x[3],
+        url: e?.url ?? (/^(Pact|Tinyman)$/.test(x[0]) ? `https://hay.app/pools/${x[0].toLowerCase()}/${address}` : (x[4] ?? null)),
+        cta: lofty ? 'Earn on Lofty' : 'Earn on Haystack',
+      };
+    })
     .sort((a, b) => b.usd - a.usd)
     .slice(0, 20);
   if (!rows.length) return '';
-  const columns = [
-    { key: 'address', label: 'Pool', html: (r) => accountLink(r.address, null, '../../') },
-    { key: 'dex', label: 'Exchange' },
-    { key: 'usd', label: 'Liquidity', num: true, fmt: (v) => (v > 0 ? usd(v) : '—') },
-    { key: 'go', label: '', html: (r) => (r.url ? `<a class="buy small" href="${esc(r.url)}" rel="noopener" target="_blank">${esc(r.cta)}<span aria-hidden="true">↗</span></a>` : ''), sort: () => 0 },
-  ];
   return `<h2>Liquidity pools</h2>
-<p>Where ${esc(p.unit || p.name || 'this token')} trades: the biggest pools it is in, named by the pair, on Tinyman and Pact. Liquidity is what each pool holds, at the exchange's own prices.</p>
-${table('pools', columns, rows, { sorted: { key: 'usd', dir: 'descending' } })}`;
+<p>Where ${esc(p.unit || p.name || 'this token')} trades: the biggest pools it is in, named by the pair, on Tinyman and Pact. TVL is what each pool holds, at the exchange's own prices; the yearly rate is shown where it is measured, as on Earn.</p>
+${table('pools', poolColumns('../../'), rows, { sorted: { key: 'usd', dir: 'descending' } })}`;
 }
 // "Buy or earn yield on Haystack": a link when the token has a page on hay.app, a greyed-out button saying why not when it doesn't.
 // Haystack's own API says which tokens have a page; if that wasn't read, a token in a Tinyman or Pact pool counts as having one.
@@ -2575,6 +2619,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>The transfers chart</strong> on a token's page has buttons for 7, 30, 60, 90 and 180 days and a year, drawn one column a day from the same daily counts as the table below it (days not collected yet are blank), and All, one column a month since the first collected. A month adds up only the days collected so far, and a token the archive trimmed out of an old month counts 0 there, so early months can read low until the history is complete. There is no 1 hour or 24 hour chart: those windows keep totals, not a series. Each range is drawn when the site is built, so the buttons only switch between them.</li>
 <li><strong>Pool receipts</strong> (Tinyman and Pact pool tokens) are left out of the Tokens table; each pool shows on the page of the tokens inside it.</li>
 <li><strong>Holder activity</strong>: for the 10 largest holders of each token with a page, the indexer's transfers of that token over the last 7 days are tallied each week: how many, and how much the account sent and received (DEX swaps included), net being received minus sent. An account too busy to read in two indexer pages is left blank rather than estimated.</li>
+<li>Pools have the same table on Earn and on a token's page (pool, exchange, yearly rate, TVL, button), and each Pact or Tinyman pool on Earn has its own page at /pool/ with its rate split into fees and farm. Lofty pools open the property's token page. Liquidhog's LP receipts are left out of the Tokens list, as other exchanges' pool tokens are, and are not listed on Earn.</li>
 <li><strong>ALGO</strong> has a page like every token's, at /token/0/: its price, where to stake and earn it, and its pools.</li>
 <li><strong>Buy or earn yield on Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
@@ -2710,6 +2755,7 @@ function notFoundPage({ meta }) {
 export async function renderSite(dir, { lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
+  EARN_POOLS = new Map((yields?.pools ?? []).map((r) => [String(r.addr ?? r.poolId), r]));
   HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
@@ -2791,6 +2837,8 @@ export async function renderSite(dir, { lofty = null, predictions = null, yields
   if (yields) {
     await writeOut(`${dir}/earn/index.html`, earnPage({ y: yields, meta, lend: lending ? lendingPage({ g: lending, tokens, meta, parts: true }) : '' }));
     await writeOut(`${dir}/data/earn.json`, { generatedAt: meta.generatedAt, ...yields });
+    const pageIdsE = pageSet(tokens ?? { pages: [] });
+    for (const x of yields.pools) if (x.addr && x.provider !== 'Lofty') await writeOut(`${dir}/pool/${x.addr}/index.html`, poolPage({ x, pages: pageIdsE, meta }));
   }
   if (defi) {
     await writeOut(`${dir}/defi/index.html`, defiPage({ d: defi, meta }));

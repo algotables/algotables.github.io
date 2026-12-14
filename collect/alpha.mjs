@@ -64,8 +64,9 @@ export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
 }
 
 // Markets that pay liquidity rewards, biggest USDC pool first, for Earn.
-export function buildAlphaRewards(A, limit = 15) {
+export function buildAlphaRewards(A, limit = 15, predictionRows = []) {
+  const page = new Map(predictionRows.map((r) => [alphaKey(r.title), r.id]));
   const rows = (A?.markets ?? []).filter((m) => m.usdcDay > 0 || m.alphaDay > 0)
-    .sort((a, b) => b.usdcDay - a.usdcDay || b.alphaDay - a.alphaDay).slice(0, limit);
+    .sort((a, b) => b.usdcDay - a.usdcDay || b.alphaDay - a.alphaDay).slice(0, limit).map((m) => ({ ...m, page: page.get(alphaKey(m.title)) ?? null }));
   return rows.length ? { asOf: A.at, rows } : null;
 }
