@@ -25,7 +25,7 @@ function keep(d, at) {
   };
 }
 
-export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA_API_KEY, base = process.env.ZILLODATA_API_URL || 'https://api.zillodata.com') {
+export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA_API_KEY, base = process.env.ZILLODATA_API_URL || 'https://api.zillodata.com', known = {}) {
   if (!key || !/^https:\/\//.test(base)) return 'no key set';
   const headers = { Authorization: `Bearer ${key}` };
   const root = base.replace(/\/+$/, '');
@@ -46,7 +46,8 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
   for (const { p, e } of due) {
     try {
       let d;
-      if (e?.zpid) d = await getJSON(`${root}/v1/properties/${e.zpid}`, { headers, tries: 2, allow: [404] });
+      const zpid = e?.zpid ?? num(known[p.slug] ?? known[p.id]);
+      if (zpid) d = await getJSON(`${root}/v1/properties/${zpid}`, { headers, tries: 2, allow: [404] });
       else d = await getJSON(`${root}/v1/properties/by-address?address=${encodeURIComponent(`${p.addr}, ${p.city}, ${p.state} ${p.zip}`)}`, { headers, tries: 2, allow: [404] });
       if (!d) { Z.by[p.id] = { miss: true, at: nowSec }; missed++; continue; }
       const k = keep(d, nowSec);

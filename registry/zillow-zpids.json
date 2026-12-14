@@ -1,0 +1,3 @@
+{
+  "_about": "Optional. Zillow property IDs by Lofty property slug (the last part of lofty.ai/property_deal/<slug>) or by id. A lookup by ID costs 1 credit instead of 3 by address."
+}
