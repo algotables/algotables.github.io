@@ -45,7 +45,7 @@ h2 a { color: inherit; }
 .tile .note { color: var(--ink-2); font-size: 0.8rem; margin-top: 2px; }
 .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow-x: auto; margin: 12px 0; }
 .card.fits { overflow: clip; }
-.card.fits thead th { position: sticky; top: 0; z-index: 2; }
+.card.fits thead th { position: sticky; top: var(--head-h, 0px); z-index: 2; } /* below the site header, which is sticky too */
 /* A table wider than its card scrolls inside it, both ways, with its header row and name column held in place. */
 .card:not(.fits) { max-height: 80vh; overflow: auto; }
 .card:not(.fits) thead th { position: sticky; top: 0; z-index: 2; }

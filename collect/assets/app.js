@@ -1809,3 +1809,13 @@ keepMenuPlace();
   window.addEventListener('resize', sync);
   sync();
 })();
+
+// The site header sticks to the top, so a table's header row sticks just beneath it (its height changes with the window width).
+(() => {
+  const head = document.querySelector('header.top');
+  if (!head) return;
+  const set = () => document.documentElement.style.setProperty('--head-h', `${Math.round(head.getBoundingClientRect().height) - 1}px`);
+  set();
+  if ('ResizeObserver' in window) new ResizeObserver(set).observe(head);
+  else addEventListener('resize', set);
+})();
