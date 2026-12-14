@@ -19,7 +19,7 @@ export function buildYield({ ways, lending, pact, algoUsd }) {
   const lend = [];
   const byAsset = new Map();
   for (const r of lending?.rows ?? []) {
-    if (r.depreciated || !(r.depositRate > 0) || !(r.depositsUsd >= FLOOR)) continue;
+    if (r.depreciated || !(r.depositRate >= 0.0005) || !(r.depositsUsd >= FLOOR)) continue;
     byAsset.set(r.id, [...(byAsset.get(r.id) ?? []), r]);
   }
   for (const [id, pools] of byAsset) {
