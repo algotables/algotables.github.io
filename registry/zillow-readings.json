@@ -3,9 +3,9 @@
  "readOn": "2026-12-14",
  "rows": {
   "9-Country-Club-Ln-N_Briarcliff-Manor-NY-10510": {
-   "zpid": 466409648,
-   "zest": null,
-   "rent": 6154
+   "zpid": 33056201,
+   "zest": 1349600,
+   "rent": 8162
   },
   "2305-N-156th-Pl_Shoreline-WA-98133": {
    "zpid": 48965157,
@@ -291,6 +291,21 @@
    "zpid": 29664414,
    "zest": 237000,
    "rent": 1810
+  },
+  "86-Madison-Ave_Albany-NY-12202": {
+   "zpid": 29656457,
+   "zest": 220400,
+   "rent": 1837
+  },
+  "333-Illinois-Ave_Lorain-Ohio-44052": {
+   "zpid": 34531868,
+   "zest": 308500,
+   "rent": 1939
+  },
+  "7542-and-7656-S-Colfax-Ave_Chicago-IL-60649": {
+   "zpid": 2117930543,
+   "zest": 861300,
+   "rent": 3667
   }
  }
 }

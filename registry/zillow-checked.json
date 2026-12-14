@@ -10,9 +10,9 @@
   "zillow": "address, beds, baths and size match"
  },
  "9-Country-Club-Ln-N_Briarcliff-Manor-NY-10510": {
-  "zpid": 466409648,
-  "as": "ok",
-  "zillow": "address, beds, baths and size match"
+  "zpid": 33056201,
+  "as": "differs",
+  "zillow": "Zillow's record for the house lists 3,445 sq ft; Lofty lists 4,151"
  },
  "2305-N-156th-Pl_Shoreline-WA-98133": {
   "zpid": 48965157,
@@ -230,9 +230,9 @@
   "zillow": "address, beds, baths and size match"
  },
  "86-Madison-Ave_Albany-NY-12202": {
-  "zpid": 463057434,
-  "as": "hide",
-  "zillow": "Zillow's record is one apartment; Lofty has the whole 5-bed building"
+  "zpid": 29656457,
+  "as": "ok",
+  "zillow": "address, beds, baths and size match (the whole building)"
  },
  "88-Madison-Ave_Albany-NY-12202": {
   "zpid": 29656456,
@@ -348,5 +348,15 @@
   "zpid": 29664414,
   "as": "ok",
   "zillow": "address, beds, baths and size match"
+ },
+ "333-Illinois-Ave_Lorain-Ohio-44052": {
+  "zpid": 34531868,
+  "as": "differs",
+  "zillow": "Sum of Zillow's two records for the building (upper and lower unit): 6 beds and 2 baths like Lofty, 1,812 sq ft against Lofty's 3,251"
+ },
+ "7542-and-7656-S-Colfax-Ave_Chicago-IL-60649": {
+  "zpid": 2117930543,
+  "as": "differs",
+  "zillow": "Sum of Zillow's records for 7542 and 7656 S Colfax, the two buildings in Lofty's listing; Zillow lists 7656 as 3 beds and 2 baths, so this total may be off"
  }
 }

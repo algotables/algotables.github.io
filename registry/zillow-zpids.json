@@ -2,7 +2,7 @@
  "_about": "Zillow property IDs by Lofty property slug (the last part of lofty.ai/property_deal/<slug>). A lookup by ID costs 1 credit. null means no Zillow figures for that property: it is not on Zillow, or it spans several Zillow pages.",
  "5604-Brownfield-Dr-(32-Units)_Lubbock-TX-79414": 83783627,
  "6601-E-Hearn-Rd_Scottsdale-AZ-85254": 8025771,
- "9-Country-Club-Ln-N_Briarcliff-Manor-NY-10510": 466409648,
+ "9-Country-Club-Ln-N_Briarcliff-Manor-NY-10510": 33056201,
  "2305-N-156th-Pl_Shoreline-WA-98133": 48965157,
  "217-McClallen-Dr_Killington-VT-05751": 250979152,
  "10828-Pluton-St_Norwalk-CA-90650": 21373124,
@@ -46,7 +46,7 @@
  "3878-Windermere-Rd_Memphis-TN-38128": 42285800,
  "9583-Pagewood-Ave_St.-Louis-MO-63114": 2724474,
  "29172-Oakwood-St_Inkster-MI-48141": 88640083,
- "86-Madison-Ave_Albany-NY-12202": 463057434,
+ "86-Madison-Ave_Albany-NY-12202": 29656457,
  "88-Madison-Ave_Albany-NY-12202": 29656456,
  "1106-29th-Ave_Rock-Island-IL-61201": 5204310,
  "323-E-9th-St_Davenport-IA-52803": 76855720,
@@ -70,10 +70,11 @@
  "8143-S-Sangamon-St_Chicago-IL-60620": 2097204718,
  "8201-Madison-Ave_Cleveland-Ohio-44102": null,
  "326-332-S-Alcott-St_Denver-CO-80219": 130270412,
- "7542-and-7656-S-Colfax-Ave_Chicago-IL-60649": null,
+ "7542-and-7656-S-Colfax-Ave_Chicago-IL-60649": 2117930543,
  "2820-Rucker-Ave_Everett-WA-98201": null,
  "428-Cross-St_Akron-OH-44311": 35423260,
  "84-Madison-Ave_Albany-NY-12202": 29656458,
  "12615-Jackson-Ave_Grandview-MO-64030": null,
- "724-3rd-Ave_Watervliet-NY-12189": 29664414
+ "724-3rd-Ave_Watervliet-NY-12189": 29664414,
+ "333-Illinois-Ave_Lorain-Ohio-44052": 34531868
 }
