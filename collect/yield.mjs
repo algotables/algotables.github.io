@@ -7,9 +7,7 @@ const HAY = 'https://hay.app';
 // The staking Haystack lists under Yield: Folks Finance's xALGO and Tinyman's tALGO.
 const STAKING = { xalgo: ['xALGO staking', 'Folks Finance'], talgo: ['tALGO staking', 'Tinyman'] };
 
-import { tinyRate } from './defi.mjs';
-
-export function buildYield({ ways, lending, pact, tiny, tinyFees, algoUsd }) {
+export function buildYield({ ways, lending, pact, tinyRates, algoUsd }) {
   const stake = [];
   for (const w of ways?.rows ?? []) {
     const [name, provider] = STAKING[w.key] ?? [];
@@ -36,11 +34,9 @@ export function buildYield({ ways, lending, pact, tiny, tinyFees, algoUsd }) {
     const rate = fees + farm;
     if (rate > 0 && p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: farm > 0 ? `fees ${(fees * 100).toFixed(1)}% + farm ${(farm * 100).toFixed(1)}%` : '7-day fees, yearly', fees, farm, rate, usd: p.usd, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
   }
-  for (const [addr, , , usd] of tiny?.list ?? []) {
-    const snap = tinyFees?.snaps?.[addr];
-    const rate = snap ? tinyRate(snap, usd) : null;
-    const [n1, n2] = [tinyFees?.units?.[snap?.a], tinyFees?.units?.[snap?.b]];
-    if (rate > 0 && usd >= FLOOR && n1 && n2) pools.push({ kind: 'Pool', name: `${n1}/${n2}`, provider: 'Tinyman', how: 'week of fees, yearly; farm not included', rate, usd, url: `${HAY}/pools/tinyman/${addr}` });
+  for (const [addr, t] of Object.entries(tinyRates?.pools ?? {})) {
+    const rate = t.fees + t.farm;
+    if (rate > 0 && t.usd >= FLOOR) pools.push({ kind: 'Pool', name: t.name, provider: 'Tinyman', how: t.farm > 0 ? `fees ${(t.fees * 100).toFixed(1)}% + farm ${(t.farm * 100).toFixed(1)}%` : 'fees, yearly (Tinyman)', fees: t.fees, farm: t.farm, rate, usd: t.usd, url: `${HAY}/pools/tinyman/${addr}` });
   }
   const byRate = (a, b) => b.rate - a.rate;
   stake.sort(byRate);

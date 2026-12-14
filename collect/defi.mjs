@@ -102,63 +102,22 @@ async function alphaTotal(D, nowSec, reserveMs) {
   return { usd, markets, at: nowSec };
 }
 
-// Tinyman pools' own fee counters. Each v2 pool keeps the protocol's cut of its fees (asset_1_protocol_fees, asset_2_protocol_fees)
-// in its app state, and the fee settings (total_fee_share in basis points, protocol_fee_ratio: protocol gets 1/ratio of the fee).
-// Depositors get the rest. Once a day the counters of the 40 biggest pools are saved; a week of changes gives a measured yearly rate
-// (a counter that drops was emptied by the protocol: what it grew from zero since counts). Pools need ~5 days of readings before they show.
+// Tinyman publishes each pool's own rates (fees as a yearly rate, and the yearly rate of its staking programs, which is
+// the farm), so the 40 biggest pools are read from Tinyman's analytics API, one small call each, once a day.
 const TINY_POOLS = 40;
-const KEEP_SNAPS = 10 * 86400;
-export const MIN_SPAN = 5 * 86400;
-const stateOf = (j) => {
-  const out = {};
-  for (const k of j?.['app-local-state']?.['key-value'] ?? []) out[Buffer.from(k.key, 'base64').toString()] = Number(k.value.uint);
-  return out;
-};
-export async function tinyFeeSnaps(D, prices, nowSec, reserveMs) {
-  const P = (id) => Number(prices?.[String(id)]?.price) || 0;
-  const snaps = D.tinyFees?.snaps ?? {};
-  const units = D.tinyFees?.units ?? {};
-  const pools = [...(D.tiny?.list ?? [])].filter((x) => x[3] >= 10_000).sort((a, b) => b[3] - a[3]).slice(0, TINY_POOLS);
-  for (const [addr, a, b] of pools) {
-    if (spent(reserveMs)) break;
-    const st = stateOf(await getJSON(`${ALGOD}/v2/accounts/${addr}/applications/${TINYMAN_APP}`, { allow: [404] }));
-    if (!(st.protocol_fee_ratio > 1) || st.asset_1_protocol_fees === undefined) continue;
-    for (const id of [st.asset_1_id ?? a, st.asset_2_id ?? b]) {
-      if (units[id] === undefined) units[id] = id === 0 ? 'ALGO' : (await getJSON(`${ALGOD}/v2/assets/${id}`, { allow: [404] }))?.params?.['unit-name'] ?? null;
-      if (D.dec[id] === undefined && id !== 0 && P(id)) D.dec[id] = Number((await getJSON(`${ALGOD}/v2/assets/${id}`)).params.decimals);
-    }
-    const [i1, i2] = [st.asset_1_id ?? a, st.asset_2_id ?? b];
-    const usd = (id, raw) => (P(id) && (id === 0 || D.dec[id] !== undefined) ? (raw / 10 ** (id === 0 ? 6 : D.dec[id])) * P(id) : null);
-    // raw counters and dollars per raw unit: a reset is then visible even when prices moved
-    const per = (id) => (P(id) && (id === 0 || D.dec[id] !== undefined) ? P(id) / 10 ** (id === 0 ? 6 : D.dec[id]) : 0);
-    if (!per(i1) && !per(i2)) continue;
-    const list = (snaps[addr] ??= { a: i1, b: i2, ratio: st.protocol_fee_ratio, rows: [] });
-    list.ratio = st.protocol_fee_ratio;
-    list.rows = [...list.rows, [nowSec, st.asset_1_protocol_fees, st.asset_2_protocol_fees, per(i1), per(i2)]].filter((r) => r[0] > nowSec - KEEP_SNAPS);
+const TINY_API = 'https://mainnet.analytics.tinyman.org/api/v1/pools';
+export async function tinyPoolRates(D, nowSec) {
+  const pools = {};
+  const top = [...(D.tiny?.list ?? [])].filter((x) => x[3] >= 10_000).sort((a, b) => b[3] - a[3]).slice(0, TINY_POOLS);
+  for (const [addr] of top) {
+    const j = await getJSON(`${TINY_API}/${addr}/`, { allow: [404] });
+    const fees = Number(j?.annual_percentage_rate);
+    const farm = Number(j?.staking_total_annual_percentage_rate) || 0;
+    const [n1, n2] = [j?.asset_1?.unit_name, j?.asset_2?.unit_name];
+    if (j?.version === '2.0' && fees >= 0 && n1 && n2) pools[addr] = { name: `${n1}/${n2}`, fees, farm, usd: Number(j.liquidity_in_usd) || 0 };
   }
-  return { snaps, units, at: nowSec };
-}
-
-// Yearly depositor rate for a pool from its saved counters, or null before enough days are saved.
-export function tinyRate(snap, usd) {
-  const rows = snap?.rows ?? [];
-  if (rows.length < 2 || !(usd > 0)) return null;
-  const last = rows.at(-1);
-  const first = rows.find((r) => r[0] >= last[0] - 8 * 86400) ?? rows[0];
-  const span = last[0] - first[0];
-  if (span < MIN_SPAN) return null;
-  let grown = 0; // dollars of protocol fees added over the span, at today's prices
-  let prev = null;
-  for (const r of rows) {
-    if (r[0] < first[0]) continue;
-    if (prev) {
-      grown += (r[1] >= prev[1] ? r[1] - prev[1] : r[1]) * last[3];
-      grown += (r[2] >= prev[2] ? r[2] - prev[2] : r[2]) * last[4];
-    }
-    prev = r;
-  }
-  const lp = grown * (snap.ratio - 1);
-  return (lp * 365 * 86400) / span / usd;
+  if (!Object.keys(pools).length) throw new Error('no pools read');
+  return { pools, at: nowSec };
 }
 
 export const emptyDefi = () => ({ at: null, hay: undefined, myth: undefined, pact: undefined, tardly: undefined, tiny: undefined, dec: {}, history: [] });
@@ -280,7 +239,7 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
   const alphaDue = !(D.alpha?.at && nowSec - D.alpha.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
   const loftyDue = !(D.lofty?.at && nowSec - D.lofty.at < 24 * 3600);
-  const feesDue = !tinyDue && D.tiny?.list && !(D.tinyFees?.at && nowSec - D.tinyFees.at < 20 * 3600);
+  const feesDue = !tinyDue && D.tiny?.list && !(D.tinyRates?.at && nowSec - D.tinyRates.at < 20 * 3600);
   if (!smallDue && !tinyDue && !alphaDue && !loftyDue && !stakeDue && !feesDue) return 'fresh';
   const got = [];
   if (alphaDue) {
@@ -293,14 +252,14 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
     try { D.lofty = await loftyTotal(D, nowSec, reserveMs); got.push('Lofty'); } catch (e) { got.push(`Lofty failed: ${e.message}`); }
   }
   if (feesDue) {
-    try { D.tinyFees = await tinyFeeSnaps(D, await getJSON(TINYMAN_PRICES), nowSec, reserveMs); got.push('Tinyman fees'); } catch (e) { got.push(`Tinyman fees failed: ${e.message}`); }
+    try { D.tinyRates = await tinyPoolRates(D, nowSec); got.push('Tinyman rates'); } catch (e) { got.push(`Tinyman rates failed: ${e.message}`); }
   }
   if (tinyDue) {
     try {
       const prices = await getJSON(TINYMAN_PRICES);
       D.tiny = { ...(await tinymanTotal(D, prices, reserveMs)), at: nowSec };
       got.push('Tinyman');
-      try { D.tinyFees = await tinyFeeSnaps(D, prices, nowSec, reserveMs); got.push('Tinyman fees'); } catch (e) { got.push(`Tinyman fees failed: ${e.message}`); }
+      try { D.tinyRates = await tinyPoolRates(D, nowSec); got.push('Tinyman rates'); } catch (e) { got.push(`Tinyman rates failed: ${e.message}`); }
     } catch (e) { got.push(`Tinyman failed: ${e.message}`); }
   }
   if (!smallDue) return got.join('; ');

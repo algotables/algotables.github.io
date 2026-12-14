@@ -17,7 +17,7 @@ import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
-import { buildDefi, refreshHaystackPages, loftyTotal, LOFTY_CREATOR, USDL_ID, tallyFeesIn, tinyRate } from './defi.mjs';
+import { buildDefi, refreshHaystackPages, loftyTotal, LOFTY_CREATOR, USDL_ID, tallyFeesIn } from './defi.mjs';
 import { buildYield } from './yield.mjs';
 import { tallyTransfers } from './tokens.mjs';
 import { buildBuilders } from './builders.mjs';
@@ -611,14 +611,8 @@ assert(token100.includes('can move this token out of any account') && token100.i
 assert(token100.includes('<a class="buy" href="https://hay.app/asset/100"') && token100.includes('Buy or earn yield on Haystack'), 'a token in a pool gets a live Buy or earn yield on Haystack link');
 assert(token200.includes('<button class="buy" type="button" disabled') && token200.includes('No liquidity pools on Pact or Tinyman for this token') && !token200.includes('hay.app/asset/200'), 'a token Haystack has no page for gets a greyed-out button and the reason');
 {
-  const D1 = 86400;
-  const snap = { ratio: 4, a: 0, b: 7, rows: [[0, 1000, 0, 1e-4, 0], [6 * D1, 2000, 0, 1e-4, 0]] };
-  assert(Math.abs(tinyRate(snap, 1000) - (0.1 * 3 * 365) / 6 / 1000) < 1e-9, "a Tinyman pool's rate is the depositors' share (ratio-1 parts to the protocol's 1) of the fee counters' growth, yearly");
-  assert(tinyRate({ ...snap, rows: [[0, 1000, 0, 1e-4, 0], [3 * D1, 2000, 0, 1e-4, 0]] }, 1000) === null, 'under five days of readings shows no rate');
-  const reset = { ratio: 4, rows: [[0, 1000, 0, 1, 0], [3 * D1, 400, 0, 1, 0], [6 * D1, 900, 0, 1, 0]] };
-  assert(Math.abs(tinyRate(reset, 1e6) - (900 * 3 * 365) / 6 / 1e6) < 1e-9, 'a counter the protocol emptied counts what it grew from zero');
-  const ty = buildYield({ tiny: { list: [['TADDR', 0, 7, 50_000]] }, tinyFees: { units: { 0: 'ALGO', 7: 'USDC' }, snaps: { TADDR: { ...snap, rows: [[0, 1000, 0, 1e-3, 0], [6 * D1, 2000, 0, 1e-3, 0]] } } }, algoUsd: 0.1 });
-  assert(ty?.rows[0].name === 'ALGO/USDC' && ty.rows[0].provider === 'Tinyman' && ty.rows[0].url === 'https://hay.app/pools/tinyman/TADDR', 'a Tinyman pool with a week of readings appears, linked to its own Haystack page');
+  const ty = buildYield({ tinyRates: { pools: { TADDR: { name: 'ALGO/USDC', fees: 0.27, farm: 0.004, usd: 50_000 }, SMALL: { name: 'A/B', fees: 0.5, farm: 0, usd: 500 } } }, algoUsd: 0.1 });
+  assert(ty?.rows.length === 1 && ty.rows[0].name === 'ALGO/USDC' && ty.rows[0].provider === 'Tinyman' && Math.abs(ty.rows[0].rate - 0.274) < 1e-9 && ty.rows[0].url === 'https://hay.app/pools/tinyman/TADDR', 'a Tinyman pool shows fees plus farm from Tinyman\'s own rates, linked to its own Haystack page; tiny pools stay out');
 }
 {
   const mk = (r, a, id = 31566704) => ({ 'asset-transfer-transaction': { 'asset-id': id, receiver: r, amount: a } });
