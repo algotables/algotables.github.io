@@ -16,8 +16,13 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Builders**: how many open-source projects tagged algorand were updated on GitHub this month, the teams shipping (Algorand, the Foundation, TxnLab, Pera, Akita Labs, Galaxy Pay, Folks Finance, GoPlausible, Tinyman) and their busiest projects.
 - **DeFi**: value locked on Algorand, counted from the protocols themselves (chain and each protocol's own API).
 - **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins.
-- **Earn**: the ways to earn that Haystack can do (Folks lending, Pact pools), each rate measured from the chain or Pact's fees, each row linking to the matching Haystack page. It also holds Folks Finance's full pool table (deposits, borrows, utilisation, rates), USDC supply and their daily history.
+- **Earn**: staking, lending, pools (Pact, Tinyman, Lofty) and Alpha Arcade market making, each rate measured from the chain or Pact's fees, each row linking to the matching Haystack page. It also holds Folks Finance's full pool table (deposits, borrows, utilisation, rates), USDC supply and their daily history.
 - **Bonfire**: burn pools and burn lists.
+- **Zillow estimates** (`collect/zillo.mjs`, state `zillow.json.gz`): Zillow's estimate and rent estimate for each Lofty property, read through ZilloData (`ZILLODATA_API_KEY` secret, `ZILLODATA_API_URL` variable). A few lookups a run, each kept for 30 days.
+- **Properties** (`/properties/`; each property's page is its token page, `/token/<asset>/`): Lofty's tokenised rental properties from its public API (a read-only key in the `LOFTY_API_KEY` repository secret; only listings and pools are read).
+- **Predictions** (`/predictions/`, `/prediction/<app id>/`): open Alpha Arcade markets found on the chain, with the USDC each holds; links, odds and liquidity-reward pools come from Alpha's public market list (`collect/alpha.mjs`, read-only key in the `ALPHA_API_KEY` repository secret, public market list only). Reward pools also appear on Earn as Market making.
+- **ALGO** (`/token/0/`): the native coin's page, in the same place as every token's; it links the price, staking, earning and pools held elsewhere on the site.
+- **Pools** (`/pool/<address>/`): one page per Pact or Tinyman pool on Earn (rate split into fees and farm, TVL, Earn on Haystack); the pool table has the same columns on Earn and on token pages. Liquidhog LP tokens are treated as pool tokens and left out of the Tokens list.
 - **Data status**: what's fresh, what's paused and why.
 
 Every table downloads as CSV or JSON from `/data` (see `/data/manifest.json` for freshness).
@@ -26,7 +31,7 @@ Every table downloads as CSV or JSON from `/data` (see `/data/manifest.json` for
 
 `collect/` is a Node 22 collector with no dependencies. A GitHub Actions job (`.github/workflows/collect.yml`) runs it about every 15 minutes, and also on every push to `collect/**` or `registry/**`:
 
-1. Read new blocks, transactions, app state and accounts from [Nodely's](https://nodely.io) public Algorand API, plus prices from CoinGecko, Binance, Coinbase and DEX pools. Other public sources: DefiLlama (DeFi), mempool.space and a public Ethereum node (fees), Wise's public comparison data (bank and app costs) and GitHub's API (Builders).
+1. Read new blocks, transactions, app state and accounts from [Nodely's](https://nodely.io) public Algorand API, plus prices from CoinGecko, Binance, Coinbase and DEX pools. Other public sources: Lofty's, Alpha Arcade's and ZilloData's keyed read-only APIs (properties, markets, estimates; keys live only in repository secrets), DefiLlama (post-quantum readiness and cross-checks only), mempool.space and a public Ethereum node (fees), Wise's public comparison data (bank and app costs) and GitHub's API (Builders).
 2. Spend whatever request budget is left filling in history. A per-run allowance and a circuit breaker keep the job inside Nodely's daily free quota, and steps that don't need Nodely (markets, technicals, prices) keep running if it runs out.
 3. Check that every round is counted exactly once; if anything fails, nothing is published.
 4. Render static pages plus CSV and JSON, push the output and the collector's state (`state/*.json.gz`) to the `site` branch, and deploy to GitHub Pages.
@@ -35,7 +40,7 @@ The site itself is static HTML with one small script (`collect/assets/app.js`) a
 
 ## Repo layout
 
-- `collect/`: the collector (`run.mjs`), one module per data area (`activity`, `tokens`, `apps`, `flows`, `lending`, `markets`, `technicals`, `quantum`, `defi`, `compare`, `builders`, ...), the renderer (`render.mjs`) and the assets (`collect/assets/`).
+- `collect/`: the collector (`run.mjs`), one module per data area (`activity`, `tokens`, `apps`, `flows`, `lending`, `markets`, `technicals`, `quantum`, `defi`, `compare`, `builders`, `lofty`, `alpha`, `zillo`, ...), the renderer (`render.mjs`) and the assets (`collect/assets/`).
 - `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), the Algorand Foundation's published figures (`foundation.json`), the promo bar (`promos.json`), protocols and Folks Finance pools left off the DeFi and Lending pages (`folks-hidden.json`) and a dated copy of DefiLlama's post-quantum readiness table (`quantum-readiness.json`), used when the live page can't be read. The teams listed on Builders are a short constant in `collect/builders.mjs`.
 
 ## Running it
@@ -52,9 +57,3 @@ Corrections to names, labels and registry entries are the easiest way to help: o
 ## License
 
 MIT, see `LICENSE.md`.
-
-- **Zillow estimates** (`collect/zillo.mjs`, state `zillow.json.gz`): Zillow's estimate and rent estimate for each Lofty property, read through ZilloData (`ZILLODATA_API_KEY` secret, `ZILLODATA_API_URL` variable). A few lookups a run, each kept for 30 days.
-- **Properties** (`/properties/`, `/property/<asset>/`): Lofty's tokenised rental properties from its public API (a read-only key in the `LOFTY_API_KEY` repository secret; only listings and pools are read).
-- **Predictions** (`/predictions/`, `/prediction/<app id>/`): open Alpha Arcade markets found on the chain, with the USDC each holds; links, odds and liquidity-reward pools come from Alpha's public market list (`collect/alpha.mjs`, read-only key in the `ALPHA_API_KEY` repository secret, public market list only). Reward pools also appear on Earn as Market making.
-- **ALGO** (`/token/0/`): the native coin's page, in the same place as every token's; it links the price, staking, earning and pools held elsewhere on the site.
-- **Pools** (`/pool/<address>/`): one page per Pact or Tinyman pool on Earn (rate split into fees and farm, TVL, Earn on Haystack); the pool table has the same columns on Earn and on token pages. Liquidhog LP tokens are treated as pool tokens and left out of the Tokens list.
