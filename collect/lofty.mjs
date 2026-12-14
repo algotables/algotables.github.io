@@ -11,7 +11,7 @@ export const emptyLofty = () => ({ at: null, props: [], pools: [] });
 
 export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   if (!key) return 'no key';
-  if (L.at && L.poolsScaled && nowSec - L.at < EVERY && L.props?.length) return 'fresh';
+  if (L.at && L.poolsScaled === 2 && nowSec - L.at < EVERY && L.props?.length) return 'fresh';
   const headers = { Authorization: `Bearer ${key}` };
   const props = [];
   for (let page = 1; page <= 60; page++) {
@@ -21,6 +21,7 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
       if (!p?.id) continue;
       props.push({
         id: p.id,
+        slug: p.slug ?? null,
         addr: p.address_line1 ?? null,
         city: p.city ?? null,
         state: p.state ?? null,
@@ -40,14 +41,18 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   if (!props.length) throw new Error('no properties');
   const pj = await getJSON(`${API}/amm/pools`, { headers });
   const pools = (pj?.pools ?? []).filter((p) => p.active !== false).map((p) => ({
+    id: p.poolId,
     property: p.propertyId,
+    usdSide: (num(p.liquidity?.quoteUSD) ?? 0) / 1e6,
+    apyUsd30: num(p.apy30d?.quote),
+    apyUsd7: num(p.apy7d?.quote),
     // Lofty gives these in millionths of a dollar (the total matches the $139K its own pools page shows)
     usd: ((num(p.liquidity?.baseUSD) ?? 0) + (num(p.liquidity?.quoteUSD) ?? 0)) / 1e6,
     apy7d: num(p.apy7d?.base),
   }));
   L.props = props;
   L.pools = pools;
-  L.poolsScaled = true;
+  L.poolsScaled = 2;
   L.at = nowSec;
   return `${props.length} properties, ${pools.length} pools`;
 }
@@ -58,7 +63,10 @@ const median = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); 
 export function buildLofty(L) {
   if (!L?.at || !L.props?.length) return null;
   const poolOf = new Map(L.pools.map((p) => [p.property, p]));
-  const rows = L.props.map((p) => ({ ...p, pool: poolOf.get(p.id)?.usd ?? null, apy7d: poolOf.get(p.id)?.apy7d ?? null }))
+  const rows = L.props.map((p) => {
+    const q = poolOf.get(p.id);
+    return { ...p, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q ? (q.apyUsd30 ?? q.apyUsd7) : null };
+  })
     .sort((a, b) => (b.invested ?? 0) - (a.invested ?? 0));
   const invested = rows.reduce((s, r) => s + (r.invested ?? 0), 0);
   const rent = rows.reduce((s, r) => s + (r.rent ?? 0), 0);

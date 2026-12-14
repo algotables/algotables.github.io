@@ -444,3 +444,12 @@ td .sub, th .sub { display: block; font-size: 0.8rem; margin-top: 2px; }
 .fold > :not(summary) { margin-left: 18px; margin-right: 18px; }
 .lend-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 6px 0 10px; color: var(--ink-2); }
 .lend-stats strong { color: var(--ink); }
+
+/* Header links slide sideways: the arrow on the right moves them along, and the one on the left only shows after that. */
+.promo-rail { display: flex; align-items: center; gap: 8px; }
+.promo-rail .promos { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: hidden; scroll-behavior: smooth; scrollbar-width: none; }
+.promo-rail .promo { flex: none; white-space: nowrap; }
+.promo-arrow { flex: none; width: 28px; height: 28px; border-radius: 999px; border: 1px solid var(--rule-2); background: rgb(255 255 255 / 0.05); color: var(--ink); font-size: 1.05rem; line-height: 1; cursor: pointer; padding: 0 0 2px; }
+.promo-arrow:hover { background: rgb(79 140 255 / 0.18); border-color: var(--glow-a); }
+.promo-arrow[hidden] { display: none; }
+@media (max-width: 760px) { .promo-rail .promos { overflow-x: auto; } }

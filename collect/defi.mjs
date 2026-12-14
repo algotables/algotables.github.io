@@ -23,10 +23,6 @@ const TINYMAN_APP = 1002541853; // Tinyman v2's validator app: every pool accoun
 // are then read once a day.
 export const ALPHA_CREATOR = '5P5Y6HTWUNG2E3VXBQDZN3ENZD3JPAIR5PKT3LOYJAPAUKOLFD6KANYTRY';
 const USDC_ID = 31566704;
-// Lofty: each property is its own token made by this account, and each property's liquidity pool is an account with no keys of its own
-// that holds that one token and USDL ("USD Lofty", Lofty's dollar token, counted here as $1 as Lofty states).
-export const LOFTY_CREATOR = 'LOFTYRITC3QUX6TVQBGT3BARKWAZDEB2TTJWYQMH6YITKNH7IOMWRLC7SA';
-export const USDL_ID = 3006211886;
 // Alpha Arcade staking: found from the staking page's own reads. One account holds the staked ALPHA and receives the USDC trading fees;
 // the page states that 70% of fees go to ALPHA stakers. Value = ALPHA held x Tinyman's ALPHA price; yearly rate = 70% of 7 days of USDC in, scaled.
 export const ALPHA_STAKE = 'X7YSJCJBNHXR3WHOCZ7JLAOIUICU343QR23FC5BSGNXTB5ESXYQBRHN5SA';
@@ -41,6 +37,21 @@ export function tallyFeesIn(txns, address) {
   };
   for (const t of txns) walk(t);
   return usd;
+}
+// Haystack staking: the HAY escrow takes in USDC from one Haystack fee account and that is what stakers share; the yearly
+// rate is 7 days of it scaled, over the staked HAY at Tinyman's price.
+export async function hayFeesTotal(nowSec) {
+  const after = new Date((nowSec - 7 * 86400) * 1000).toISOString();
+  const txns = [];
+  let next = '';
+  for (let page = 0; page < 4; page++) {
+    const j = await getJSON(`${IDX}/v2/accounts/${HAY_ESCROW}/transactions?asset-id=${USDC_ID}&after-time=${after}&limit=1000${next}`);
+    txns.push(...(j?.transactions ?? []));
+    if (!j?.['next-token']) { next = null; break; }
+    next = `&next=${j['next-token']}`;
+  }
+  if (next !== null) throw new Error('incomplete');
+  return { fees7: tallyFeesIn(txns, HAY_ESCROW), at: nowSec };
 }
 export async function alphaStakeTotal(nowSec) {
   const held = await getJSON(`${ALGOD}/v2/accounts/${ALPHA_STAKE}/assets/${ALPHA_ID}`, { allow: [404] });
@@ -218,57 +229,23 @@ async function pactTotal() {
   return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units, fees, farms };
 }
 
-// The USDL held by Lofty's pools. USDL holders with at least $1 are listed; each unknown one is checked once (no keys of its own,
-// no rekey, USDL plus exactly one other token, made by Lofty's account) and remembered, so later runs only read the list.
-export async function loftyTotal(D, nowSec, reserveMs) {
-  const known = { ...(D.lofty?.known ?? {}) };
-  const holders = [];
-  let next = '';
-  for (let page = 0; page < 8; page++) {
-    const j = await getJSON(`${IDX}/v2/assets/${USDL_ID}/balances?currency-greater-than=999999&limit=1000${next}`);
-    holders.push(...(j?.balances ?? []));
-    if (!j?.['next-token']) { next = null; break; }
-    next = `&next=${j['next-token']}`;
-  }
-  if (next !== null) throw new Error('incomplete');
-  const made = {};
-  for (const b of holders) {
-    if (known[b.address] !== undefined) continue;
-    if (spent(reserveMs)) break;
-    const a = (await getJSON(`${IDX}/v2/accounts/${b.address}?exclude=created-assets,created-apps,apps-local-state`))?.account ?? {};
-    const others = (a.assets ?? []).filter((x) => x['asset-id'] !== USDL_ID && x.amount > 0);
-    let pool = !a['sig-type'] && !a['auth-addr'] && others.length === 1;
-    if (pool) {
-      const id = others[0]['asset-id'];
-      made[id] ??= (await getJSON(`${IDX}/v2/assets/${id}`, { allow: [404] }))?.asset?.params?.creator === LOFTY_CREATOR;
-      pool = made[id];
-    }
-    known[b.address] = pool ? 1 : 0;
-  }
-  let usd = 0;
-  let count = 0;
-  for (const b of holders) if (known[b.address] === 1) { usd += b.amount / 1e6; count++; }
-  if (!count) throw new Error('no pools found');
-  return { usd, pools: count, known, at: nowSec };
-}
-
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
   const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact?.farms !== undefined && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && D.alpha.open && nowSec - D.alpha.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
-  const loftyDue = !(D.lofty?.at && nowSec - D.lofty.at < 24 * 3600);
+  const hayFeesDue = !(D.hayFees?.at && nowSec - D.hayFees.at < 24 * 3600);
   const feesDue = !tinyDue && D.tiny?.list && !(D.tinyRates?.at && nowSec - D.tinyRates.at < 20 * 3600);
-  if (!smallDue && !tinyDue && !alphaDue && !loftyDue && !stakeDue && !feesDue) return 'fresh';
+  if (!smallDue && !tinyDue && !alphaDue && !stakeDue && !hayFeesDue && !feesDue) return 'fresh';
   const got = [];
   if (alphaDue) {
     try { D.alpha = await alphaTotal(D, nowSec, reserveMs); got.push('Alpha Arcade'); } catch (e) { got.push(`Alpha Arcade failed: ${e.message}`); }
   }
+  if (hayFeesDue) {
+    try { D.hayFees = await hayFeesTotal(nowSec); got.push('Haystack staking'); } catch (e) { got.push(`Haystack staking failed: ${e.message}`); }
+  }
   if (stakeDue) {
     try { D.alphaStake = await alphaStakeTotal(nowSec); got.push('Alpha staking'); } catch (e) { got.push(`Alpha staking failed: ${e.message}`); }
-  }
-  if (loftyDue) {
-    try { D.lofty = await loftyTotal(D, nowSec, reserveMs); got.push('Lofty'); } catch (e) { got.push(`Lofty failed: ${e.message}`); }
   }
   if (feesDue) {
     try { D.tinyRates = await tinyPoolRates(D, nowSec); got.push('Tinyman rates'); } catch (e) { got.push(`Tinyman rates failed: ${e.message}`); }
@@ -326,7 +303,7 @@ export function buildDefi(D, markets, own = {}) {
     { name: 'Alpha Arcade', url: 'https://alphaarcade.com', category: 'Prediction Market', tvl: D.alpha?.usd },
     { name: 'Tinyman', url: 'https://tinyman.org', category: 'Dexs', tvl: D.tiny?.usd },
     { name: 'Alpha Arcade staking', url: 'https://www.alphaarcade.com/stake', category: 'Staking', tvl: D.alphaStake?.usd, rate: D.alphaStake?.rate },
-    { name: 'Lofty', url: 'https://www.lofty.ai', category: 'Real estate pools (USDL side)', tvl: D.lofty?.usd },
+    { name: 'Lofty', url: 'https://www.lofty.ai', category: 'Tokenised property', tvl: own.lofty },
     { name: 'Pact', url: 'https://pact.fi', category: 'Dexs', tvl: D.pact?.usd },
     { name: 'Haystack', url: 'https://hay.app', category: 'Staking', tvl: D.hay ? D.hay.staked * D.hay.price : null },
     { name: 'Myth Finance dualSTAKE', url: 'https://myth.finance', category: 'Liquid Staking', tvl: D.myth && algoUsd ? D.myth.algo * algoUsd : null },

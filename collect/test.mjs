@@ -19,7 +19,7 @@ import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
 import { refreshLofty, buildLofty } from './lofty.mjs';
 import { groupMarkets, buildPredictions } from './defi.mjs';
-import { buildDefi, refreshHaystackPages, loftyTotal, LOFTY_CREATOR, USDL_ID, tallyFeesIn } from './defi.mjs';
+import { buildDefi, refreshHaystackPages, tallyFeesIn } from './defi.mjs';
 import { buildYield } from './yield.mjs';
 import { tallyTransfers } from './tokens.mjs';
 import { buildBuilders } from './builders.mjs';
@@ -575,16 +575,17 @@ const defiFixture = buildDefi({ at: nowSec, alpha: { usd: 170000 }, tiny: { usd:
   const partial = buildDefi({ at: nowSec, pact: null, hay: null, myth: null, history: [] }, { coins: [] }, { reti: 5e6, xalgo: null, folks: null });
   assert(partial.protocols.length === 1 && partial.tvl === 5e6 && buildDefi({ at: nowSec }, null, {}) === null, 'a protocol that cannot be read is left out, and nothing is shown with nothing counted');
 }
-const yieldFixture = buildYield({ algoUsd: 0.1, ways: { rows: [{ key: 'xalgo', staked: 2e8, net: 0.043 }, { key: 'reti', staked: 7e8, net: 0.04 }, { key: 'talgo', staked: 1000, net: 0.044 }] }, lending: { asOf: nowSec, rows: [{ unit: 'USDC', id: 31566704, depositRate: 0.032, depositsUsd: 9e6 }, { unit: 'USDC', id: 31566704, depositRate: 0.04, depositsUsd: 20_000 }, { unit: 'DUST', id: 5, depositRate: 0.5, depositsUsd: 500 }, { unit: 'OLD', id: 6, depositRate: 0.1, depositsUsd: 9e6, depreciated: true }] }, pact: { farms: { 77: 0.0113 }, fees: [{ name: 'ALGO/USDC', addr: 'PACTADDR', pid: '77', usd: 100000, fees7: 234 }, { name: 'X/Y', usd: 50000, fees7: 0 }, { name: 'C/L', usd: 60000, fees7: 700, type: 'CLAMM' }] } });
-assert(yieldFixture.ways === 4 && yieldFixture.stake.length === 1, 'earn rows exist: xALGO staking (not Réti, not the tiny tALGO), two USDC lending pools and a pool');
-  assert(yieldFixture.lending.find((r) => r.usd === 9e6).provider === 'Folks Finance lending' && yieldFixture.lending.find((r) => r.usd === 20_000).provider === 'Folks Finance lending (isolated)' && yieldFixture.rows.find((r) => r.kind === 'Pool').url === 'https://hay.app/pools/pact/PACTADDR' && yieldFixture.rows.find((r) => r.name === 'xALGO staking').url === 'https://hay.app/asset/0' && yieldFixture.lending.every((r) => r.url === 'https://hay.app/asset/31566704'), 'the bigger of two Folks pools for an asset is main, the other isolated; each row links to its own Haystack page');
+const yieldFixture = buildYield({ algoUsd: 0.1, hay: { staked: 1e6, price: 0.01 }, hayFees: { fees7: 10 }, alphaStake: { rate: 0.07, usd: 50_000 }, lofty: { rows: [{ addr: '5604 Brownfield', poolId: 9000000002190001, apyUsd: 0.39, usdSide: 700, pool: 2400 }] }, ways: { rows: [{ key: 'xalgo', staked: 2e8, net: 0.043 }, { key: 'reti', staked: 7e8, net: 0.04 }, { key: 'talgo', staked: 1000, net: 0.044 }] }, lending: { asOf: nowSec, rows: [{ unit: 'USDC', id: 31566704, depositRate: 0.032, depositsUsd: 9e6 }, { unit: 'USDC', id: 31566704, depositRate: 0.04, depositsUsd: 20_000 }, { unit: 'DUST', id: 5, depositRate: 0.5, depositsUsd: 500 }, { unit: 'OLD', id: 6, depositRate: 0.1, depositsUsd: 9e6, depreciated: true }] }, pact: { farms: { 77: 0.0113 }, fees: [{ name: 'ALGO/USDC', addr: 'PACTADDR', pid: '77', usd: 100000, fees7: 234 }, { name: 'X/Y', usd: 50000, fees7: 0 }, { name: 'C/L', usd: 60000, fees7: 700, type: 'CLAMM' }] } });
+assert(yieldFixture.stake.some((r) => r.name === 'HAY' && r.url === 'https://hay.app/stake') && yieldFixture.stake.some((r) => r.name === 'ALPHA') && yieldFixture.rows.some((r) => r.provider === 'Lofty' && r.cta === 'Earn on Lofty' && r.url === 'https://amm.lofty.ai/deposit/9000000002190001'), 'HAY and ALPHA staking and Lofty pools are in Earn');
+  assert(yieldFixture.stake.filter((r) => r.name === 'ALGO').length === 1, 'earn rows exist: xALGO staking (not Réti, not the tiny tALGO), two USDC lending pools and a pool');
+  assert(yieldFixture.lending.find((r) => r.usd === 9e6).provider === 'Folks Finance lending' && yieldFixture.lending.find((r) => r.usd === 20_000).provider === 'Folks Finance lending (isolated)' && yieldFixture.rows.find((r) => r.provider === 'Pact').url === 'https://hay.app/pools/pact/PACTADDR' && yieldFixture.rows.find((r) => r.provider.startsWith('Folks Finance liquid staking')).url === 'https://hay.app/asset/0' && yieldFixture.lending.every((r) => r.url === 'https://hay.app/asset/31566704'), 'the bigger of two Folks pools for an asset is main, the other isolated; each row links to its own Haystack page');
 const loftyFixture = await (async () => {
   const realFetch = globalThis.fetch;
   const seen = [];
   globalThis.fetch = async (url, init) => {
     seen.push([String(url), init?.headers?.Authorization]);
     const u = String(url);
-    const json = u.includes('/amm/pools') ? { pools: [{ propertyId: 'p1', active: true, liquidity: { baseUSD: 300e6, quoteUSD: 200e6 }, apy7d: { base: 0.1 }}] } : { result: { properties: [{ id: 'p1', address_line1: '1 <b>Main</b> St', city: 'Austin', state: 'TX', property_type: 'single family', tokens: 1000, num_sold: 900, total_investment: 50000, monthly_rent: 400, projected_rental_yield: 9.6, assetId: 5 }, { id: 'p2', address_line1: '2 Oak', tokens: 10, total_investment: 20000, monthly_rent: 100, projected_rental_yield: 6 }], meta: { next: null } } };
+    const json = u.includes('/amm/pools') ? { pools: [{ poolId: 9000000000000001, propertyId: 'p1', active: true, liquidity: { baseUSD: 300e6, quoteUSD: 200e6 }, apy30d: { quote: 0.39 }, apy7d: { quote: 0.1 }}] } : { result: { properties: [{ id: 'p1', slug: '1-Main-St_Austin-TX-78701', address_line1: '1 <b>Main</b> St', city: 'Austin', state: 'TX', property_type: 'single family', tokens: 1000, num_sold: 900, total_investment: 50000, monthly_rent: 400, projected_rental_yield: 9.6, assetId: 5 }, { id: 'p2', address_line1: '2 Oak', tokens: 10, total_investment: 20000, monthly_rent: 100, projected_rental_yield: 6 }], meta: { next: null } } };
     return { ok: true, status: 200, json: async () => json, text: async () => JSON.stringify(json), headers: { get: () => null } };
   };
   const L = { at: null, props: [], pools: [] };
@@ -642,30 +643,14 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   assert(tallyFeesIn([mk('S', 5e6), mk('X', 9e6), mk('S', 1e6, 7), { 'inner-txns': [mk('S', 2e6)] }], 'S') === 7, 'staking fees count USDC received by the pool, inner transfers included');
 }
 {
-  const realFetch = globalThis.fetch;
-  const asset = (creator) => ({ asset: { params: { creator } } });
-  const accts = { POOL1: { assets: [{ 'asset-id': USDL_ID, amount: 5e6 }, { 'asset-id': 11, amount: 9 }] }, USER: { 'sig-type': 'msig', assets: [{ 'asset-id': USDL_ID, amount: 7e6 }, { 'asset-id': 11, amount: 1 }] }, OTHER: { assets: [{ 'asset-id': USDL_ID, amount: 3e6 }, { 'asset-id': 12, amount: 1 }] }, TWO: { assets: [{ 'asset-id': USDL_ID, amount: 2e6 }, { 'asset-id': 11, amount: 1 }, { 'asset-id': 13, amount: 1 }] } };
-  let reads = 0;
-  globalThis.fetch = async (url) => {
-    reads++;
-    const u = String(url);
-    const json = u.includes(`/assets/${USDL_ID}/balances`) ? { balances: Object.entries({ POOL1: 5e6, USER: 7e6, OTHER: 3e6, TWO: 2e6 }).map(([address, amount]) => ({ address, amount })) } : u.includes('/v2/accounts/') ? { account: accts[u.split('/v2/accounts/')[1].split('?')[0]] } : u.endsWith('/assets/11') ? asset(LOFTY_CREATOR) : asset('SOMEONE');
-    return { ok: true, status: 200, json: async () => json, text: async () => JSON.stringify(json), headers: { get: () => null } };
-  };
-  const L = await loftyTotal({}, 1000, 0);
-  assert(L.pools === 1 && L.usd === 5 && L.known.POOL1 === 1 && L.known.USER === 0 && L.known.OTHER === 0 && L.known.TWO === 0, "Lofty pools are keyless accounts holding USDL and one token made by Lofty; users, other tokens and multi-token holders are not");
-  const before = reads;
-  const L2 = await loftyTotal({ lofty: L }, 2000, 0);
-  assert(reads - before === 1 && L2.usd === 5, 'a known holder is not looked up again');
-  globalThis.fetch = realFetch;
-}
-{
-  const re = await readFile(`${dir}/site/real-estate/index.html`, 'utf8');
+  const re = await readFile(`${dir}/site/properties/index.html`, 'utf8');
+  const prop = await readFile(`${dir}/site/property/5/index.html`, 'utf8');
   const pr = await readFile(`${dir}/site/predictions/index.html`, 'utf8');
   const home0 = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(re.includes('<h1>Real estate</h1>') && re.includes('1 &lt;b&gt;Main&lt;/b&gt; St') && !re.includes('<b>Main') && re.includes('Lofty') && !/lofty\.ai\/(?!")/.test(re.replace(/https:\/\/www\.lofty\.ai"/g, '')) && /DefiLlama/i.test(re) === false, 'the Real estate page shows escaped Lofty properties and links only to Lofty');
+  assert(re.includes('<h1>Properties</h1>') && re.includes('1 &lt;b&gt;Main&lt;/b&gt; St') && !re.includes('<b>Main') && re.includes('href="../property/5/"') && !/Real estate/i.test(re), 'the Properties page shows escaped Lofty properties, each linking to its own page');
+  assert(prop.includes('Buy on Lofty') && prop.includes('https://www.lofty.ai/property_deal/1-Main-St_Austin-TX-78701') && prop.includes('https://amm.lofty.ai/deposit/9000000000000001') && prop.includes('Earn on Lofty') && prop.includes('1 &lt;b&gt;Main&lt;/b&gt; St') && !prop.includes('<b>Main'), 'a property page has Buy on Lofty and its pool, both linking to Lofty');
   assert(pr.includes('<h1>Predictions</h1>') && pr.includes('Will it rain?') && pr.includes('Trade on Alpha Arcade'), 'the Predictions page lists open markets');
-  assert(home0.includes('href="real-estate/"') && home0.includes('href="predictions/"') && re.includes('href="../predictions/"') && pr.includes('href="../real-estate/"'), 'home cards and the More menu reach both pages');
+  assert(home0.includes('href="properties/"') && home0.includes('href="predictions/"') && re.includes('href="../predictions/"') && pr.includes('href="../properties/"'), 'home cards and the More menu reach both pages');
 }
 {
   const realFetch = globalThis.fetch;
@@ -695,7 +680,8 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
 assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){7}<\/div>/.test(token100), 'the menu has a More list holding the seven quieter pages');
-assert((await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('class="buy small" href="https://hay.app/asset/100"'), 'a token with a Haystack page has a Haystack button in the Tokens table');
+assert(!(await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('hay.app/asset'), 'the Tokens table has no Haystack buttons: they live on each token page');
+assert(token100.includes('href="https://hay.app/pools/pact/') || token100.includes('href="https://hay.app/pools/tinyman/'), "a token page's liquidity pools link to each pool on Haystack");
 {
   const txns = [{ 'tx-type': 'axfer', sender: A, 'asset-transfer-transaction': { 'asset-id': 100, amount: 7, receiver: B } }, { 'tx-type': 'appl', sender: B, 'inner-txns': [{ 'tx-type': 'axfer', sender: B, 'asset-transfer-transaction': { 'asset-id': 100, amount: 3, receiver: A } }, { 'tx-type': 'axfer', sender: B, 'asset-transfer-transaction': { 'asset-id': 999, amount: 50, receiver: A } }, { 'tx-type': 'axfer', sender: A, 'asset-transfer-transaction': { 'asset-id': 100, amount: 0, receiver: A } }] }];
   const t = tallyTransfers(txns, 100, A);
@@ -708,8 +694,8 @@ assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"')
 {
   const yieldHtml = await readFile(`${dir}/site/earn/index.html`, 'utf8');
   const names = yieldFixture.rows.map((r) => r.name);
-  assert(!names.includes('DUST') && !names.includes('OLD') && !names.includes('X/Y') && !names.includes('C/L') && yieldFixture.rows.every((r) => r.url.startsWith('https://hay.app/')), 'earn lists measured ways only (no tiny, deprecated, zero-fee or concentrated ones), each pointing at a Haystack page');
-  assert(Math.abs(yieldFixture.rows.find((r) => r.kind === 'Pool').rate - ((234 * 365) / 7 / 100000 + 0.0113)) < 1e-9 && yieldFixture.rows.find((r) => r.kind === 'Pool').how.includes('farm 1.1%'), 'a Pact pool rate is its 7-day fees scaled to a year over what it holds');
+  assert(!names.includes('DUST') && !names.includes('OLD') && !names.includes('X/Y') && !names.includes('C/L') && yieldFixture.rows.every((r) => r.url.startsWith('https://hay.app/') || r.cta), 'earn lists measured ways only (no tiny, deprecated, zero-fee or concentrated ones), each pointing at a Haystack page');
+  assert(Math.abs(yieldFixture.rows.find((r) => r.provider === 'Pact').rate - ((234 * 365) / 7 / 100000 + 0.0113)) < 1e-9 && yieldFixture.rows.find((r) => r.provider === 'Pact').how.includes('farm 1.1%'), 'a Pact pool rate is its 7-day fees scaled to a year over what it holds');
   assert(yieldHtml.includes('<h1>Earn</h1>') && (yieldHtml.match(/Earn on Haystack/g) || []).length >= 2 && !/DefiLlama/.test(yieldHtml) && !/style="/.test(yieldHtml), 'the Earn page renders with Haystack buttons and no DefiLlama');
   assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('earn/'), 'the home page has an Earn card');
 }

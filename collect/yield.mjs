@@ -5,16 +5,22 @@ const FLOOR = 10_000; // dollars in it: a tiny pool's rate isn't a way to earn
 const HEADLINE_FLOOR = 100_000;
 const HAY = 'https://hay.app';
 // The staking Haystack lists under Yield: Folks Finance's xALGO and Tinyman's tALGO.
-const STAKING = { xalgo: ['xALGO staking', 'Folks Finance'], talgo: ['tALGO staking', 'Tinyman'] };
+const STAKING = { xalgo: ['Folks Finance liquid staking (get xALGO)', 'Folks Finance'], talgo: ['Tinyman liquid staking (get tALGO)', 'Tinyman'] };
 
-export function buildYield({ ways, lending, pact, tinyRates, algoUsd }) {
+export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFees, alphaStake, lofty }) {
   const stake = [];
   for (const w of ways?.rows ?? []) {
     const [name, provider] = STAKING[w.key] ?? [];
     if (!name || !(w.net > 0) || !(w.staked > 0) || !(algoUsd > 0)) continue;
     const usd = w.staked * algoUsd;
-    if (usd >= FLOOR) stake.push({ kind: 'Stake', name, provider, how: 'paid over 30 days, yearly, after fees', rate: w.net, usd, url: `${HAY}/asset/0` });
+    if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALGO', provider: name, how: 'paid over 30 days, yearly, after fees', rate: w.net, usd, url: `${HAY}/asset/0` });
   }
+  // Other tokens that pay holders for staking them.
+  if (hay?.staked > 0 && hay?.price > 0 && hayFees?.fees7 > 0) {
+    const usd = hay.staked * hay.price;
+    if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'HAY', provider: 'Haystack staking', how: 'USDC fees paid in 7 days, yearly', rate: (hayFees.fees7 * 365) / 7 / usd, usd, url: `${HAY}/stake`, cta: 'Stake on Haystack' });
+  }
+  if (alphaStake?.rate > 0 && alphaStake.usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALPHA', provider: 'Alpha Arcade staking', how: "stakers' 70% of USDC fees, 7 days, yearly", rate: alphaStake.rate, usd: alphaStake.usd, url: 'https://www.alphaarcade.com/stake', cta: 'Stake on Alpha Arcade' });
   // Folks Finance has a main pool and an isolated pool for some assets: the biggest pool of an asset is the main one.
   const lend = [];
   const byAsset = new Map();
@@ -37,6 +43,10 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd }) {
   for (const [addr, t] of Object.entries(tinyRates?.pools ?? {})) {
     const rate = t.fees + t.farm;
     if (rate > 0 && t.usd >= FLOOR) pools.push({ kind: 'Pool', name: t.name, provider: 'Tinyman', how: t.farm > 0 ? `fees ${(t.fees * 100).toFixed(1)}% + farm ${(t.farm * 100).toFixed(1)}%` : 'fees, yearly (Tinyman)', fees: t.fees, farm: t.farm, rate, usd: t.usd, url: `${HAY}/pools/tinyman/${addr}` });
+  }
+  // Lofty's own pools: the USD side of each property's pool, at Lofty's 30-day rate. Small pools are listed with their size.
+  for (const r of lofty?.rows ?? []) {
+    if (r.poolId && r.apyUsd > 0 && r.usdSide >= 500) pools.push({ kind: 'Pool', name: `${r.addr ?? 'Property'} / USD`, provider: 'Lofty', how: '30-day rate, USD side', rate: r.apyUsd, usd: r.pool ?? r.usdSide, url: `https://amm.lofty.ai/deposit/${r.poolId}`, cta: 'Earn on Lofty' });
   }
   const byRate = (a, b) => b.rate - a.rate;
   stake.sort(byRate);

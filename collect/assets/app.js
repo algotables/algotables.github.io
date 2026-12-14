@@ -1789,3 +1789,23 @@ keepMenuPlace();
   });
   window.addEventListener('resize', () => { const d = menu(); if (d?.open) d.open = false; });
 }
+
+// Header links: the right arrow slides the row along; the left arrow only appears once it has been used.
+(() => {
+  const rail = document.querySelector('.promo-rail');
+  if (!rail) return;
+  const row = rail.querySelector('.promos');
+  const prev = rail.querySelector('.promo-arrow.prev');
+  const next = rail.querySelector('.promo-arrow.next');
+  let moved = false;
+  const sync = () => {
+    const more = row.scrollLeft + row.clientWidth < row.scrollWidth - 4;
+    next.hidden = !more;
+    prev.hidden = !(moved && row.scrollLeft > 4);
+  };
+  next.addEventListener('click', () => { moved = true; row.scrollBy({ left: Math.max(120, row.clientWidth * 0.8), behavior: 'smooth' }); setTimeout(sync, 450); });
+  prev.addEventListener('click', () => { row.scrollBy({ left: -Math.max(120, row.clientWidth * 0.8), behavior: 'smooth' }); setTimeout(sync, 450); });
+  row.addEventListener('scroll', sync, { passive: true });
+  window.addEventListener('resize', sync);
+  sync();
+})();

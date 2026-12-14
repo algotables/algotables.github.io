@@ -47,7 +47,7 @@ const PROMOS = JSON.parse(readFileSync(new URL('../registry/promos.json', import
 function promoBar() {
   const shown = PROMOS.promos.filter((p) => p.show && /^https:\/\//.test(p.url ?? ''));
   if (!shown.length) return '';
-  return `<div class="promos" aria-label="${esc(PROMOS.label)}">${shown.map((p) => `<a class="promo" href="${esc(p.url)}" rel="noopener${p.sponsored ? ' sponsored' : ''}"><strong>${esc(p.name)}</strong> ${esc(p.text)}</a>`).join('')}</div>`;
+  return `<div class="promo-rail"><button type="button" class="promo-arrow prev" aria-label="Show earlier links" hidden>‹</button><div class="promos" aria-label="${esc(PROMOS.label)}">${shown.map((p) => `<a class="promo" href="${esc(p.url)}" rel="noopener${p.sponsored ? ' sponsored' : ''}"><strong>${esc(p.name)}</strong> ${esc(p.text)}</a>`).join('')}</div><button type="button" class="promo-arrow next" aria-label="Show more links" hidden>›</button></div>`;
 }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -98,7 +98,7 @@ const stakerOf = (address) => {
 const stakerTitle = (x) => `${x.name}, ${x.pool ? `pool ${x.pool.pool}` : x.note}`;
 // Liquidity pools (Tinyman and Pact), from the collector: { addr: [dex, sideA, sideB, dollars] }, and what each asset is called.
 let POOLS = { pools: {}, units: {}, hay: {} };
-let HAS = { earn: false, realEstate: false, predictions: false }; // pages that exist this run, so the menu never links to one that doesn't
+let HAS = { earn: false, properties: false, predictions: false }; // pages that exist this run, so the menu never links to one that doesn't
 const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
 const pairOf = (pool) => `${unitOfAsset(pool[1])}/${unitOfAsset(pool[2])}`;
 const accountLink = (address, name, root) => {
@@ -132,7 +132,7 @@ function page({ title, description, depth, active, body, meta, root }) {
   ];
   // The quieter pages sit under More.
   const MORE = [
-    ...(HAS.realEstate ? [['real-estate/index.html', 'Real estate']] : []),
+    ...(HAS.properties ? [['properties/index.html', 'Properties']] : []),
     ...(HAS.predictions ? [['predictions/index.html', 'Predictions']] : []),
     ['builders/index.html', 'Builders'],
     ['flows/index.html', 'Flows'],
@@ -471,7 +471,7 @@ ${xcard('🛠️', 'Builders', 'builders/', 'What is being built on Algorand, in
 ${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', a24?.apps ? `${n0(a24.apps)} apps in use today` : '')}
 ${xcard('💎', 'DeFi', 'defi/', 'Value locked and the protocols behind it.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
 ${yields ? xcard('🌱', 'Earn', 'earn/', 'Lending and pools with measured rates, each one a click from Haystack.', `${n0(yields.ways)} ways to earn`) : ''}
-${lofty ? xcard('🏠', 'Real estate', 'real-estate/', 'Rental homes owned as Algorand tokens.', `${n0(lofty.properties)} properties, ${usd(lofty.monthlyRent)} rent a month`) : ''}
+${lofty ? xcard('🏠', 'Properties', 'properties/', 'Rental homes owned as Algorand tokens.', `${n0(lofty.properties)} properties, ${usd(lofty.monthlyRent)} rent a month`) : ''}
 ${predictions ? xcard('🔮', 'Predictions', 'predictions/', 'Open markets on what happens next.', `${usd(predictions.usd)} in ${n0(predictions.count)} markets`) : ''}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
@@ -493,7 +493,7 @@ ${todayBand}
 
 // Every file under /data, by the page it comes from. The tests check this list against what a build writes.
 export const DATA_FILES = [
-  { page: 'Real estate', href: 'real-estate/', what: "Lofty's tokenised rental properties: total investment, monthly rent, projected yield and pool size.", files: ['real-estate.json'] },
+  { page: 'Properties', href: 'properties/', what: "Lofty's tokenised rental properties: total investment, monthly rent, projected yield and pool size.", files: ['properties.json'] },
   { page: 'Predictions', href: 'predictions/', what: 'Open Alpha Arcade markets with the USDC each holds.', files: ['predictions.json'] },
   { page: 'Earn', href: 'earn/', what: 'Measured ways to earn that Haystack can do: Folks Finance lending and Pact pools, with the yearly rate and what is in each.', files: ['earn.json'] },
   { page: 'Validation', href: 'validation/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['validation.json', 'validation-monthly.csv', 'validation-daily.csv'] },
@@ -1415,7 +1415,7 @@ ${d.protocols.length ? `<h2>Protocols</h2>\n${table('defi-protocols', columns, d
 // Earn: the ways to earn that Haystack can do, each rate measured here, each row ending at Haystack.
 function earnPage({ y, meta, lend = '' }) {
   const cash = (v) => `$${compact(v)}`;
-  const go = (x) => `<a class="buy small" href="${esc(x.url)}" rel="noopener" target="_blank">Earn on Haystack<span aria-hidden="true">↗</span></a>`;
+  const go = (x) => `<a class="buy small" href="${esc(x.url)}" rel="noopener" target="_blank">${esc(x.cta ?? 'Earn on Haystack')}<span aria-hidden="true">↗</span></a>`;
   const stats = [
     [pct(y.best.rate, 1), 'Top rate, pools of $100K+', `${y.best.name} on ${y.best.provider}`],
     [String(y.ways), 'Ways to earn', 'each rate measured'],
@@ -1430,37 +1430,67 @@ function earnPage({ y, meta, lend = '' }) {
   const section = (id, title, blurb, rows, what) => (rows.length ? `<h2>${title}</h2>\n<p class="lede">${blurb}</p>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' } })}` : '');
   const body = `
 ${pageHero('EARN · MEASURED', 'Earn', 'Put USDC and ALGO to work on Algorand. Rates are measured, and each one ends at Haystack.', stats)}
-${section('earn-stake', 'Stake', 'Stake ALGO and get a token back that keeps earning. The rate is what stakers were actually paid over 30 days, after the provider\'s fee.', y.stake, 'Way to stake')}
+${section('earn-stake', 'Stake', 'Put ALGO, HAY or ALPHA to work. ALGO\'s rate is what stakers were actually paid over 30 days, after the provider\'s fee; HAY and ALPHA stakers share the USDC fees their platform takes in.', y.stake, 'Asset')}
 ${section('earn-lending', 'Lend', 'Deposit and earn from borrowers. The rate is the pool\'s own, read from the chain. Where Folks Finance has a second, isolated pool for an asset, it is listed separately.', y.lending, 'Asset')}
 ${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC and history</summary>\n${lend}\n</details>` : ''}
-${section('earn-pools', 'Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate, plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).', y.pools, 'Pool')}
+${section('earn-pools', 'Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate (Lofty\'s own 30-day rate for its property pools), plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).', y.pools, 'Pool')}
 <p class="downloads">Only ways with $10K or more in them. Rates move with activity and are not a promise. Other ways to stake ALGO are on the <a href="../stake/">Stake page</a>. Download: <a href="../data/earn.json">JSON</a></p>`;
   return page({ title: 'Earn · ALGO Tables', description: 'Where USDC and ALGO earn on Algorand, with each rate measured from the chain and Pact, and a button to earn it on Haystack.', depth: 1, active: 'Earn', body, meta });
 }
 
-// Real estate: tokenised rental property on Algorand (Lofty). Lofty's own listings and pools; the figures are Lofty's.
-function realEstatePage({ l, meta }) {
+// Properties: tokenised rental property on Algorand (Lofty). Each property is an Algorand token, so the pages work like token pages.
+// Lofty's own listings and pools; the figures are Lofty's.
+const loftyHome = (x) => (x.slug ? `https://www.lofty.ai/property_deal/${encodeURI(x.slug)}` : 'https://www.lofty.ai');
+const loftyPool = (x) => (x.poolId ? `https://amm.lofty.ai/deposit/${x.poolId}` : null);
+function propertiesPage({ l, meta }) {
   const cash = (v) => `$${compact(v)}`;
   const stats = [
-    [n0(l.properties), 'Properties tokenised', 'each one an Algorand token'],
-    [cash(l.invested), 'Total investment', "across every property, as Lofty lists it"],
+    [n0(l.properties), 'Properties', 'each one an Algorand token'],
+    [cash(l.invested), 'Total investment', 'across every property, as Lofty lists it'],
     [cash(l.monthlyRent), 'Rent a month', 'across every property, as Lofty lists it'],
     l.medianYield > 0 ? [`${n1(l.medianYield)}%`, 'Median projected rental yield', "Lofty's projection"] : null,
     l.poolUsd > 0 ? [cash(l.poolUsd), 'In trading pools', `${n0(l.pools)} pools`] : null,
   ].filter(Boolean);
   const columns = [
-    { key: 'addr', label: 'Property', html: (x) => `<strong>${esc(x.addr ?? '—')}</strong><span class="muted sub">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(x.type)}` : ''}</span>`, sort: (x) => x.addr ?? '' },
+    { key: 'addr', label: 'Property', html: (x) => `${x.asset ? `<a class="tok" href="../property/${x.asset}/">${esc(x.addr ?? '—')}</a>` : `<strong>${esc(x.addr ?? '—')}</strong>`}<span class="muted sub">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(x.type)}` : ''}</span>`, sort: (x) => x.addr ?? '' },
     { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'rent', label: 'Rent a month', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'yieldPct', label: 'Projected yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—') },
     { key: 'pool', label: 'Pool', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
   ];
   const body = `
-${pageHero('REAL ESTATE · ON ALGORAND', 'Real estate', 'Rental homes owned as Algorand tokens, each one paying its share of the rent.', stats)}
+${pageHero('PROPERTIES · ON ALGORAND', 'Properties', 'Rental homes owned as Algorand tokens, each one paying its share of the rent.', stats)}
 <p class="lede">${n0(l.properties)} properties, each an Algorand token, with ${cash(l.monthlyRent)} of rent a month between them.</p>
-${table('real-estate', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' } })}
-<p class="downloads">Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>. Download: <a href="../data/real-estate.json">JSON</a></p>`;
-  return page({ title: 'Real estate · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Real estate', body, meta });
+${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' } })}
+<p class="downloads">Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>. Download: <a href="../data/properties.json">JSON</a></p>`;
+  return page({ title: 'Properties · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Properties', body, meta });
+}
+
+function propertyPage({ x, pages, meta }) {
+  const home = loftyHome(x);
+  const poolUrl = loftyPool(x);
+  const hasToken = x.asset && pages.has(x.asset);
+  const stats = [
+    x.invested > 0 ? [`$${compact(x.invested)}`, 'Total investment', "as Lofty lists it"] : null,
+    x.rent > 0 ? [`$${n0(x.rent)}`, 'Rent a month', "as Lofty lists it"] : null,
+    x.yieldPct > 0 ? [`${n1(x.yieldPct)}%`, 'Projected rental yield', "Lofty's projection"] : null,
+    x.tokens > 0 ? [n0(x.tokens), 'Tokens', x.sold > 0 ? `${n0(x.sold)} sold` : ''] : null,
+  ].filter(Boolean);
+  const poolCols = [
+    { key: 'name', label: 'Pool', html: () => `<strong>${esc(x.addr ?? 'Pool')}</strong><span class="muted sub">Lofty pool · USD and property tokens</span>`, sort: () => 0 },
+    { key: 'pool', label: 'Liquidity', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
+    { key: 'apyUsd', label: 'USD yearly rate', num: true, fmt: (v) => (v > 0 ? pct(v, 1) : '—') },
+    { key: 'go', label: '', html: () => `<a class="buy small" href="${esc(poolUrl)}" rel="noopener" target="_blank">Earn on Lofty<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
+  ];
+  const body = `
+<p><a href="../">All properties</a></p>
+<h1>${esc(x.addr ?? 'Property')} <a class="buy" href="${esc(home)}" rel="noopener" target="_blank">Buy on Lofty<span aria-hidden="true">↗</span></a></h1>
+<p class="muted">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(x.type)}` : ''}${x.unit ? ` · ${esc(x.unit)}` : ''}${x.asset ? ` · ASA ${x.asset}` : ''}</p>
+${stats.length ? `<div class="stats">${stats.map(([v, k, sub]) => `<div class="stat"><span class="muted">${esc(k)}</span><strong>${esc(v)}</strong>${sub ? `<span class="muted sub">${esc(sub)}</span>` : ''}</div>`).join('')}</div>` : ''}
+${hasToken ? `<p>Every property is an Algorand token: see its <a href="../../token/${x.asset}/">token page</a> for transfers and holders.</p>` : ''}
+${poolUrl ? `<h2>Liquidity pool</h2>\n<p>Where this property trades: Lofty's own pool, holding USD and the property's tokens.</p>\n${table('property-pool', poolCols, [x], {})}` : ''}
+<p class="downloads">Figures are Lofty's, read from its public listings; a projection is not a promise.</p>`;
+  return page({ title: `${x.addr ?? 'Property'} · ALGO Tables`, description: `${x.addr ?? 'A property'}${x.city ? ` in ${x.city}` : ''}: a tokenised rental property on Algorand, with its rent, projected yield and Lofty pool.`, depth: 2, active: 'Properties', body, meta });
 }
 
 // Predictions: open Alpha Arcade markets, with the USDC in each, read from the chain.
@@ -1952,7 +1982,6 @@ function tokenColumns(w, link) {
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) },
     { key: 'share', label: 'Share of all transfers', num: true, fmt: share, phone: false },
-    { key: 'hay', label: '', html: (t) => (hayHas(t.id) ? `<a class="buy small" href="https://hay.app/asset/${t.id}" rel="noopener" target="_blank">Haystack<span aria-hidden="true">↗</span></a>` : ''), sort: () => 0, phone: false },
   ];
 }
 
@@ -2022,7 +2051,7 @@ const burnedLine = (i, p) => {
 function poolsSection(p) {
   const rows = Object.entries(POOLS.pools)
     .filter(([, x]) => Number(x[1]) === p.id || Number(x[2]) === p.id)
-    .map(([address, x]) => ({ address, dex: x[0], usd: x[3] }))
+    .map(([address, x]) => ({ address, dex: x[0], usd: x[3], url: /^(Pact|Tinyman)$/.test(x[0]) ? `https://hay.app/pools/${x[0].toLowerCase()}/${address}` : (x[4] ?? null), cta: x[0] === 'Lofty' ? 'Earn on Lofty' : 'Earn on Haystack' }))
     .sort((a, b) => b.usd - a.usd)
     .slice(0, 20);
   if (!rows.length) return '';
@@ -2030,6 +2059,7 @@ function poolsSection(p) {
     { key: 'address', label: 'Pool', html: (r) => accountLink(r.address, null, '../../') },
     { key: 'dex', label: 'Exchange' },
     { key: 'usd', label: 'Liquidity', num: true, fmt: (v) => (v > 0 ? usd(v) : '—') },
+    { key: 'go', label: '', html: (r) => (r.url ? `<a class="buy small" href="${esc(r.url)}" rel="noopener" target="_blank">${esc(r.cta)}<span aria-hidden="true">↗</span></a>` : ''), sort: () => 0 },
   ];
   return `<h2>Liquidity pools</h2>
 <p>Where ${esc(p.unit || p.name || 'this token')} trades: the biggest pools it is in, named by the pair, on Tinyman and Pact. Liquidity is what each pool holds, at the exchange's own prices.</p>
@@ -2458,7 +2488,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>The transfers chart</strong> on a token's page has buttons for 7, 30, 60, 90 and 180 days and a year, drawn one column a day from the same daily counts as the table below it (days not collected yet are blank), and All, one column a month since the first collected. A month adds up only the days collected so far, and a token the archive trimmed out of an old month counts 0 there, so early months can read low until the history is complete. There is no 1 hour or 24 hour chart: those windows keep totals, not a series. Each range is drawn when the site is built, so the buttons only switch between them.</li>
 <li><strong>Pool receipts</strong> (Tinyman and Pact pool tokens) are left out of the Tokens table; each pool shows on the page of the tokens inside it.</li>
 <li><strong>Holder activity</strong>: for the 10 largest holders of each token with a page, the indexer's transfers of that token over the last 7 days are tallied each week: how many, and how much the account sent and received (DEX swaps included), net being received minus sent. An account too busy to read in two indexer pages is left blank rather than estimated.</li>
-<li><strong>Buy or earn yield on Haystack</strong> (and the small Haystack button on each row of the Tokens table) links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
+<li><strong>Buy or earn yield on Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
 <li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>
@@ -2483,9 +2513,9 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), and the open loans. History starts when this site began keeping it and isn't backfilled.</li>
 <li><strong>USDC</strong> is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
 </ul>
-<h2>Real estate</h2>
+<h2>Properties</h2>
 <ul>
-<li>The Real estate page lists every property on Lofty's marketplace, from Lofty's documented public API (properties and liquidity pools only: nothing about any account). Each property is an Algorand token. Total investment, monthly rent and projected yield are Lofty's own figures, shown as Lofty lists them: a projection is not a promise. The pool figure is the dollars in the property's Lofty pool.</li>
+<li>The Properties page lists every property on Lofty's marketplace, from Lofty's documented public API (properties and liquidity pools only: nothing about any account). Each property is an Algorand token. Total investment, monthly rent and projected yield are Lofty's own figures, shown as Lofty lists them: a projection is not a promise. The pool figure is the dollars in the property's Lofty pool.</li>
 </ul>
 <h2>Predictions</h2>
 <ul>
@@ -2493,12 +2523,12 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Earn</h2>
 <ul>
-<li>Every rate is measured, never quoted. <strong>Staking</strong> (xALGO, tALGO) is what stakers were actually paid over 30 days after the provider's fee, the same measure as the Stake page. <strong>Lending</strong> rows are Folks Finance's own deposit rate in each pool's on-chain state; where an asset has two Folks pools, the bigger is the main pool and the other is listed as isolated, matching how Haystack labels them. <strong>Pools</strong> are the fees each pool earned over a week, scaled to a year and divided by what the pool holds: Pact's own 7-day fee figure, and for Tinyman the rates Tinyman's own analytics publish for each of its 40 biggest pools.</li>
+<li>Every rate is measured, never quoted. <strong>Staking</strong>: for ALGO (liquid staking with Folks Finance or Tinyman) it is what stakers were actually paid over 30 days after the provider's fee, the same measure as the Stake page; HAY and ALPHA staking are the USDC fees paid into each one's staking account over 7 days (ALPHA: the 70% stakers' share Alpha states), scaled to a year over the staked amount at Tinyman's price. <strong>Lending</strong> rows are Folks Finance's own deposit rate in each pool's on-chain state; where an asset has two Folks pools, the bigger is the main pool and the other is listed as isolated, matching how Haystack labels them. <strong>Pools</strong> include Lofty's property pools (the USD side, at Lofty's own 30-day rate). Otherwise they are the fees each pool earned over a week, scaled to a year and divided by what the pool holds: Pact's own 7-day fee figure, and for Tinyman the rates Tinyman's own analytics publish for each of its 40 biggest pools.</li>
 <li>For a Pact pool the total is its fees plus its farm: the farm rate is Pact's own published figure for each live farm (and Tinyman's for its pools) (the rate on what is staked in it), added to the fees, as Haystack does. Tinyman's farm rate is its own published staking-program rate for the pool. Concentrated-liquidity pools are left out, since their return depends on the range chosen.</li>
 <li>Only ways with $10K or more in them are listed. Rates move with activity and are not a promise. Each row's button opens that asset's or pool's own page on Haystack, where the deposit is made.</li>
 </ul>
 <h2>DeFi</h2>
-<p>The DeFi page counts each protocol from the source itself, not an aggregator, and the headline is their sum. <strong>Réti</strong> is the ALGO staked in its pools, <strong>xALGO</strong> the ALGO behind it, <strong>tALGO</strong> (Tinyman's liquid staking) the ALGO in its staking accounts, and <strong>Folks Finance Lending</strong> the pool deposits less what is borrowed, all from the chain tables on this site. <strong>Pact</strong> is the dollar value of its pools from Pact's own API. <strong>Tinyman</strong> is counted once a day from its v2 pool accounts on the chain (every account opted in to its validator app that holds a pool token): each pool is worth its two sides at Tinyman's own asset prices, and a pool with only one priced side counts that side twice. <strong>Alpha Arcade</strong> is the USDC held by its prediction-market contracts (every market its creator account made that is open or ended in the last 30 days; each contract's own account holds the collateral behind its YES and NO tokens). <strong>Tardly</strong> is the ALGO in its Réti pool; it is already inside Réti's figure, so it is shown but not added to the total again. <strong>Haystack</strong> is the HAY in its staking escrow account at Tinyman's HAY price. <strong>Myth Finance dualSTAKE</strong> is the ALGO held by all of its token contracts (every contract made by Myth's deployer account, each holding its staked ALGO in its own account). ALGO and HAY are priced at the current market price. A protocol appears only when its figure can be read this way; the headline's daily history starts from the day this page began counting. <strong>Alpha Arcade staking</strong> is the ALPHA held by its staking account (found from the staking page's own reads) at Tinyman's ALPHA price; the yearly rate in <code>defi.json</code> is the 70% stakers' share (as Alpha's page states) of 7 days of USDC fees received, scaled to a year. <strong>Lofty</strong> is the USDL in its property pools: each pool is an account with no keys of its own that holds one Lofty property token and USDL (Lofty's dollar token, counted at $1 as Lofty states), found from the chain by listing USDL holders and checking each once. Only the USDL side is counted, not the property tokens beside it.</p>
+<p>The DeFi page counts each protocol from the source itself, not an aggregator, and the headline is their sum. <strong>Réti</strong> is the ALGO staked in its pools, <strong>xALGO</strong> the ALGO behind it, <strong>tALGO</strong> (Tinyman's liquid staking) the ALGO in its staking accounts, and <strong>Folks Finance Lending</strong> the pool deposits less what is borrowed, all from the chain tables on this site. <strong>Pact</strong> is the dollar value of its pools from Pact's own API. <strong>Tinyman</strong> is counted once a day from its v2 pool accounts on the chain (every account opted in to its validator app that holds a pool token): each pool is worth its two sides at Tinyman's own asset prices, and a pool with only one priced side counts that side twice. <strong>Alpha Arcade</strong> is the USDC held by its prediction-market contracts (every market its creator account made that is open or ended in the last 30 days; each contract's own account holds the collateral behind its YES and NO tokens). <strong>Tardly</strong> is the ALGO in its Réti pool; it is already inside Réti's figure, so it is shown but not added to the total again. <strong>Haystack</strong> is the HAY in its staking escrow account at Tinyman's HAY price. <strong>Myth Finance dualSTAKE</strong> is the ALGO held by all of its token contracts (every contract made by Myth's deployer account, each holding its staked ALGO in its own account). ALGO and HAY are priced at the current market price. A protocol appears only when its figure can be read this way; the headline's daily history starts from the day this page began counting. <strong>Alpha Arcade staking</strong> is the ALPHA held by its staking account (found from the staking page's own reads) at Tinyman's ALPHA price; the yearly rate in <code>defi.json</code> is the 70% stakers' share (as Alpha's page states) of 7 days of USDC fees received, scaled to a year. <strong>Lofty</strong> is the total investment of its listed properties as Lofty states it (the Properties page), each property being an Algorand token.</p>
 ${cross ? `<h2>Cross-checks</h2>
 <p>A few totals from this site beside <a href="${cross.source}">DefiLlama's</a> count of the same thing on Algorand, so you can see where two independent counts agree. DefiLlama's figures are read from its public API every few hours and are as of ${utc(cross.asOf)}; the other figures come from the tables on this site. Small gaps are expected: the two read at different moments, and each one decides for itself what counts.</p>
 ${table('cross-checks', [
@@ -2592,7 +2622,7 @@ function notFoundPage({ meta }) {
 export async function renderSite(dir, { lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
-  HAS = { earn: Boolean(yields), realEstate: Boolean(lofty), predictions: Boolean(predictions) };
+  HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   STAKERS = new Map(Object.entries(ways?.named ?? {}));
@@ -2657,8 +2687,10 @@ export async function renderSite(dir, { lofty = null, predictions = null, yields
     await writeOut(`${dir}/data/compare.json`, { generatedAt: meta.generatedAt, ...compare });
   }
   if (lofty) {
-    await writeOut(`${dir}/real-estate/index.html`, realEstatePage({ l: lofty, meta }));
-    await writeOut(`${dir}/data/real-estate.json`, { generatedAt: meta.generatedAt, ...lofty });
+    await writeOut(`${dir}/properties/index.html`, propertiesPage({ l: lofty, meta }));
+    await writeOut(`${dir}/data/properties.json`, { generatedAt: meta.generatedAt, ...lofty });
+    const pageIds = pageSet(tokens ?? { pages: [] });
+    for (const x of lofty.rows) if (x.asset) await writeOut(`${dir}/property/${x.asset}/index.html`, propertyPage({ x, pages: pageIds, meta }));
   }
   if (predictions) {
     await writeOut(`${dir}/predictions/index.html`, predictionsPage({ p: predictions, meta }));
