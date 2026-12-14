@@ -473,7 +473,7 @@ ${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand
 ${xcard('💎', 'DeFi', 'defi/', 'Value locked and the protocols behind it.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
 ${yields ? xcard('🌱', 'Earn', 'earn/', 'Lending and pools with measured rates, each one a click from Haystack.', `${n0(yields.ways)} ways to earn`) : ''}
 ${lofty ? xcard('🏠', 'Properties', 'properties/', 'Rental homes owned as Algorand tokens.', `${n0(lofty.properties)} properties, ${usd(lofty.monthlyRent)} rent a month`) : ''}
-${predictions ? xcard('🔮', 'Predictions', 'predictions/', 'Open markets on what happens next.', (predictions.hay ? `${n0(predictions.hay.count)} markets on Haystack` : '') + (predictions.count ? `${predictions.hay ? ' and ' : ''}${usd(predictions.usd)} in ${n0(predictions.count)} Alpha Arcade markets` : '')) : ''}
+${predictions ? xcard('🔮', 'Predictions', 'predictions/', 'Open markets on what happens next.', `${n0((predictions.count || 0) + (predictions.hay?.count || 0))} open markets on ${predictions.hay && predictions.count ? 'Haystack and Alpha Arcade' : predictions.hay ? 'Haystack' : 'Alpha Arcade'}`) : ''}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', largest?.summary?.accounts ? `${n0(largest.summary.accounts)} accounts hold over ${compact(largest.min)} ALGO` : '')}
@@ -1621,10 +1621,9 @@ function hayMarketsSection(h) {
 function predictionsPage({ p, meta }) {
   const go = (x) => `<a class="buy small" href="${esc(alphaMarketUrl(x))}" rel="noopener" target="_blank">Trade on Alpha Arcade<span aria-hidden="true">↗</span></a>`;
   const stats = [
-    p.hay ? [n0(p.hay.count), 'Open markets', 'on Haystack'] : null,
-    p.count ? [n0(p.count), 'Open markets with money in them', 'on Alpha Arcade'] : null,
-    p.count ? [`$${compact(p.usd)}`, 'USDC in them'] : null,
-    p.soon ? [n0(p.soon), 'Closing this week'] : null,
+    [n0((p.count || 0) + (p.hay?.count || 0)), 'Open markets', p.hay && p.count ? 'on Haystack and Alpha Arcade' : p.hay ? 'on Haystack' : 'on Alpha Arcade'],
+    (p.soon || p.hay?.soon) ? [n0((p.soon || 0) + (p.hay?.soon || 0)), 'Closing this week'] : null,
+    p.hay && p.count ? [n0(2), 'Platforms', 'Haystack and Alpha Arcade'] : null,
   ].filter(Boolean);
   const columns = [
     { key: 'title', label: 'Market', html: (x) => `<a class="tok" href="../prediction/${x.id}/">${esc(x.title)}</a>${x.options > 1 ? `<span class="muted sub">${n0(x.options)} options</span>` : ''}`, sort: (x) => x.title },

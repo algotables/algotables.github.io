@@ -59,7 +59,7 @@ export function buildHayMarkets(H, nowSec) {
     asOf: H.at,
     count: rows.length,
     predictions: rows.reduce((t, m) => t + m.n, 0),
-    soon: rows.filter((m) => m.end < nowSec + 86400).length,
+    soon: rows.filter((m) => m.end < nowSec + 7 * 86400).length,
     rows,
   };
 }
