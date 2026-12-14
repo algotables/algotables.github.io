@@ -157,6 +157,44 @@ export function burnedOver(bh, nowSec, days) {
 }
 
 export const DEEP_HOLDERS = 500;
+export const ACT_HOLDERS = 10; // the largest holders whose last week of transfers is read
+export const ACT_DAYS = 7;
+
+// One account's transfers of one token over the last week: how many, and how much it sent and received.
+// Inner transactions (DEX swaps) count. An account too busy to read in two indexer pages is left off, not guessed.
+export function tallyTransfers(txns, id, address) {
+  const t = { transfers: 0, sent: 0, received: 0 };
+  const walk = (txn) => {
+    if (txn['tx-type'] === 'axfer') {
+      const a = txn['asset-transfer-transaction'] ?? {};
+      const amount = a.amount ?? 0;
+      if (Number(a['asset-id']) === Number(id) && amount > 0) {
+        const from = a.sender || txn.sender;
+        const out = from === address;
+        const inn = a.receiver === address;
+        if (out) t.sent += amount;
+        if (inn) t.received += amount;
+        if (out || inn) t.transfers++;
+      }
+    }
+    for (const c of txn['inner-txns'] ?? []) walk(c);
+  };
+  for (const txn of txns) walk(txn);
+  return t;
+}
+async function holderActivity(id, address, nowSec) {
+  const after = new Date((nowSec - ACT_DAYS * 86_400) * 1000).toISOString();
+  const all = [];
+  let next = null;
+  for (let page = 0; page < 2; page++) {
+    const j = await getJSON(`${IDX}/v2/transactions?asset-id=${id}&address=${address}&after-time=${after}&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
+    const got = j?.transactions ?? [];
+    all.push(...got);
+    if (got.length < 1000) return tallyTransfers(all, id, address);
+    next = j['next-token'];
+  }
+  return null;
+}
 // Holders above a threshold, up to `maxPages` pages of 1,000; `complete` is false if there were more.
 async function balancesAbove(id, threshold, maxPages) {
   const rows = [];
@@ -224,6 +262,15 @@ export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs, de
           list = got.rows;
         }
         entry.deep = others(list).sort((a, b) => b.amount - a.amount || (a.address < b.address ? -1 : 1)).slice(0, DEEP_HOLDERS).map((b) => [b.address, b.amount]);
+      }
+      if (summary.circ > 0) {
+        const rows = {};
+        for (const [a] of (entry.deep ?? entry.top ?? []).filter(([a]) => a !== entry.r && a !== BURN).slice(0, ACT_HOLDERS)) {
+          if (spent(reserveMs)) break;
+          const t = await holderActivity(id, a, nowSec);
+          if (t) rows[a] = [t.transfers, t.sent, t.received];
+        }
+        entry.act = { at: nowSec, days: ACT_DAYS, rows };
       }
     }
     T.pages[id] = entry;
@@ -361,6 +408,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
             accountsOverTenthPercent: e.above ?? null,
             amountOverTenthPercent: e.aboveSum ?? null,
             holders: (e.deep ?? e.top ?? []).map(([a, amount]) => ({ address: a, amount, name: e.names?.[a] ?? null })),
+            activity: e.act ?? null,
             names: e.names ?? {},
           }
         : null,

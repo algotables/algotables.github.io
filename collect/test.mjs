@@ -19,6 +19,7 @@ import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
 import { buildDefi, refreshHaystackPages } from './defi.mjs';
 import { buildYield } from './yield.mjs';
+import { tallyTransfers } from './tokens.mjs';
 import { buildBuilders } from './builders.mjs';
 import { buildCompare, totalCost, parseReadiness } from './compare.mjs';
 import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';
@@ -156,6 +157,7 @@ assert(burned.circ === 900_000 && burned.above === 1, `burned tokens are out of 
 const pool = summarizeHolders([{ address: RES, amount: 18446744073709537000 }, { address: A, amount: 14_858 }], { total: 18446744073709552000, reserve: RES, reserveAmount: 18446744073709537000, burnAmount: 0 });
 assert(pool.circ === 14_858 && pool.above === 1 && pool.aboveSum <= pool.circ, `a supply past 2^53 is what the others hold: ${JSON.stringify(pool)}`);
 T.pages = { 100: { at: nowSec, d: 2, t: 1_000_000, c: A, m: A, r: RES, f: null, k: appAddress(600), df: false, cr: 1234, gone: false, names: { [B]: 'bob<i>.algo' }, res: 400_000, burn: 50_000, bh: [[nowSec - 8 * 86_400, 10_000], [nowSec, 50_000]], ...held } };
+T.pages[100].act = { at: nowSec, days: 7, rows: { [A]: [3, 20_000, 5_000], [B]: [1, 0, 400] } };
 T.pages[100].deep = [[A, 500_000], [B, 400], ...Array.from({ length: 10 }, (_, i) => [pad(`HOLD${i}`), 300 - i])];
 verifyTokens(T, { fwd: null }, S.days);
 const tokens = buildTokens(T, today);
@@ -636,6 +638,12 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
 }
 assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z]+<\/a>){6}<\/div>/.test(token100), 'the menu has a More list holding the six quieter pages');
 assert((await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('class="buy small" href="https://hay.app/asset/100"'), 'a token with a Haystack page has a Haystack button in the Tokens table');
+{
+  const txns = [{ 'tx-type': 'axfer', sender: A, 'asset-transfer-transaction': { 'asset-id': 100, amount: 7, receiver: B } }, { 'tx-type': 'appl', sender: B, 'inner-txns': [{ 'tx-type': 'axfer', sender: B, 'asset-transfer-transaction': { 'asset-id': 100, amount: 3, receiver: A } }, { 'tx-type': 'axfer', sender: B, 'asset-transfer-transaction': { 'asset-id': 999, amount: 50, receiver: A } }, { 'tx-type': 'axfer', sender: A, 'asset-transfer-transaction': { 'asset-id': 100, amount: 0, receiver: A } }] }];
+  const t = tallyTransfers(txns, 100, A);
+  assert(t.transfers === 2 && t.sent === 7 && t.received === 3, "a holder's week counts transfers of this token only, inner ones included, and ignores zero-amount opt-ins");
+}
+assert(/<th[^>]*>Transfers<\/th>/.test(token100) && token100.includes('Sent') && token100.includes('Received') && token100.includes('Net') && token100.includes('+4'), 'the holders table has Transfers, Sent, Received and Net columns');
 assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>/.test(token100) && /Status<\/a><a href="[^"]*methodology\/"[^>]*>Method<\/a><a href="https:\/\/github.com/.test(token100), 'Method moved out of the menu and sits in the footer between Status and GitHub');
 assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {

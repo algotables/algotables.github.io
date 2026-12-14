@@ -2019,7 +2019,11 @@ function holdersSection(p) {
           ? `Only one account holds more than 0.1% of the circulating supply: ${together} of it.`
           : 'No account holds more than 0.1% of the circulating supply.';
   const role = (a) => (a === i.creator ? 'creator' : a === i.manager ? 'manager' : '');
-  const rows = i.holders.map((h, k) => ({ ...h, rank: k + 1, units: units(h.amount, i.decimals), share: h.amount / i.circulating }));
+  const act = i.activity?.rows ?? {};
+  const rows = i.holders.map((h, k) => {
+    const x = act[h.address];
+    return { ...h, rank: k + 1, units: units(h.amount, i.decimals), share: h.amount / i.circulating, transfers: x ? x[0] : null, sent: x ? x[1] : null, received: x ? x[2] : null, net: x ? x[2] - x[1] : null };
+  });
   // The burn address holds tokens too, though they're out of circulation: listed by amount, its share is of the total supply.
   if (i.burned > 0 && i.total > 0) rows.push({ address: BURN, name: 'Burn address (Bonfire)', amount: i.burned, rank: null, units: units(i.burned, i.decimals), share: i.burned / i.total, burn: true });
   rows.sort((a, b) => b.amount - a.amount); // the table shows its first rows and hides the rest, so the burn address goes in at its place by amount
@@ -2028,6 +2032,17 @@ function holdersSection(p) {
     { key: 'address', label: 'Account', html: (r) => `${accountLink(r.address, r.name, '../../')}${role(r.address) ? `<span class="muted sub">${role(r.address)}</span>` : ''}` },
     { key: 'units', label: p.unit ? `Amount (${p.unit})` : 'Amount', num: true, fmt: amount },
     { key: 'share', label: 'Share of circulating supply', num: true, html: (r) => (r.burn ? `${sharePct(r.share)}<span class="muted sub">of the total supply</span>` : sharePct(r.share)), value: (r) => r.share },
+    ...(i.activity && Object.keys(i.activity.rows).length ? (() => {
+      const u = p.unit ? ` (${p.unit})` : '';
+      const amt = (v) => (v == null ? '—' : amount(units(v, i.decimals)));
+      const net = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${amount(Math.abs(units(v, i.decimals)))}`);
+      return [
+        { key: 'transfers', label: 'Transfers', num: true, phone: false, fmt: (v) => (v == null ? '—' : n0(v)) },
+        { key: 'sent', label: `Sent${u}`, num: true, phone: false, fmt: amt },
+        { key: 'received', label: `Received${u}`, num: true, phone: false, fmt: amt },
+        { key: 'net', label: `Net${u}`, num: true, phone: false, fmt: net },
+      ];
+    })() : []),
   ];
   return `${heading}
 <p>${sentence}${i.holders.length > 10 ? ` The ${n0(i.holders.length)} largest holders are listed below.` : ''}</p>
@@ -2035,7 +2050,7 @@ ${rows.length ? `<label class="search-label" for="holder-search">Find a holder</
 <input id="holder-search" class="search" type="search" placeholder="Name or address" data-filter="holders" autocomplete="off">` : ''}
 ${rows.length ? table('holders', columns, rows, { sorted: { key: 'units', dir: 'descending' } }) : ''}
 ${i.burned > 0 && i.total > 0 ? `<p class="burn-note">The <a href="${accountHref(BURN, '../../')}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's listed above but isn't part of the circulating supply. It's burned for good: ARC-54's burn address can never move what it receives.${burnedLine(i, p)}</p>` : ''}
-<p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Big holders are often DEX pools, lending apps or exchanges.</p>`;
+<p class="downloads">As of ${utc(i.asOf)}, refreshed weekly. Big holders are often DEX pools, lending apps or exchanges.${i.activity && Object.keys(i.activity.rows).length ? ` Transfers, sent, received and net cover the last ${i.activity.days} days for the ${n0(Object.keys(i.activity.rows).length)} largest holders; an account too busy to read whole is left blank.` : ''}</p>`;
 }
 
 function factsSection(p) {
@@ -2399,6 +2414,7 @@ function methodologyPage({ meta, cross }) {
 <h2>Token pages</h2>
 <ul>
 <li><strong>The transfers chart</strong> on a token's page has buttons for 7, 30, 60, 90 and 180 days and a year, drawn one column a day from the same daily counts as the table below it (days not collected yet are blank), and All, one column a month since the first collected. A month adds up only the days collected so far, and a token the archive trimmed out of an old month counts 0 there, so early months can read low until the history is complete. There is no 1 hour or 24 hour chart: those windows keep totals, not a series. Each range is drawn when the site is built, so the buttons only switch between them.</li>
+<li><strong>Holder activity</strong>: for the 10 largest holders of each token with a page, the indexer's transfers of that token over the last 7 days are tallied each week: how many, and how much the account sent and received (DEX swaps included), net being received minus sent. An account too busy to read in two indexer pages is left blank rather than estimated.</li>
 <li><strong>Buy or add liquidity on Haystack</strong> (and the small Haystack button on each row of the Tokens table) links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
