@@ -98,7 +98,7 @@ const stakerOf = (address) => {
 const stakerTitle = (x) => `${x.name}, ${x.pool ? `pool ${x.pool.pool}` : x.note}`;
 // Liquidity pools (Tinyman and Pact), from the collector: { addr: [dex, sideA, sideB, dollars] }, and what each asset is called.
 let POOLS = { pools: {}, units: {}, hay: {} };
-let HAS = { earn: false }; // pages that exist this run, so the menu never links to one that doesn't
+let HAS = { earn: false, realEstate: false, predictions: false }; // pages that exist this run, so the menu never links to one that doesn't
 const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
 const pairOf = (pool) => `${unitOfAsset(pool[1])}/${unitOfAsset(pool[2])}`;
 const accountLink = (address, name, root) => {
@@ -132,6 +132,8 @@ function page({ title, description, depth, active, body, meta, root }) {
   ];
   // The quieter pages sit under More.
   const MORE = [
+    ...(HAS.realEstate ? [['real-estate/index.html', 'Real estate']] : []),
+    ...(HAS.predictions ? [['predictions/index.html', 'Predictions']] : []),
     ['builders/index.html', 'Builders'],
     ['flows/index.html', 'Flows'],
     ['bonfire/index.html', 'Bonfire'],
@@ -420,7 +422,7 @@ function coverageNote(meta) {
   return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
 }
 
-function homePage({ yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
+function homePage({ lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -469,6 +471,8 @@ ${xcard('🛠️', 'Builders', 'builders/', 'What is being built on Algorand, in
 ${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', a24?.apps ? `${n0(a24.apps)} apps in use today` : '')}
 ${xcard('💎', 'DeFi', 'defi/', 'Value locked and the protocols behind it.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
 ${yields ? xcard('🌱', 'Earn', 'earn/', 'Lending and pools with measured rates, each one a click from Haystack.', `${n0(yields.ways)} ways to earn`) : ''}
+${lofty ? xcard('🏠', 'Real estate', 'real-estate/', 'Rental homes owned as Algorand tokens.', `${n0(lofty.properties)} properties, ${usd(lofty.monthlyRent)} rent a month`) : ''}
+${predictions ? xcard('🔮', 'Predictions', 'predictions/', 'Open markets on what happens next.', `${usd(predictions.usd)} in ${n0(predictions.count)} markets`) : ''}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', largest?.summary?.accounts ? `${n0(largest.summary.accounts)} accounts hold over ${compact(largest.min)} ALGO` : '')}
@@ -489,6 +493,8 @@ ${todayBand}
 
 // Every file under /data, by the page it comes from. The tests check this list against what a build writes.
 export const DATA_FILES = [
+  { page: 'Real estate', href: 'real-estate/', what: "Lofty's tokenised rental properties: total investment, monthly rent, projected yield and pool size.", files: ['real-estate.json'] },
+  { page: 'Predictions', href: 'predictions/', what: 'Open Alpha Arcade markets with the USDC each holds.', files: ['predictions.json'] },
   { page: 'Earn', href: 'earn/', what: 'Measured ways to earn that Haystack can do: Folks Finance lending and Pact pools, with the yearly rate and what is in each.', files: ['earn.json'] },
   { page: 'Validation', href: 'validation/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['validation.json', 'validation-monthly.csv', 'validation-daily.csv'] },
   { page: 'Stake', href: 'stake/', what: 'Every account that proposed a block in the last 90 days: stake, blocks, expected blocks and pay.', files: ['stake.json', 'stake.csv'] },
@@ -1430,6 +1436,52 @@ ${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC 
 ${section('earn-pools', 'Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate, plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).', y.pools, 'Pool')}
 <p class="downloads">Only ways with $10K or more in them. Rates move with activity and are not a promise. Other ways to stake ALGO are on the <a href="../stake/">Stake page</a>. Download: <a href="../data/earn.json">JSON</a></p>`;
   return page({ title: 'Earn · ALGO Tables', description: 'Where USDC and ALGO earn on Algorand, with each rate measured from the chain and Pact, and a button to earn it on Haystack.', depth: 1, active: 'Earn', body, meta });
+}
+
+// Real estate: tokenised rental property on Algorand (Lofty). Lofty's own listings and pools; the figures are Lofty's.
+function realEstatePage({ l, meta }) {
+  const cash = (v) => `$${compact(v)}`;
+  const stats = [
+    [n0(l.properties), 'Properties tokenised', 'each one an Algorand token'],
+    [cash(l.invested), 'Total investment', "across every property, as Lofty lists it"],
+    [cash(l.monthlyRent), 'Rent a month', 'across every property, as Lofty lists it'],
+    l.medianYield > 0 ? [`${n1(l.medianYield)}%`, 'Median projected rental yield', "Lofty's projection"] : null,
+    l.poolUsd > 0 ? [cash(l.poolUsd), 'In trading pools', `${n0(l.pools)} pools`] : null,
+  ].filter(Boolean);
+  const columns = [
+    { key: 'addr', label: 'Property', html: (x) => `<strong>${esc(x.addr ?? '—')}</strong><span class="muted sub">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(x.type)}` : ''}</span>`, sort: (x) => x.addr ?? '' },
+    { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
+    { key: 'rent', label: 'Rent a month', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+    { key: 'yieldPct', label: 'Projected yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—') },
+    { key: 'pool', label: 'Pool', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+  ];
+  const body = `
+${pageHero('REAL ESTATE · ON ALGORAND', 'Real estate', 'Rental homes owned as Algorand tokens, each one paying its share of the rent.', stats)}
+<p class="lede">${n0(l.properties)} properties, each an Algorand token, with ${cash(l.monthlyRent)} of rent a month between them.</p>
+${table('real-estate', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' } })}
+<p class="downloads">Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>. Download: <a href="../data/real-estate.json">JSON</a></p>`;
+  return page({ title: 'Real estate · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Real estate', body, meta });
+}
+
+// Predictions: open Alpha Arcade markets, with the USDC in each, read from the chain.
+function predictionsPage({ p, meta }) {
+  const go = () => `<a class="buy small" href="https://www.alphaarcade.com" rel="noopener" target="_blank">Trade on Alpha Arcade<span aria-hidden="true">↗</span></a>`;
+  const stats = [
+    [n0(p.count), 'Open markets with money in them', 'on Alpha Arcade'],
+    [`$${compact(p.usd)}`, 'USDC in them'],
+    p.soon ? [n0(p.soon), 'Closing this week'] : null,
+  ].filter(Boolean);
+  const columns = [
+    { key: 'title', label: 'Market', html: (x) => `<strong>${esc(x.title)}</strong>${x.options > 1 ? `<span class="muted sub">${n0(x.options)} options</span>` : ''}`, sort: (x) => x.title },
+    { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
+    { key: 'usd', label: 'USDC in it', num: true, fmt: (v) => `$${n0(v)}` },
+    { key: 'go', label: '', html: go, sort: () => 0 },
+  ];
+  const body = `
+${pageHero('PREDICTIONS · ON ALGORAND', 'Predictions', 'Markets on what happens next, settled on Algorand.', stats)}
+${table('predictions', columns, p.rows, { sorted: { key: 'usd', dir: 'descending' } })}
+<p class="downloads">Markets are found on the chain from Alpha Arcade's market creator and counted by the USDC each one holds; the biggest ${n0(p.rows.length)} are listed. Odds are not shown: they live in each market's order book. Download: <a href="../data/predictions.json">JSON</a></p>`;
+  return page({ title: 'Predictions · ALGO Tables', description: 'Open prediction markets on Algorand: Alpha Arcade markets, with the USDC each one holds, read from the chain.', depth: 1, active: 'Predictions', body, meta });
 }
 
 // Quantum: Falcon (post-quantum) signatures in use on Algorand, counted from the chain.
@@ -2431,6 +2483,14 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Over time</strong> is one snapshot a day, the last of each UTC day, of the dollars deposited and borrowed (valued at the oracle prices of that moment, so they move with ALGO's price too), and the open loans. History starts when this site began keeping it and isn't backfilled.</li>
 <li><strong>USDC</strong> is read from the indexer about hourly: its total supply minus what the issuer's reserve account holds, the burn address and Circle's two pre-mint reserve accounts, which is what is in circulation. The change over 7 and 30 days compares with the reading on the nearest earlier day, so it starts blank and fills in as days are kept. Share lent out is what Folks Finance holds as deposits of that coin over the circulating supply.</li>
 </ul>
+<h2>Real estate</h2>
+<ul>
+<li>The Real estate page lists every property on Lofty's marketplace, from Lofty's documented public API (properties and liquidity pools only: nothing about any account). Each property is an Algorand token. Total investment, monthly rent and projected yield are Lofty's own figures, shown as Lofty lists them: a projection is not a promise. The pool figure is the dollars in the property's Lofty pool.</li>
+</ul>
+<h2>Predictions</h2>
+<ul>
+<li>The Predictions page finds Alpha Arcade's markets on the chain (every contract its market creator made, read for its question, close time and the USDC it holds). Multi-choice markets are one contract per option, so they are listed once with their options added up. Odds are not shown. Haystack's prediction markets will be added when they can be read from the chain.</li>
+</ul>
 <h2>Earn</h2>
 <ul>
 <li>Every rate is measured, never quoted. <strong>Staking</strong> (xALGO, tALGO) is what stakers were actually paid over 30 days after the provider's fee, the same measure as the Stake page. <strong>Lending</strong> rows are Folks Finance's own deposit rate in each pool's on-chain state; where an asset has two Folks pools, the bigger is the main pool and the other is listed as isolated, matching how Haystack labels them. <strong>Pools</strong> are the fees each pool earned over a week, scaled to a year and divided by what the pool holds: Pact's own 7-day fee figure, and for Tinyman the rates Tinyman's own analytics publish for each of its 40 biggest pools.</li>
@@ -2529,10 +2589,10 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
-  HAS = { earn: Boolean(yields) };
+  HAS = { earn: Boolean(yields), realEstate: Boolean(lofty), predictions: Boolean(predictions) };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   STAKERS = new Map(Object.entries(ways?.named ?? {}));
@@ -2549,7 +2609,7 @@ export async function renderSite(dir, { yields = null, poolIdx = null, builders 
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
-  await writeOut(`${dir}/index.html`, homePage({ yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/validation/index.html`, securityPage({ sb, meta }));
   // The page used to live at /security-budget/; anyone with the old link lands on the new one.
@@ -2595,6 +2655,14 @@ export async function renderSite(dir, { yields = null, poolIdx = null, builders 
   if (compare) {
     await writeOut(`${dir}/compare/index.html`, comparePage({ c: compare, meta }));
     await writeOut(`${dir}/data/compare.json`, { generatedAt: meta.generatedAt, ...compare });
+  }
+  if (lofty) {
+    await writeOut(`${dir}/real-estate/index.html`, realEstatePage({ l: lofty, meta }));
+    await writeOut(`${dir}/data/real-estate.json`, { generatedAt: meta.generatedAt, ...lofty });
+  }
+  if (predictions) {
+    await writeOut(`${dir}/predictions/index.html`, predictionsPage({ p: predictions, meta }));
+    await writeOut(`${dir}/data/predictions.json`, { generatedAt: meta.generatedAt, ...predictions });
   }
   if (yields) {
     await writeOut(`${dir}/earn/index.html`, earnPage({ y: yields, meta, lend: lending ? lendingPage({ g: lending, tokens, meta, parts: true }) : '' }));

@@ -17,6 +17,8 @@ import { DATA_FILES } from './render.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
+import { refreshLofty, buildLofty } from './lofty.mjs';
+import { groupMarkets, buildPredictions } from './defi.mjs';
 import { buildDefi, refreshHaystackPages, loftyTotal, LOFTY_CREATOR, USDL_ID, tallyFeesIn } from './defi.mjs';
 import { buildYield } from './yield.mjs';
 import { tallyTransfers } from './tokens.mjs';
@@ -576,7 +578,28 @@ const defiFixture = buildDefi({ at: nowSec, alpha: { usd: 170000 }, tiny: { usd:
 const yieldFixture = buildYield({ algoUsd: 0.1, ways: { rows: [{ key: 'xalgo', staked: 2e8, net: 0.043 }, { key: 'reti', staked: 7e8, net: 0.04 }, { key: 'talgo', staked: 1000, net: 0.044 }] }, lending: { asOf: nowSec, rows: [{ unit: 'USDC', id: 31566704, depositRate: 0.032, depositsUsd: 9e6 }, { unit: 'USDC', id: 31566704, depositRate: 0.04, depositsUsd: 20_000 }, { unit: 'DUST', id: 5, depositRate: 0.5, depositsUsd: 500 }, { unit: 'OLD', id: 6, depositRate: 0.1, depositsUsd: 9e6, depreciated: true }] }, pact: { farms: { 77: 0.0113 }, fees: [{ name: 'ALGO/USDC', addr: 'PACTADDR', pid: '77', usd: 100000, fees7: 234 }, { name: 'X/Y', usd: 50000, fees7: 0 }, { name: 'C/L', usd: 60000, fees7: 700, type: 'CLAMM' }] } });
 assert(yieldFixture.ways === 4 && yieldFixture.stake.length === 1, 'earn rows exist: xALGO staking (not Réti, not the tiny tALGO), two USDC lending pools and a pool');
   assert(yieldFixture.lending.find((r) => r.usd === 9e6).provider === 'Folks Finance lending' && yieldFixture.lending.find((r) => r.usd === 20_000).provider === 'Folks Finance lending (isolated)' && yieldFixture.rows.find((r) => r.kind === 'Pool').url === 'https://hay.app/pools/pact/PACTADDR' && yieldFixture.rows.find((r) => r.name === 'xALGO staking').url === 'https://hay.app/asset/0' && yieldFixture.lending.every((r) => r.url === 'https://hay.app/asset/31566704'), 'the bigger of two Folks pools for an asset is main, the other isolated; each row links to its own Haystack page');
-await renderSite(`${dir}/site`, { yields: yieldFixture, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+const loftyFixture = await (async () => {
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url, init) => {
+    seen.push([String(url), init?.headers?.Authorization]);
+    const u = String(url);
+    const json = u.includes('/amm/pools') ? { pools: [{ propertyId: 'p1', active: true, liquidity: { baseUSD: 300, quoteUSD: 200 }, apy7d: { base: 0.1 }, vol7d: { buys: 5, sells: 7 } }] } : { result: { properties: [{ id: 'p1', address_line1: '1 <b>Main</b> St', city: 'Austin', state: 'TX', property_type: 'single family', tokens: 1000, num_sold: 900, total_investment: 50000, monthly_rent: 400, projected_rental_yield: 9.6, assetId: 5 }, { id: 'p2', address_line1: '2 Oak', tokens: 10, total_investment: 20000, monthly_rent: 100, projected_rental_yield: 6 }], meta: { next: null } } };
+    return { ok: true, status: 200, json: async () => json, text: async () => JSON.stringify(json), headers: { get: () => null } };
+  };
+  const L = { at: null, props: [], pools: [] };
+  assert(await refreshLofty(L, 1000, undefined) === 'no key' && L.props.length === 0, 'without the key Lofty is left alone');
+  await refreshLofty(L, 1000, 'k');
+  globalThis.fetch = realFetch;
+  assert(seen.length === 2 && seen.every(([u, a]) => u.startsWith('https://api.lofty.ai/public/v1/') && a === 'Bearer k') && !seen.some(([u]) => /account|wallet/.test(u)), "only Lofty's public property and pool listings are read, never an account");
+  const b = buildLofty(L);
+  assert(b.properties === 2 && b.invested === 70000 && b.monthlyRent === 500 && b.poolUsd === 500 && b.rows[0].pool === 500 && b.rows[1].pool === null, 'Lofty totals and the pool joined to its property');
+  return b;
+})();
+assert(groupMarkets([{ id: 1, end: 9, title: 'Who wins? : A', usd: 5 }, { id: 2, end: 7, title: 'Who wins? : B', usd: 3.5 }, { id: 3, end: 8, title: 'Binary?', usd: 0.2 }]).length === 1 && groupMarkets([{ id: 1, end: 9, title: 'Who wins? : A', usd: 5 }, { id: 2, end: 7, title: 'Who wins? : B', usd: 3.5 }])[0].usd === 8.5, 'multi-choice markets are listed once, with their money added up and tiny markets left out');
+const predictionsFixture = buildPredictions({ alpha: { at: 5, open: [{ title: 'Will it rain?', id: 1, end: 4_000_000_000, usd: 1234.5, options: 1 }] } }, 1000);
+assert(predictionsFixture.count === 1 && predictionsFixture.usd === 1235, 'predictions counts open markets');
+await renderSite(`${dir}/site`, { lofty: loftyFixture, predictions: predictionsFixture, yields: yieldFixture, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
@@ -637,6 +660,14 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   globalThis.fetch = realFetch;
 }
 {
+  const re = await readFile(`${dir}/site/real-estate/index.html`, 'utf8');
+  const pr = await readFile(`${dir}/site/predictions/index.html`, 'utf8');
+  const home0 = await readFile(`${dir}/site/index.html`, 'utf8');
+  assert(re.includes('<h1>Real estate</h1>') && re.includes('1 &lt;b&gt;Main&lt;/b&gt; St') && !re.includes('<b>Main') && re.includes('Lofty') && !/lofty\.ai\/(?!")/.test(re.replace(/https:\/\/www\.lofty\.ai"/g, '')) && /DefiLlama/i.test(re) === false, 'the Real estate page shows escaped Lofty properties and links only to Lofty');
+  assert(pr.includes('<h1>Predictions</h1>') && pr.includes('Will it rain?') && pr.includes('Trade on Alpha Arcade'), 'the Predictions page lists open markets');
+  assert(home0.includes('href="real-estate/"') && home0.includes('href="predictions/"') && re.includes('href="../predictions/"') && pr.includes('href="../real-estate/"'), 'home cards and the More menu reach both pages');
+}
+{
   const realFetch = globalThis.fetch;
   const asked = [];
   globalThis.fetch = async (url, init) => { const ids = JSON.parse(init.body).assetIds; asked.push(ids.length); return { ok: true, json: async () => ({ assets: Object.fromEntries(ids.map((id) => [id, Number(id) % 2 === 0])) }) }; };
@@ -663,7 +694,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   globalThis.fetch = realFetch;
   assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
-assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z]+<\/a>){5}<\/div>/.test(token100), 'the menu has a More list holding the five quieter pages');
+assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){7}<\/div>/.test(token100), 'the menu has a More list holding the seven quieter pages');
 assert((await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('class="buy small" href="https://hay.app/asset/100"'), 'a token with a Haystack page has a Haystack button in the Tokens table');
 {
   const txns = [{ 'tx-type': 'axfer', sender: A, 'asset-transfer-transaction': { 'asset-id': 100, amount: 7, receiver: B } }, { 'tx-type': 'appl', sender: B, 'inner-txns': [{ 'tx-type': 'axfer', sender: B, 'asset-transfer-transaction': { 'asset-id': 100, amount: 3, receiver: A } }, { 'tx-type': 'axfer', sender: B, 'asset-transfer-transaction': { 'asset-id': 999, amount: 50, receiver: A } }, { 'tx-type': 'axfer', sender: A, 'asset-transfer-transaction': { 'asset-id': 100, amount: 0, receiver: A } }] }];

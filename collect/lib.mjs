@@ -45,7 +45,7 @@ const HOST_GAP_MS = { 'api.coingecko.com': 3000, 'api.wise.com': 1500, 'api.nf.d
 const nextSlot = new Map();
 const coolingUntil = new Map();
 const hostKey = (url) => { const h = new URL(url).hostname; return h.endsWith('nodely.dev') ? 'nodely.dev' : h; };
-export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000 } = {}) {
+export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, headers = {} } = {}) {
   let lastError;
   const isNodely = url.includes('nodely.dev');
   const host = hostKey(url);
@@ -58,7 +58,7 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000 } =
     budget.requests++;
     try {
       const res = await fetch(url, {
-        headers: { 'User-Agent': UA, Accept: 'application/json', ...(url.startsWith('https://api.github.com/') && process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
+        headers: { 'User-Agent': UA, Accept: 'application/json', ...headers, ...(url.startsWith('https://api.github.com/') && process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
         signal: AbortSignal.timeout(timeout),
       });
       const text = await res.text();

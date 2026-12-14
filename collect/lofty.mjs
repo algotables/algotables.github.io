@@ -1,0 +1,77 @@
+// Lofty: tokenised rental property on Algorand. Read from Lofty's documented public API (properties and AMM pools), with
+// a read-only key kept in the repository's secrets (LOFTY_API_KEY). Only the marketplace's own listings are read: never an
+// account's balances, positions or orders. The figures are Lofty's, so the page labels them as such.
+import { getJSON } from './lib.mjs';
+
+const API = 'https://api.lofty.ai/public/v1';
+const EVERY = 6 * 3600;
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+
+export const emptyLofty = () => ({ at: null, props: [], pools: [] });
+
+export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
+  if (!key) return 'no key';
+  if (L.at && nowSec - L.at < EVERY && L.props?.length) return 'fresh';
+  const headers = { Authorization: `Bearer ${key}` };
+  const props = [];
+  for (let page = 1; page <= 60; page++) {
+    const j = await getJSON(`${API}/properties?page=${page}&pageSize=100`, { headers });
+    const list = j?.result?.properties ?? [];
+    for (const p of list) {
+      if (!p?.id) continue;
+      props.push({
+        id: p.id,
+        addr: p.address_line1 ?? null,
+        city: p.city ?? null,
+        state: p.state ?? null,
+        type: p.property_type ?? null,
+        tokens: num(p.tokens),
+        sold: num(p.num_sold),
+        invested: num(p.total_investment),
+        rent: num(p.monthly_rent),
+        yieldPct: num(p.projected_rental_yield),
+        cap: num(p.cap_rate),
+        asset: num(p.assetId),
+        unit: p.assetUnit ?? null,
+      });
+    }
+    if (!j?.result?.meta?.next || !list.length) break;
+  }
+  if (!props.length) throw new Error('no properties');
+  const pj = await getJSON(`${API}/amm/pools`, { headers });
+  const pools = (pj?.pools ?? []).filter((p) => p.active !== false).map((p) => ({
+    property: p.propertyId,
+    usd: (num(p.liquidity?.baseUSD) ?? 0) + (num(p.liquidity?.quoteUSD) ?? 0),
+    apy7d: num(p.apy7d?.base),
+    vol7d: (num(p.vol7d?.buys) ?? 0) + (num(p.vol7d?.sells) ?? 0),
+  }));
+  L.props = props;
+  L.pools = pools;
+  L.at = nowSec;
+  return `${props.length} properties, ${pools.length} pools`;
+}
+
+const median = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
+
+// The rows and headline for the page, or null before the first read.
+export function buildLofty(L) {
+  if (!L?.at || !L.props?.length) return null;
+  const poolOf = new Map(L.pools.map((p) => [p.property, p]));
+  const rows = L.props.map((p) => ({ ...p, pool: poolOf.get(p.id)?.usd ?? null, apy7d: poolOf.get(p.id)?.apy7d ?? null }))
+    .sort((a, b) => (b.invested ?? 0) - (a.invested ?? 0));
+  const invested = rows.reduce((s, r) => s + (r.invested ?? 0), 0);
+  const rent = rows.reduce((s, r) => s + (r.rent ?? 0), 0);
+  const poolUsd = L.pools.reduce((s, p) => s + p.usd, 0);
+  const holders = rows.filter((r) => r.sold > 0).length;
+  return {
+    asOf: L.at,
+    properties: rows.length,
+    invested,
+    monthlyRent: rent,
+    medianYield: median(rows.map((r) => r.yieldPct)),
+    pools: L.pools.length,
+    poolUsd,
+    withSales: holders,
+    rows,
+  };
+}

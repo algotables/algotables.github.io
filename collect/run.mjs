@@ -13,7 +13,8 @@ import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyCross, refreshCross, buildCross } from './crosscheck.mjs';
 import { buildYield } from './yield.mjs';
-import { emptyDefi, refreshDefi, refreshHaystackPages, buildDefi, recordDefiDay, poolIndex } from './defi.mjs';
+import { emptyLofty, refreshLofty, buildLofty } from './lofty.mjs';
+import { emptyDefi, refreshDefi, refreshHaystackPages, buildDefi, recordDefiDay, poolIndex, buildPredictions } from './defi.mjs';
 import { emptyBuilders, refreshBuilders, buildBuilders } from './builders.mjs';
 import { emptyCompare, refreshCompare, buildCompare } from './compare.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
@@ -102,12 +103,14 @@ const Cx = (await readState(`${STATE}/crosscheck.json.gz`, null)) ?? emptyCross(
 const Bu = (await readState(`${STATE}/builders.json.gz`, null)) ?? emptyBuilders();
 const Cp = (await readState(`${STATE}/compare.json.gz`, null)) ?? emptyCompare();
 const Df = (await readState(`${STATE}/defi.json.gz`, null)) ?? emptyDefi();
+const Lo = (await readState(`${STATE}/lofty.json.gz`, null)) ?? emptyLofty();
 const foundation = JSON.parse(await readFile(new URL('../registry/foundation.json', import.meta.url), 'utf8'));
 
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
 // One small request every 6 hours, so it goes before the forward reads: they can use a whole run's allowance, which starved it.
 await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6, 60_000));
 await step('defi', () => refreshDefi(Df, nowSec, 60_000)); // before the forward reads, so Tinyman's daily 15 MB scan has allowance left
+await step('lofty', () => refreshLofty(Lo, nowSec));
 if (tip) await step('new blocks', () => ingestForward(S, tip, trackFrom, 60_000));
 if (S.fwd != null) await step('token transfers', () => tokensForward(T, S.days, S.fwd, today, Number(process.env.TOKENS_FWD_MB || 900) * 1e6, 60_000));
 // Falcon forward first (cheap, keeps the 1-hour and 24-hour numbers current); the backfill further down takes what is left.
@@ -296,8 +299,10 @@ const health = {
 };
 const yields = buildYield({ ways, lending, pact: Df.pact, tinyRates: Df.tinyRates, algoUsd: price.usd });
 const poolIdx = poolIndex(Df);
+const lofty = buildLofty(Lo);
+const predictions = buildPredictions(Df);
 for (const [, a, b] of Object.values(poolIdx.pools)) for (const id of [a, b]) if (!poolIdx.units[id] && T.meta[id]) poolIdx.units[id] = T.meta[id].u || T.meta[id].n;
-await renderSite(`${OUT}/site`, { yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+await renderSite(`${OUT}/site`, { lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
@@ -310,6 +315,7 @@ await writeOut(`${STATE}/positions.json.gz`, Pn);
 await writeOut(`${STATE}/asset-names.json.gz`, An);
 await writeOut(`${STATE}/crosscheck.json.gz`, Cx);
 await writeOut(`${STATE}/defi.json.gz`, Df);
+await writeOut(`${STATE}/lofty.json.gz`, Lo);
 await writeOut(`${STATE}/compare.json.gz`, Cp);
 await writeOut(`${STATE}/builders.json.gz`, Bu);
 await writeOut(`${STATE}/lending.json.gz`, Lg);

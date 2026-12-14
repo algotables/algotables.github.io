@@ -52,3 +52,6 @@ Corrections to names, labels and registry entries are the easiest way to help: o
 ## License
 
 MIT, see `LICENSE.md`.
+
+- **Real estate** (`/real-estate/`): Lofty's tokenised rental properties from its public API (a read-only key in the `LOFTY_API_KEY` repository secret; only listings and pools are read).
+- **Predictions** (`/predictions/`): open Alpha Arcade markets found on the chain, with the USDC each holds.

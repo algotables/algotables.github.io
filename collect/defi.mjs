@@ -66,10 +66,12 @@ export async function alphaStakeTotal(nowSec) {
 
 const KEEP_AFTER_END = 30 * 86400;
 
+const stateBytes = (app, key) => { const x = (app.params?.['global-state'] ?? []).find((g) => Buffer.from(g.key, 'base64').toString() === key); return x?.value?.bytes ? Buffer.from(x.value.bytes, 'base64').toString('utf8') : ''; };
 const stateUint = (app, key) => { const x = (app.params?.['global-state'] ?? []).find((g) => Buffer.from(g.key, 'base64').toString() === key); return x ? Number(x.value.uint) : 0; };
 
 async function scanAlpha(D, nowSec, reserveMs) {
   const A = (D.alphaScan ??= { cursor: 0, markets: [], done: false });
+  if (A.markets.some((m) => m[2] === undefined)) { A.cursor = 0; A.markets = []; A.done = false; } // titles weren't kept before: list again once
   for (let page = 0; page < 400; page++) {
     if (spent(reserveMs)) return;
     const j = await getJSON(`${IDX}/v2/accounts/${ALPHA_CREATOR}/created-applications?limit=300${A.cursor ? `&next=${A.cursor}` : ''}`);
@@ -77,10 +79,26 @@ async function scanAlpha(D, nowSec, reserveMs) {
       A.cursor = Math.max(A.cursor, app.id);
       if (app.deleted || !stateUint(app, 'is_activated') || stateUint(app, 'collateral_asset_id') !== USDC_ID) continue;
       const end = stateUint(app, 'resolution_time');
-      if (end > nowSec - KEEP_AFTER_END) A.markets.push([app.id, end]);
+      if (end > nowSec - KEEP_AFTER_END) A.markets.push([app.id, end, stateBytes(app, 'title')]);
     }
     if (!j['next-token']) { A.done = true; return; }
   }
+}
+
+// A multi-choice market is one contract per option, titled "Question : Option". The page lists the question once,
+// with the money in all its options added up and the number of options.
+export function groupMarkets(open) {
+  const by = new Map();
+  for (const m of open) {
+    const k = m.title.lastIndexOf(' : ');
+    const q = k > 0 ? m.title.slice(0, k).trim() : m.title.trim();
+    const g = by.get(q) ?? { title: q, id: m.id, end: m.end, usd: 0, options: 0 };
+    g.usd = Math.round((g.usd + m.usd) * 100) / 100;
+    g.options += 1;
+    g.end = Math.min(g.end, m.end);
+    by.set(q, g);
+  }
+  return [...by.values()].filter((g) => g.usd >= 1).sort((a, b) => b.usd - a.usd).slice(0, 100);
 }
 
 async function alphaTotal(D, nowSec, reserveMs) {
@@ -89,17 +107,18 @@ async function alphaTotal(D, nowSec, reserveMs) {
   if (!A?.done) throw new Error(`still listing markets (up to app ${A?.cursor ?? 0})`);
   A.markets = A.markets.filter(([, end]) => end > nowSec - KEEP_AFTER_END);
   let usd = 0, markets = 0;
+  const open = [];
   const todo = [...A.markets];
   await Promise.all(Array.from({ length: 8 }, async () => {
     while (todo.length) {
       if (spent(reserveMs)) throw new Error('incomplete');
-      const [id] = todo.pop();
+      const [id, end, title] = todo.pop();
       const h = await getJSON(`${ALGOD}/v2/accounts/${appAddress(id)}/assets/${USDC_ID}`, { allow: [404] });
       const amt = Number(h?.['asset-holding']?.amount) || 0;
-      if (amt > 0) { usd += amt / 1e6; markets++; }
+      if (amt > 0) { usd += amt / 1e6; markets++; if (end > nowSec && title) open.push({ id, end, title, usd: Math.round(amt / 1e4) / 100 }); }
     }
   }));
-  return { usd, markets, at: nowSec };
+  return { usd, markets, open: groupMarkets(open), at: nowSec };
 }
 
 // Tinyman publishes each pool's own rates (fees as a yearly rate, and the yearly rate of its staking programs, which is
@@ -236,7 +255,7 @@ export async function loftyTotal(D, nowSec, reserveMs) {
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
   const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact?.farms !== undefined && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
-  const alphaDue = !(D.alpha?.at && nowSec - D.alpha.at < 24 * 3600);
+  const alphaDue = !(D.alpha?.at && D.alpha.open && nowSec - D.alpha.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
   const loftyDue = !(D.lofty?.at && nowSec - D.lofty.at < 24 * 3600);
   const feesDue = !tinyDue && D.tiny?.list && !(D.tinyRates?.at && nowSec - D.tinyRates.at < 20 * 3600);
@@ -383,4 +402,17 @@ export function poolIndex(D) {
   for (const x of D?.tiny?.list ?? []) if (x[0]) pools[x[0]] = ['Tinyman', x[1], x[2], x[3]];
   for (const x of D?.pact?.list ?? []) if (x[0]) pools[x[0]] = ['Pact', x[1], x[2], x[3]];
   return { pools, units: D?.pact?.units ?? {}, hay: D?.hayPages?.ids ?? {} };
+}
+
+// The Predictions page: open Alpha Arcade markets with money in them, or null before the first read.
+export function buildPredictions(D, nowSec = Math.floor(Date.now() / 1000)) {
+  const rows = (D?.alpha?.open ?? []).filter((m) => m.end > nowSec);
+  if (!rows.length) return null;
+  return {
+    asOf: D.alpha.at,
+    count: rows.length,
+    usd: Math.round(rows.reduce((t, m) => t + m.usd, 0)),
+    soon: rows.filter((m) => m.end < nowSec + 7 * 86400).length,
+    rows,
+  };
 }
