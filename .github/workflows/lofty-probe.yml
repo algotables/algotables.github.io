@@ -1,0 +1,28 @@
+name: lofty-probe
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the public property list shape (no values of the key are printed)
+        env:
+          LOFTY_API_KEY: ${{ secrets.LOFTY_API_KEY }}
+        run: |
+          node -e '
+          const h = { Authorization: "Bearer " + process.env.LOFTY_API_KEY };
+          const shape = (v, d = 0) => v === null ? "null" : Array.isArray(v) ? "[" + (v.length ? shape(v[0], d + 1) : "") + "]x" + v.length : typeof v === "object" ? (d > 2 ? "{..}" : "{" + Object.entries(v).map(([k, x]) => k + ":" + shape(x, d + 1)).join(",") + "}") : typeof v;
+          (async () => {
+            const r = await fetch("https://api.lofty.ai/public/v1/properties?page=1&pageSize=2", { headers: h });
+            console.log("status", r.status);
+            const j = await r.json();
+            console.log("meta", JSON.stringify(j.result?.meta));
+            console.log("property shape", shape(j.result?.properties?.[0]));
+            console.log("sample", JSON.stringify(j.result?.properties?.[0]).slice(0, 3000));
+            const a = await fetch("https://api.lofty.ai/public/v1/amm/pools", { headers: h });
+            console.log("amm status", a.status);
+            const aj = await a.json();
+            console.log("pools", aj.pools?.length, "shape", shape(aj.pools?.[0]));
+          })();
+          '

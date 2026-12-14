@@ -1418,7 +1418,7 @@ function earnPage({ y, meta, lend = '' }) {
   const columns = (what) => [
     { key: 'name', label: what, html: (x) => `<strong>${esc(x.name)}</strong><span class="muted sub">${esc(x.provider)}</span>`, sort: (x) => x.name },
     { key: 'rate', label: 'Yearly rate', num: true, html: (x) => `${pct(x.rate, 1)}<span class="muted sub">${esc(x.how)}</span>` },
-    { key: 'usd', label: 'In it', num: true, fmt: (v) => `$${n0(v)}`, phone: false },
+    { key: 'usd', label: 'TVL', num: true, fmt: (v) => `$${n0(v)}`, phone: false },
     { key: 'go', label: '', html: go, sort: () => 0 },
   ];
   const section = (id, title, blurb, rows, what) => (rows.length ? `<h2>${title}</h2>\n<p class="lede">${blurb}</p>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' } })}` : '');
