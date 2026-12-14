@@ -38,7 +38,7 @@ export function compactMarket(m, nowSec) {
 
 export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   if (!key) return 'no key';
-  if (A.at && A.shape && nowSec - A.at < EVERY && A.markets?.length) return `fresh${A.shape}`;
+  if (A.at && A.v === 2 && A.shape && nowSec - A.at < EVERY && A.markets?.length) return `fresh${A.shape}`;
   const headers = { 'x-api-key': key };
   const out = [];
   let cursor;
@@ -55,6 +55,7 @@ export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   if (!out.length) throw new Error('no markets read');
   A.markets = out;
   A.shape = shape || ' ';
+  A.v = 2;
   A.at = nowSec;
   return `${out.length} markets${shape}`;
 }
