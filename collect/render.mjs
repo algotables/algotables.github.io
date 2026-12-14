@@ -1514,7 +1514,6 @@ function algoPage({ mk, yields, meta }) {
   const tiles = [
     priceText ? tile('Price', priceText, 'from Markets') : '',
     ok(change('24h')) ? tile('24 hours', arrowed(1)(change('24h')), 'in dollars') : '',
-    ok(change('1y')) ? tile('1 year', arrowed(1)(change('1y')), 'in dollars') : '',
     stakeRows.length ? tile('Staking ALGO', `up to ${pct(Math.max(...stakeRows.map((x) => x.rate)), 1)}`, 'liquid staking, a year') : '',
   ].join('');
   const go = (href, title, what) => `<li><a href="../../${href}"><strong>${title}</strong></a> ${what}</li>`;
