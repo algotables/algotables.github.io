@@ -300,7 +300,8 @@
   "333-Illinois-Ave_Lorain-Ohio-44052": {
    "zpid": 34531868,
    "zest": 308500,
-   "rent": 1939
+   "rent": 1939,
+   "force": true
   },
   "7542-and-7656-S-Colfax-Ave_Chicago-IL-60649": {
    "zpid": 2117930543,

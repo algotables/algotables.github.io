@@ -62,7 +62,7 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
     const c = checked[p.slug];
     if (!r || !c || !['ok', 'differs'].includes(c.as) || r.zpid !== num(known[p.slug]) || !(readAt > 0)) continue;
     const e = Z.by[p.id];
-    if (e?.zpid === r.zpid && e.at >= readAt) continue;
+    if (e?.zpid === r.zpid && e.at >= readAt && !r.force) continue;
     Z.by[p.id] = { zpid: r.zpid, zest: r.zest ?? null, rentZ: r.rent ?? null, chk: 2, url: `https://www.zillow.com/homedetails/${r.zpid}_zpid/`, at: readAt, note: c.as === 'differs' ? c.zillow : undefined };
   }
   const settled = (p) => ['hide', 'multi'].includes(checked[p.slug]?.as) && checked[p.slug].zpid === num(known[p.slug]);
