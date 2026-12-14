@@ -1521,6 +1521,7 @@ function propertyBits(x) {
     x.invested > 0 ? tile('Total investment', `$${compact(x.invested)}`, 'what Lofty raised for it') : null,
     x.rent > 0 ? tile('Rent a month', `$${n0(x.rent)}`, "Lofty's figure") : null,
     x.yieldPct > 0 ? tile('Projected rental yield', `${n1(x.yieldPct)}%`, 'a projection, a year') : null,
+    x.gross > 0 ? tile('Gross rent yield', `${n1(x.gross)}%`, "a year's rent ÷ total investment") : null,
     x.zest > 0 ? tile('Zillow estimate', `$${compact(x.zest)}`, x.sale > 0 ? `Lofty's price $${compact(x.sale)}` : "Zillow's figure") : null,
     x.zrent > 0 ? tile('Zillow rent estimate', `$${n0(x.zrent)} a month`, x.rent > 0 ? `Lofty's rent $${n0(x.rent)}` : "Zillow's figure") : null,
     x.tokens > 0 ? tile('Tokens', n0(x.tokens), x.sold >= x.tokens ? 'all sold' : x.sold > 0 ? `${n0(x.sold)} sold` : '') : null,
@@ -2654,7 +2655,7 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Properties</h2>
 <ul>
-<li>The Properties page lists every property on Lofty's marketplace, from Lofty's documented public API (properties and liquidity pools only: nothing about any account). Each property is an Algorand token. Total investment, monthly rent and projected yield are Lofty's own figures, shown as Lofty lists them: a projection is not a promise. The pool figure is the dollars in the property's Lofty pool. Where available, Zillow's own estimate and rent estimate sit beside them, read through a data service and refreshed monthly.</li>
+<li>The Properties page lists every property on Lofty's marketplace, from Lofty's documented public API (properties and liquidity pools only: nothing about any account). Each property is an Algorand token. Total investment, monthly rent and projected yield are Lofty's own figures, shown as Lofty lists them: a projection is not a promise. The pool figure is the dollars in the property's Lofty pool. Gross rent yield is calculated here (a year of Lofty's rent over its total investment), so it is not Lofty's own "average yield", which Lofty shows only on its site. Where available, Zillow's own estimate and rent estimate sit beside them, read through a data service and refreshed monthly.</li>
 </ul>
 <h2>Predictions</h2>
 <ul>

@@ -88,7 +88,8 @@ export function buildLofty(L, Z = null) {
     const q = poolOf.get(p.id);
     const z = Z?.by?.[p.id];
     const zz = z && !z.miss ? { zest: z.zest, zrent: z.rentZ, zurl: z.url, zat: z.at } : {};
-    return { ...p, ...zz, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
+    const gross = p.rent > 0 && p.invested > 0 ? (p.rent * 12 * 100) / p.invested : null;
+    return { ...p, ...zz, gross, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
   })
     .sort((a, b) => (b.invested ?? 0) - (a.invested ?? 0));
   const invested = rows.reduce((s, r) => s + (r.invested ?? 0), 0);

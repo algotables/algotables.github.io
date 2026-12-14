@@ -616,6 +616,7 @@ const loftyFixture = await (async () => {
   assert(seen.length === 2 && seen.every(([u, a]) => u.startsWith('https://api.lofty.ai/public/v1/') && a === 'Bearer k') && !seen.some(([u]) => /account|wallet/.test(u)), "only Lofty's public property and pool listings are read, never an account");
   const b = buildLofty(L);
   assert(b.properties === 2 && b.invested === 70000 && b.monthlyRent === 500 && b.poolUsd === 500 && b.rows[0].pool === 500 && b.rows[1].pool === null, 'Lofty totals and the pool joined to its property');
+  assert(Math.abs(b.rows[0].gross - 9.6) < 0.01 && b.rows[1].gross === null || Math.abs(b.rows[1].gross - 6) < 0.01, 'gross rent yield is a year of rent over the total investment');
   return b;
 })();
 assert(groupMarkets([{ id: 1, end: 9, title: 'Who wins? : A', usd: 5 }, { id: 2, end: 7, title: 'Who wins? : B', usd: 3.5 }, { id: 3, end: 8, title: 'Binary?', usd: 0.2 }]).length === 1 && groupMarkets([{ id: 1, end: 9, title: 'Who wins? : A', usd: 5 }, { id: 2, end: 7, title: 'Who wins? : B', usd: 3.5 }])[0].usd === 8.5, 'multi-choice markets are listed once, with their money added up and tiny markets left out');
