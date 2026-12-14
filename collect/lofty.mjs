@@ -11,7 +11,7 @@ export const emptyLofty = () => ({ at: null, props: [], pools: [] });
 
 export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   if (!key) return 'no key';
-  if (L.at && L.poolsScaled === 2 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; fields: ${L.shape}`;
+  if (L.at && L.poolsScaled === 2 && L.v === 2 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; fields: ${L.shape}`;
   const headers = { Authorization: `Bearer ${key}` };
   const props = [];
   let shape = '';
@@ -36,6 +36,10 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
         cap: num(p.cap_rate),
         asset: num(p.assetId),
         unit: p.assetUnit ?? null,
+        beds: num(p.beds),
+        baths: num(p.baths),
+        sqft: num(p.sqft),
+        built: num(p.year_built),
       });
     }
     if (!j?.result?.meta?.next || !list.length) break;
@@ -56,6 +60,7 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   L.pools = pools;
   L.poolsScaled = 2;
   L.shape = shape;
+  L.v = 2;
   L.at = nowSec;
   return `${props.length} properties, ${pools.length} pools`;
 }

@@ -586,7 +586,7 @@ const loftyFixture = await (async () => {
   globalThis.fetch = async (url, init) => {
     seen.push([String(url), init?.headers?.Authorization]);
     const u = String(url);
-    const json = u.includes('/amm/pools') ? { pools: [{ poolId: 9000000000000001, propertyId: 'p1', active: true, liquidity: { baseUSD: 300e6, quoteUSD: 200e6 }, apy30d: { quote: 0.39 }, apy7d: { quote: 0.1 }}] } : { result: { properties: [{ id: 'p1', slug: '1-Main-St_Austin-TX-78701', address_line1: '1 <b>Main</b> St', city: 'Austin', state: 'TX', property_type: 'single family', tokens: 1000, num_sold: 900, total_investment: 50000, monthly_rent: 400, projected_rental_yield: 9.6, assetId: 5 }, { id: 'p2', address_line1: '2 Oak', tokens: 10, total_investment: 20000, monthly_rent: 100, projected_rental_yield: 6 }], meta: { next: null } } };
+    const json = u.includes('/amm/pools') ? { pools: [{ poolId: 9000000000000001, propertyId: 'p1', active: true, liquidity: { baseUSD: 300e6, quoteUSD: 200e6 }, apy30d: { quote: 0.39 }, apy7d: { quote: 0.1 }}] } : { result: { properties: [{ id: 'p1', beds: 3, baths: 2.5, sqft: 1218, year_built: 2005, slug: '1-Main-St_Austin-TX-78701', address_line1: '1 <b>Main</b> St', city: 'Austin', state: 'TX', property_type: 'single family', tokens: 1000, num_sold: 900, total_investment: 50000, monthly_rent: 400, projected_rental_yield: 9.6, assetId: 5 }, { id: 'p2', address_line1: '2 Oak', tokens: 10, total_investment: 20000, monthly_rent: 100, projected_rental_yield: 6 }], meta: { next: null } } };
     return { ok: true, status: 200, json: async () => json, text: async () => JSON.stringify(json), headers: { get: () => null } };
   };
   const L = { at: null, props: [], pools: [] };
@@ -670,6 +670,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   const algo = await readFile(`${dir}/site/token/0/index.html`, 'utf8');
   assert(algo.includes('<h1>ALGO</h1>') && algo.includes('https://hay.app/asset/0') && algo.includes('href="../../markets/"') && algo.includes('href="../../earn/"'), 'ALGO has its own token page, linking the pages that hold its data');
   assert(re.includes('<h1>Properties</h1>') && re.includes('1 &lt;b&gt;Main&lt;/b&gt; St') && !re.includes('<b>Main') && re.includes('href="../token/5/"') && !/Real estate/i.test(re), 'the Properties page shows escaped Lofty properties, each linking to its own page');
+  assert(prop.includes('3 beds · 2.5 baths · 1,218 sqft · built 2005'), 'a property page lists its beds, baths, size and year');
   assert(prop.includes('Buy on Lofty') && prop.includes('https://www.lofty.ai/property_deal/1-Main-St_Austin-TX-78701') && prop.includes('https://amm.lofty.ai/deposit/9000000000000001') && prop.includes('Earn on Lofty') && prop.includes('1 &lt;b&gt;Main&lt;/b&gt; St') && !prop.includes('<b>Main'), 'a property page has Buy on Lofty and its pool, both linking to Lofty');
   assert(pr.includes('<h1>Predictions</h1>') && pr.includes('Will it rain?') && pr.includes('Trade on Alpha Arcade'), 'the Predictions page lists open markets');
   assert(home0.includes('href="properties/"') && home0.includes('href="predictions/"') && re.includes('href="../predictions/"') && pr.includes('href="../properties/"'), 'home cards and the More menu reach both pages');

@@ -1532,6 +1532,7 @@ function propertyBits(x) {
   return {
     buy: `<a class="buy" href="${esc(loftyHome(x))}" rel="noopener" target="_blank">Buy on Lofty<span aria-hidden="true">↗</span></a>`,
     sub: `${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(cap(x.type))}` : ''}${x.unit ? ` · ${esc(x.unit)}` : ''}`,
+    facts: [x.beds > 0 ? `${n0(x.beds)} bed${x.beds === 1 ? '' : 's'}` : null, x.baths > 0 ? `${n1(x.baths).replace(/\.0$/, '')} bath${x.baths === 1 ? '' : 's'}` : null, x.sqft > 0 ? `${n0(x.sqft)} sqft` : null, x.built > 1700 ? `built ${x.built}` : null].filter(Boolean).join(' · '),
     intro: 'A rental property owned through tokens on Algorand: each token is a share of it, and rent is paid to holders through Lofty.',
     tiles,
     pool: poolUrl ? `<h2>Earn on it</h2>\n<p>Put USD and this property's tokens into Lofty's pool and earn trading fees. The rate is Lofty's own 30-day figure.</p>\n${table('property-pool', poolCols, [x], {})}` : '',
@@ -1544,6 +1545,7 @@ function propertyPage({ x, meta }) {
 <p class="crumbs"><a href="../../properties/">All properties</a></p>
 <div class="title-row"><h1>${esc(x.addr ?? 'Property')}</h1>${b.buy}</div>
 <p class="subhead muted">${b.sub}</p>
+${b.facts ? `<p class="muted">${b.facts}</p>` : ''}
 <p class="lede">${b.intro}</p>
 ${b.tiles ? `<div class="tiles">${b.tiles}</div>` : ''}
 ${b.pool}
@@ -2315,7 +2317,7 @@ function tokenPage({ p, tokens, meta, property = null }) {
 <p class="crumbs">${pb ? `<a href="${r}properties/">All properties</a>` : `<a href="${r}tokens/index.html">All tokens</a>`}</p>
 <div class="title-row"><h1>${esc(name)}</h1>${buy.button}</div>
 ${buy.note}
-<p class="subhead muted">${pb ? `${pb.sub} · ` : ''}${!pb && p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>${pb ? `<p class="lede">${pb.intro}</p><div class="tiles">${pb.tiles}</div>` : ''}
+<p class="subhead muted">${pb ? `${pb.sub} · ` : ''}${!pb && p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>${pb ? `${pb.facts ? `<p class="muted">${pb.facts}</p>` : ''}<p class="lede">${pb.intro}</p><div class="tiles">${pb.tiles}</div>` : ''}
 ${finding}
 <p class="lede">How often this token moves, who holds the most, and how it's set up.</p>
 <p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.</p>
