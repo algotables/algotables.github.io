@@ -1521,6 +1521,8 @@ function propertyBits(x) {
     x.invested > 0 ? tile('Total investment', `$${compact(x.invested)}`, 'what Lofty raised for it') : null,
     x.rent > 0 ? tile('Rent a month', `$${n0(x.rent)}`, "Lofty's figure") : null,
     x.yieldPct > 0 ? tile('Projected rental yield', `${n1(x.yieldPct)}%`, 'a projection, a year') : null,
+    x.zest > 0 ? tile('Zillow estimate', `$${compact(x.zest)}`, x.sale > 0 ? `Lofty's price $${compact(x.sale)}` : "Zillow's figure") : null,
+    x.zrent > 0 ? tile('Zillow rent estimate', `$${n0(x.zrent)} a month`, x.rent > 0 ? `Lofty's rent $${n0(x.rent)}` : "Zillow's figure") : null,
     x.tokens > 0 ? tile('Tokens', n0(x.tokens), x.sold >= x.tokens ? 'all sold' : x.sold > 0 ? `${n0(x.sold)} sold` : '') : null,
   ].filter(Boolean).join('');
   const poolCols = [
@@ -1533,7 +1535,7 @@ function propertyBits(x) {
     buy: `<a class="buy" href="${esc(loftyHome(x))}" rel="noopener" target="_blank">Buy on Lofty<span aria-hidden="true">↗</span></a>`,
     sub: `${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(cap(x.type))}` : ''}${x.unit ? ` · ${esc(x.unit)}` : ''}`,
     facts: [x.beds > 0 ? `${n0(x.beds)} bed${x.beds === 1 ? '' : 's'}` : null, x.baths > 0 ? `${n1(x.baths).replace(/\.0$/, '')} bath${x.baths === 1 ? '' : 's'}` : null, x.sqft > 0 ? `${n0(x.sqft)} sqft` : null, x.built > 1700 ? `built ${x.built}` : null].filter(Boolean).join(' · '),
-    intro: 'A rental property owned through tokens on Algorand: each token is a share of it, and rent is paid to holders through Lofty.',
+    intro: `A rental property owned through tokens on Algorand: each token is a share of it, and rent is paid to holders through Lofty.${x.zest > 0 ? ` Zillow's own estimates are shown beside Lofty's figures${x.zurl ? ` (<a href="${esc(x.zurl)}" rel="noopener" target="_blank">see it on Zillow</a>)` : ''}.` : ''}`,
     tiles,
     pool: poolUrl ? `<h2>Earn on it</h2>\n<p>Put USD and this property's tokens into Lofty's pool and earn trading fees. The rate is Lofty's own 30-day figure.</p>\n${table('property-pool', poolCols, [x], {})}` : '',
   };
@@ -2652,7 +2654,7 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Properties</h2>
 <ul>
-<li>The Properties page lists every property on Lofty's marketplace, from Lofty's documented public API (properties and liquidity pools only: nothing about any account). Each property is an Algorand token. Total investment, monthly rent and projected yield are Lofty's own figures, shown as Lofty lists them: a projection is not a promise. The pool figure is the dollars in the property's Lofty pool.</li>
+<li>The Properties page lists every property on Lofty's marketplace, from Lofty's documented public API (properties and liquidity pools only: nothing about any account). Each property is an Algorand token. Total investment, monthly rent and projected yield are Lofty's own figures, shown as Lofty lists them: a projection is not a promise. The pool figure is the dollars in the property's Lofty pool. Where available, Zillow's own estimate and rent estimate sit beside them, read through a data service and refreshed monthly.</li>
 </ul>
 <h2>Predictions</h2>
 <ul>

@@ -81,12 +81,14 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
 const median = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 
 // The rows and headline for the page, or null before the first read.
-export function buildLofty(L) {
+export function buildLofty(L, Z = null) {
   if (!L?.at || !L.props?.length) return null;
   const poolOf = new Map(L.pools.map((p) => [p.property, p]));
   const rows = L.props.map((p) => {
     const q = poolOf.get(p.id);
-    return { ...p, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
+    const z = Z?.by?.[p.id];
+    const zz = z && !z.miss ? { zest: z.zest, zrent: z.rentZ, zurl: z.url, zat: z.at } : {};
+    return { ...p, ...zz, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
   })
     .sort((a, b) => (b.invested ?? 0) - (a.invested ?? 0));
   const invested = rows.reduce((s, r) => s + (r.invested ?? 0), 0);

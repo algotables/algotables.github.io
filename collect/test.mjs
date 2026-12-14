@@ -14,6 +14,7 @@ import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
 import { utcDay, addDays, runAllowance, getJSON } from './lib.mjs';
 import { DATA_FILES } from './render.mjs';
+import { refreshZillo, emptyZillo } from './zillo.mjs';
 import { valueLoan, dropToLiquidation } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
@@ -580,6 +581,25 @@ const yieldFixture = buildYield({ algoUsd: 0.1, hay: { staked: 1e6, price: 0.01 
 assert(yieldFixture.stake.some((r) => r.name === 'HAY' && r.url === 'https://hay.app/stake') && yieldFixture.stake.some((r) => r.name === 'ALPHA') && yieldFixture.rows.some((r) => r.provider === 'Lofty' && r.cta === 'Earn on Lofty' && r.url === 'https://amm.lofty.ai/deposit/9000000002190001'), 'HAY and ALPHA staking and Lofty pools are in Earn');
   assert(yieldFixture.stake.filter((r) => r.name === 'ALGO').length === 1, 'earn rows exist: xALGO staking (not Réti, not the tiny tALGO), two USDC lending pools and a pool');
   assert(yieldFixture.lending.find((r) => r.usd === 9e6).provider === 'Folks Finance lending' && yieldFixture.lending.find((r) => r.usd === 20_000).provider === 'Folks Finance lending (isolated)' && yieldFixture.rows.find((r) => r.provider === 'Pact').url === 'https://hay.app/pools/pact/PACTADDR' && yieldFixture.rows.find((r) => r.provider.startsWith('Folks Finance liquid staking')).url === 'https://hay.app/asset/0' && yieldFixture.lending.every((r) => r.url === 'https://hay.app/asset/31566704'), 'the bigger of two Folks pools for an asset is main, the other isolated; each row links to its own Haystack page');
+await (async () => {
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    const body = { data: { zpid: 77, zestimate: 60000, rentZestimate: 450, lastSoldPrice: 40000, dateSold: '2022-06-15T00:00:00.000Z', propertyUrl: 'https://www.zillow.com/homedetails/x/77_zpid/' }, request_id: 'r' };
+    return { ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body, headers: { get: () => null } };
+  };
+  const props = [{ id: 'p1', addr: '1 Main St', city: 'Austin', state: 'TX', zip: '78701' }, { id: 'p2', addr: '2 Oak' }];
+  const Z = emptyZillo();
+  assert(await refreshZillo(Z, 1000, props, undefined, undefined) === 'no key or address set' && !seen.length, 'without a key or address Zillow is left alone');
+  await refreshZillo(Z, 1000, props, 'k', 'https://zillo.example');
+  globalThis.fetch = realFetch;
+  assert(seen.length === 1 && seen[0].startsWith('https://zillo.example/v1/properties/by-address?address=1%20Main%20St') && Z.by.p1.zest === 60000 && !Z.by.p2, 'one lookup per property with a full address, the estimate kept');
+  const again = await refreshZillo(Z, 2000, props, 'k', 'https://zillo.example');
+  assert(again.startsWith('0 read') && seen.length === 1, 'a property read within the month is not read again');
+  const merged = buildLofty({ at: 5, props: [{ id: 'p1', invested: 1 }], pools: [] }, Z);
+  assert(merged.rows[0].zest === 60000 && merged.rows[0].zrent === 450 && merged.rows[0].zurl.startsWith('https://www.zillow.com/'), 'Zillow estimates join the property rows');
+})();
 const loftyFixture = await (async () => {
   const realFetch = globalThis.fetch;
   const seen = [];
