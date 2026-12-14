@@ -644,10 +644,10 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
 }
 {
   const re = await readFile(`${dir}/site/properties/index.html`, 'utf8');
-  const prop = await readFile(`${dir}/site/property/5/index.html`, 'utf8');
+  const prop = await readFile(`${dir}/site/token/5/index.html`, 'utf8');
   const pr = await readFile(`${dir}/site/predictions/index.html`, 'utf8');
   const home0 = await readFile(`${dir}/site/index.html`, 'utf8');
-  assert(re.includes('<h1>Properties</h1>') && re.includes('1 &lt;b&gt;Main&lt;/b&gt; St') && !re.includes('<b>Main') && re.includes('href="../property/5/"') && !/Real estate/i.test(re), 'the Properties page shows escaped Lofty properties, each linking to its own page');
+  assert(re.includes('<h1>Properties</h1>') && re.includes('1 &lt;b&gt;Main&lt;/b&gt; St') && !re.includes('<b>Main') && re.includes('href="../token/5/"') && !/Real estate/i.test(re), 'the Properties page shows escaped Lofty properties, each linking to its own page');
   assert(prop.includes('Buy on Lofty') && prop.includes('https://www.lofty.ai/property_deal/1-Main-St_Austin-TX-78701') && prop.includes('https://amm.lofty.ai/deposit/9000000000000001') && prop.includes('Earn on Lofty') && prop.includes('1 &lt;b&gt;Main&lt;/b&gt; St') && !prop.includes('<b>Main'), 'a property page has Buy on Lofty and its pool, both linking to Lofty');
   assert(pr.includes('<h1>Predictions</h1>') && pr.includes('Will it rain?') && pr.includes('Trade on Alpha Arcade'), 'the Predictions page lists open markets');
   assert(home0.includes('href="properties/"') && home0.includes('href="predictions/"') && re.includes('href="../predictions/"') && pr.includes('href="../properties/"'), 'home cards and the More menu reach both pages');

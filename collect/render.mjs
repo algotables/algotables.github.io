@@ -1452,7 +1452,7 @@ function propertiesPage({ l, meta }) {
     l.poolUsd > 0 ? [cash(l.poolUsd), 'In trading pools', `${n0(l.pools)} pools`] : null,
   ].filter(Boolean);
   const columns = [
-    { key: 'addr', label: 'Property', html: (x) => `${x.asset ? `<a class="tok" href="../property/${x.asset}/">${esc(x.addr ?? '—')}</a>` : `<strong>${esc(x.addr ?? '—')}</strong>`}<span class="muted sub">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(x.type)}` : ''}</span>`, sort: (x) => x.addr ?? '' },
+    { key: 'addr', label: 'Property', html: (x) => `${x.asset ? `<a class="tok" href="../token/${x.asset}/">${esc(x.addr ?? '—')}</a>` : `<strong>${esc(x.addr ?? '—')}</strong>`}<span class="muted sub">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(x.type)}` : ''}</span>`, sort: (x) => x.addr ?? '' },
     { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'rent', label: 'Rent a month', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'yieldPct', label: 'Projected yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—') },
@@ -1466,32 +1466,41 @@ ${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descen
   return page({ title: 'Properties · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Properties', body, meta });
 }
 
-function propertyPage({ x, pages, meta }) {
-  const home = loftyHome(x);
+// The parts of a property that its token page shows: the facts, what it is, and its Lofty pool.
+function propertyBits(x) {
   const poolUrl = loftyPool(x);
-  const hasToken = x.asset && pages.has(x.asset);
   const cap = (v) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : '');
-  const stats = [
+  const tiles = [
     x.invested > 0 ? tile('Total investment', `$${compact(x.invested)}`, 'what Lofty raised for it') : null,
     x.rent > 0 ? tile('Rent a month', `$${n0(x.rent)}`, "Lofty's figure") : null,
     x.yieldPct > 0 ? tile('Projected rental yield', `${n1(x.yieldPct)}%`, 'a projection, a year') : null,
     x.tokens > 0 ? tile('Tokens', n0(x.tokens), x.sold >= x.tokens ? 'all sold' : x.sold > 0 ? `${n0(x.sold)} sold` : '') : null,
-  ].filter(Boolean);
+  ].filter(Boolean).join('');
   const poolCols = [
     { key: 'name', label: 'Pool', html: () => `<strong>${esc(x.addr ?? 'Pool')}</strong><span class="muted sub">USD and this property's tokens</span>`, sort: () => 0 },
     { key: 'pool', label: 'TVL', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'apyUsd', label: 'Yearly rate, 30 days', num: true, fmt: (v) => (v > 0 ? pct(v, 1) : '—') },
     { key: 'go', label: '', html: () => `<a class="buy small" href="${esc(poolUrl)}" rel="noopener" target="_blank">Earn on Lofty<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
   ];
+  return {
+    buy: `<a class="buy" href="${esc(loftyHome(x))}" rel="noopener" target="_blank">Buy on Lofty<span aria-hidden="true">↗</span></a>`,
+    sub: `${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(cap(x.type))}` : ''}${x.unit ? ` · ${esc(x.unit)}` : ''}`,
+    intro: 'A rental property owned through tokens on Algorand: each token is a share of it, and rent is paid to holders through Lofty.',
+    tiles,
+    pool: poolUrl ? `<h2>Earn on it</h2>\n<p>Put USD and this property's tokens into Lofty's pool and earn trading fees. The rate is Lofty's own 30-day figure.</p>\n${table('property-pool', poolCols, [x], {})}` : '',
+  };
+}
+// A property whose token has no activity page of its own gets this slimmer page at the same address, /token/<asset>/.
+function propertyPage({ x, meta }) {
+  const b = propertyBits(x);
   const body = `
-<p><a href="../">All properties</a></p>
-<h1>${esc(x.addr ?? 'Property')} <a class="buy" href="${esc(home)}" rel="noopener" target="_blank">Buy on Lofty<span aria-hidden="true">↗</span></a></h1>
-<p class="muted">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(cap(x.type))}` : ''}${x.unit ? ` · ${esc(x.unit)}` : ''}</p>
-<p>A rental property owned through tokens on Algorand: each token is a share of it, and rent is paid to holders through Lofty.</p>
-${stats.length ? `<div class="tiles">${stats.join('')}</div>` : ''}
-${hasToken ? `<p>The property is the Algorand token <a href="../../token/${x.asset}/">${esc(x.unit ?? 'token')}</a>: see its holders and transfers.</p>` : ''}
-${poolUrl ? `<h2>Earn on it</h2>\n<p>Put USD and this property's tokens into Lofty's pool and earn trading fees. The rate is Lofty's own 30-day figure.</p>\n${table('property-pool', poolCols, [x], {})}` : ''}
-<p class="downloads">Figures are Lofty's, from its public listings. Projections are estimates, not promises.</p>`;
+<p class="crumbs"><a href="../../properties/">All properties</a></p>
+<div class="title-row"><h1>${esc(x.addr ?? 'Property')}</h1>${b.buy}</div>
+<p class="subhead muted">${b.sub}</p>
+<p class="lede">${b.intro}</p>
+${b.tiles ? `<div class="tiles">${b.tiles}</div>` : ''}
+${b.pool}
+<p class="downloads">Figures are Lofty's, from its public listings. Projections are estimates, not promises. Token ASA ${x.asset}; its transactions are on <a href="${lora.asset(x.asset)}">Lora</a>.</p>`;
   return page({ title: `${x.addr ?? 'Property'} · ALGO Tables`, description: `${x.addr ?? 'A property'}${x.city ? ` in ${x.city}` : ''}: a tokenised rental property on Algorand, with its rent, projected yield and Lofty pool.`, depth: 2, active: 'Properties', body, meta });
 }
 
@@ -2155,10 +2164,11 @@ ${body}
 </tbody></table></div>`;
 }
 
-function tokenPage({ p, tokens, meta }) {
+function tokenPage({ p, tokens, meta, property = null }) {
   const r = '../../';
-  const name = tokenName(p);
-  const buy = haystackButton(p);
+  const pb = property ? propertyBits(property) : null;
+  const name = property?.addr ?? tokenName(p);
+  const buy = pb ? { button: pb.buy, note: '' } : haystackButton(p);
   const best = ['24h', '7d', '30d', '60d', '90d', '1h'].find((w) => p.windows[w].transfers > 0 && p.windows[w].rank);
   const B = best && p.windows[best];
   const walletsText = best ? (isRolling(best) ? `${n0(B.wallets)} active wallets` : `about ${walletFmt(best)(B.wallets)} active wallets a day`) : '';
@@ -2181,10 +2191,10 @@ function tokenPage({ p, tokens, meta }) {
     { key: 'wallets', label: 'Active wallets', num: true, fmt: n0 },
   ];
   const body = `
-<p class="crumbs"><a href="${r}tokens/index.html">All tokens</a></p>
+<p class="crumbs">${pb ? `<a href="${r}properties/">All properties</a>` : `<a href="${r}tokens/index.html">All tokens</a>`}</p>
 <div class="title-row"><h1>${esc(name)}</h1>${buy.button}</div>
 ${buy.note}
-<p class="subhead muted">${p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>
+<p class="subhead muted">${pb ? `${pb.sub} · ` : ''}${!pb && p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>${pb ? `<p class="lede">${pb.intro}</p><div class="tiles">${pb.tiles}</div>` : ''}
 ${finding}
 <p class="lede">How often this token moves, who holds the most, and how it's set up.</p>
 <p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.</p>
@@ -2199,7 +2209,7 @@ ${i?.burnedOver?.[30] != null ? tile('Burned, last 30 days', `${compact(units(i.
 ${dailyChart(p.daily, p.monthly)}
 <h2>Activity by window</h2>
 ${table('windows', windowColumns, WINDOWS.map((w) => ({ w, ...p.windows[w] })), { sortable: false })}
-${poolsSection(p)}
+${pb ? pb.pool : poolsSection(p)}
 ${holdersSection(p)}
 ${factsSection(p)}
 <details class="more"><summary>Day by day</summary>
@@ -2641,6 +2651,7 @@ export async function renderSite(dir, { lofty = null, predictions = null, yields
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
+  const loftyByAsset = new Map((lofty?.rows ?? []).filter((x) => x.asset).map((x) => [Number(x.asset), x]));
   await writeOut(`${dir}/index.html`, homePage({ lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/validation/index.html`, securityPage({ sb, meta }));
@@ -2691,8 +2702,9 @@ export async function renderSite(dir, { lofty = null, predictions = null, yields
   if (lofty) {
     await writeOut(`${dir}/properties/index.html`, propertiesPage({ l: lofty, meta }));
     await writeOut(`${dir}/data/properties.json`, { generatedAt: meta.generatedAt, ...lofty });
+    // Each property is its token: the token page when it has one, otherwise a slimmer page at the same address.
     const pageIds = pageSet(tokens ?? { pages: [] });
-    for (const x of lofty.rows) if (x.asset) await writeOut(`${dir}/property/${x.asset}/index.html`, propertyPage({ x, pages: pageIds, meta }));
+    for (const x of lofty.rows) if (x.asset && !pageIds.has(x.asset)) await writeOut(`${dir}/token/${x.asset}/index.html`, propertyPage({ x, meta }));
   }
   if (predictions) {
     await writeOut(`${dir}/predictions/index.html`, predictionsPage({ p: predictions, meta }));
@@ -2722,7 +2734,7 @@ export async function renderSite(dir, { lofty = null, predictions = null, yields
   if (tokens) {
     for (const w of WINDOWS) await writeOut(`${dir}/${tokenPath(w)}`, tokensPage({ tokens, w, meta }));
     for (const p of tokens.pages) {
-      await writeOut(`${dir}/token/${p.id}/index.html`, tokenPage({ p, tokens, meta }));
+      await writeOut(`${dir}/token/${p.id}/index.html`, tokenPage({ p, tokens, meta, property: loftyByAsset?.get(p.id) ?? null }));
       // Day by day as parallel lists, oldest first; the last day is partial when it's today.
       const { daily, ...rest } = p;
       const days = { day: daily.map((d) => d.day), transfers: daily.map((d) => d.transfers), wallets: daily.map((d) => d.wallets), lastDayPartial: Boolean(daily.at(-1)?.partial) };
