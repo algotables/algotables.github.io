@@ -718,7 +718,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   const pred = await readFile(`${dir}/site/prediction/1/index.html`, 'utf8');
   const pred2 = await readFile(`${dir}/site/prediction/2/index.html`, 'utf8');
   const earnP = await readFile(`${dir}/site/earn/index.html`, 'utf8');
-  assert(pr.includes('<h2>Haystack</h2>') && pr.includes('<h2>Alpha Arcade</h2>') && pr.includes('Trade on Haystack') && pr.includes('75%')  && pr.includes('not a probability'), 'the Predictions page lists Haystack price markets, with the pool split described honestly');
+  assert(pr.includes('<h2>Haystack</h2>') && pr.includes('<h2>Alpha Arcade</h2>') && pr.includes('Trade on Haystack') && pr.includes('https://hay.app/pvp/1') && pr.includes('75%')  && pr.includes('not a probability'), 'the Predictions page lists Haystack price markets, with the pool split described honestly');
   assert(pr.includes('href="../prediction/1/"') && pred.includes('https://www.alphaarcade.com/market/will-it-rain') && pred.includes('Trade on Alpha Arcade') && pred.includes('Earn on Alpha Arcade') && pred.includes('62%') && pred.includes('$30 USDC a day') && pred2.includes('href="https://www.alphaarcade.com"') && !pred2.includes('Earn on Alpha Arcade'), 'each prediction has its page: trade link to its Alpha market, odds, and the reward pool');
   assert(earnP.includes('Market making') && earnP.includes('https://www.alphaarcade.com/market/will-it-rain') && earnP.includes('Earn on Alpha Arcade'), 'Earn lists Alpha reward pools');
   const poolRow = yieldFixture.pools.find((r) => r.addr);

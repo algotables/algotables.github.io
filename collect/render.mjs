@@ -1615,7 +1615,7 @@ function hayMarketsSection(h) {
     { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
     leftCol,
     { key: 'n', label: 'Predictions', num: true, fmt: (v) => n0(v) },
-    { key: 'go', label: '', html: () => '<a class="buy small" href="https://hay.app" rel="noopener" target="_blank">Trade on Haystack<span aria-hidden="true">↗</span></a>', sort: () => 0 },
+    { key: 'go', label: '', html: (x) => `<a class="buy small" href="https://hay.app/pvp/${encodeURIComponent(x.id)}" rel="noopener" target="_blank">Trade on Haystack<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
   ];
   return `<h2>Haystack</h2>\n${table('hay-markets', columns, h.rows, { sorted: { key: 'end', dir: 'ascending' } })}`;
 }
