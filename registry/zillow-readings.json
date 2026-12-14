@@ -251,6 +251,46 @@
    "zpid": 35423260,
    "zest": 229600,
    "rent": 1188
+  },
+  "88-Madison-Ave_Albany-NY-12202": {
+   "zpid": 29656456,
+   "zest": 328000,
+   "rent": 1867
+  },
+  "172-OH-53_McCutchenville-OH-44844": {
+   "zpid": 2056078147,
+   "zest": 134400,
+   "rent": 841
+  },
+  "326-332-S-Alcott-St_Denver-CO-80219": {
+   "zpid": 130270412,
+   "zest": 716900,
+   "rent": 2316
+  },
+  "84-Madison-Ave_Albany-NY-12202": {
+   "zpid": 29656458,
+   "zest": 291300,
+   "rent": 1858
+  },
+  "217-W-Stone-St_Gibsonburg-OH-43431": {
+   "zpid": 220014408,
+   "zest": 137800,
+   "rent": 1075
+  },
+  "5541-S-Peoria-St_Chicago-IL-60621": {
+   "zpid": 2140098796,
+   "zest": 305900,
+   "rent": 1914
+  },
+  "8143-S-Sangamon-St_Chicago-IL-60620": {
+   "zpid": 2097204718,
+   "zest": 402700,
+   "rent": 1750
+  },
+  "724-3rd-Ave_Watervliet-NY-12189": {
+   "zpid": 29664414,
+   "zest": 237000,
+   "rent": 1810
   }
  }
 }
