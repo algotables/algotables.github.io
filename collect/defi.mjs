@@ -222,13 +222,22 @@ async function pactTotal() {
     const page = j.results ?? [];
     if (!page.length) break;
     for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { total += Number(p.tvl_usd); list.push([p.on_chain_address, Number(p.primary_asset?.on_chain_id), Number(p.secondary_asset?.on_chain_id), Math.round(Number(p.tvl_usd))]); for (const a of [p.primary_asset, p.secondary_asset]) if (a?.unit_name) units[a.on_chain_id] = a.unit_name; if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.primary_asset?.unit_name && p.secondary_asset?.unit_name ? `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name} Pact pool` : (p.pool_asset.name ?? null), usd: Math.round(Number(p.tvl_usd)) }); }
-    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) >= 10_000 && Number(p.fee_usd_7d) > 0 && p.primary_asset?.unit_name && p.secondary_asset?.unit_name) fees.push({ type: p.pool_type, addr: p.on_chain_address, name: `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name}`, usd: Math.round(Number(p.tvl_usd)), fees7: Number(p.fee_usd_7d), vol7: Math.round(Number(p.volume_7d) || 0) });
+    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) >= 10_000 && Number(p.fee_usd_7d) > 0 && p.primary_asset?.unit_name && p.secondary_asset?.unit_name) fees.push({ type: p.pool_type, addr: p.on_chain_address, pid: String(p.on_chain_id), name: `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name}`, usd: Math.round(Number(p.tvl_usd)), fees7: Number(p.fee_usd_7d), vol7: Math.round(Number(p.volume_7d) || 0) });
     seen += page.length;
     count = Number(j.count) || seen;
     if (seen < count) await sleep(1000);
   }
   if (!(total > 0) || seen < count) throw new Error('incomplete');
-  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units, fees };
+  // Farms: Pact's own farm list gives each live farm's yearly rate on what is staked in it; a pool's farm rate is the sum over its live farms.
+  let farms = null;
+  try {
+    const j = await getJSON('https://api.pact.fi/api/v1/factory-farms?chain=algorand-mainnet');
+    if (Array.isArray(j?.data) && j.data.length) {
+      farms = {};
+      for (const f of j.data) if (f.status === 'live' && f.pool?.poolId && f.aprFraction > 0) farms[f.pool.poolId] = (farms[f.pool.poolId] ?? 0) + f.aprFraction;
+    }
+  } catch { farms = null; }
+  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units, fees, farms };
 }
 
 // The USDL held by Lofty's pools. USDL holders with at least $1 are listed; each unknown one is checked once (no keys of its own,
@@ -266,7 +275,7 @@ export async function loftyTotal(D, nowSec, reserveMs) {
 }
 
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
-  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type) && D.tardly && nowSec - D.at < EVERY);
+  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact?.farms !== undefined && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && nowSec - D.alpha.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);

@@ -31,14 +31,16 @@ export function buildYield({ ways, lending, pact, tiny, tinyFees, algoUsd }) {
   const pools = [];
   for (const p of pact?.fees ?? []) {
     if (p.type === 'CLAMM') continue; // a concentrated pool's fees over its TVL isn't what a depositor earns: that depends on the range chosen
-    const rate = (p.fees7 * 365) / 7 / p.usd;
-    if (rate > 0 && p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: '7-day fees, yearly; farm rewards extra', rate, usd: p.usd, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
+    const fees = (p.fees7 * 365) / 7 / p.usd;
+    const farm = pact?.farms?.[p.pid] ?? 0; // Pact's own published farm rate, where the pool has a live farm
+    const rate = fees + farm;
+    if (rate > 0 && p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: farm > 0 ? `fees ${(fees * 100).toFixed(1)}% + farm ${(farm * 100).toFixed(1)}%` : '7-day fees, yearly', fees, farm, rate, usd: p.usd, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
   }
   for (const [addr, , , usd] of tiny?.list ?? []) {
     const snap = tinyFees?.snaps?.[addr];
     const rate = snap ? tinyRate(snap, usd) : null;
     const [n1, n2] = [tinyFees?.units?.[snap?.a], tinyFees?.units?.[snap?.b]];
-    if (rate > 0 && usd >= FLOOR && n1 && n2) pools.push({ kind: 'Pool', name: `${n1}/${n2}`, provider: 'Tinyman', how: 'week of fees, yearly; farm rewards extra', rate, usd, url: `${HAY}/pools/tinyman/${addr}` });
+    if (rate > 0 && usd >= FLOOR && n1 && n2) pools.push({ kind: 'Pool', name: `${n1}/${n2}`, provider: 'Tinyman', how: 'week of fees, yearly; farm not included', rate, usd, url: `${HAY}/pools/tinyman/${addr}` });
   }
   const byRate = (a, b) => b.rate - a.rate;
   stake.sort(byRate);

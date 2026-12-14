@@ -1427,7 +1427,7 @@ ${pageHero('EARN · MEASURED', 'Earn', 'Put USDC and ALGO to work on Algorand. R
 ${section('earn-stake', 'Stake', 'Stake ALGO and get a token back that keeps earning. The rate is what stakers were actually paid over 30 days, after the provider\'s fee.', y.stake, 'Way to stake')}
 ${section('earn-lending', 'Lend', 'Deposit and earn from borrowers. The rate is the pool\'s own, read from the chain. Where Folks Finance has a second, isolated pool for an asset, it is listed separately.', y.lending, 'Asset')}
 ${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC and history</summary>\n${lend}\n</details>` : ''}
-${section('earn-pools', 'Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate. Farm rewards, where a pool has them, come on top and are shown on Haystack.', y.pools, 'Pool')}
+${section('earn-pools', 'Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate, plus the farm rate where a Pact pool has a live farm (the same total Haystack shows). Tinyman pool rows are fees only for now.', y.pools, 'Pool')}
 <p class="downloads">Only ways with $10K or more in them. Rates move with activity and are not a promise. Other ways to stake ALGO are on the <a href="../stake/">Stake page</a>. Download: <a href="../data/earn.json">JSON</a></p>`;
   return page({ title: 'Earn · ALGO Tables', description: 'Where USDC and ALGO earn on Algorand, with each rate measured from the chain and Pact, and a button to earn it on Haystack.', depth: 1, active: 'Earn', body, meta });
 }
@@ -2434,7 +2434,7 @@ function methodologyPage({ meta, cross }) {
 <h2>Earn</h2>
 <ul>
 <li>Every rate is measured, never quoted. <strong>Staking</strong> (xALGO, tALGO) is what stakers were actually paid over 30 days after the provider's fee, the same measure as the Stake page. <strong>Lending</strong> rows are Folks Finance's own deposit rate in each pool's on-chain state; where an asset has two Folks pools, the bigger is the main pool and the other is listed as isolated, matching how Haystack labels them. <strong>Pools</strong> are the fees each pool earned over a week, scaled to a year and divided by what the pool holds: Pact's own 7-day fee figure, and for Tinyman the growth of each pool's own fee counters on chain (read daily for the 40 biggest pools, so a Tinyman pool shows after about five days of readings).</li>
-<li>Farm rewards on top of a pool's fees are not included: they are paid by separate farm contracts that are not yet read here, so a pool's real total can be higher than shown, and Haystack shows it. Concentrated-liquidity pools are left out, since their return depends on the range chosen.</li>
+<li>For a Pact pool the total is its fees plus its farm: the farm rate is Pact's own published figure for each live farm (the rate on what is staked in it), added to the fees, as Haystack does. Tinyman farm rewards are not included yet, so a Tinyman pool's real total can be higher. Concentrated-liquidity pools are left out, since their return depends on the range chosen.</li>
 <li>Only ways with $10K or more in them are listed. Rates move with activity and are not a promise. Each row's button opens that asset's or pool's own page on Haystack, where the deposit is made.</li>
 </ul>
 <h2>DeFi</h2>
