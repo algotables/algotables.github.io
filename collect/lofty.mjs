@@ -65,7 +65,7 @@ export function buildLofty(L) {
   const poolOf = new Map(L.pools.map((p) => [p.property, p]));
   const rows = L.props.map((p) => {
     const q = poolOf.get(p.id);
-    return { ...p, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q ? (q.apyUsd30 ?? q.apyUsd7) : null };
+    return { ...p, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
   })
     .sort((a, b) => (b.invested ?? 0) - (a.invested ?? 0));
   const invested = rows.reduce((s, r) => s + (r.invested ?? 0), 0);
