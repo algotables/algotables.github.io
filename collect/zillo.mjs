@@ -36,14 +36,24 @@ function keep(d, at) {
   };
 }
 
-export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA_API_KEY, base = process.env.ZILLODATA_API_URL || 'https://api.zillodata.com', known = {}) {
+export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA_API_KEY, base = process.env.ZILLODATA_API_URL || 'https://api.zillodata.com', known = {}, checked = {}) {
   if (!key || !/^https:\/\//.test(base)) return 'no key set';
   const headers = { Authorization: `Bearer ${key}` };
   const root = base.replace(/\/+$/, '');
   // null in the list of IDs means "no Zillow figures for this one": anything kept for it is dropped.
   for (const p of props ?? []) if (known[p.slug] === null) delete Z.by[p.id];
+  // Each ID in the list was read against Zillow's own page and its address compared with Lofty's (registry/zillow-checked.json).
+  for (const p of props ?? []) {
+    const c = checked[p.slug];
+    if (!c || c.zpid !== num(known[p.slug])) continue;
+    const e = Z.by[p.id];
+    if (c.as === 'hide') delete Z.by[p.id];
+    else if (c.as === 'multi') Z.by[p.id] = { zpid: c.zpid, chk: 2, type: 'MULTI_FAMILY', at: e?.at ?? nowSec };
+    else if (e?.zpid === c.zpid && e.chk !== 2) e.chk = 2;
+  }
+  const settled = (p) => ['hide', 'multi'].includes(checked[p.slug]?.as) && checked[p.slug].zpid === num(known[p.slug]);
   const due = (props ?? [])
-    .filter((p) => known[p.slug] !== null)
+    .filter((p) => known[p.slug] !== null && !settled(p))
     .filter((p) => p.addr && p.city && p.state && p.zip)
     .map((p) => ({ p, e: Z.by[p.id] }))
     .filter(({ p, e }) => {

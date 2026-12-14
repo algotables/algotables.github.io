@@ -605,6 +605,10 @@ await (async () => {
   const multi = buildLofty({ at: 5, props: [{ id: 'p1', invested: 1 }], pools: [] }, { by: { p1: { zpid: 1, zest: 5, chk: 2, type: 'MULTI_FAMILY', at: 1 } } });
   const wrongHome = buildLofty({ at: 5, props: [{ id: 'p1', invested: 1 }], pools: [] }, { by: { p1: { bad: true, zpid: 1, at: 1 } } });
   assert(unchecked.rows[0].zest == null && wrongHome.rows[0].zest == null && multi.rows[0].zest == null && multi.rows[0].zmulti === true, 'unchecked, mismatched and multi-family records show no Zillow estimate');
+  const sp = [{ id: 'a', slug: 'sa', addr: '1 Main St', city: 'X', state: 'TX', zip: '78701' }, { id: 'b', slug: 'sb', addr: '2 Main St', city: 'X', state: 'TX', zip: '78701' }, { id: 'c', slug: 'sc', addr: '3 Main St', city: 'X', state: 'TX', zip: '78701' }];
+  const Z3 = { by: { a: { zpid: 11, zest: 5, at: 1 }, b: { zpid: 12, zest: 5, chk: 2, at: 1 }, c: { zpid: 13, zest: 5, chk: 2, at: 1 } } };
+  await refreshZillo(Z3, 5000, sp, 'k', 'https://api.zillodata.com', { sa: 11, sb: 12, sc: 13 }, { sa: { zpid: 11, as: 'ok' }, sb: { zpid: 12, as: 'hide' }, sc: { zpid: 13, as: 'multi' } });
+  assert(Z3.by.a.chk === 2 && !Z3.by.b && Z3.by.c.type === 'MULTI_FAMILY', 'IDs checked by hand: confirmed ones are accepted, hidden ones dropped, multi-family ones marked');
   const Z2 = structuredClone(Z);
   await refreshZillo(Z2, 3000, props, 'k', 'https://api.zillodata.com', { [props[0].slug]: null });
   assert(!Z2.by.p1, 'a property marked null in the ID list loses its Zillow figures');
