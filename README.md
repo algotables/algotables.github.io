@@ -17,6 +17,7 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **DeFi**: value locked on Algorand, counted from the protocols themselves (chain and each protocol's own API).
 - **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins.
 - **Lending**: Folks Finance pools, rates and balances.
+- **Earn**: the ways to earn that Haystack can do (Folks lending, Pact pools), each rate measured from the chain or Pact's fees, each row linking to the matching Haystack page.
 - **Bonfire**: burn pools and burn lists.
 - **Data status**: what's fresh, what's paused and why.
 
