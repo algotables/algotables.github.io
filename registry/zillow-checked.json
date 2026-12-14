@@ -308,5 +308,45 @@
   "zpid": 42245796,
   "as": "ok",
   "zillow": "address, beds, baths and size match"
+ },
+ "1411-Clarke-Ave-SW_Roanoke-VA-24016": {
+  "zpid": 299138518,
+  "as": "ok",
+  "zillow": "address, beds, baths and size match"
+ },
+ "326-332-S-Alcott-St_Denver-CO-80219": {
+  "zpid": 130270412,
+  "as": "multi",
+  "zillow": "multi-family"
+ },
+ "84-Madison-Ave_Albany-NY-12202": {
+  "zpid": 29656458,
+  "as": "multi",
+  "zillow": "multi-family, 2 units"
+ },
+ "217-W-Stone-St_Gibsonburg-OH-43431": {
+  "zpid": 220014408,
+  "as": "multi",
+  "zillow": "multi-family; size matches Lofty"
+ },
+ "428-Cross-St_Akron-OH-44311": {
+  "zpid": 35423260,
+  "as": "differs",
+  "zillow": "Zillow lists a single-family home with 2 beds, though its description says 3 units; Lofty has 6 beds"
+ },
+ "5541-S-Peoria-St_Chicago-IL-60621": {
+  "zpid": 2140098796,
+  "as": "multi",
+  "zillow": "multi-family"
+ },
+ "8143-S-Sangamon-St_Chicago-IL-60620": {
+  "zpid": 2097204718,
+  "as": "multi",
+  "zillow": "multi-family"
+ },
+ "724-3rd-Ave_Watervliet-NY-12189": {
+  "zpid": 29664414,
+  "as": "multi",
+  "zillow": "3-family; size matches Lofty"
  }
 }
