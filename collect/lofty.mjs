@@ -90,7 +90,7 @@ export function buildLofty(L, Z = null) {
     // Only a record whose address was checked against Lofty's listing is shown.
     const ok = z && z.chk === 2 && !z.miss && !z.bad;
     const multi = ok && /MULTI/i.test(z.type ?? '');
-    const zz = multi ? { zmulti: true } : ok ? { zest: z.zest, zrent: z.rentZ, zurl: z.url, zat: z.at } : {};
+    const zz = multi ? { zmulti: true } : ok ? { zest: z.zest, zrent: z.rentZ, zurl: z.url, zat: z.at, znote: z.note ?? null } : {};
     const gross = p.rent > 0 && p.invested > 0 ? (p.rent * 12 * 100) / p.invested : null;
     return { ...p, ...zz, gross, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
   })

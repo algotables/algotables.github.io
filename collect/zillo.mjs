@@ -49,7 +49,11 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
     const e = Z.by[p.id];
     if (c.as === 'hide') delete Z.by[p.id];
     else if (c.as === 'multi') Z.by[p.id] = { zpid: c.zpid, chk: 2, type: 'MULTI_FAMILY', at: e?.at ?? nowSec };
-    else if (e?.zpid === c.zpid && e.chk !== 2) e.chk = 2;
+    else if (e?.zpid === c.zpid) {
+      e.chk = 2;
+      if (c.as === 'differs') e.note = c.zillow;
+      else delete e.note;
+    }
   }
   const settled = (p) => ['hide', 'multi'].includes(checked[p.slug]?.as) && checked[p.slug].zpid === num(known[p.slug]);
   const due = (props ?? [])

@@ -1527,7 +1527,7 @@ function propertyBits(x) {
     x.yieldPct > 0 ? tile('Projected rental yield', `${n1(x.yieldPct)}%`, 'a projection, a year') : null,
     x.gross > 0 ? tile('Gross rent yield', `${n1(x.gross)}%`, "a year's rent ÷ total investment") : null,
     x.zmulti ? tile('Zillow estimate', '—', 'a multi-family building: Zillow has no single estimate') : null,
-    x.zest > 0 ? tile('Zillow estimate', `$${compact(x.zest)}`, x.sale > 0 ? `Lofty's price $${compact(x.sale)}` : "Zillow's figure") : null,
+    x.zest > 0 ? tile('Zillow estimate', `$${compact(x.zest)}`, (x.znote ? `${x.znote}. ` : '') + (x.sale > 0 ? `Lofty's price $${compact(x.sale)}` : "Zillow's figure")) : null,
     x.zrent > 0 ? tile('Zillow rent estimate', `$${n0(x.zrent)} a month`, x.rent > 0 ? `Lofty's rent $${n0(x.rent)}` : "Zillow's figure") : null,
     x.tokens > 0 ? tile('Tokens', n0(x.tokens), x.sold >= x.tokens ? 'all sold' : x.sold > 0 ? `${n0(x.sold)} sold` : '') : null,
   ].filter(Boolean).join('');
