@@ -32,7 +32,7 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
   const due = (props ?? [])
     .filter((p) => p.addr && p.city && p.state && p.zip)
     .map((p) => ({ p, e: Z.by[p.id] }))
-    .filter(({ e }) => !e || (e.miss ? nowSec - e.at > RETRY_MISS : nowSec - e.at > REFRESH))
+    .filter(({ e }) => !e || (e.miss ? known[p.slug] != null || nowSec - e.at > RETRY_MISS : nowSec - e.at > REFRESH))
     .sort((a, b) => (a.e?.at ?? 0) - (b.e?.at ?? 0))
     .slice(0, PER_RUN);
   let read = 0, missed = 0, stopped = '';
