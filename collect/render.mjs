@@ -1601,19 +1601,21 @@ const leader = (x) => {
   if (top) return { label: top.title, p: top.p };
   return x.p > 0 ? { label: 'Yes', p: x.p } : null;
 };
-// Haystack's up-or-down markets on a price feed, from its public API.
+// Time left until a market closes, shared by both platforms' tables.
+const timeLeft = (end) => { const s = Math.max(0, end - Math.floor(Date.now() / 1000)); return s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`; };
+const leftCol = { key: 'left', label: 'Time left', html: (x) => timeLeft(x.end), value: (x) => x.end, phone: false };
+
+// Haystack's up-or-down markets on a price feed, from its public API. Same columns as the Alpha Arcade table.
 function hayMarketsSection(h) {
-  const left = (end) => { const s = Math.max(0, end - Math.floor(Date.now() / 1000)); return s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`; };
   const px = (v, cur) => (v == null ? '—' : `${cur === 'USD' ? '$' : ''}${v >= 100 ? n0(v) : v >= 1 ? v.toFixed(2) : v.toPrecision(3)}${cur && cur !== 'USD' ? ` ${esc(cur)}` : ''}`);
+  const lead = (x) => (x.yesShare == null ? null : x.yesShare >= 0.5 ? { p: x.yesShare, label: 'Higher' } : { p: 1 - x.yesShare, label: 'Lower' });
   const columns = [
-    { key: 'feed', label: 'Feed', html: (x) => `${esc(x.feed || 'Market ' + x.id)}${x.cat ? `<span class="muted sub">${esc(x.cat)}</span>` : ''}`, sort: (x) => x.feed },
-    { key: 'end', label: 'Ends', fmt: (v) => utc(v), value: (x) => x.end, phone: false },
-    { key: 'left', label: 'Time left', html: (x) => left(x.end), value: (x) => x.end },
-    { key: 'startPrice', label: 'Start price', num: true, html: (x) => px(x.startPrice, x.cur), value: (x) => x.startPrice ?? 0, phone: false },
-    { key: 'price', label: 'Price now', num: true, html: (x) => px(x.price, x.cur), value: (x) => x.price ?? 0 },
-    { key: 'yesShare', label: 'Higher side of the pool', num: true, html: (x) => (x.yesShare == null ? '—' : pct(x.yesShare, 0)), value: (x) => x.yesShare ?? 0, phone: false },
-    { key: 'n', label: 'Predictions', num: true, fmt: (v) => n0(v), phone: false },
-    { key: 'go', label: '', html: () => '<a class="buy small" href="https://hay.app" rel="noopener" target="_blank">Predict on Haystack<span aria-hidden="true">↗</span></a>', sort: () => 0 },
+    { key: 'feed', label: 'Market', html: (x) => `${esc(x.feed || 'Market ' + x.id)} up or down<span class="muted sub">${px(x.startPrice, x.cur)} at the start, ${px(x.price, x.cur)} now</span>`, sort: (x) => x.feed },
+    { key: 'p', label: 'Leading', num: true, html: (x) => { const l = lead(x); return l ? `${pct(l.p, 0)}<span class="muted sub">${l.label}</span>` : '—'; }, value: (x) => lead(x)?.p ?? 0, phone: false },
+    { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
+    leftCol,
+    { key: 'n', label: 'Predictions', num: true, fmt: (v) => n0(v) },
+    { key: 'go', label: '', html: () => '<a class="buy small" href="https://hay.app" rel="noopener" target="_blank">Trade on Haystack<span aria-hidden="true">↗</span></a>', sort: () => 0 },
   ];
   return `<h2>Haystack</h2>\n${table('hay-markets', columns, h.rows, { sorted: { key: 'end', dir: 'ascending' } })}`;
 }
@@ -1629,6 +1631,7 @@ function predictionsPage({ p, meta }) {
     { key: 'title', label: 'Market', html: (x) => `<a class="tok" href="../prediction/${x.id}/">${esc(x.title)}</a>${x.options > 1 ? `<span class="muted sub">${n0(x.options)} options</span>` : ''}`, sort: (x) => x.title },
     { key: 'p', label: 'Leading', num: true, html: (x) => { const l = leader(x); return l ? `${pct(l.p, 0)}<span class="muted sub">${esc(l.label)}</span>` : '—'; }, value: (x) => leader(x)?.p ?? 0, phone: false },
     { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
+    leftCol,
     { key: 'usd', label: 'USDC in it', num: true, fmt: (v) => `$${n0(v)}` },
     { key: 'go', label: '', html: go, sort: () => 0 },
   ];
