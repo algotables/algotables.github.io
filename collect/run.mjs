@@ -141,6 +141,12 @@ await step('names', async () => {
 await step('reti', () => refreshReti(R, nowSec, 60_000));
 await step('ways to stake', () => refreshStaking(St, nowSec, 60_000));
 await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
+// The small reads that Earn and Burn depend on come before the loan scan: it takes the whole Nodely allowance, and these were left 33 hours stale.
+await step('lending pools', () => refreshLending(Lg, nowSec, 60_000));
+await step('stablecoins', () => refreshStables(Lg, nowSec, 60_000));
+await step('dex prices', () => refreshDexPrices(Dp, nowSec, 30_000, new Set(Object.keys(Bl.amounts))));
+await step('burn address tokens', () => refreshBurnList(Bl, nowSec, 45_000));
+await step('burn address pools', () => refreshBurnPools(Bp, Bl, nowSec, 45_000));
 await step('folks loans', () => refreshPositions(Pn, nowSec, 60_000));
 await step('asset names', () => refreshAssetNames(An, [...Pn.rows.flatMap((r) => [...r.colAssets, ...r.borAssets]), ...Object.values(Lg.pools).map((p) => p.asset)], 60, 45_000));
 await step('cross-checks', () => refreshCross(Cx, nowSec));
@@ -149,11 +155,6 @@ await step('builders', () => refreshBuilders(Bu, nowSec));
 await step('markets', () => refreshMarkets(Mk, nowSec, 60_000));
 await step('technicals', () => refreshTech(Tk, Mk, nowSec, 60_000));
 const quantumStart = PQ_START_ROUND;
-await step('lending pools', () => refreshLending(Lg, nowSec, 60_000));
-await step('stablecoins', () => refreshStables(Lg, nowSec, 60_000));
-await step('dex prices', () => refreshDexPrices(Dp, nowSec, 30_000, new Set(Object.keys(Bl.amounts))));
-await step('burn address tokens', () => refreshBurnList(Bl, nowSec, 45_000));
-await step('burn address pools', () => refreshBurnPools(Bp, Bl, nowSec, 45_000));
 // Block and token history come before the Falcon backfill: it can use the whole download allowance, which left them nothing.
 await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 // Token days stop after four minutes or 500 MB, so the Falcon backfill and app days get the rest of the run.
