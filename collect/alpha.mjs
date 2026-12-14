@@ -11,8 +11,11 @@ export const alphaKey = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+
 
 export const emptyAlpha = () => ({ at: null, markets: [] });
 
-// A probability may come as a fraction or a percent.
-const prob = (v) => (v > 1 ? v / 100 : v);
+// Alpha lists a chance as a percent (percentage) and as millionths (yesProb: 1,000,000 is certain); either becomes a fraction.
+const chance = (o) => {
+  const v = o?.percentage != null ? num(o.percentage) / 100 : o?.yesProb != null ? num(o.yesProb) / 1e6 : 0;
+  return v >= 0 && v <= 1 ? v : 0;
+};
 
 export function compactMarket(m, nowSec) {
   const title = String(m?.title ?? m?.topic ?? '').trim();
@@ -29,8 +32,8 @@ export function compactMarket(m, nowSec) {
     slug: String(m.slug),
     end: Math.round(ends) || null,
     vol: Math.round(num(m.volume)),
-    options: opts.slice(0, 12).map((o) => ({ title: String(o.label ?? o.title ?? ''), p: prob(num(o.yesProb ?? o.percentage)) })).filter((o) => o.title),
-    p: !opts.length && m.yesProb != null ? prob(num(m.yesProb)) : null,
+    options: opts.slice(0, 12).map((o) => ({ title: String(o.label ?? o.title ?? ''), p: chance(o) })).filter((o) => o.title),
+    p: !opts.length ? chance(m) || null : null,
     usdcDay: Math.round(usdc * 100) / 100,
     alphaDay: Math.round(alpha),
   };
@@ -38,7 +41,7 @@ export function compactMarket(m, nowSec) {
 
 export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   if (!key) return 'no key';
-  if (A.at && A.v === 2 && A.shape && nowSec - A.at < EVERY && A.markets?.length) return `fresh${A.shape}`;
+  if (A.at && A.v === 3 && A.shape && nowSec - A.at < EVERY && A.markets?.length) return `fresh${A.shape}`;
   const headers = { 'x-api-key': key };
   const out = [];
   let cursor;
@@ -55,7 +58,7 @@ export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   if (!out.length) throw new Error('no markets read');
   A.markets = out;
   A.shape = shape || ' ';
-  A.v = 2;
+  A.v = 3;
   A.at = nowSec;
   return `${out.length} markets${shape}`;
 }
