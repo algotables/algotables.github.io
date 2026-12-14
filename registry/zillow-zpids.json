@@ -1,3 +1,15 @@
 {
-  "_about": "Optional. Zillow property IDs by Lofty property slug (the last part of lofty.ai/property_deal/<slug>) or by id. A lookup by ID costs 1 credit instead of 3 by address."
+  "_about": "Optional. Zillow property IDs by Lofty property slug (the last part of lofty.ai/property_deal/<slug>) or by id. A lookup by ID costs 1 credit instead of 3 by address.",
+  "5604-Brownfield-Dr-(32-Units)_Lubbock-TX-79414": 83783627,
+  "6601-E-Hearn-Rd_Scottsdale-AZ-85254": 8025771,
+  "9-Country-Club-Ln-N_Briarcliff-Manor-NY-10510": 466409648,
+  "2305-N-156th-Pl_Shoreline-WA-98133": 48965157,
+  "217-McClallen-Dr_Killington-VT-05751": 250979152,
+  "10828-Pluton-St_Norwalk-CA-90650": 21373124,
+  "5333-Ponte-Tresa-Dr_Austin-TX-78738": 251030966,
+  "85-104-Alawa-Pl_Waianae-HI-96792": 663162,
+  "13596-SW-Mapleview-Ln_Tigard-Oregon-97224": 55527443,
+  "1821-Donetto-Dr_Leander-TX-78641": 337161053,
+  "2208-Murray-Ave_Atlantic-City-NJ-08401": 52670688,
+  "1415-Race-St_Cincinnati-OH-45202": 123900335
 }
