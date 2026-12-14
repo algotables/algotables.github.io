@@ -1506,7 +1506,9 @@ function propertiesPage({ l, meta }) {
   const body = `
 ${pageHero('PROPERTIES · ON ALGORAND', 'Properties', 'Rental homes owned as Algorand tokens, each one paying its share of the rent.', stats)}
 <p class="lede">${n0(l.properties)} properties, each an Algorand token, with ${cash(l.monthlyRent)} of rent a month between them.</p>
-${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' } })}
+<label class="search-label" for="property-search">Find a property</label>
+<input id="property-search" class="search" type="search" placeholder="Address, city or state" data-filter="properties" autocomplete="off">
+${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' }, star: (x) => `h:${x.id}` })}
 <p class="downloads">Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>. Download: <a href="../data/properties.json">JSON</a></p>`;
   return page({ title: 'Properties · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Properties', body, meta });
 }
