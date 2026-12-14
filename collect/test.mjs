@@ -584,7 +584,7 @@ const loftyFixture = await (async () => {
   globalThis.fetch = async (url, init) => {
     seen.push([String(url), init?.headers?.Authorization]);
     const u = String(url);
-    const json = u.includes('/amm/pools') ? { pools: [{ propertyId: 'p1', active: true, liquidity: { baseUSD: 300, quoteUSD: 200 }, apy7d: { base: 0.1 }, vol7d: { buys: 5, sells: 7 } }] } : { result: { properties: [{ id: 'p1', address_line1: '1 <b>Main</b> St', city: 'Austin', state: 'TX', property_type: 'single family', tokens: 1000, num_sold: 900, total_investment: 50000, monthly_rent: 400, projected_rental_yield: 9.6, assetId: 5 }, { id: 'p2', address_line1: '2 Oak', tokens: 10, total_investment: 20000, monthly_rent: 100, projected_rental_yield: 6 }], meta: { next: null } } };
+    const json = u.includes('/amm/pools') ? { pools: [{ propertyId: 'p1', active: true, liquidity: { baseUSD: 300e6, quoteUSD: 200e6 }, apy7d: { base: 0.1 }}] } : { result: { properties: [{ id: 'p1', address_line1: '1 <b>Main</b> St', city: 'Austin', state: 'TX', property_type: 'single family', tokens: 1000, num_sold: 900, total_investment: 50000, monthly_rent: 400, projected_rental_yield: 9.6, assetId: 5 }, { id: 'p2', address_line1: '2 Oak', tokens: 10, total_investment: 20000, monthly_rent: 100, projected_rental_yield: 6 }], meta: { next: null } } };
     return { ok: true, status: 200, json: async () => json, text: async () => JSON.stringify(json), headers: { get: () => null } };
   };
   const L = { at: null, props: [], pools: [] };

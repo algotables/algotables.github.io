@@ -11,7 +11,7 @@ export const emptyLofty = () => ({ at: null, props: [], pools: [] });
 
 export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   if (!key) return 'no key';
-  if (L.at && nowSec - L.at < EVERY && L.props?.length) return 'fresh';
+  if (L.at && L.poolsScaled && nowSec - L.at < EVERY && L.props?.length) return 'fresh';
   const headers = { Authorization: `Bearer ${key}` };
   const props = [];
   for (let page = 1; page <= 60; page++) {
@@ -41,12 +41,13 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   const pj = await getJSON(`${API}/amm/pools`, { headers });
   const pools = (pj?.pools ?? []).filter((p) => p.active !== false).map((p) => ({
     property: p.propertyId,
-    usd: (num(p.liquidity?.baseUSD) ?? 0) + (num(p.liquidity?.quoteUSD) ?? 0),
+    // Lofty gives these in millionths of a dollar (the total matches the $139K its own pools page shows)
+    usd: ((num(p.liquidity?.baseUSD) ?? 0) + (num(p.liquidity?.quoteUSD) ?? 0)) / 1e6,
     apy7d: num(p.apy7d?.base),
-    vol7d: (num(p.vol7d?.buys) ?? 0) + (num(p.vol7d?.sells) ?? 0),
   }));
   L.props = props;
   L.pools = pools;
+  L.poolsScaled = true;
   L.at = nowSec;
   return `${props.length} properties, ${pools.length} pools`;
 }
