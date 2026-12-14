@@ -609,6 +609,9 @@ await (async () => {
   const Z3 = { by: { a: { zpid: 11, zest: 5, at: 1 }, b: { zpid: 12, zest: 5, chk: 2, at: 1 }, c: { zpid: 13, zest: 5, chk: 2, at: 1 } } };
   await refreshZillo(Z3, 5000, sp, 'k', 'https://api.zillodata.com', { sa: 11, sb: 12, sc: 13 }, { sa: { zpid: 11, as: 'ok' }, sb: { zpid: 12, as: 'hide' }, sc: { zpid: 13, as: 'multi' } });
   assert(Z3.by.a.chk === 2 && !Z3.by.b && Z3.by.c.type === 'MULTI_FAMILY', 'IDs checked by hand: confirmed ones are accepted, hidden ones dropped, multi-family ones marked');
+  const Z4 = { by: {} };
+  await refreshZillo(Z4, 9e9, sp, 'k', 'https://api.zillodata.com', { sa: 11, sb: 12 }, { sa: { zpid: 11, as: 'ok' }, sb: { zpid: 12, as: 'hide' } }, { readOn: '2026-12-14', rows: { sa: { zpid: 11, zest: 7, rent: 3 }, sb: { zpid: 12, zest: 9, rent: 4 } } });
+  assert(Z4.by.a?.zest === 7 && Z4.by.a.chk === 2 && !Z4.by.b, 'figures read by hand are used for checked properties and never for hidden ones');
   const Z2 = structuredClone(Z);
   await refreshZillo(Z2, 3000, props, 'k', 'https://api.zillodata.com', { [props[0].slug]: null });
   assert(!Z2.by.p1, 'a property marked null in the ID list loses its Zillow figures');

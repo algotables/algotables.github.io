@@ -36,7 +36,7 @@ function keep(d, at) {
   };
 }
 
-export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA_API_KEY, base = process.env.ZILLODATA_API_URL || 'https://api.zillodata.com', known = {}, checked = {}) {
+export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA_API_KEY, base = process.env.ZILLODATA_API_URL || 'https://api.zillodata.com', known = {}, checked = {}, readings = {}) {
   if (!key || !/^https:\/\//.test(base)) return 'no key set';
   const headers = { Authorization: `Bearer ${key}` };
   const root = base.replace(/\/+$/, '');
@@ -54,6 +54,16 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
       if (c.as === 'differs') e.note = c.zillow;
       else delete e.note;
     }
+  }
+  // Figures read by hand from Zillow's own pages, used where the API has not read a newer one.
+  const readAt = Date.parse(readings.readOn ?? '') / 1000;
+  for (const p of props ?? []) {
+    const r = readings.rows?.[p.slug];
+    const c = checked[p.slug];
+    if (!r || !c || !['ok', 'differs'].includes(c.as) || r.zpid !== num(known[p.slug]) || !(readAt > 0)) continue;
+    const e = Z.by[p.id];
+    if (e?.zpid === r.zpid && e.at >= readAt) continue;
+    Z.by[p.id] = { zpid: r.zpid, zest: r.zest ?? null, rentZ: r.rent ?? null, chk: 2, url: `https://www.zillow.com/homedetails/${r.zpid}_zpid/`, at: readAt, note: c.as === 'differs' ? c.zillow : undefined };
   }
   const settled = (p) => ['hide', 'multi'].includes(checked[p.slug]?.as) && checked[p.slug].zpid === num(known[p.slug]);
   const due = (props ?? [])

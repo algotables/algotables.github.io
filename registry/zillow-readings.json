@@ -1,0 +1,256 @@
+{
+ "_about": "Figures read by hand from each Zillow page in a browser on 2026-12-14 (Zestimate and Rent Zestimate). Used until the API reads a newer figure.",
+ "readOn": "2026-12-14",
+ "rows": {
+  "9-Country-Club-Ln-N_Briarcliff-Manor-NY-10510": {
+   "zpid": 466409648,
+   "zest": null,
+   "rent": 6154
+  },
+  "2305-N-156th-Pl_Shoreline-WA-98133": {
+   "zpid": 48965157,
+   "zest": 996800,
+   "rent": 4266
+  },
+  "217-McClallen-Dr_Killington-VT-05751": {
+   "zpid": 250979152,
+   "zest": 828900,
+   "rent": 6434
+  },
+  "10828-Pluton-St_Norwalk-CA-90650": {
+   "zpid": 21373124,
+   "zest": 1421500,
+   "rent": 4639
+  },
+  "5333-Ponte-Tresa-Dr_Austin-TX-78738": {
+   "zpid": 251030966,
+   "zest": 624000,
+   "rent": 3601
+  },
+  "85-104-Alawa-Pl_Waianae-HI-96792": {
+   "zpid": 663162,
+   "zest": 635100,
+   "rent": 3797
+  },
+  "13596-SW-Mapleview-Ln_Tigard-Oregon-97224": {
+   "zpid": 55527443,
+   "zest": 661500,
+   "rent": 3430
+  },
+  "1821-Donetto-Dr_Leander-TX-78641": {
+   "zpid": 337161053,
+   "zest": 521300,
+   "rent": 2829
+  },
+  "2208-Murray-Ave_Atlantic-City-NJ-08401": {
+   "zpid": 52670688,
+   "zest": 454000,
+   "rent": 3321
+  },
+  "61622-El-Reposo-St_Joshua-Tree-CA-92252": {
+   "zpid": 17500065,
+   "zest": 436800,
+   "rent": 2048
+  },
+  "800-Embassy-Drive-Unit-202_Austin-TX-78702": {
+   "zpid": 305425717,
+   "zest": 443600,
+   "rent": 3037
+  },
+  "4506-S-Fallwood-Ct_Columbia-MO-65203": {
+   "zpid": 58710452,
+   "zest": 424500,
+   "rent": 3002
+  },
+  "14705-Fairland-Dr_Pflugerville-TX-78660": {
+   "zpid": 111372987,
+   "zest": 431000,
+   "rent": 2508
+  },
+  "222-57th-St_Pittsburgh-PA-15201": {
+   "zpid": 11275553,
+   "zest": 317400,
+   "rent": 1738
+  },
+  "15-Wilshire-Blvd_Lubbock-TX-79416": {
+   "zpid": 102597268,
+   "zest": 351800,
+   "rent": 2270
+  },
+  "363-Goldenview-Dr_Battle-Creek-MI-49014": {
+   "zpid": 74652433,
+   "zest": 342700,
+   "rent": 2598
+  },
+  "9901-E-Evans-Ave-Unit-4C_Aurora-CO-80247": {
+   "zpid": 13054678,
+   "zest": 233800,
+   "rent": 1714
+  },
+  "3761-Jade-Ave_Las-Cruces-NM-88012": {
+   "zpid": 51490362,
+   "zest": 242300,
+   "rent": 1753
+  },
+  "110-Gardengate-Dr_Harvest-AL-35749": {
+   "zpid": 113198187,
+   "zest": 268400,
+   "rent": 1800
+  },
+  "20-Sederholm-Path_Palm-Coast-FL-32164": {
+   "zpid": 99656955,
+   "zest": 280200,
+   "rent": 1824
+  },
+  "581-San-Francisco-St_Las-Cruces-NM-88001": {
+   "zpid": 51498133,
+   "zest": 179700,
+   "rent": 1360
+  },
+  "1677-Walker-Ave_Memphis-TN-38114": {
+   "zpid": 42142420,
+   "zest": 150000,
+   "rent": 1595
+  },
+  "1456-W-85th-St_Cleveland-OH-44102": {
+   "zpid": 134087186,
+   "zest": 218900,
+   "rent": 3062
+  },
+  "8202-Laurel-Ave_Raytown-MO-64138": {
+   "zpid": 2406503,
+   "zest": 195900,
+   "rent": 1634
+  },
+  "3976-Stillwood-Dr_Memphis-TN-38128": {
+   "zpid": 42285667,
+   "zest": 129300,
+   "rent": 1369
+  },
+  "395-Main-St_Tiffin-OH-44883": {
+   "zpid": 107304716,
+   "zest": 200200,
+   "rent": 1303
+  },
+  "503-Colorado-Street-Unit-4_Lawrence-KS-66044": {
+   "zpid": 111836856,
+   "zest": 137100,
+   "rent": 1573
+  },
+  "723-12th-St_Moline-IL-61265": {
+   "zpid": 5193035,
+   "zest": 147500,
+   "rent": 2104
+  },
+  "25-Circle-Dr_Dixmoor-IL-60426": {
+   "zpid": 4248078,
+   "zest": 150400,
+   "rent": 2225
+  },
+  "542-Sumner-St_Akron-OH-44304": {
+   "zpid": 35421102,
+   "zest": 108800,
+   "rent": 1390
+  },
+  "51-St-Clair-St_Tiffin-OH-44883": {
+   "zpid": 225715179,
+   "zest": 150200,
+   "rent": 1428
+  },
+  "3514-W-123rd-St_Cleveland-OH-44111": {
+   "zpid": 33358924,
+   "zest": 132000,
+   "rent": 1223
+  },
+  "14720-Ohio-Ave_Cleveland-OH-44128": {
+   "zpid": 33444391,
+   "zest": 117000,
+   "rent": 1532
+  },
+  "3878-Windermere-Rd_Memphis-TN-38128": {
+   "zpid": 42285800,
+   "zest": null,
+   "rent": 1176
+  },
+  "9583-Pagewood-Ave_St.-Louis-MO-63114": {
+   "zpid": 2724474,
+   "zest": 130600,
+   "rent": 1486
+  },
+  "29172-Oakwood-St_Inkster-MI-48141": {
+   "zpid": 88640083,
+   "zest": 123800,
+   "rent": 1361
+  },
+  "323-E-9th-St_Davenport-IA-52803": {
+   "zpid": 76855720,
+   "zest": 75500,
+   "rent": 1654
+  },
+  "3493-W-119th-St_Cleveland-OH-44111": {
+   "zpid": 33359170,
+   "zest": 134300,
+   "rent": 1191
+  },
+  "566-Nash-St_Akron-OH-44306": {
+   "zpid": 35454031,
+   "zest": 106500,
+   "rent": 1521
+  },
+  "6422-Mount-Ave_St.-Louis-MO-63121": {
+   "zpid": 2718927,
+   "zest": 99500,
+   "rent": 1599
+  },
+  "3427-Sturdevant-St_Davenport-IA-52806": {
+   "zpid": 76841885,
+   "zest": 137200,
+   "rent": 1474
+  },
+  "432-W-Peebles-Rd_Memphis-TN-38109": {
+   "zpid": 42241516,
+   "zest": null,
+   "rent": 1043
+  },
+  "1278-E-187th-St_Cleveland-OH-44110": {
+   "zpid": 33404151,
+   "zest": 85500,
+   "rent": 1480
+  },
+  "1106-29th-Ave_Rock-Island-IL-61201": {
+   "zpid": 5204310,
+   "zest": 105900,
+   "rent": 1197
+  },
+  "62-Liberty-St_Tiffin-OH-44883": {
+   "zpid": 119044053,
+   "zest": 82700,
+   "rent": 934
+  },
+  "615-Rose-Ln_Davenport-IA-52802": {
+   "zpid": 96894671,
+   "zest": 75200,
+   "rent": 1317
+  },
+  "755-Robinwood-Dr_Florissant-MO-63033": {
+   "zpid": 2630579,
+   "zest": 150300,
+   "rent": 1413
+  },
+  "917-Pawnee-Ave_Memphis-TN-38109": {
+   "zpid": 42245796,
+   "zest": 46000,
+   "rent": 1015
+  },
+  "1411-Clarke-Ave-SW_Roanoke-VA-24016": {
+   "zpid": 299138518,
+   "zest": null,
+   "rent": 2219
+  },
+  "428-Cross-St_Akron-OH-44311": {
+   "zpid": 35423260,
+   "zest": 229600,
+   "rent": 1188
+  }
+ }
+}
