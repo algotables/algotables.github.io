@@ -11,14 +11,14 @@ export const emptyLofty = () => ({ at: null, props: [], pools: [] });
 
 export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   if (!key) return 'no key';
-  if (L.at && L.poolsScaled === 2 && L.v === 2 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; fields: ${L.shape}`;
+  if (L.at && L.poolsScaled === 2 && L.v === 3 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; fields: ${L.shape}`;
   const headers = { Authorization: `Bearer ${key}` };
   const props = [];
   let shape = '';
   for (let page = 1; page <= 60; page++) {
     const j = await getJSON(`${API}/properties?page=${page}&pageSize=100`, { headers });
     const list = j?.result?.properties ?? [];
-    if (!shape && list[0]) shape = Object.keys(list[0]).join(',');
+    if (!shape && list[0]) shape = Object.keys(list[0]).join(',') + Object.entries(list[0]).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => ` | ${k}: ${Object.keys(v).join(',')}`).join('');
     for (const p of list) {
       if (!p?.id) continue;
       props.push({
@@ -60,7 +60,7 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   L.pools = pools;
   L.poolsScaled = 2;
   L.shape = shape;
-  L.v = 2;
+  L.v = 3;
   L.at = nowSec;
   return `${props.length} properties, ${pools.length} pools`;
 }
