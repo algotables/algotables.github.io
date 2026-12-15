@@ -230,6 +230,15 @@ td.flash-down { animation: flash-down 6.4s linear; }
   #hay-markets th:nth-child(6), #predictions th:nth-child(6) { width: 20%; }
   #hay-markets td:nth-child(n+2), #predictions td:nth-child(n+2) { white-space: nowrap; }
 }
+/* The Earn tables share one set of column widths, so rows from different sources line up. */
+@media (min-width: 900px) {
+  #earn-stake, #earn-lending, #earn-pools, #earn-rewards { table-layout: fixed; width: 100%; }
+  #earn-stake th:nth-child(1), #earn-lending th:nth-child(1), #earn-pools th:nth-child(1), #earn-rewards th:nth-child(1) { width: 40%; }
+  #earn-stake th:nth-child(2), #earn-lending th:nth-child(2), #earn-pools th:nth-child(2), #earn-rewards th:nth-child(2) { width: 22%; }
+  #earn-stake th:nth-child(3), #earn-lending th:nth-child(3), #earn-pools th:nth-child(3), #earn-rewards th:nth-child(3) { width: 14%; }
+  #earn-stake th:nth-child(4), #earn-lending th:nth-child(4), #earn-pools th:nth-child(4), #earn-rewards th:nth-child(4) { width: 24%; }
+  #earn-stake td:nth-child(n+3), #earn-lending td:nth-child(n+3), #earn-pools td:nth-child(n+3), #earn-rewards td:nth-child(n+3) { white-space: nowrap; }
+}
 /* The live tables keep their columns where they are: widths are set by the table, not by whatever numbers are in it. */
 @media (min-width: 900px) {
   #markets-usd, #markets-btc, #tech-windows { table-layout: fixed; width: 100%; }
