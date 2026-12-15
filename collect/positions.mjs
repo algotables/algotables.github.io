@@ -134,7 +134,7 @@ export const MIN_OWNED = 1; // dollars of collateral plus borrows before a loan 
 // was part-way through (its next-page token is kept), reads until its Nodely allowance is used, and saves where it
 // got to. Before this, every run began with the same app and the last one was never reached. Each finished app is
 // kept whole in `byApp`; the totals the site shows add those up, once every app has been read at least once.
-const MIN_GAP = 2 * 3600; // an app read less than this long ago waits, so the allowance goes to other work
+const MIN_GAP = 6 * 3600; // an app read less than this long ago waits, so the allowance goes to other work (a pass is about 100 MB)
 const freshRun = (app) => ({
   app: Number(app),
   next: null,
