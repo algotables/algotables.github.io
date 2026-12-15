@@ -439,7 +439,7 @@ function dailyChart(daily, monthly) {
 
 function coverageNote(meta) {
   if (meta.historyDone) return '';
-  return `<p class="notice">History is still filling in: data now starts ${esc(meta.oldestDay)} and reaches back to January 2025 as the collector works through older blocks (${pct(meta.historyProgress, 0)} done). Totals for earlier periods appear once they're covered.</p>`;
+  return `<p class="chip">History is still filling in: data starts ${esc(meta.oldestDay)}, ${pct(meta.historyProgress, 0)} of the way back to January 2025</p>`;
 }
 
 function homePage({ lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
@@ -596,8 +596,6 @@ function securityPage({ sb, meta }) {
   ], [...sb.checks].sort((a, b) => byEnd(b).localeCompare(byEnd(a))), { sorted: { key: 'label', dir: 'descending' } });
   const body = `
 ${pageHero('VALIDATION · SECURING EVERY BLOCK', 'Validation', 'Every single block pays the validator who proposed it, round the clock, with nobody switching it on.', [ok(h.payout30) ? [`${compact(h.payout30)} ALGO`, 'Paid to validators', ok(h.payoutUsd30) ? `last ${h.windowDays} days, about ${usd(h.payoutUsd30)}` : `last ${h.windowDays} days`] : null, ok(h.txns30) ? [compact(h.txns30), 'Transactions secured', `last ${h.windowDays} days`] : null, ok(h.blockTime) ? [`${n1(h.blockTime)} s`, 'A new block every', 'on average'] : null])}
-${ok(h.payout30) && h.windowDays ? `<p class="finding">In the last ${h.windowDays} days Algorand paid its validators ${compact(h.payout30)} ALGO${ok(h.payoutUsd30) ? `, ${usd(h.payoutUsd30)} at each day's price,` : ''} for securing the chain.</p>` : ''}
-<p class="lede">Every block pays the validator who proposed it. Here is the total, month by month.</p>
 ${coverageNote(meta)}
 <div class="tiles">
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028, ${n0(h.daysToEnd)} days away` : '')}
@@ -606,6 +604,8 @@ ${monthlyChart(sb.monthly)}
 ${monthlyUsdChart(sb.monthly)}
 <h2>Month by month</h2>
 ${table('monthly', monthlyColumns, [...sb.monthly].reverse(), { sorted: { key: 'month', dir: 'descending' } })}
+${howFold(`<p>Every block pays the validator who proposed it. Here is the total, month by month.</p>
+${ok(h.payout30) && h.windowDays ? `<p>In the last ${h.windowDays} days Algorand paid its validators ${compact(h.payout30)} ALGO${ok(h.payoutUsd30) ? `, ${usd(h.payoutUsd30)} at each day's price,` : ''} for securing the chain.</p>` : ''}`)}
 <p class="downloads">Download: <a href="../data/validation-monthly.csv">monthly CSV</a> · <a href="../data/validation-daily.csv">daily CSV</a> · <a href="../data/validation.json">JSON</a></p>
 <h2>Top-ups into the FeeSink</h2>
 <p>A top-up is FeeSink balance growth that fees and payouts don't explain, measured between two updates. Amounts under 100,000 ALGO are ignored.</p>
@@ -640,12 +640,12 @@ function stakePage({ stake, reti, meta }) {
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
   const body = `
 ${pageHero('STAKE · ALGO STANDING GUARD', 'Stake', 'Billions of ALGO are online and securing the chain, and anyone can join them.', [[`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain'], [n0(s.proposers30), 'Accounts proposing blocks', `last ${s.windowDays.d30} days`], reti?.rows?.length ? [n0(reti.rows.length), 'Réti validators', 'open to everyone'] : null])}
-<p class="lede">Every account that proposed a block in the last ${s.windowDays.d90} days, and how its blocks compare with its stake.</p>
 ${coverageNote(meta)}
 <p class="links">Not running a node? <a href="ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>
 <label class="search-label" for="stake-search">Find an account</label>
 <input id="stake-search" class="search" type="search" placeholder="Address or NFD name" data-filter="stake-table" autocomplete="off">
 ${table('stake-table', columns, rows, { sorted: { key: 'stake', dir: 'descending' }, star: (r) => `a:${r.address}` })}
+${howFold(`<p>Every account that proposed a block in the last ${s.windowDays.d90} days, and how its blocks compare with its stake.</p>`)}
 <p class="downloads">Download: <a href="../data/stake.csv">CSV</a> · <a href="../data/stake.json">JSON</a></p>`;
   return page({ title: 'Stake · ALGO Tables', description: 'Every Algorand account that proposed a block in the last 90 days, with blocks against stake.', depth: 1, active: 'Stake', body, meta });
 }
@@ -679,8 +679,6 @@ function retiPage({ reti, meta }) {
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">Stake</a></p>
 <h1>Réti validators</h1>
-<p class="finding">${n0(s.validators)} Réti validators hold ${compact(s.staked)} ALGO for ${n0(s.stakers)} stakers, ${pct(s.share)} of online stake.${ok(b.yearly) ? ` Over the last ${b.days} days staking paid ${yearlyFmt(b.yearly)} a year to accounts taking rewards; a Réti staker gets that less the validator's commission, most often ${commissionFmt(s.commonCommission)}.` : ''}</p>
-<p class="lede">Stake through a validator's pools without running a node. Commission, stakers and blocks, side by side.</p>
 <div class="tiles">
 ${tile('Staked through Réti', `${compact(s.staked)} ALGO`, `${pct(s.share)} of online stake`)}
 ${tile('Validators with stake', n0(s.validators), `${n0(s.pools)} pools; ${n0(s.registered)} registered in all`)}
@@ -690,7 +688,11 @@ ${tile(`Staking paid, last ${b.days} days`, ok(b.yearly) ? `${yearlyFmt(b.yearly
 <label class="search-label" for="reti-search">Find a validator</label>
 <input id="reti-search" class="search" type="search" placeholder="Name or number" data-filter="reti-table" autocomplete="off">
 ${table('reti-table', columns, reti.rows, { sorted: { key: 'staked', dir: 'descending' }, star: (v) => `v:${v.id}` })}
-<p class="downloads">From Réti's registry contract (app <a href="${lora.app(reti.registry)}">${reti.registry}</a>), read daily${reti.asOf ? `, last at ${utc(reti.asOf)}` : ''}; blocks and pay from the Stake table. Validators are named by the NFD they chose to describe themselves, or else by number. Stake with any of them on <a href="${RETI_SITE}">Réti</a>.</p>
+${howFold(`<p>Stake through a validator's pools without running a node. Commission, stakers and blocks, side by side.</p>
+<p>${n0(s.validators)} Réti validators hold ${compact(s.staked)} ALGO for ${n0(s.stakers)} stakers, ${pct(s.share)} of online stake.${ok(b.yearly) ? ` Over the last ${b.days} days staking paid ${yearlyFmt(b.yearly)} a year to accounts taking rewards; a Réti staker gets that less the validator's commission, most often ${commissionFmt(s.commonCommission)}.` : ''}</p>
+
+<p>From Réti's registry contract (app <a href="${lora.app(reti.registry)}">${reti.registry}</a>), read daily${reti.asOf ? `, last at ${utc(reti.asOf)}` : ''}; blocks and pay from the Stake table. Validators are named by the NFD they chose to describe themselves, or else by number. Stake with any of them on <a href="${RETI_SITE}">Réti</a>.</p>
+`)}
 <p class="downloads">Download: <a href="${r}data/reti.csv">CSV</a> · <a href="${r}data/reti.json">JSON</a></p>`;
   return page({ title: 'Réti validators · Stake · ALGO Tables', description: "Every Réti staking validator on Algorand: what's staked, commission, and what its pools paid stakers over the last 30 days.", depth: 2, active: 'Stake', body, meta });
 }
@@ -782,21 +784,20 @@ function waysPage({ ways, meta }) {
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">Stake</a></p>
 <h1>Ways to stake</h1>
-${ok(b.yearly) ? `<p class="finding">Over the last ${b.days} days staking paid ${yearlyFmt(b.yearly)} a year to accounts taking rewards.${paid.length ? ` After fees, ${joinAnd(paid)}.` : ''}</p>` : ''}
-<p class="lede">Every way to stake on <a href="${FOUNDATION_STAKING}">Algorand's list</a>, and what each paid over the last ${b.days} days where the chain shows whose accounts stake for it. Only accounts holding 30,000 ALGO or more that opt in are paid, so anyone with less stakes through someone else's account. Rates are yearly, after each one's fee, and measured from the blocks those accounts proposed, so over 30 days luck moves them a little.</p>
 <div class="tiles">
 ${tile(`Staking paid, last ${b.days} days`, ok(b.yearly) ? `${yearlyFmt(b.yearly)} a year` : '—', 'to accounts taking rewards, before fees')}
 ${tile('Staked through the ways below', `${compact(ways.summary.staked)} ALGO`, `${pct(ways.summary.share)} of online stake`)}
 ${v ? tile('Valar delegators', n0(v.delegators), `with ${n0(v.nodeRunners)} node runners`) : ''}
 </div>
 ${table('ways-table', columns, ways.rows, { sortable: false })}
-<p class="downloads">Every figure is read from each option's own contracts. Sources and caveats are on <a href="../../methodology/index.html">Method</a>.</p>
 <h2>Not measured here</h2>
 ${table('ways-unmeasured', [
     { key: 'name', label: 'Provider', html: (x) => `<a class="name" href="${esc(x.url)}">${esc(x.name)}</a><span class="muted sub">${esc(x.kind)}</span>` },
     { key: 'custody', label: 'Who holds your ALGO', wrap: true },
     { key: 'why', label: 'Why not', wrap: true },
   ], NOT_MEASURED, { sortable: false })}
+${howFold(`<p>Every way to stake on <a href="${FOUNDATION_STAKING}">Algorand's list</a>, and what each paid over the last ${b.days} days where the chain shows whose accounts stake for it. Only accounts holding 30,000 ALGO or more that opt in are paid, so anyone with less stakes through someone else's account. Rates are yearly, after each one's fee, and measured from the blocks those accounts proposed, so over 30 days luck moves them a little.</p>
+<p>Every figure is read from each option's own contracts. Sources and caveats are on <a href="../../methodology/index.html">Method</a>.</p>`)}
 <p class="downloads">Download: <a href="${r}data/staking.csv">CSV</a> · <a href="${r}data/staking.json">JSON</a></p>`;
   return page({ title: 'Ways to stake · Stake · ALGO Tables', description: 'Every way to stake ALGO, with who holds your ALGO, the minimum, the fee and what each paid over the last 30 days.', depth: 2, active: 'Stake', body, meta });
 }
@@ -896,9 +897,6 @@ function flowsPage({ f, w, meta }) {
   const nameOf = (address, who, nfd) => esc(nfd ?? flowsWhoName(who) ?? short(address));
   const lead = W.accounts[0];
   const top = W.largest;
-  const finding = W.moves
-    ? `${Phrase}, ${compact(W.amount)} ${f.unit} moved in ${n0(W.moves)} large ${plural(W.moves, f.noun)}. ${nameOf(lead.address, lead.who, lead.name)} sent the most, ${compact(lead.sent)} ${f.unit}.`
-    : `No ${f.noun} of ${compact(f.min)} ${f.unit} or more ${phrase}.`;
   const switcher = `<nav class="windows" aria-label="Time window">${FLOW_WINDOWS.map((x) => `<a href="${r}${flowPath(f.unit, x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
   const accountColumns = [
     { key: 'rank', label: '#', num: true, fmt: n0, phone: false },
@@ -929,13 +927,11 @@ function flowsPage({ f, w, meta }) {
   const none = (text) => `<p class="muted">${text}</p>`;
   const body = `
 ${pageHero(`${f.unit} · REAL MONEY MOVING`, 'Flows', usdc ? 'Large USDC transfers on Algorand, with the names on them.' : 'Large ALGO payments, with the exchanges, Algorand, staking contracts and apps named.', W.moves ? [[n0(W.moves), `Large ${f.noun}s`, phrase], [`${compact(W.amount)} ${f.unit}`, 'Moved', phrase], [n0(W.accountCount), 'Accounts involved']] : [])}
-<p class="finding">${finding}</p>
-<p class="lede">${Noun}s of ${compact(f.min)} ${f.unit} or more. Exchanges moving ${f.unit} between their own accounts show up too.</p>
 ${flowSwitcher(f.unit, r, w)}
 ${switcher}
 ${W.partial
-  ? `<p class="notice">${f.archiveDone ? 'Labelled accounts and group totals cover the last year.' : 'Older history is still being added.'}</p>`
-  : (w === '1y' ? f.completeYear : f.complete) ? '' : `<p class="notice">Still filling in: ${f.noun}s go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far.</p>`}
+  ? `<p class="chip">${f.archiveDone ? 'Labelled accounts and group totals cover the last year' : 'Older history is still being added'}</p>`
+  : (w === '1y' ? f.completeYear : f.complete) ? '' : `<p class="chip">Still filling in: ${f.noun}s go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far</p>`}
 <div class="tiles">
 ${top ? tile(`Largest, ${label}`, `${compact(top.amount)} ${f.unit}`, `${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}`) : ''}
 </div>
@@ -944,19 +940,19 @@ ${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n:
 ${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
 <input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
 ${table('flows-accounts', accountColumns, W.accounts, { sorted: { key: 'sent', dir: 'descending' }, star: (a) => `a:${a.address}` })}
-<p class="downloads">${W.accounts.length < W.accountCount ? `The top ${n0(W.accounts.length)} of ${n0(W.accountCount)} accounts, by what each sent.` : `All ${n0(W.accountCount)} ${W.accountCount === 1 ? "account" : "accounts"}, by what each sent.`} Star one to watch it.</p>` : none('None.')}
+` : none('None.')}
 <h2>Largest, ${label}</h2>
 ${W.top.length ? table('flows-largest', flowColumns(r, f, YEAR_WINDOWS.has(w)), W.top, { sorted: { key: 'amount', dir: 'descending' } }) : none('None.')}
 <h2>Latest, ${label}</h2>
 ${W.latest.length ? table('flows-recent', flowColumns(r, f, YEAR_WINDOWS.has(w)), W.latest, { sortable: false }) : none('None.')}
 <h2>Labelled accounts, ${label}</h2>
 ${W.partial ? none('Only kept for the last year.') : W.labelled.length ? table('flows-labelled', labelColumns, W.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : none(`No ${f.noun} to or from a labelled account.`)}
-<p class="downloads">${Noun}s between accounts with the same label are left out.</p>
 <h2>Between groups, ${label}</h2>
 ${W.partial ? none('Only kept for the last year.') : W.pairs.length ? table('flows-groups', pairColumns, W.pairs, { sortable: false }) : none('None.')}
 <details class="more"><summary>Day by day</summary>
 ${table('flows-days', dayColumns, [...f.daily].reverse(), { sortable: false })}
 </details>
+${howFold(`<p>${Noun}s of ${compact(f.min)} ${f.unit} or more. Exchanges moving ${f.unit} between their own accounts show up too.</p>\n<p>${W.accounts.length < W.accountCount ? `Who sent the most shows the top ${n0(W.accounts.length)} of ${n0(W.accountCount)} accounts, by what each sent.` : `Who sent the most lists all ${n0(W.accountCount)} ${W.accountCount === 1 ? 'account' : 'accounts'}, by what each sent.`} ${Noun}s between accounts with the same label are left out of the labelled and group tables.</p>`)}
 <p class="downloads">Download: <a href="${r}data/${file}.csv">CSV</a> (every ${f.noun} of the last ${f.days} days, whichever window this is) · <a href="${r}data/${file}.json">JSON</a></p>`;
   const description = `${FLOWS_WHAT}, ${phrase}: who sent the most, the largest and latest, with exchanges, Algorand${usdc ? ', the USDC reserve' : ''}, staking contracts and apps named.`;
   return page({ title: `Flows, ${usdc ? 'USDC, ' : ''}${WINDOW_SHORT[w]} · ALGO Tables`, description, depth, active: 'Flows', body, meta });
@@ -1265,21 +1261,19 @@ function technicalsPage({ tk, meta }) {
     { key: 'fromAll', label: 'From all-time high', num: true, fmt: arrowed(1), tone: true, phone: false },
   ];
   const y = techRange(algo, '1y');
-  const finding = y.pos != null ? `ALGO is ${pct(y.pos, 0)} of the way up its 1-year range, ${pct(Math.abs(y.fromHigh), 0)} below its 1-year high.` : 'ALGO against its own highs and lows.';
   const body = `
 ${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI and moving averages for ALGO, plainly read.", [])}
-<p class="finding">${finding}</p>
-<p class="lede">Where ALGO's price sits in its range, from the last hour to all time, with RSI and moving averages. Measurements, not signals.</p>
 <p class="muted" id="technicals-live">The ranges follow ALGO's price live, and the all-coins table follows each coin's price, redrawn every 15 seconds while this page is open; highs, lows and indicators refresh with the rest of the site every 15 minutes.</p>
 ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 <h2>ALGO's range</h2>
 ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
 <h2>ALGO's indicators</h2>
 ${table('tech-indicators', indCols, indRows, { sortable: false })}
-<p class="downloads">RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
 <h2>Every coin</h2>
 ${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
-<p class="downloads">Candles from Binance, or Coinbase for coins Binance doesn't list. ALGO's history starts ${esc(algo.since)}${algo.complete ? '' : ' (older candles are still being read)'}. Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
+${howFold(`<p>Where ALGO's price sits in its range, from the last hour to all time, with RSI and moving averages. Measurements, not signals. RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
+<p>Candles from Binance, or Coinbase for coins Binance doesn't list. ALGO's history starts ${esc(algo.since)}${algo.complete ? '' : ' (older candles are still being read)'}.</p>`)}
+<p class="downloads">Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
   return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows from the last hour to all time, with RSI and moving averages.", depth: 1, active: 'Technicals', body, meta });
 }
 function technicalsPendingPage({ meta }) {
@@ -1363,14 +1357,16 @@ function comparePage({ c, meta }) {
   ];
   const body = `
 ${pageHero('COMPARE · QUANTUM-SAFE, FAST, CHEAP', 'Compare', 'Post-quantum safety, cost and time to final, on Algorand next to the other big chains, and the cost against the banks.', stats)}
-<p class="lede">${onlyLive ? `Algorand is the one chain here with post-quantum accounts live on mainnet: ${feeUsd(algo.feeUsd)} a payment, final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}.` : `A quantum-safe payment on Algorand costs ${feeUsd(algo.feeUsd)} and is final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}.`}</p>
 <h2>Chains</h2>
 ${table('compare-chains', columns, c.chains, { sorted: { key: 'pq', dir: 'ascending' } })}
-${c.chains.some((x) => x.pq) ? `<p class="downloads">Post-quantum status from <a href="${PQ_SOURCE_URL}" rel="noopener">DefiLlama's Quantum Readiness table</a>${c.pqAsOf ? `, as of ${utc(c.pqAsOf).slice(0, 10)}` : ''}.</p>` : ''}
 ${c.corridors.length ? `<h2>Banks and apps</h2>
 ${table('compare-banks', cCols, c.corridors, { sorted: { key: 'low', dir: 'ascending' } })}
-<p class="downloads">Fees and exchange-rate margin together, from Wise's public comparison of ${n0(Math.max(...c.corridors.map((x) => x.providers)))} banks and transfer apps. Moving money into and out of USDC costs something at each end, so the fair comparison with these figures is the network fee: ${feeUsd(algo.feeUsd)}.</p>` : ''}
-<p class="downloads">How each figure is made is on <a href="../methodology/index.html">Method</a>. Download: <a href="../data/compare.json">JSON</a></p>`;
+` : ''}
+${howFold(`<p>${onlyLive ? `Algorand is the one chain here with post-quantum accounts live on mainnet: ${feeUsd(algo.feeUsd)} a payment, final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}.` : `A quantum-safe payment on Algorand costs ${feeUsd(algo.feeUsd)} and is final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}.`}</p>
+${c.chains.some((x) => x.pq) ? `<p>Post-quantum status from <a href="${PQ_SOURCE_URL}" rel="noopener">DefiLlama's Quantum Readiness table</a>${c.pqAsOf ? `, as of ${utc(c.pqAsOf).slice(0, 10)}` : ''}.</p>` : ''}
+${c.corridors.length ? `<p>Fees and exchange-rate margin together, from Wise's public comparison of ${n0(Math.max(...c.corridors.map((x) => x.providers)))} banks and transfer apps. Moving money into and out of USDC costs something at each end, so the fair comparison with these figures is the network fee: ${feeUsd(algo.feeUsd)}.</p>` : ''}
+<p>How each figure is made is on <a href="../methodology/index.html">Method</a>.</p>`)}
+<p class="downloads">Download: <a href="../data/compare.json">JSON</a></p>`;
   return page({ title: 'Compare · ALGO Tables', description: 'What a payment costs and how long it takes on Algorand, Bitcoin, Ethereum and Solana, and what banks and transfer apps charge to send money abroad.', depth: 1, active: 'Compare', body, meta });
 }
 
@@ -1394,10 +1390,10 @@ function buildersPage({ b, meta }) {
   ];
   const body = `
 ${pageHero('BUILDERS · IN THE OPEN', 'Builders', 'Algorand projects on GitHub: how many were updated this month, and who is shipping.', stats)}
-<p class="lede">${n0(b.updated30)} open-source projects tagged algorand were updated on GitHub in the last 30 days.</p>
 ${b.teams.length ? `<h2>Teams</h2>\n${table('builders-teams', teamColumns, b.teams, { sorted: { key: 'updated30', dir: 'descending' } })}` : ''}
 ${b.top.length ? `<h2>Busiest this month</h2>\n${table('builders-top', columns, b.top, { sorted: { key: 'stars', dir: 'descending' } })}` : ''}
-<p class="downloads">Teams: ${joinAnd(b.teams.map((t) => esc(t.name)))}, all their public projects that aren't forks or archived. Download: <a href="../data/builders.json">JSON</a></p>`;
+${howFold(`<p>${n0(b.updated30)} open-source projects tagged algorand were updated on GitHub in the last 30 days. Teams: ${joinAnd(b.teams.map((t) => esc(t.name)))}, all their public projects that aren't forks or archived.</p>`)}
+<p class="downloads">Download: <a href="../data/builders.json">JSON</a></p>`;
   return page({ title: 'Builders · ALGO Tables', description: 'Open-source projects tagged algorand on GitHub: how many were updated this month and the busiest ones.', depth: 1, active: 'Builders', body, meta });
 }
 
@@ -1424,10 +1420,10 @@ function defiPage({ d, meta }) {
   const tvlChart = chart(d.tvlSeries, 'Value locked in Algorand DeFi each day', 'locked in Algorand DeFi', 'Value locked in the protocols listed below, one reading a day since this page began.');
   const body = `
 ${pageHero('DEFI · VALUE LOCKED', 'DeFi', 'Real money working on Algorand: the value locked in its protocols, the dollars moving as stablecoins and the apps that hold them.', stats)}
-<p class="lede">${cash(d.tvl)} locked across ${n0(d.protocolCount)} protocols, counted from the protocols themselves.</p>
 ${tvlChart ? `<h2>Value locked</h2>\n${tvlChart}` : ''}
 ${d.protocols.length ? `<h2>Protocols</h2>\n${table('defi-protocols', columns, d.protocols, { sorted: { key: 'tvl', dir: 'descending' } })}` : ''}
-<p class="downloads">Values are US dollars. Only protocols whose figure can be read from their own contracts or API are listed. Download: <a href="../data/defi.json">JSON</a></p>`;
+${howFold(`<p>${cash(d.tvl)} locked across ${n0(d.protocolCount)} protocols, counted from the protocols themselves. Values are US dollars. Only protocols whose figure can be read from their own contracts or API are listed.</p>`)}
+<p class="downloads">Download: <a href="../data/defi.json">JSON</a></p>`;
   return page({ title: 'DeFi · ALGO Tables', description: 'Value locked in Algorand DeFi, counted from the protocols themselves: Réti, xALGO, tALGO, Folks Finance, Tinyman, Pact, Alpha Arcade, Lofty, Haystack and Myth Finance.', depth: 1, active: 'DeFi', body, meta });
 }
 
@@ -1529,11 +1525,11 @@ function propertiesPage({ l, meta }) {
   ];
   const body = `
 ${pageHero('PROPERTIES · ON ALGORAND', 'Properties', 'Rental homes owned as Algorand tokens, each one paying its share of the rent.', stats)}
-<p class="lede">${n0(l.properties)} properties, each an Algorand token, with ${cash(l.monthlyRent)} of rent a month between them.</p>
 <label class="search-label" for="property-search">Find a property</label>
 <input id="property-search" class="search" type="search" placeholder="Address, city or state" data-filter="properties" autocomplete="off">
 ${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' }, star: (x) => `h:${x.id}` })}
-<p class="downloads">Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Gross rent yield is a year of rent over the total investment, calculated here. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>. Download: <a href="../data/properties.json">JSON</a></p>`;
+${howFold(`<p>Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Gross rent yield is a year of rent over the total investment, calculated here. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>.</p>`)}
+<p class="downloads">Download: <a href="../data/properties.json">JSON</a></p>`;
   return page({ title: 'Properties · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Properties', body, meta });
 }
 
@@ -1771,11 +1767,10 @@ ${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${day
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
 ${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [n0(algoRow[4]), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} inside burned liquidity tokens`] : null])}
-<p class="lede">The ARC-54 burn address: anything sent there can never move again. Here is everything burned, ALGO and tokens.</p>
 ${chart}
 <h2>Everything burned</h2>
 <div id="bonfire-table" data-root="${r}"><p class="muted">Loading the list…</p></div>
-<p class="downloads">As of ${utc(bl.asOf)}. How the value is worked out is on <a href="${r}methodology/index.html">Method</a>; the address itself is <a href="${accountHref(BURN, r)}">here</a>.</p>`;
+${howFold(`<p>The ARC-54 burn address: anything sent there can never move again. As of ${utc(bl.asOf)}. How the value is worked out is on <a href="${r}methodology/index.html">Method</a>; the address itself is <a href="${accountHref(BURN, r)}">here</a>.</p>`)}`;
   return page({ title: 'Bonfire · ALGO Tables', description: 'Everything burned at the Algorand Bonfire burn address, in ALGO and tokens, with what it is worth.', depth: 1, active: 'Bonfire', body, meta });
 }
 function bonfirePendingPage({ meta }) {
@@ -2188,11 +2183,11 @@ function tokenCoverage(tokens, w, meta) {
   const c = tokens.windows[w].coverage;
   const behind = meta.now - tokens.asOf > 3600;
   if (isRolling(w)) {
-    if (!c.complete) return `<p class="notice">Still catching up: transfers here run to ${utc(tokens.asOf)}, and this window fills in as the collector reaches the newest blocks.</p>`;
-    return behind ? `<p class="notice">Transfers here run to ${utc(tokens.asOf)}.</p>` : '';
+    if (!c.complete) return `<p class="chip">Still catching up: transfers run to ${utc(tokens.asOf)}</p>`;
+    return behind ? `<p class="chip">Transfers run to ${utc(tokens.asOf)}</p>` : '';
   }
   if (c.complete) return '';
-  return `<p class="notice">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${c.from ? ` (${esc(c.from)} to ${esc(c.to)})` : ''}. The rest fills in as the collector works back through older days.</p>`;
+  return `<p class="chip">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${c.from ? ` (${esc(c.from)} to ${esc(c.to)})` : ''}, older days still filling in</p>`;
 }
 
 // Liquidity-pool receipts (Tinyman, Pact) and Alpha Arcade's yes and no market shares aren't tokens people use; pools show on the pages of the tokens inside them, and the markets are on Predictions.
@@ -2208,15 +2203,14 @@ function tokensPage({ tokens, w, meta }) {
   const phrase = phraseFor(tokens, w, meta);
   const body = `
 ${pageHero('TOKENS · ALGORAND IS BUSY', 'Tokens', 'Every transfer, every token, counted straight off the chain.', [[n0(W.total), 'Transfers', phrase], [n0(W.tokens), 'Assets that moved', 'NFTs included'], top ? [esc(tokenName(top)), 'The most active token', `${n0(top.transfers)} transfers`] : null])}
-${top ? `<p class="finding">${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.</p>` : ''}
-<p class="lede">Algorand tokens ranked by how often they move. Each one has its own page, and so does <a href="../token/0/">ALGO</a>.</p>
 ${switcher}
 ${tokenCoverage(tokens, w, meta)}
 ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), monthly: monthsFor(w, tokens.monthly, W.coverage.from), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.filter((t) => !isPoolToken(t)).slice(0, 500).map((t, k) => ({ ...t, rank: k + 1 })), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
-<p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} assets that moved. ` : ''}${Object.keys(HAYA).length ? 'Badges are Haystack\'s, read from its API about once a day. A token with no badge has none from them. ' : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
+${howFold(`<p>Algorand tokens ranked by how often they move. Each one has its own page, and so does <a href="../token/0/">ALGO</a>. ${top ? `${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.` : ''}</p>\n<p>${W.tokens > 500 ? `The table shows the top 500 of ${n0(W.tokens)} assets that moved. ` : ''}${Object.keys(HAYA).length ? 'Badges are Haystack\'s, read from its API about once a day. A token with no badge has none from them.' : ''}</p>`)}
+<p class="downloads">Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
 }
 
@@ -2467,12 +2461,12 @@ const appColumns = (apps, w, root) => [
 function appsCoverage(apps, w, meta) {
   const c = apps.windows[w].coverage;
   if (isRolling(w)) {
-    if (!c.complete) return `<p class="notice">Still catching up: app calls here run to ${utc(apps.asOf)}, and this window fills in as the collector reaches the newest blocks.</p>`;
-    return meta.now - apps.asOf > 3600 ? `<p class="notice">App calls here run to ${utc(apps.asOf)}.</p>` : '';
+    if (!c.complete) return `<p class="chip">Still catching up: app calls run to ${utc(apps.asOf)}</p>`;
+    return meta.now - apps.asOf > 3600 ? `<p class="chip">App calls run to ${utc(apps.asOf)}</p>` : '';
   }
   if (c.complete) return '';
   const spans = (c.ranges ?? []).map(([a, b]) => (a === b ? esc(a) : `${esc(a)} to ${esc(b)}`)).join(' and ');
-  return `<p class="notice">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${spans ? ` (${spans})` : ''}. The rest fills in as the collector works through the older days, oldest first.</p>`;
+  return `<p class="chip">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${spans ? ` (${spans})` : ''}, older days still filling in</p>`;
 }
 
 // Total app calls each day, from the day totals.
@@ -2496,8 +2490,6 @@ ${switcher}
   }
   const body = `
 ${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and using on Algorand, by the wallets that show up.', [[n0(W.total), 'App calls', phrase], [n0(W.projects), 'Projects used', isRolling(w) ? `${n0(W.apps)} apps` : ''], top ? [esc(projectName(apps, top.key)), 'Used by the most wallets', walletsText] : null])}
-${finding}
-<p class="lede">Algorand apps ranked by how many wallets use them, grouped into projects.</p>
 ${switcher}
 ${appsCoverage(apps, w, meta)}
 ${windowChart({ w, recent: apps.recent, daily: apps.daily.map((d) => ({ day: d.day, n: d.calls, apps: d.apps })), monthly: monthsFor(w, apps.monthly, W.coverage.from), meta, aria: `App calls, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} app calls${r.apps ? ` to ${n0(r.apps)} apps` : ''}`, what: 'App calls' })}
@@ -2505,12 +2497,12 @@ ${windowChart({ w, recent: apps.recent, daily: apps.daily.map((d) => ({ day: d.d
 <label class="search-label" for="project-search">Find a project</label>
 <input id="project-search" class="search" type="search" placeholder="Name or address" data-filter="project-table" autocomplete="off">
 ${table('project-table', projectColumns(apps, w, r), W.projectRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' }, star: (p) => `p:${p.key}` })}
-<p class="downloads">${W.projects > 250 ? `The top 250 of ${n0(W.projects)} projects. ` : ''}<a href="${r}data/app-projects.csv">CSV</a> · <a href="${r}data/apps.json">JSON</a></p>
 <h2>By app</h2>
 <label class="search-label" for="app-search">Find an app</label>
 <input id="app-search" class="search" type="search" placeholder="Name or app ID" data-filter="app-table" autocomplete="off">
 ${table('app-table', appColumns(apps, w, r), W.appRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' }, star: (a) => `x:${a.id}` })}
-<p class="downloads">${W.apps > 250 ? `The top 250 of ${n0(W.apps)} apps. ` : ''}<a href="${r}data/apps.csv">CSV</a> · <a href="${r}data/apps.json">JSON</a>. Names come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a>, each with a source; add one by pull request.</p>`;
+${howFold(`<p>Algorand apps ranked by how many wallets use them, grouped into projects. ${finding.replace(/^<p class="finding">/, '').replace(/<\/p>$/, '')}</p>\n<p>Names come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a>, each with a source; add one by pull request.${W.projects > 250 ? ` The tables show the top 250 of ${n0(W.projects)} projects and of ${n0(W.apps)} apps.` : ''}</p>`)}
+<p class="downloads">Download: <a href="${r}data/app-projects.csv">projects CSV</a> · <a href="${r}data/apps.csv">apps CSV</a> · <a href="${r}data/apps.json">JSON</a></p>`;
   return page({ title: `Apps, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The Algorand apps and projects used by the most wallets ${WINDOW_PHRASE[w]}.`, depth, active: 'Apps', body, meta });
 }
 
