@@ -309,7 +309,7 @@ const manifest = {
       : { status: 'collecting' },
   },
   sources: { price: price.at ? new Date(price.at * 1000).toISOString() : null, accountsKnown: Object.keys(accounts).length, namesKnown: Object.keys(names).length },
-  run: { requests: budget.requests, megabytes: Number((budget.bytes / 1e6).toFixed(1)), seconds: Math.round((Date.now() - budget.started) / 1000) },
+  run: { requests: budget.requests, hosts: budget.hosts, megabytes: Number((budget.bytes / 1e6).toFixed(1)), seconds: Math.round((Date.now() - budget.started) / 1000) },
   errors,
 };
 

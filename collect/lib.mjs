@@ -20,6 +20,7 @@ export const budget = {
   bytes: 0, // everything downloaded, for the log
   nodely: 0, // what came from Nodely: the part the daily quota counts
   requests: 0,
+  hosts: {}, // requests this run by host, so we can see no source is being hit harder than it should
   quotaOut: false, // Nodely has said today's quota is used up
   quotaGB: 0,
 };
@@ -56,6 +57,7 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, he
     if (wait > 0) await sleep(wait);
     nextSlot.set(host, Date.now() + (HOST_GAP_MS[host] ?? GAP_MS));
     budget.requests++;
+    budget.hosts[host] = (budget.hosts[host] ?? 0) + 1;
     try {
       const res = await fetch(url, {
         headers: { 'User-Agent': UA, Accept: 'application/json', ...headers, ...(url.startsWith('https://api.github.com/') && process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
