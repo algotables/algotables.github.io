@@ -163,6 +163,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['bonfire/index.html', 'Bonfire'],
     ['accounts/index.html', 'Accounts'],
     ['technicals/index.html', 'Technicals'],
+    ['watchlist/index.html', 'Watchlist'],
   ];
   const link = ([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`;
   const links = `${NAV.map(link).join('')}<details class="more"${MORE.some(([, label]) => label === active) ? ' data-current' : ''}><summary>More</summary><div class="more-panel" aria-label="More pages">${MORE.map(link).join('')}</div></details>`;
@@ -590,6 +591,15 @@ ${table('data-files', [
 <p>Each account, token and project page has its own file: <code>data/account/ADDRESS.json</code> for an account, <code>data/token/ID.json</code> for a token (with its daily transfers) and <code>data/project/SLUG.json</code> for an app project. The link is at the foot of the page. A file's <code>generatedAt</code> says when it was built.</p>
 <p class="downloads">Prices come from <a href="https://www.coingecko.com/">CoinGecko</a>; chain data from Nodely's public API. How each number is made is on <a href="${r}methodology/index.html">Method</a>.</p>`;
   return page({ title: 'Data · ALGO Tables', description: 'Every ALGO Tables download: JSON and CSV for each table, free and rebuilt every 15 minutes.', depth: 1, body, meta });
+}
+
+// Everything the visitor has starred, in one place. Built in their browser from the stars kept there.
+function watchlistPage({ meta }) {
+  const body = `
+<h1>Watchlist</h1>
+<p class="lede">What you've starred, kept in this browser only.</p>
+<div id="watchlist-out" data-root="../"><p class="muted">Loading…</p></div>`;
+  return page({ title: 'Watchlist · ALGO Tables', description: 'Everything you have starred on ALGO Tables, in one list.', depth: 1, active: 'Watchlist', body, meta });
 }
 
 function securityPage({ sb, meta }) {
@@ -1083,7 +1093,7 @@ function statusPage({ health, meta }) {
     .map(([name, rec]) => {
       const chain = NODELY_STEPS.has(name);
       // A chain step has "worked" when it last read something; with the quota used up it is paused, not working.
-      let status = chain && health.nodely.out ? 'Paused' : stepStatus(rec, now);
+      let status = chain && (health.nodely.out || health.nodely.runBytes <= 0) ? 'Paused' : stepStatus(rec, now);
       // A part that should refresh every run but hasn't worked for 3 hours is flagged even if its last attempt didn't fail.
       const seen = chain ? rec?.read ?? rec?.ok : rec?.ok;
       if (status === 'Working' && FAST_STEPS.has(name) && seen && now - seen > 3 * 3600) status = 'Stale';
@@ -1093,7 +1103,7 @@ function statusPage({ health, meta }) {
   const n = health.nodely;
   const lag = health.chain.tip != null && health.chain.round != null ? health.chain.tip - health.chain.round : null;
   const behind = meta.lastTime ? now - meta.lastTime : null;
-  const quota = n.out
+  const quota = n.out || n.runBytes <= 0
     ? `<p class="notice">Nodely's free daily quota is used up, so anything read from the chain is paused until ${utc(n.resetsAt)}. Prices and candles come from other sources and keep updating.</p>`
     : '';
   const paused = rows.filter((x) => x.status === 'Paused').length;
@@ -3030,6 +3040,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   }
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta, cross }));
   await writeOut(`${dir}/token/live/index.html`, liveTokenPage({ meta }));
+  await writeOut(`${dir}/watchlist/index.html`, watchlistPage({ meta }));
   await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
   // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
   // projects, and the apps listed on project pages.

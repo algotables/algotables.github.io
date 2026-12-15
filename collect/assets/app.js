@@ -306,7 +306,7 @@ function swapPage(doc, main, href, push, top) {
   document.querySelector('a.ticker')?.setAttribute('href', `${document.body.dataset.root ?? ''}token/0/`); // the price box opens the ALGO page from any depth
   loadedPath = location.pathname + location.search;
   run(false, true);
-  scrollTo(0, top ? 0 : y);
+  if (scrollY !== (top ? 0 : y)) scrollTo(0, top ? 0 : y); // untouched when already there, so a finger pulling the page down isn't cut short
   if (typeof gtag === 'function') gtag('event', 'page_view', { page_location: location.href, page_title: document.title });
 }
 
@@ -488,6 +488,53 @@ const loadIndex = () =>
     })
     .catch(() => null));
 
+// Names within a couple of typos of what was typed, for when nothing matches ("alorand" finds Algorand).
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (row[j] < low) low = row[j];
+    }
+    if (low > max) return max + 1;
+    prev = row;
+  }
+  return prev[b.length];
+}
+function nearestMatches(text) {
+  const q = text.trim().toLowerCase();
+  if (!searchIndex || q.length < 4 || ADDRESS.test(q.toUpperCase()) || /^\d+$/.test(q)) return [];
+  const max = q.length >= 7 ? 2 : 1;
+  const found = [];
+  const look = (name, make) => {
+    if (!name) return;
+    const n = name.toLowerCase();
+    const d = Math.min(editDistance(q, n, max), editDistance(q, n.slice(0, q.length), max), ...n.split(/[\s/·()-]+/).filter((w) => w.length >= 3).map((w) => editDistance(q, w, max)));
+    if (d <= max) found.push([d, make()]);
+  };
+  for (const [id, name, unit] of searchIndex.tokens) look(name, () => ({ kind: 'Token', name, sub: `${unit ? `${unit} · ` : ''}${id}`, href: `${root}token/${id}/`, key: String(id) }));
+  for (const [slug, name] of searchIndex.projects) look(name, () => ({ kind: 'Project', name, sub: '', href: `${root}project/${slug}/`, key: slug }));
+  for (const [id, name] of searchIndex.validators ?? []) look(name, () => ({ kind: 'Validator', name, sub: `Réti validator ${id}`, href: `${root}stake/reti/${id}/`, key: `reti-${id}` }));
+  for (const [address, name] of searchIndex.accounts) look(name, () => ({ kind: 'Account', name, sub: shortAddress(address), href: `${root}account/${address}/`, key: address }));
+  for (const a of document.querySelectorAll('.top nav a, .more-panel a')) look(a.textContent.trim(), () => ({ kind: 'Page', name: a.textContent.trim(), sub: '', href: a.getAttribute('href'), key: `page-${a.textContent.trim()}` }));
+  look('algorand', () => ({ kind: 'Coin', name: 'ALGO', sub: 'Algorand · price, staking and pools', href: `${root}token/0/`, key: 'algo' }));
+  return found.sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, item]) => item);
+}
+// The last few results opened, kept in this browser and offered when the box is empty. Stored without the page's own depth.
+const RECENT_KEY = 'algotables.recent';
+const recentSearches = () => { try { return (JSON.parse(store.get(RECENT_KEY) ?? '[]') ?? []).filter((x) => x && typeof x.href === 'string' && typeof x.name === 'string').slice(0, 5); } catch { return []; } };
+function rememberSearch(m) {
+  if (!m.href || m.kind === 'Address' || m.kind === 'NFD' || m.kind === 'Lora') return;
+  const href = m.href.startsWith(root) && root ? m.href.slice(root.length) : m.href;
+  if (/^(https?:|\/\/)/.test(href)) return;
+  const kept = recentSearches().filter((x) => x.href !== href);
+  kept.unshift({ kind: m.kind, name: m.name, sub: m.sub ?? '', href });
+  store.set(RECENT_KEY, JSON.stringify(kept.slice(0, 5)));
+}
+
 function findMatches(text) {
   const query = text.trim();
   if (!query) return [];
@@ -502,6 +549,13 @@ function findMatches(text) {
   };
   // ALGO is the native coin; its page is /token/0/.
   if ('algo'.startsWith(lower) && lower.length >= 2 || 'algorand'.startsWith(lower) && lower.length >= 3) scored.push([4, { kind: 'Coin', name: 'ALGO', sub: 'Algorand · price, staking and pools', href: `${root}token/0/`, key: 'algo' }]);
+  // The site's own pages, read from the header's links, so "earn" or "tech" opens the page.
+  if (lower.length >= 2) {
+    for (const a of document.querySelectorAll('.top nav a, .more-panel a')) {
+      const label = a.textContent.trim();
+      if (label.toLowerCase().startsWith(lower)) scored.push([2, { kind: 'Page', name: label, sub: '', href: a.getAttribute('href'), key: `page-${label}` }]);
+    }
+  }
   if (searchIndex) {
     for (const [address, name, hay] of searchIndex.accounts) {
       const s = address === upper ? 5 : score(name, hay);
@@ -555,13 +609,41 @@ if (box) {
     list.replaceChildren();
     active = -1;
     if (!query) {
-      list.hidden = true;
+      const recent = recentSearches();
+      if (!recent.length) { list.hidden = true; return; }
+      const head = document.createElement('li');
+      head.className = 'empty';
+      head.textContent = 'Recent';
+      list.append(head);
+      for (const m of recent) {
+        const a = document.createElement('a');
+        a.href = `${root}${m.href}`;
+        for (const [cls, text] of [['kind', m.kind], ['name', m.name], ['sub', m.sub]]) {
+          const span = document.createElement('span');
+          span.className = cls;
+          span.textContent = text;
+          a.append(span);
+        }
+        const li = document.createElement('li');
+        li.append(a);
+        list.append(li);
+      }
+      list.hidden = false;
       return;
     }
-    const matches = findMatches(query);
+    let matches = findMatches(query);
+    let nearest = false;
+    if (!matches.length) { matches = nearestMatches(query); nearest = matches.length > 0; }
+    if (nearest) {
+      const head = document.createElement('li');
+      head.className = 'empty';
+      head.textContent = 'No exact match. Did you mean:';
+      list.append(head);
+    }
     for (const m of matches) {
       const a = document.createElement('a');
       a.href = m.href;
+      a.addEventListener('click', () => rememberSearch(m));
       for (const [cls, text] of [['kind', m.kind], ['name', m.name], ['sub', m.sub]]) {
         const span = document.createElement('span');
         span.className = cls;
@@ -592,7 +674,7 @@ if (box) {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const target = links()[active >= 0 ? active : 0];
-      if (target) location.href = target.href;
+      if (target) { target.click?.(); }
     } else if (event.key === 'Escape') {
       list.hidden = true;
       input.blur();
@@ -1305,6 +1387,71 @@ document.addEventListener('click', (event) => {
 }, { signal: sig });
 showStars();
 
+// The Watchlist page: everything starred anywhere, grouped by kind, with a button to take each off. Names come from the search index.
+{
+  const out = document.getElementById('watchlist-out');
+  if (out) {
+    const GROUPS = [['t', 'Tokens'], ['a', 'Accounts'], ['p', 'Projects'], ['x', 'Apps'], ['v', 'Validators'], ['m', 'Coins'], ['h', 'Properties']];
+    const draw = async () => {
+      const idx = await loadIndex();
+      const names = { t: new Map(), a: new Map(), p: new Map(), x: new Map(), v: new Map() };
+      if (idx) {
+        for (const [id, name, unit] of idx.tokens) names.t.set(String(id), { name: name || unit || `ASA ${id}`, sub: `${name && unit ? `${unit} · ` : ''}${id}`, href: `${root}token/${id}/` });
+        for (const [address, name] of idx.accounts) names.a.set(address, { name: name ?? shortAddress(address), sub: name ? shortAddress(address) : '', href: `${root}account/${address}/` });
+        for (const [slug, name] of idx.projects) names.p.set(slug, { name, sub: '', href: `${root}project/${slug}/` });
+        for (const [id, name, slug] of idx.apps) names.x.set(String(id), { name: name ?? `App ${id}`, sub: String(id), href: `${root}project/${slug}/` });
+        for (const [id, name] of idx.validators ?? []) names.v.set(String(id), { name, sub: `Réti validator ${id}`, href: `${root}stake/reti/${id}/` });
+      }
+      const info = (kind, id) => {
+        if (kind === 'm') return { name: id.charAt(0).toUpperCase() + id.slice(1), sub: '', href: `${root}markets/` };
+        if (kind === 'h') return { name: `Property ${id}`, sub: '', href: `${root}properties/` };
+        return names[kind].get(id) ?? { name: kind === 'a' ? shortAddress(id) : id, sub: '', href: kind === 'a' ? `${root}lookup/?address=${id}` : root };
+      };
+      out.replaceChildren();
+      let any = false;
+      for (const [kind, title] of GROUPS) {
+        const ids = [...watched].filter((k) => k.startsWith(`${kind}:`)).map((k) => k.slice(2));
+        if (!ids.length) continue;
+        any = true;
+        const h = document.createElement('h2');
+        h.textContent = `${title} · ${ids.length}`;
+        const ul = document.createElement('ul');
+        ul.className = 'watch-list';
+        for (const id of ids) {
+          const m = info(kind, id);
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = m.href;
+          a.textContent = m.name;
+          const sub = document.createElement('span');
+          sub.className = 'muted sub';
+          sub.textContent = m.sub;
+          const x = document.createElement('button');
+          x.type = 'button';
+          x.className = 'watch-x';
+          x.textContent = 'Remove';
+          x.setAttribute('aria-label', `Remove ${m.name} from the watchlist`);
+          x.addEventListener('click', () => {
+            watched.delete(`${kind}:${id}`);
+            store.set('watch', watched.size ? JSON.stringify([...watched]) : null);
+            draw();
+          });
+          li.append(a, sub, x);
+          ul.append(li);
+        }
+        out.append(h, ul);
+      }
+      if (!any) {
+        const p = document.createElement('p');
+        p.className = 'lede';
+        p.textContent = 'Star a row in any table and it shows up here.';
+        out.append(p);
+      }
+    };
+    draw();
+  }
+}
+
 // When a new version of the site goes live, say so, as Eden Pods does. Each page carries the commit it was
 // built from, and data/version.json names the one served now. The data refreshes every 15 minutes without
 // changing it, so only new code shows the notice. Checked 30 seconds after the page loads, every 5 minutes
@@ -1429,7 +1576,7 @@ if (first) {
             input.dispatchEvent(new Event('input'));
           }
         });
-        scrollTo(0, y);
+        if (scrollY !== y) scrollTo(0, y);
         applyCurrency();
         const changed = flashChanges(before, document.querySelector('main'));
         if (changed) { changedMsg = ` ${changed.toLocaleString('en-US')} ${changed === 1 ? 'number' : 'numbers'} changed.${fellInWindow ? ' Counts can fall as older activity leaves the window.' : ''}`; setTimeout(() => { changedMsg = ''; draw(); }, 30_000); }

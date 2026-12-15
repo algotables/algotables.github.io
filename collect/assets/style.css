@@ -617,3 +617,10 @@ html[data-cur="algo"] .only-usd { display: none !important; }
 html[data-cur="algo"] .curnote { display: block; }
 .chart text.unit { fill: var(--ink-2); font-size: 11px; }
 .bv.long, .tile .value.long { font-size: 0.8em; }
+html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at the top of a page, where it left phones snapped past the update bar */
+.watch-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.watch-list li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; }
+.watch-list a { font-weight: 600; }
+.watch-list .sub { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.watch-x { font: inherit; font-size: 0.78rem; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 3px 12px; cursor: pointer; min-height: 32px; }
+.watch-x:hover { color: var(--ink); }

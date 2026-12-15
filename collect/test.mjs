@@ -858,7 +858,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   globalThis.fetch = realFetch;
   assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
-assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){7}<\/div>/.test(token100), 'the menu has a More list holding the seven quieter pages');
+assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){8}<\/div>/.test(token100), 'the menu has a More list holding the eight quieter pages, Watchlist last');
 assert(!(await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('hay.app/asset'), 'the Tokens table has no Haystack buttons: they live on each token page');
 assert(token100.includes('href="https://hay.app/pools/pact/') || token100.includes('href="https://hay.app/pools/tinyman/'), "a token page's liquidity pools link to each pool on Haystack");
 {
@@ -884,6 +884,7 @@ assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"')
     const miss = makeCards(`${dir}/cards-test`, [], { names: ['Tokens'], chrome: '/nonexistent/chrome' });
     assert(/0 drawn, 2 from the default/.test(miss) && existsSync(`${dir}/cards-test/cards/tokens.png`) && existsSync(`${dir}/cards-test/cards/default.png`), 'when Chrome is missing every card falls back to the default image');
   }
+  { const js = await readFile(new URL('./assets/app.js', import.meta.url), 'utf8'); assert(js.includes('No exact match. Did you mean:') && js.includes('algotables.recent') && js.includes('nearestMatches'), 'search offers near matches for typos and the last results opened'); }
   { const js = await readFile(new URL('./assets/app.js', import.meta.url), 'utf8'); assert(js.includes('flashChanges(before') && js.includes('numbers changed') || js.includes("'numbers'"), 'a data swap flashes the numbers that changed and says how many'); }
   assert(yieldHtml.includes('class="mv" data-u=') && yieldHtml.includes('class="cur"') && /data-algo-usd="[\d.]+"/.test(yieldHtml), 'Earn marks its dollar values for the currency switch and carries the switch and the ALGO price');
   { const tk = await readFile(`${dir}/site/tokens/index.html`, 'utf8'); assert(tk.includes('>Price<') && tk.includes('>Pool depth<'), 'the Tokens table shows price and pool depth'); }
