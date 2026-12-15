@@ -1058,8 +1058,8 @@ assert(token100.includes('<div class="site-search" role="search" data-root="../.
     assert(Math.abs(nine[4] - 4100) < 1e-9 && nine[9].held === 100 && nine[9].pools === 4000 && listP.rows.find((r) => r[0] === 0)[4] === 407, `a token adds its share of burned pools: ${JSON.stringify(listP.rows)}`);
     const withAlgo = buildBurnList(L2, null, BP, 1000);
     const algoRow = withAlgo.rows.find((r) => r[0] === 0);
-    const lpRow = withAlgo.rows.find((r) => r[0] === 5);
-    assert(algoRow[4] === 27 && algoRow[7] === 27 && lpRow[9] === 'pool' && lpRow[7] === 20 && withAlgo.valueAlgo === 27, `ALGO row counts its balance and the pools: ${JSON.stringify(withAlgo.rows)}`);
+    assert(!withAlgo.rows.some((r) => r[0] === 5) && withAlgo.liquidityTokens === 1, 'a burned liquidity token has no row of its own, only a count');
+    assert(algoRow[4] === 27 && algoRow[7] === 27 && withAlgo.valueAlgo === 27, `ALGO row counts its balance and the pools: ${JSON.stringify(withAlgo.rows)}`);
     assert(algoRow[10] === 1000 && listP.rows.every((r) => r.length >= 11 && r[10] === null || r[10] > 0), "each burn row carries the token total supply for the percent column, ALGO from the network total");
   }
   {

@@ -8,7 +8,9 @@ const REFRESH_SEC = 20 * 3600;
 const NAMES_PER_RUN = 400;
 
 export async function refreshBurnList(L, nowSec, reserveMs) {
-  if (nowSec - L.at < REFRESH_SEC && Object.keys(L.assets).length >= Object.keys(L.amounts).length) return { skipped: true };
+  // Nothing to do while the amounts are fresh and every token has its name, decimals and total supply (older entries lacked the supply).
+  const complete = Object.keys(L.amounts).every((id) => L.assets[id]?.length >= 4);
+  if (nowSec - L.at < REFRESH_SEC && complete) return { skipped: true };
   if (nowSec - L.at >= REFRESH_SEC) {
     const amounts = {};
     let next = '';
@@ -86,7 +88,10 @@ export function buildBurnList(L, P = null, BP = null, algoTotal = null) {
     const total = BP.balanceAlgo + BP.inPools;
     rows.push([0, 'Algorand', 'ALGO', 6, total, 1, 1, total, null, { held: BP.balanceAlgo, pools: BP.inPools, count: BP.lps.filter((x) => x.algo > 0).length }, algoTotal > 0 ? algoTotal : null]);
   }
+  // A liquidity token has no row of its own: what is inside it is already counted with each token it holds (the "inside N burned liquidity tokens" line).
+  const liquidityTokens = rows.filter((r) => r[9] === 'pool').length;
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i][9] === 'pool') rows.splice(i, 1);
   // Most valuable first, the ones with no price after them by amount.
   rows.sort((a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0]);
-  return { asOf: L.at, count: rows.length, named: rows.filter((r) => r[5]).length, priced: rows.filter((r) => r[7] != null && r[9] !== 'pool').length, valueAlgo: rows.reduce((t, r) => t + (r[9] === 'pool' ? 0 : r[7] ?? 0), 0), pricesAt: P?.at || null, columns: ['id', 'name', 'unit', 'decimals', 'amount', 'named', 'priceAlgo', 'valueAlgo', 'poolAlgo', 'note'], rows };
+  return { asOf: L.at, liquidityTokens, count: rows.length, named: rows.filter((r) => r[5]).length, priced: rows.filter((r) => r[7] != null && r[9] !== 'pool').length, valueAlgo: rows.reduce((t, r) => t + (r[9] === 'pool' ? 0 : r[7] ?? 0), 0), pricesAt: P?.at || null, columns: ['id', 'name', 'unit', 'decimals', 'amount', 'named', 'priceAlgo', 'valueAlgo', 'poolAlgo', 'note'], rows };
 }
