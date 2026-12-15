@@ -637,6 +637,17 @@ ${tile('Open', 'Source on GitHub', 'anyone can check the code')}
   return page({ title: 'About · ALGO Tables', description: 'What ALGO Tables is and where its numbers come from.', depth: 1, body, meta });
 }
 
+// Two tokens side by side. The page is a shell; the visitor's browser picks the tokens (from the search index) and reads
+// each one's own data file, the price file and the verification file. The choice lives in the address (?a=ID&b=ID).
+function tokenComparePage({ meta }) {
+  const body = `
+<p class="crumbs"><a href="../index.html">All tokens</a></p>
+<h1>Compare tokens</h1>
+<p class="lede">Pick two tokens to put them side by side.</p>
+<div id="tcompare" data-root="../../"><p class="muted">Loading…</p></div>`;
+  return page({ title: 'Compare tokens · ALGO Tables', description: 'Two Algorand tokens side by side: price, activity, wallets, supply and burn.', depth: 2, active: 'Tokens', body, meta });
+}
+
 // Everything the visitor has starred, in one place. Built in their browser from the stars kept there.
 function watchlistPage({ meta }) {
   const body = `
@@ -2503,7 +2514,7 @@ function tokenPage({ p, tokens, meta, property = null }) {
 ${buy.note}
 ${HAYA[p.id]?.s ? `<p class="notice">${WARN_TEXT[HAYA[p.id].s]} <span class="muted">From Haystack.</span></p>` : ''}
 <p class="subhead muted">${pb ? `${pb.sub} · ` : ''}${!pb && p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>${pb ? `${pb.facts ? `<p class="muted">${pb.facts}</p>` : ''}<p class="lede">${pb.intro}</p><div class="tiles">${pb.tiles}</div>` : ''}
-<p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.${hayLinkLine(p.id)}</p>
+<p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.${hayLinkLine(p.id)}${pb ? '' : ` <a href="${r}tokens/compare/?a=${p.id}">Compare with another token</a>.`}</p>
 <div class="tiles">
 ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActive(w24.rank)} of any token` : '')}
 ${tile('Active wallets, last 24 hours', n0(w24.wallets))}
@@ -3085,6 +3096,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta, cross }));
   await writeOut(`${dir}/token/live/index.html`, liveTokenPage({ meta }));
   await writeOut(`${dir}/watchlist/index.html`, watchlistPage({ meta }));
+  if (tokens) await writeOut(`${dir}/tokens/compare/index.html`, tokenComparePage({ meta }));
   await writeOut(`${dir}/about/index.html`, aboutPage({ meta }));
   await writeFile(`${dir}/llms.txt`, llmsText());
   await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));

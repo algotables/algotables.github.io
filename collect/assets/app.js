@@ -1517,6 +1517,111 @@ showStars();
   }
 }
 
+// Compare two tokens: the choice is in the address (?a=ID&b=ID); each token's numbers come from its own data file.
+{
+  const box = document.getElementById('tcompare');
+  if (box) {
+    const r = box.dataset.root;
+    const el = (tag, props = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    };
+    const pick = new URLSearchParams(location.search);
+    const chosen = { a: /^\d+$/.test(pick.get('a') ?? '') ? pick.get('a') : '', b: /^\d+$/.test(pick.get('b') ?? '') ? pick.get('b') : '' };
+    const J = (f) => fetch(`${r}data/${f}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const cache = {};
+    const n0 = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-US'));
+    const money = (v) => (v == null ? '—' : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `$${Math.round(v / 1e3)}K` : v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(8, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
+    const load = async (id) => {
+      if (cache[id]) return cache[id];
+      const [tok, port, ver] = await Promise.all([J(`token/${id}.json`), cache.port ?? J('portfolio.json'), cache.ver ?? J('token-verification.json')]);
+      cache.port = port;
+      cache.ver = ver;
+      const row = port?.tokens?.[id];
+      const algoUsd = port?.algoUsd;
+      const i = tok?.info;
+      const w = tok?.windows ?? {};
+      return (cache[id] = tok && {
+        id,
+        name: tok.name || tok.unit || `ASA ${id}`,
+        unit: tok.unit,
+        price: row && algoUsd ? row[0] * algoUsd : null,
+        depth: row && algoUsd ? row[1] * algoUsd : null,
+        badge: ver?.tokens?.[id]?.v ?? null,
+        t24: w['24h']?.transfers, t7: w['7d']?.transfers, t30: w['30d']?.transfers,
+        w24: w['24h']?.wallets, w30: w['30d']?.wallets,
+        rank: w['24h']?.rank,
+        supply: i?.total > 0 ? i.total / 10 ** (i.decimals ?? 0) : null,
+        burned: i?.total > 0 && i.burned != null ? i.burned / i.total : null,
+      });
+    };
+    const ROWS = [
+      ['Price', (t) => money(t.price), null],
+      ['In its pools', (t) => money(t.depth), 'depth'],
+      ['Haystack badge', (t) => (t.badge ? t.badge[0].toUpperCase() + t.badge.slice(1) : '—'), null],
+      ['Transfers, 24 hours', (t) => n0(t.t24), 't24'],
+      ['Transfers, 7 days', (t) => n0(t.t7), 't7'],
+      ['Transfers, 30 days', (t) => n0(t.t30), 't30'],
+      ['Active wallets, 24 hours', (t) => n0(t.w24), 'w24'],
+      ['Active wallets, 30 days', (t) => n0(t.w30), 'w30'],
+      ['Activity rank, 24 hours', (t) => (t.rank ? `#${t.rank}` : '—'), null],
+      ['Supply', (t) => (t.supply == null ? '—' : t.supply >= 1e9 ? `${(t.supply / 1e9).toFixed(2)}B` : t.supply >= 1e6 ? `${(t.supply / 1e6).toFixed(2)}M` : n0(t.supply)), null],
+      ['Burned', (t) => (t.burned == null ? '—' : `${(t.burned * 100).toFixed(t.burned < 0.1 ? 2 : 1)}%`), 'burned'],
+    ];
+    const draw = async () => {
+      const idx = await loadIndex();
+      const names = new Map((idx?.tokens ?? []).map((row) => [String(row[0]), row[1] || row[2] || `ASA ${row[0]}`]));
+      const url = new URLSearchParams();
+      for (const k of ['a', 'b']) if (chosen[k]) url.set(k, chosen[k]);
+      history.replaceState(null, '', `${location.pathname}${url.size ? `?${url}` : ''}`);
+      box.replaceChildren();
+      const slots = el('div', { className: 'tc-slots' });
+      for (const k of ['a', 'b']) {
+        const slot = el('div', { className: 'tc-slot' });
+        const input = el('input', { className: 'search', type: 'search', placeholder: chosen[k] ? (names.get(chosen[k]) ?? `ASA ${chosen[k]}`) : `Token ${k === 'a' ? 'one' : 'two'}: name, unit or ID`, autocomplete: 'off', value: '' });
+        input.setAttribute('aria-label', `Token ${k === 'a' ? 'one' : 'two'}`);
+        const list = el('div', { className: 'tc-list' });
+        input.addEventListener('input', () => {
+          const q = input.value.trim().toLowerCase();
+          list.replaceChildren();
+          if (q.length < 2) return;
+          for (const row of (idx?.tokens ?? []).filter((x) => x[x.length - 1].includes(q)).slice(0, 8)) {
+            const b = el('button', { type: 'button', textContent: `${row[1] || row[2] || 'ASA'} · ${row[0]}` });
+            b.addEventListener('click', () => { chosen[k] = String(row[0]); draw(); });
+            list.append(b);
+          }
+        });
+        slot.append(input, list);
+        slots.append(slot);
+      }
+      box.append(slots);
+      if (!chosen.a && !chosen.b) return;
+      const [A, B] = await Promise.all([chosen.a ? load(chosen.a) : null, chosen.b ? load(chosen.b) : null]);
+      if (!A && !B) { box.append(el('p', { className: 'muted', textContent: "Those tokens don't have a page here yet." })); return; }
+      const table = el('table');
+      const head = el('tr', {}, el('th', { textContent: '' }), ...[A, B].map((t, k) => {
+        const th = el('th', { scope: 'col' });
+        if (t) th.append(el('a', { href: `${r}token/${t.id}/`, textContent: t.name }), el('span', { className: 'muted sub', textContent: t.unit ? `${t.unit} · ${t.id}` : String(t.id) }));
+        else th.textContent = '—';
+        return th;
+      }));
+      table.append(el('thead', {}, head));
+      const body = el('tbody');
+      for (const [label, fmt, lead] of ROWS) {
+        const a = A ? fmt(A) : '—';
+        const b = B ? fmt(B) : '—';
+        const more = lead && A && B && A[lead] != null && B[lead] != null && A[lead] !== B[lead] ? (A[lead] > B[lead] ? 0 : 1) : -1;
+        body.append(el('tr', {}, el('th', { scope: 'row', textContent: label }), el('td', { textContent: a, className: more === 0 ? 'lead' : '' }), el('td', { textContent: b, className: more === 1 ? 'lead' : '' })));
+      }
+      table.append(body);
+      box.append(el('div', { className: 'card' }, table));
+      applyCurrency();
+    };
+    draw();
+  }
+}
+
 // When a new version of the site goes live, say so, as Eden Pods does. Each page carries the commit it was
 // built from, and data/version.json names the one served now. The data refreshes every 15 minutes without
 // changing it, so only new code shows the notice. Checked 30 seconds after the page loads, every 5 minutes

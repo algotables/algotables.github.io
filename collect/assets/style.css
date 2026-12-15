@@ -643,3 +643,12 @@ html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at th
 .watch-list .watch-now { color: var(--ink); }
 .watch-list .watch-move.up { color: var(--up); }
 .watch-list .watch-move.down { color: var(--down); }
+
+.tc-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+.tc-slot { position: relative; }
+.tc-list { display: grid; gap: 4px; margin-top: 6px; }
+.tc-list button { text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+.tc-list button:hover { border-color: var(--ink-2); }
+#tcompare td.lead { font-weight: 700; color: var(--up); }
+#tcompare th[scope="col"] .sub { display: block; font-weight: 400; }
+@media (max-width: 520px) { .tc-slots { grid-template-columns: 1fr; } }
