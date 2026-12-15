@@ -116,6 +116,7 @@ const hayLinkLine = (id) => {
 const WARN_TEXT = { caution: 'Haystack flags recent trading in this token as unusual: be careful.', warning: 'Haystack warns that recent trading in this token looks manipulated.' };
 let POOL_LINKED = new Set(); // pools shown on a token page without an Earn row: they get a plain pool page too
 let HOLD = {}; // pool address -> its biggest liquidity providers
+let BURNED = new Map(); // token id -> its Bonfire row (amount burned incl. burned liquidity tokens, in whole units)
 let PORT = {}; // id -> [price in ALGO, pool depth in ALGO, decimals, unit], the same file the account pages value holdings with
 let EARN_WAYS = new Map(); // asset id -> its staking and lending rows on Earn
 let EARN_POOLS = new Map(); // address (or Lofty pool id) -> the Earn row, for rates and pool pages
@@ -2362,6 +2363,18 @@ const sig4 = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 });
 const amount = (v) => (!ok(v) ? '—' : Math.abs(v) >= 1000 ? n0(v) : sig4.format(v));
 const sharePct = (v) => (v > 0 && v < 0.00005 ? '<0.01%' : pct(v, v >= 0.01 ? 1 : 2)); // never a misleading 0.00%
 
+// What is burned of a token, both ways Bonfire counts it: held at the burn address, and inside burned liquidity tokens.
+// share is of the total supply. null when nothing is burned.
+const burnedParts = (p) => {
+  const i = p.info;
+  const row = BURNED.get(p.id);
+  const pools = row?.[9]?.pools > 0 ? row[9].pools : 0;
+  const held = i?.burned > 0 ? units(i.burned, i.decimals) : 0;
+  const total = i?.total > 0 ? units(i.total, i.decimals) : 0;
+  if (!(held + pools > 0) || !(total > 0)) return null;
+  return { held, pools, count: row?.[9]?.count ?? 0, share: (held + pools) / total };
+};
+const burnedWords = (b, unit) => `${amount(b.held)}${unit} held at the burn address${b.pools > 0 ? `, ${amount(b.pools)}${unit} inside ${b.count > 1 ? `${b.count} burned liquidity tokens` : 'a burned liquidity token'}` : ''}`;
 const burnedLine = (i, p) => {
   const parts = [[7, '7 days'], [30, '30 days'], [90, '90 days']].filter(([d]) => i.burnedOver?.[d] != null).map(([d, label]) => `${amount(units(i.burnedOver[d], i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''} in the last ${label}`);
   return parts.length ? ` Burned: ${parts.join(', ')}, from the weekly readings.` : '';
@@ -2465,7 +2478,7 @@ function factsSection(p) {
     ['Asset ID', String(p.id)],
     ['Total supply', `${amount(units(i.total, i.decimals))}${unit}`],
     ...(i.reserveHolds > 0 || i.burned > 0 ? [['Circulating supply', `${amount(units(i.circulating, i.decimals))}${unit}`, `the total minus what ${i.reserveHolds > 0 && i.burned > 0 ? 'the reserve holds and what has been burned' : i.burned > 0 ? 'has been burned' : 'the reserve holds'}`]] : []),
-    ...(i.burned > 0 ? [['Burned', `${amount(units(i.burned, i.decimals))}${unit}`, 'sent to the ARC-54 burn address (Bonfire), where it can never move again']] : []),
+    ...(burnedParts(p) ? [['Burned', `${amount(burnedParts(p).held + burnedParts(p).pools)}${unit}`, `${burnedWords(burnedParts(p), p.unit ? ` ${p.unit}` : '')}. Sent to the ARC-54 burn address (Bonfire), where it can never move again`]] : []),
     ['Decimals', String(i.decimals)],
     ['Created', ok(i.createdRound) ? `in round <a href="${lora.block(i.createdRound)}">${n0(i.createdRound)}</a>` : '—'],
     ['Creator', i.creator ? who(i.creator) : none('unknown')],
@@ -2521,7 +2534,7 @@ ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActi
 ${tile('Active wallets, last 24 hours', n0(w24.wallets))}
 ${tile('Transfers, last 30 days', n0(w30.transfers), w30.rank ? `the ${mostActive(w30.rank)} of any token` : '')}
 ${holdersTile}
-${i && !i.deleted && i.burned != null && i.total > 0 ? (i.burned > 0 ? tile('Burned', `${sharePct(i.burned / i.total)} of the supply`, `${amount(units(i.burned, i.decimals))}${p.unit ? ` ${p.unit}` : ''} in the burn address`) : tile('Burned', 'None', 'nothing in the burn address')) : ''}
+${i && !i.deleted && i.burned != null && i.total > 0 ? (burnedParts(p) ? tile('Burned', `${sharePct(burnedParts(p).share)} of the supply`, burnedWords(burnedParts(p), p.unit ? ` ${p.unit}` : '')) : tile('Burned', 'None', 'nothing in the burn address')) : ''}
 ${i?.burnedOver?.[30] != null ? tile('Burned, last 30 days', `${compact(units(i.burnedOver[30], i.decimals))}${p.unit ? ` ${p.unit}` : ''}`, i.burnedOver[7] != null ? `${compact(units(i.burnedOver[7], i.decimals))} in the last 7 days` : '') : ''}
 </div>
 ${dailyChart(p.daily, p.monthly)}
@@ -3065,6 +3078,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
     }
     await writeOut(`${dir}/data/account/${a.address}.json`, { generatedAt: meta.generatedAt, ...record });
   }
+  BURNED = new Map((burnList?.rows ?? []).map((r) => [r[0], r]));
   if (tokens) {
     for (const w of WINDOWS) await writeOut(`${dir}/${tokenPath(w)}`, tokensPage({ tokens, w, meta }));
     for (const p of tokens.pages) {

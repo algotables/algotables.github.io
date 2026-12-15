@@ -1487,9 +1487,11 @@ showStars();
     const money = (v) => (v == null ? '—' : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `$${Math.round(v / 1e3)}K` : v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(8, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
     const load = async (id) => {
       if (cache[id]) return cache[id];
-      const [tok, port, ver] = await Promise.all([J(`token/${id}.json`), cache.port ?? J('portfolio.json'), cache.ver ?? J('token-verification.json')]);
+      const [tok, port, ver, burn] = await Promise.all([J(`token/${id}.json`), cache.port ?? J('portfolio.json'), cache.ver ?? J('token-verification.json'), cache.burn ?? J('burn-tokens.json')]);
       cache.port = port;
       cache.ver = ver;
+      cache.burn = burn;
+      const bRow = burn?.rows?.find((x) => String(x[0]) === String(id)); // Bonfire's own count: held at the burn address plus inside burned liquidity tokens
       const row = port?.tokens?.[id];
       const algoUsd = port?.algoUsd;
       const i = tok?.info;
@@ -1505,7 +1507,7 @@ showStars();
         w24: w['24h']?.wallets, w30: w['30d']?.wallets,
         rank: w['24h']?.rank,
         supply: i?.total > 0 && i.total / 10 ** (i.decimals ?? 0) < 1e12 ? i.total / 10 ** (i.decimals ?? 0) : null, // a total near the chain's maximum is a reserve, not a supply
-        burned: i?.total > 0 && i.burned != null ? i.burned / i.total : null,
+        burned: bRow && bRow[10] > 0 ? bRow[4] / bRow[10] : i?.total > 0 && i.burned != null ? i.burned / i.total : null,
       });
     };
     const ROWS = [
@@ -1534,11 +1536,17 @@ showStars();
         const input = el('input', { className: 'search', type: 'search', placeholder: chosen[k] ? (names.get(chosen[k]) ?? `ASA ${chosen[k]}`) : `Token ${k === 'a' ? 'one' : 'two'}: name, unit or ID`, autocomplete: 'off', value: '' });
         input.setAttribute('aria-label', `Token ${k === 'a' ? 'one' : 'two'}`);
         const list = el('div', { className: 'tc-list' });
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') list.querySelector('button')?.click(); });
         input.addEventListener('input', () => {
           const q = input.value.trim().toLowerCase();
           list.replaceChildren();
           if (q.length < 2) return;
-          for (const row of (idx?.tokens ?? []).filter((x) => x[x.length - 1].includes(q)).slice(0, 8)) {
+          if (/^\d+$/.test(q)) {
+            const b = el('button', { type: 'button', textContent: `ASA ${q}${names.get(q) ? ` · ${names.get(q)}` : ''}` });
+            b.addEventListener('click', () => { chosen[k] = q; draw(); });
+            list.append(b);
+          }
+          for (const row of (idx?.tokens ?? []).filter((x) => !/^\d+$/.test(q) && x[x.length - 1].includes(q)).slice(0, 8)) {
             const b = el('button', { type: 'button', textContent: `${row[1] || row[2] || 'ASA'} · ${row[0]}` });
             b.addEventListener('click', () => { chosen[k] = String(row[0]); draw(); });
             list.append(b);

@@ -1166,6 +1166,7 @@ assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as
   const tp = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
   assert(cmp.includes('id="tcompare"') && cmp.includes('Compare tokens') && tp.includes('tokens/compare/?a=100') && (await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('tokens/compare/'), 'the token compare page exists and the Tokens page and token pages link to it');
 }
+assert(token100.includes('held at the burn address'), 'a token page says what is held at the burn address (and what is inside burned liquidity tokens, when there are any)');
 console.log('all checks passed; output in', dir);
 
 // Long windows for tokens: days past the year fold into months and the 2y, 3y, 5y and All windows add them to the year's.
