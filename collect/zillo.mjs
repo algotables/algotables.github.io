@@ -80,6 +80,8 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
     .sort((a, b) => (a.e?.at ?? 0) - (b.e?.at ?? 0))
     .slice(0, PER_RUN);
   let read = 0, missed = 0, wrong = 0, stopped = '';
+  // A refused lookup (no credits left, a limit, an outage) is not retried every run: the service is left alone for 6 hours.
+  if (Z.stopAt && nowSec - Z.stopAt < 6 * 3600) return `paused until ${new Date((Z.stopAt + 6 * 3600) * 1000).toISOString().slice(11, 16)} UTC after: ${Z.stopMsg}`;
   // /v1/me is free: it says how many credits are left, and the lookups stop before the last few.
   try {
     const me = await getJSON(`${root}/v1/me`, { headers, tries: 1 });
@@ -105,5 +107,6 @@ export async function refreshZillo(Z, nowSec, props, key = process.env.ZILLODATA
     }
   }
   Z.at = nowSec;
+  if (stopped && !read) { Z.stopAt = nowSec; Z.stopMsg = stopped; } else { delete Z.stopAt; delete Z.stopMsg; }
   return `${read} read, ${missed} not found, ${wrong} not the same home, ${due.length - read - missed} left${stopped ? `; stopped: ${stopped}` : ''}`;
 }

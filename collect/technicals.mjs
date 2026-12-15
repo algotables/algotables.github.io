@@ -98,8 +98,10 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
         if (!e.src) { e.none = true; e.at = nowSec; continue; }
       }
       const src = e.src;
-      // The newest days (the last few can still change), then one older page of history if it isn't all here.
-      e.d = mergeDaily(e.d, await candles(src, '1d', { limit: 30 }));
+      // The hourly and daily candles only change once an hour, so they are read about hourly; the 5-minute ones, which
+      // carry the live ranges, are read every run. That is one request a coin a run instead of three.
+      const slow = !e.keep || nowSec - (e.slowAt ?? 0) >= 3300;
+      if (slow) e.d = mergeDaily(e.d, await candles(src, '1d', { limit: 30 })); // the newest days (the last few can still change)
       if (!e.done && !outOfTime(reserveMs)) {
         const size = src.kind === 'binance' ? 1000 : 300;
         const rows = await candles(src, '1d', { limit: size, before: e.d.t0 * DAY });
@@ -108,13 +110,19 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
         if (rows.length < size) e.done = true;
       }
       const m5 = await candles(src, '5m', { limit: 300 });
-      const h1 = await candles(src, '1h', { limit: 300 });
-      const last = m5.at(-1)?.[3] ?? h1.at(-1)?.[3];
+      const h1 = slow ? await candles(src, '1h', { limit: 300 }) : null;
+      if (h1) {
+        e.keep = { w7: h1.length >= 168 ? hiLo(h1.slice(-168)) : null, h: h1.length >= 30 ? indicators(h1.map((r) => r[3])) : null };
+        e.slowAt = nowSec;
+      }
+      const last = m5.at(-1)?.[3] ?? h1?.at(-1)?.[3] ?? e.intra?.price;
+      const recent = hiLo(m5.slice(-288));
+      const w7 = e.keep.w7 && recent ? [Math.max(e.keep.w7[0], recent[0]), Math.min(e.keep.w7[1], recent[1])] : e.keep.w7;
       e.intra = {
         at: nowSec,
         price: sig(last),
-        w: { '1h': hiLo(m5.slice(-12))?.map(sig) ?? null, '24h': hiLo(m5.slice(-288))?.map(sig) ?? null, '7d': h1.length >= 168 ? hiLo(h1.slice(-168))?.map(sig) : null },
-        h: h1.length >= 30 ? indicators(h1.map((r) => r[3])) : null,
+        w: { '1h': hiLo(m5.slice(-12))?.map(sig) ?? null, '24h': recent?.map(sig) ?? null, '7d': w7?.map(sig) ?? null },
+        h: e.keep.h,
       };
       e.at = nowSec;
       served++;

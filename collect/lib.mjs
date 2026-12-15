@@ -42,7 +42,7 @@ export const spent = (reserveMs = 0) => budget.nodely >= budget.maxBytes || budg
 
 // Each host gets its own pace: Nodely's 5 a second, the free public APIs much slower. A host that answers 429 (too many requests)
 // is left alone for as long as it asks, or a minute, and anything else wanting it in this run fails at once rather than queueing up.
-const HOST_GAP_MS = { 'api.hay.app': 1000, 'api.coingecko.com': 3000, 'api.wise.com': 1500, 'api.nf.domains': 600, 'api.github.com': 600, 'mempool.space': 1000, 'api.llama.fi': 1000, 'stablecoins.llama.fi': 1000, 'api.pact.fi': 1000, 'mainnet.analytics.tinyman.org': 500, 'api.exchange.coinbase.com': 350, 'ethereum-rpc.publicnode.com': 1000 };
+const HOST_GAP_MS = { 'data-api.binance.vision': 300, 'api.exchange.coinbase.com': 400, 'api.hay.app': 1000, 'api.coingecko.com': 3000, 'api.wise.com': 1500, 'api.nf.domains': 600, 'api.github.com': 600, 'mempool.space': 1000, 'api.llama.fi': 1000, 'stablecoins.llama.fi': 1000, 'api.pact.fi': 1000, 'mainnet.analytics.tinyman.org': 500, 'api.exchange.coinbase.com': 350, 'ethereum-rpc.publicnode.com': 1000 };
 const nextSlot = new Map();
 const coolingUntil = new Map();
 const hostKey = (url) => { const h = new URL(url).hostname; return h.endsWith('nodely.dev') ? 'nodely.dev' : h; };
