@@ -126,7 +126,7 @@ await step('defi', () => refreshDefi(Df, nowSec, 60_000)); // before the forward
 await step('lofty', () => refreshLofty(Lo, nowSec));
 await step('alpha', () => refreshAlpha(Al, nowSec));
 await step('haystack markets', () => refreshHayMarkets(Hm, nowSec));
-await step('zillow', async () => refreshZillo(Zi, nowSec, Lo.props, undefined, undefined, JSON.parse(await readFile(new URL('../registry/zillow-zpids.json', import.meta.url), 'utf8').catch(() => '{}')), JSON.parse(await readFile(new URL('../registry/zillow-checked.json', import.meta.url), 'utf8').catch(() => '{}')), JSON.parse(await readFile(new URL('../registry/zillow-readings.json', import.meta.url), 'utf8').catch(() => '{}'))));
+await step('zillow', async () => refreshZillo(Zi, nowSec, Lo.props, JSON.parse(await readFile(new URL('../registry/zillow-zpids.json', import.meta.url), 'utf8').catch(() => '{}')), JSON.parse(await readFile(new URL('../registry/zillow-checked.json', import.meta.url), 'utf8').catch(() => '{}')), JSON.parse(await readFile(new URL('../registry/zillow-readings.json', import.meta.url), 'utf8').catch(() => '{}'))));
 if (tip) await step('new blocks', () => ingestForward(S, tip, trackFrom, 60_000));
 if (S.fwd != null) await step('token transfers', () => tokensForward(T, S.days, S.fwd, today, Number(process.env.TOKENS_FWD_MB || 900) * 1e6, 60_000));
 // Falcon forward first (cheap, keeps the 1-hour and 24-hour numbers current); the backfill further down takes what is left.
