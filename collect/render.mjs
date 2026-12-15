@@ -1570,10 +1570,9 @@ function propertyPage({ x, meta }) {
 <div class="title-row"><h1>${esc(x.addr ?? 'Property')}</h1>${b.buy}</div>
 <p class="subhead muted">${b.sub}</p>
 ${b.facts ? `<p class="muted">${b.facts}</p>` : ''}
-<p class="lede">${b.intro}</p>
 ${b.tiles ? `<div class="tiles">${b.tiles}</div>` : ''}
 ${b.pool}
-<p class="downloads">Figures are Lofty's, from its public listings. Projections are estimates, not promises. Token ASA ${x.asset}; its transactions are on <a href="${lora.asset(x.asset)}">Lora</a>.</p>`;
+${howFold(`<p>${b.intro}</p>\n<p>Figures are Lofty's, from its public listings. Projections are estimates, not promises. Token ASA ${x.asset}; its transactions are on <a href="${lora.asset(x.asset)}">Lora</a>.</p>`)}`;
   return page({ title: `${x.addr ?? 'Property'} · ALGO Tables`, description: `${x.addr ?? 'A property'}${x.city ? ` in ${x.city}` : ''}: a tokenised rental property on Algorand, with its rent, projected yield and Lofty pool.`, depth: 2, active: 'Properties', body, meta });
 }
 
@@ -2266,12 +2265,12 @@ function poolsSection(p) {
     .sort((a, b) => b.usd - a.usd)
     .slice(0, 20);
   const ways = (EARN_WAYS.get(String(p.id)) ?? []).map((r) => ({ name: r.provider, sub: '', provider: '', addr: null, rate: r.rate, how: r.how, usd: r.usd, url: r.url, cta: r.cta ?? 'Earn on Haystack' }));
-  const waysHtml = ways.length ? `<h2>Stake and lend</h2>\n${table('ways', poolColumns('../../'), ways, { sorted: { key: 'rate', dir: 'descending' } })}\n` : '';
+  const waysHtml = ways.length ? `<h2>Stake and lend</h2>\n${table('ways', poolColumns('../../').filter((c) => c.key !== 'provider'), ways, { sorted: { key: 'rate', dir: 'descending' } })}\n` : '';
   if (!rows.length) return waysHtml;
   for (const r of rows) if (r.addr && !EARN_POOLS.has(r.addr)) POOL_LINKED.add(r.addr);
   return `${waysHtml}<h2>Liquidity pools</h2>
-<p>Where ${esc(p.unit || p.name || 'this token')} trades: the biggest pools it is in, named by the pair, on Tinyman and Pact. TVL is what each pool holds, at the exchange's own prices; the yearly rate is shown where it is measured, as on Earn.</p>
-${table('pools', poolColumns('../../'), rows, { sorted: { key: 'usd', dir: 'descending' } })}`;
+${table('pools', poolColumns('../../'), rows, { sorted: { key: 'usd', dir: 'descending' } })}
+<p class="muted sub">The biggest pools ${esc(p.unit || p.name || 'this token')} is in, on Tinyman and Pact. TVL is at each exchange's own prices; a yearly rate is shown where it is measured, as on Earn.</p>`;
 }
 // "Buy or earn yield on Haystack": a link when the token has a page on hay.app, a greyed-out button saying why not when it doesn't.
 // Haystack's own API says which tokens have a page; if that wasn't read, a token in a Tinyman or Pact pool counts as having one.
@@ -2585,7 +2584,6 @@ function projectPage({ p, apps, meta }) {
 <p class="crumbs"><a href="${r}apps/index.html">All apps</a></p>
 <h1>${esc(name)}</h1>
 <p class="subhead muted">${named ? 'Project' : p.key.startsWith('app:') ? 'One app with an unknown deployer' : `Deployer ${esc(short(p.key))}`}</p>
-${finding}
 ${meta.now - apps.asOf > 3600 ? `<p class="chip">App calls run to ${utc(apps.asOf)}</p>` : ''}
 <div class="tiles">
 ${tile('Wallets, last 24 hours', n0(w24.wallets), w24.rank ? `the ${mostUsed(w24.rank)} of any project` : '')}
@@ -2604,6 +2602,7 @@ ${sources}
 <details class="more"><summary>Day by day</summary>
 ${table('days', dayColumns, p.daily.slice(-91).reverse(), { sortable: false })}
 </details>
+${finding ? howFold(finding.replace('<p class="finding">', '<p>')) : ''}
 <p class="downloads">Download this page's data: <a href="${r}data/project/${p.slug}.json">JSON</a></p>`;
   return page({ title: `${name} · Apps · ALGO Tables`, description: `How many wallets use ${name}'s apps on Algorand, and which apps.`, depth: 2, active: 'Apps', body, meta });
 }
@@ -2621,7 +2620,6 @@ const projectsCSV = (apps) => toCSV(apps.projectTable, ['key', 'name', ...WINDOW
 function methodologyPage({ meta, cross }) {
   const body = `
 <h1>How the numbers are made</h1>
-<p class="lede">Everything here is computed from public chain data with a method anyone can repeat. ALGO Tables reports numbers and says how it got them.</p>
 <h2>Where the data comes from</h2>
 <ul>
 <li><strong>Block headers</strong> from Nodely's free Algorand indexer: every block's proposer, payout, fees, bonus and the accounts suspended in it, back to the start of staking rewards in January 2025.</li>
