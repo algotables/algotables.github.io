@@ -549,3 +549,10 @@ a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
   .brand span { white-space: nowrap; }
   .top .ticker { padding: 6px 10px; font-size: 0.8rem; gap: 0.3em; }
 }
+
+/* Phones: charts are drawn 720 wide and shrink to the screen, which left their text about 5 px tall. Bigger axis text and labels in the drawing keep it readable after the shrink; the card's padding gives the spill room. */
+@media (max-width: 760px) {
+  .chart svg { overflow: visible; }
+  .chart .tick { font-size: 18px; }
+  .chart .label { font-size: 18px; stroke-width: 5px; }
+}
