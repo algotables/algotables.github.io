@@ -1614,10 +1614,10 @@ function hayMarketsSection(h) {
     { key: 'p', label: 'Leading', num: true, html: (x) => { const l = lead(x); return l ? `${pct(l.p, 0)}<span class="muted sub">${l.label}</span>` : '—'; }, value: (x) => lead(x)?.p ?? 0, phone: false },
     { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
     leftCol,
-    { key: 'n', label: 'Predictions', num: true, fmt: (v) => n0(v) },
+    { key: 'usd', label: 'USDC in it', num: true, html: (x) => `$${x.usd < 100 ? x.usd.toFixed(2) : n0(x.usd)}<span class="muted sub">${n0(x.n)} ${x.n === 1 ? 'prediction' : 'predictions'}</span>`, value: (x) => x.usd },
     { key: 'go', label: '', html: (x) => `<a class="buy small" href="https://hay.app/pvp/${encodeURIComponent(x.id)}" rel="noopener" target="_blank">Trade on Haystack<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
   ];
-  return `<h2>Haystack</h2>\n${table('hay-markets', columns, h.rows, { sorted: { key: 'end', dir: 'ascending' } })}`;
+  return `<h2>Haystack</h2>\n${table('hay-markets', columns, h.rows, { sorted: { key: 'usd', dir: 'descending' } })}`;
 }
 
 function predictionsPage({ p, meta }) {
@@ -1625,6 +1625,7 @@ function predictionsPage({ p, meta }) {
   const stats = [
     [n0((p.count || 0) + (p.hay?.count || 0)), 'Open markets', p.hay && p.count ? 'on Haystack and Alpha Arcade' : p.hay ? 'on Haystack' : 'on Alpha Arcade'],
     (p.soon || p.hay?.soon) ? [n0((p.soon || 0) + (p.hay?.soon || 0)), 'Closing this week'] : null,
+    (p.usd || p.hay?.usd) ? [`$${compact((p.usd || 0) + (p.hay?.usd || 0))}`, 'USDC in them', p.hay && p.count ? 'on Haystack and Alpha Arcade' : null].filter(Boolean) : null,
     p.hay && p.count ? [n0(2), 'Platforms', 'Haystack and Alpha Arcade'] : null,
   ].filter(Boolean);
   const columns = [

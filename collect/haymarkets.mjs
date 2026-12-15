@@ -59,7 +59,9 @@ export function buildHayMarkets(H, nowSec) {
     asOf: H.at,
     count: rows.length,
     predictions: rows.reduce((t, m) => t + m.n, 0),
+    // Pools are USDC in 6 decimals (Haystack's market page shows a 1,482,600 pool as $1.48), whatever the feed's own decimals.
+    usd: rows.reduce((t, m) => t + m.pool / 1e6, 0),
     soon: rows.filter((m) => m.end < nowSec + 7 * 86400).length,
-    rows,
+    rows: rows.map((m) => ({ ...m, usd: m.pool / 1e6 })),
   };
 }

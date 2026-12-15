@@ -659,6 +659,7 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   assert(H.markets.length === 1 && H.markets[0].id === '1' && H.markets[0].startPrice === 0.25 && H.markets[0].yesShare === 0.75, 'open markets kept, prices scaled by decimals, the pool split worked out');
   assert(await refreshHayMarkets(H, 1500, 'k') === 'fresh' && urls.length === 1, 'a list read within half an hour is not read again');
   globalThis.fetch = rf;
+  assert(buildHayMarkets(H, 1500).rows[0].usd === 4 && buildHayMarkets(H, 1500).usd === 4, 'Haystack pools are USDC in six decimals');
   assert(buildHayMarkets(H, 3000) === null && buildHayMarkets(H, 1500).count === 1 && compactHayMarket({ marketId: '9', endTime: String(2_000_000_000_000) }, 5)?.end === 2_000_000_000, 'finished markets drop out; millisecond times are read');
   const pg = buildPredictions({ alpha: { at: 5, open: [] } }, 1000, null);
   globalThis.__hay = buildHayMarkets(H, 1500);
