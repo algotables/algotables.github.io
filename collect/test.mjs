@@ -675,6 +675,10 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   Q.byApp = Object.fromEntries(Object.keys(LOAN_APPS).map((a, i) => [a, row(10 + i)]));
   assert(aggregatePositions(Q) && Q.debt === 75 && Q.ladder[0].loans === 6 && Q.top[0].borrowed === 15 && Q.owners.W.length === 6 && !Object.keys(Q).includes('owners') && Q.at === 50, 'totals add up every app, and owners are not saved twice');
 }
+{
+  const { isPoolToken } = await import('./render.mjs');
+  assert(isPoolToken({ name: 'Alpha Market 3563689417 No', unit: 'ALPHA-N' }) && isPoolToken({ name: 'Alpha Market 1 Yes', unit: 'ALPHA-Y' }) && !isPoolToken({ name: 'Alpha Arcade', unit: 'ALPHA' }) && isPoolToken({ name: 'TinymanPool2.0 ALGO/USDC', unit: 'TMPOOL2' }), 'Alpha Arcade market shares are left off the Tokens table, Alpha itself is not');
+}
 // Haystack's token badges: a tier, a trading warning that expires, ten tokens a request, a token read once a day.
 {
   const rf = globalThis.fetch; const urls = []; const keys = [];

@@ -2183,8 +2183,8 @@ function tokenCoverage(tokens, w, meta) {
   return `<p class="notice">Collected so far: ${n0(c.days)} of ${n0(c.of)} days${c.from ? ` (${esc(c.from)} to ${esc(c.to)})` : ''}. The rest fills in as the collector works back through older days.</p>`;
 }
 
-// Liquidity-pool receipts (Tinyman, Pact) aren't tokens people use; their pools show on the pages of the tokens inside them.
-const isPoolToken = (t) => /^TinymanPool|PACT LP|^TMPOOL|-LH-LP-|^HLT\d|^BLP$/i.test(`${t.name ?? ''} ${t.unit ?? ''}`);
+// Liquidity-pool receipts (Tinyman, Pact) and Alpha Arcade's yes and no market shares aren't tokens people use; pools show on the pages of the tokens inside them, and the markets are on Predictions.
+export const isPoolToken = (t) => /^TinymanPool|PACT LP|^TMPOOL|-LH-LP-|^HLT\d|^BLP$|^Alpha Market \d+ |(^| )ALPHA-[YN]$/i.test(`${t.name ?? ''} ${t.unit ?? ''}`);
 function tokensPage({ tokens, w, meta }) {
   const depth = w === '24h' ? 1 : 2;
   const r = '../'.repeat(depth);
