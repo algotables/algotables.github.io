@@ -27,14 +27,19 @@ function snapNumbers(root) {
   });
   return out;
 }
+// Counts over the last hour or 24 hours roll: older activity leaves as new arrives, so a count can fall on an update.
+const ROLLING_PAGE = /^\/(tokens|apps)\/(1h\/)?(index\.html)?$/;
+let fellInWindow = false;
 function flashChanges(before, root) {
   let n = 0;
+  fellInWindow = false;
   for (const [key, [el, text]] of snapNumbers(root)) {
     const old = before.get(key)?.[1];
     if (old === undefined || old === text) continue;
     const a = numeric(old);
     const b = numeric(text);
     el.classList.add(a != null && b != null && a !== b ? (b > a ? 'flash-up' : 'flash-down') : 'flash-chg');
+    if (a != null && b != null && b < a && ROLLING_PAGE.test(location.pathname)) fellInWindow = true;
     n++;
   }
   return n;
@@ -1257,7 +1262,7 @@ if (first) {
         });
         scrollTo(0, y);
         const changed = flashChanges(before, document.querySelector('main'));
-        if (changed) { changedMsg = ` ${changed.toLocaleString('en-US')} ${changed === 1 ? 'number' : 'numbers'} changed.`; setTimeout(() => { changedMsg = ''; draw(); }, 30_000); }
+        if (changed) { changedMsg = ` ${changed.toLocaleString('en-US')} ${changed === 1 ? 'number' : 'numbers'} changed.${fellInWindow ? ' Counts can fall as older activity leaves the window.' : ''}`; setTimeout(() => { changedMsg = ''; draw(); }, 30_000); }
         fresh = false;
         draw();
       } catch {
