@@ -968,7 +968,6 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
     assert(buildDefi({ at: null }, null) === null, 'DeFi needs a reading');
   }
   {
-    const { readdir } = await import('node:fs/promises');
     const written = (await readdir(`${dir}/site/data`, { withFileTypes: true })).filter((e) => e.isFile() && e.name !== 'index.html').map((e) => e.name).sort();
     const listed = DATA_FILES.flatMap((x) => x.files).sort();
     assert(written.join() === listed.join(), `the Data page lists every data file: written ${written.filter((f) => !listed.includes(f))} unlisted, ${listed.filter((f) => !written.includes(f))} missing`);
@@ -1149,6 +1148,18 @@ assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as
   assert(llms.includes('https://algotables.github.io/stake/'), 'llms.txt lists the pages');
   assert(llms.includes('https://algotables.github.io/data/'), 'llms.txt points at the data files');
   assert(!/undefined|NaN/.test(llms), 'llms.txt has no undefined or NaN');
+}
+{
+  const { checkPage, internalLinks } = await import('./smoke.mjs');
+  assert(checkPage('<h1>x</h1><p>NaN</p>').length === 1 && checkPage('<h1>x</h1><script>var a = undefined</script>').length === 0 && checkPage('<h1>x</h1><table id="t"><tbody></tbody></table>')[0].includes('empty') && checkPage('<p>no heading</p>')[0].includes('heading'), 'the live smoke check spots NaN, empty tables and missing headings, and ignores scripts');
+  assert(internalLinks('<a href="../a/">a</a><a href="https://example.com/">b</a><a href="/b/#x">c</a>', 'https://algotables.github.io/x/y/').join() === 'https://algotables.github.io/x/a/,https://algotables.github.io/b/', 'the smoke check follows only same-site links');
+  // And it passes every page the test build wrote.
+  const bad = [];
+  for (const f of ['index.html', 'stake/index.html', 'earn/index.html', 'markets/index.html', 'watchlist/index.html', 'about/index.html']) {
+    const html = await readFile(`${dir}/site/${f}`, 'utf8').catch(() => null);
+    if (html) for (const p of checkPage(html)) bad.push(`${f} ${p}`);
+  }
+  assert(bad.length === 0, `built pages pass the smoke check: ${bad.join('; ')}`);
 }
 console.log('all checks passed; output in', dir);
 

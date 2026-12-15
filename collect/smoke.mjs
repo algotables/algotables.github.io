@@ -1,0 +1,82 @@
+// After each deploy: loads the live site and checks it the way a visitor would. Pages must load and carry no NaN,
+// undefined or "[object Object]" in their text; tables must have rows; every data file must parse; every internal link on
+// the main pages must resolve. A failure turns the workflow red, which GitHub emails to the owner. Run: node collect/smoke.mjs [base]
+const BASE = (process.argv[2] ?? 'https://algotables.github.io').replace(/\/$/, '');
+
+// The text a visitor would see: no scripts, styles or tags.
+export const visibleText = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ');
+
+// Problems on one page's HTML, as a list of short strings.
+export function checkPage(html) {
+  const out = [];
+  const text = visibleText(html);
+  const bad = text.match(/\bNaN\b|\bundefined\b|\[object Object\]|\bInfinity\b/);
+  if (bad) out.push(`shows "${bad[0]}"`);
+  if (!/<h1[\s>]/.test(html)) out.push('has no heading');
+  for (const m of html.matchAll(/<table[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/g)) if (!/<tr[\s>]/.test(m[2])) out.push(`table ${m[1]} is empty`);
+  return out;
+}
+
+// Same-site links (relative or to the base) found in a page, as absolute URLs without hashes or queries.
+export function internalLinks(html, pageUrl) {
+  const found = new Set();
+  for (const m of html.matchAll(/<a [^>]*href="([^"#?]+)[^"]*"/g)) {
+    const href = m[1];
+    if (/^(mailto:|tel:|javascript:)/.test(href)) continue;
+    let u;
+    try { u = new URL(href, pageUrl); } catch { continue; }
+    if (u.origin === new URL(BASE).origin) found.add(u.href);
+  }
+  return [...found];
+}
+
+async function get(url, tries = 3) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+      if (r.ok) return r;
+      last = new Error(`${r.status}`);
+    } catch (e) { last = e; }
+    await new Promise((r) => setTimeout(r, 15_000)); // a fresh deploy can take a moment to reach every edge
+  }
+  throw last;
+}
+
+async function main() {
+  const problems = [];
+  const llms = await (await get(`${BASE}/llms.txt`)).text();
+  const urls = [...new Set([...llms.matchAll(/https:\/\/algotables\.github\.io\/[^\s,)]*/g)].map((m) => m[0].replace('https://algotables.github.io', BASE)))];
+  const pages = urls.filter((u) => /\/$/.test(u));
+  const files = urls.filter((u) => !/\/$/.test(u) && /\.(json|csv)$/.test(u));
+  pages.unshift(`${BASE}/`);
+  const checked = new Set(pages);
+  const links = new Set();
+  for (const u of [...new Set(pages)]) {
+    try {
+      const html = await (await get(u)).text();
+      for (const p of checkPage(html)) problems.push(`${u} ${p}`);
+      for (const l of internalLinks(html, u)) links.add(l);
+    } catch (e) { problems.push(`${u} did not load (${e.message})`); }
+  }
+  for (const f of files) {
+    try {
+      const body = await (await get(f)).text();
+      if (f.endsWith('.json')) JSON.parse(body);
+      else if (body.trim().split('\n').length < 2) problems.push(`${f} has no rows`);
+    } catch (e) { problems.push(`${f} is not readable (${e.message})`); }
+  }
+  const rest = [...links].filter((l) => !checked.has(l));
+  let n = 0;
+  for (const l of rest) {
+    if (n++ >= 300) break;
+    try { await get(l, 1); } catch (e) { problems.push(`link ${l} fails (${e.message})`); }
+  }
+  console.log(`checked ${checked.size} pages, ${files.length} data files, ${Math.min(rest.length, 300)} links`);
+  if (problems.length) {
+    console.log(problems.slice(0, 40).join('\n'));
+    process.exitCode = 1;
+  } else console.log('live site ok');
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) await main();

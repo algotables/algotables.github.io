@@ -78,3 +78,14 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  verify:
+    # The live site, checked as a visitor would see it, once the deploy is up. A red run is emailed to the owner by GitHub.
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node collect/smoke.mjs
