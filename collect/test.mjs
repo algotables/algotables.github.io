@@ -853,8 +853,9 @@ assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>
 assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {
   const yieldHtml = await readFile(`${dir}/site/earn/index.html`, 'utf8');
+  assert(yieldHtml.includes('href="../token/0/"'), 'a Stake or Lend row links to its token page');
   const names = yieldFixture.rows.map((r) => r.name);
-  assert(!names.includes('DUST') && !names.includes('OLD') && !names.includes('X/Y') && !names.includes('C/L') && yieldFixture.rows.every((r) => r.url.startsWith('https://hay.app/') || r.cta), 'earn lists measured ways only (no tiny, deprecated, zero-fee or concentrated ones), each pointing at a Haystack page');
+  assert(!names.includes('DUST') && !names.includes('OLD') && yieldFixture.rows.find((r) => r.name === 'X/Y')?.rate === 0 && yieldFixture.rows.every((r) => r.url.startsWith('https://hay.app/') || r.cta), 'earn lists every pool of $10K or more (a concentrated or fee-less one with no rate), not tiny or deprecated ones, each pointing at a Haystack page; only rated ones count as ways');
   assert(Math.abs(yieldFixture.rows.find((r) => r.provider === 'Pact').rate - ((234 * 365) / 7 / 100000 + 0.0113)) < 1e-9 && yieldFixture.rows.find((r) => r.provider === 'Pact').how.includes('farm 1.1%'), 'a Pact pool rate is its 7-day fees scaled to a year over what it holds');
   assert(yieldHtml.includes('<h1>Earn</h1>') && (yieldHtml.match(/Earn on Haystack/g) || []).length >= 2 && !/DefiLlama/.test(yieldHtml) && !/style="/.test(yieldHtml), 'the Earn page renders with Haystack buttons and no DefiLlama');
   assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('earn/'), 'the home page has an Earn card');

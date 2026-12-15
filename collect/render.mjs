@@ -1435,12 +1435,12 @@ const poolHref = (r, root) => (r.provider === 'Lofty' ? (r.asset ? `${root}token
 const poolColumns = (root) => [
   { key: 'name', label: 'Pool', html: (r) => { const h = poolHref(r, root); return `${h ? `<a class="tok" href="${esc(h)}">${esc(r.name)}</a>` : `<strong>${esc(r.name)}</strong>`}${r.sub ? `<span class="muted sub">${esc(r.sub)}</span>` : ''}`; }, sort: (r) => r.name },
   { key: 'provider', label: 'Exchange', phone: false },
-  { key: 'rate', label: 'Yearly rate', num: true, html: (r) => (r.rate > 0 ? `${pct(r.rate, 1)}<span class="muted sub">${esc(r.how ?? '')}</span>` : '—'), value: (r) => r.rate ?? -1 },
+  { key: 'rate', label: 'Yearly rate', num: true, html: (r) => (r.rate > 0 ? `${pct(r.rate, 1)}<span class="muted sub">${esc(r.how ?? '')}</span>` : `—<span class="muted sub">${esc(r.how ?? '')}</span>`), value: (r) => r.rate ?? -1 },
   { key: 'usd', label: 'TVL', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
   { key: 'go', label: '', html: poolButton, sort: () => 0 },
 ];
 
-function earnPage({ y, meta, lend = '' }) {
+function earnPage({ y, meta, lend = '', pages = new Set() }) {
   const cash = (v) => `$${compact(v)}`;
   const go = (x) => `<a class="buy small" href="${esc(x.url)}" rel="noopener" target="_blank">${esc(x.cta ?? 'Earn on Haystack')}<span aria-hidden="true">↗</span></a>`;
   const stats = [
@@ -1449,7 +1449,7 @@ function earnPage({ y, meta, lend = '' }) {
     [cash(y.usd), 'Earning in these'],
   ];
   const columns = (what) => [
-    { key: 'name', label: what, html: (x) => `<strong>${esc(x.name)}</strong><span class="muted sub">${esc(x.provider)}</span>`, sort: (x) => x.name },
+    { key: 'name', label: what, html: (x) => `${x.asset != null && (x.asset === 0 || pages.has(Number(x.asset))) ? `<a class="tok" href="../token/${x.asset}/">${esc(x.name)}</a>` : `<strong>${esc(x.name)}</strong>`}${x.asset != null ? hayBadge(x.asset) : ''}<span class="muted sub">${esc(x.provider)}</span>`, sort: (x) => x.name },
     { key: 'rate', label: 'Yearly rate', num: true, html: (x) => `${pct(x.rate, 1)}<span class="muted sub">${esc(x.how)}</span>` },
     { key: 'usd', label: 'TVL', num: true, fmt: (v) => `$${n0(v)}`, phone: false },
     { key: 'go', label: '', html: go, sort: () => 0 },
@@ -1458,7 +1458,7 @@ function earnPage({ y, meta, lend = '' }) {
   const section = (id, title, blurb, rows, what) => (rows.length ? (notes.push([title, blurb]), `<h2>${title}</h2>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' } })}`) : '');
   const alphaUrl = (x) => (x.slug ? `https://www.alphaarcade.com/market/${x.slug}` : 'https://www.alphaarcade.com');
   const rewardCols = [
-    { key: 'title', label: 'Market', html: (x) => `${x.page ? `<a class="tok" href="../prediction/${x.page}/">${esc(x.title)}</a>` : `<strong>${esc(x.title)}</strong>`}<span class="muted sub">Alpha Arcade${x.end ? ` · closes ${utc(x.end).slice(0, 10)}` : ''}</span>`, sort: (x) => x.title },
+    { key: 'title', label: 'Market', html: (x) => `${x.page ? `<a class="tok" href="../prediction/${x.page}/">${esc(x.title)}</a>` : x.slug ? `<a class="tok" href="${esc(alphaUrl(x))}" rel="noopener" target="_blank">${esc(x.title)}</a>` : `<strong>${esc(x.title)}</strong>`}<span class="muted sub">Alpha Arcade${x.end ? ` · closes ${utc(x.end).slice(0, 10)}` : ''}</span>`, sort: (x) => x.title },
     { key: 'usdcDay', label: 'USDC a day', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'alphaDay', label: 'ALPHA a day', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
     { key: 'go', label: '', html: (x) => `<a class="buy small" href="${esc(alphaUrl(x))}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
@@ -2912,7 +2912,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, lofty
     await writeOut(`${dir}/data/predictions.json`, { generatedAt: meta.generatedAt, ...predictions });
   }
   if (yields) {
-    await writeOut(`${dir}/earn/index.html`, earnPage({ y: yields, meta, lend: lending ? lendingPage({ g: lending, tokens, meta, parts: true }) : '' }));
+    await writeOut(`${dir}/earn/index.html`, earnPage({ y: yields, pages: pageSet(tokens ?? { pages: [] }), meta, lend: lending ? lendingPage({ g: lending, tokens, meta, parts: true }) : '' }));
     await writeOut(`${dir}/data/earn.json`, { generatedAt: meta.generatedAt, ...yields });
     const pageIdsE = pageSet(tokens ?? { pages: [] });
     for (const x of yields.pools) if (x.addr && x.provider !== 'Lofty') await writeOut(`${dir}/pool/${x.addr}/index.html`, poolPage({ x, pages: pageIdsE, meta }));

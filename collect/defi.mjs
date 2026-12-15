@@ -135,12 +135,13 @@ async function alphaTotal(D, nowSec, reserveMs) {
 
 // Tinyman publishes each pool's own rates (fees as a yearly rate, and the yearly rate of its staking programs, which is
 // the farm), so the 40 biggest pools are read from Tinyman's analytics API, one small call each, once a day.
-const TINY_POOLS = 40;
+const TINY_POOLS = 200; // every pool worth $10K or more; 1 s apart, once a day
 const TINY_API = 'https://mainnet.analytics.tinyman.org/api/v1/pools';
 export async function tinyPoolRates(D, nowSec) {
   const pools = {};
   const top = [...(D.tiny?.list ?? [])].filter((x) => x[3] >= 10_000).sort((a, b) => b[3] - a[3]).slice(0, TINY_POOLS);
   for (const [addr] of top) {
+    await sleep(500);
     const j = await getJSON(`${TINY_API}/${addr}/`, { allow: [404] });
     const fees = Number(j?.annual_percentage_rate);
     const farm = Number(j?.staking_total_annual_percentage_rate) || 0;
@@ -148,7 +149,7 @@ export async function tinyPoolRates(D, nowSec) {
     if (j?.version === '2.0' && fees >= 0 && n1 && n2) pools[addr] = { name: `${n1}/${n2}`, fees, farm, usd: Number(j.liquidity_in_usd) || 0 };
   }
   if (!Object.keys(pools).length) throw new Error('no pools read');
-  return { pools, at: nowSec };
+  return { pools, at: nowSec, v: 2 };
 }
 
 export const emptyDefi = () => ({ at: null, hay: undefined, myth: undefined, pact: undefined, tardly: undefined, tiny: undefined, dec: {}, history: [] });
@@ -212,7 +213,7 @@ async function pactTotal() {
     const page = j.results ?? [];
     if (!page.length) break;
     for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { total += Number(p.tvl_usd); list.push([p.on_chain_address, Number(p.primary_asset?.on_chain_id), Number(p.secondary_asset?.on_chain_id), Math.round(Number(p.tvl_usd))]); for (const a of [p.primary_asset, p.secondary_asset]) if (a?.unit_name) units[a.on_chain_id] = a.unit_name; if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.primary_asset?.unit_name && p.secondary_asset?.unit_name ? `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name} Pact pool` : (p.pool_asset.name ?? null), usd: Math.round(Number(p.tvl_usd)) }); }
-    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) >= 10_000 && Number(p.fee_usd_7d) > 0 && p.primary_asset?.unit_name && p.secondary_asset?.unit_name) fees.push({ type: p.pool_type, addr: p.on_chain_address, pid: String(p.on_chain_id), name: `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name}`, usd: Math.round(Number(p.tvl_usd)), fees7: Number(p.fee_usd_7d), vol7: Math.round(Number(p.volume_7d) || 0) });
+    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) >= 10_000 && p.primary_asset?.unit_name && p.secondary_asset?.unit_name) fees.push({ type: p.pool_type, addr: p.on_chain_address, pid: String(p.on_chain_id), name: `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name}`, usd: Math.round(Number(p.tvl_usd)), fees7: Number(p.fee_usd_7d), vol7: Math.round(Number(p.volume_7d) || 0) });
     seen += page.length;
     count = Number(j.count) || seen;
     if (seen < count) await sleep(1000);
@@ -227,16 +228,16 @@ async function pactTotal() {
       for (const f of j.data) if (f.status === 'live' && f.pool?.poolId && f.aprFraction > 0) farms[f.pool.poolId] = (farms[f.pool.poolId] ?? 0) + f.aprFraction;
     }
   } catch { farms = null; }
-  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units, fees, farms };
+  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units, fees, farms, all: true };
 }
 
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
-  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact?.farms !== undefined && D.tardly && nowSec - D.at < EVERY);
+  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact.all && D.pact?.farms !== undefined && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && D.alpha.open && nowSec - D.alpha.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
   const hayFeesDue = !(D.hayFees?.at && nowSec - D.hayFees.at < 24 * 3600);
-  const feesDue = !tinyDue && D.tiny?.list && !(D.tinyRates?.at && nowSec - D.tinyRates.at < 20 * 3600);
+  const feesDue = !tinyDue && D.tiny?.list && !(D.tinyRates?.at && D.tinyRates.v === 2 && nowSec - D.tinyRates.at < 20 * 3600);
   if (!smallDue && !tinyDue && !alphaDue && !stakeDue && !hayFeesDue && !feesDue) return 'fresh';
   const got = [];
   if (alphaDue) {
