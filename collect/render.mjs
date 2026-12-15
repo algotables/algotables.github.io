@@ -138,6 +138,9 @@ const accountLink = (address, name, root) => {
 // shorter address is the one people copy and share. Links to other sites are left alone.
 const cleanLinks = (html) => html.replace(/href="([^"]*?)index\.html(?=[?#"])/g, (m, path) => (/^([a-z]+:|\/\/)/i.test(path) ? m : `href="${path || './'}`));
 
+// Dates and number-hyphen words (2026-12-15, 50-day) stay in one piece when a line wraps on a phone. Only text between tags is touched,
+// and never inside an svg, so attributes, links and chart titles are left alone.
+const nbText = (html) => html.split(/(<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>)/).map((part, i) => i % 2 ? part : part.replace(/>([^<>]+)</g, (m, t) => `>${t.replace(/\b\d{4}-\d{2}-\d{2}\b|\b\d+-(?:day|hour|month|year|week|minute)s?\b/g, '<span class="nb">$&</span>')}<`)).join('');
 function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
   const NAV = [
@@ -198,7 +201,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <div class="cur" role="group" aria-label="Show values in" hidden><button type="button" data-cur="usd" aria-pressed="true">USD</button><button type="button" data-cur="algo" aria-pressed="false">ALGO</button></div>
 <nav aria-label="Main">${links}</nav></div></header>${promoBar() ? `<div class="wrap promos-wrap">${promoBar()}</div>` : ''}
 <main class="wrap">
-${stale}${body}
+${stale}${nbText(body)}
 </main>
 <footer class="wrap foot">
 <div class="foot-top">
@@ -253,7 +256,7 @@ export function table(id, columns, rows, { rowKey, sorted, sortable = true, star
     return list.length ? ` class="${list.join(' ')}"` : '';
   };
   const head = columns
-    .map((c, i) => `<th scope="col"${cls(c, i, false)}${c.num ? ' data-type="num"' : ''}${sortable ? ` data-key="${esc(c.key)}"` : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${esc(c.label)}</th>`)
+    .map((c, i) => `<th scope="col"${cls(c, i, false)}${c.num ? ' data-type="num"' : ''}${sortable ? ` data-key="${esc(c.key)}"` : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${esc(c.label).replace(/\b\d+-(?:day|hour|month|year|week)s?\b/g, '<span class="nb">$&</span>')}</th>`)
     .join('');
   const body = rows
     .map((row) => {

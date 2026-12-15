@@ -978,7 +978,7 @@ await renderSite(`${dir}/site-first-day`, { sb, stake, apps: buildApps(AZ, today
   assert(empty.asOf === null && Object.keys(empty.loans).length === 0, 'before the first loan scan the Data page still links a (empty) Folks loans file');
 }
 const first7d = await readFile(`${dir}/site-first-day/apps/7d/index.html`, 'utf8');
-const firstProject = await readFile(`${dir}/site-first-day/project/test-dex/index.html`, 'utf8');
+const firstProject = (await readFile(`${dir}/site-first-day/project/test-dex/index.html`, 'utf8')).replace(/<span class="nb">([^<]*)<\/span>/g, '$1');
 assert(first7d.includes('No whole day of app calls has been collected yet') && !first7d.includes('project-table'), 'a daily window with no whole day says so');
 assert(firstProject.includes(`from ${today} 00:00 to`) && firstProject.includes('no whole day collected yet') && !firstProject.includes('0 a day'), `the first day's project page claims no more than it has`);
 // Every account the site lists has a page saying what the tables know about it.
