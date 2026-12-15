@@ -42,7 +42,7 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFe
     const fees = (p.fees7 * 365) / 7 / p.usd;
     const farm = pact?.farms?.[p.pid] ?? 0; // Pact's own published farm rate, where the pool has a live farm
     const rate = fees + farm;
-    if (p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: rate <= 0 ? 'no fees earned this week' : farm > 0 ? `fees ${(fees * 100).toFixed(1)}% + farm ${(farm * 100).toFixed(1)}%` : '7-day fees, yearly', fees, farm, rate, usd: p.usd, addr: p.addr ?? null, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
+    if (p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.type === 'STBL' ? `${p.name} (stable)` : p.name, provider: 'Pact', how: rate <= 0 ? 'no fees earned this week' : farm > 0 ? `fees ${(fees * 100).toFixed(1)}% + farm ${(farm * 100).toFixed(1)}%` : '7-day fees, yearly', fees, farm, rate, usd: p.usd, addr: p.addr ?? null, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
   }
   for (const [addr, t] of Object.entries(tinyRates?.pools ?? {})) {
     const rate = t.fees + t.farm;
