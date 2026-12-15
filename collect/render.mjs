@@ -119,7 +119,7 @@ let HOLD = {}; // pool address -> its biggest liquidity providers
 let PORT = {}; // id -> [price in ALGO, pool depth in ALGO, decimals, unit], the same file the account pages value holdings with
 let EARN_WAYS = new Map(); // asset id -> its staking and lending rows on Earn
 let EARN_POOLS = new Map(); // address (or Lofty pool id) -> the Earn row, for rates and pool pages
-let HAS = { earn: false, properties: false, predictions: false }; // pages that exist this run, so the menu never links to one that doesn't
+let HAS = { earn: false, properties: false, predictions: false, usdc: false }; // pages that exist this run, so the menu never links to one that doesn't
 const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
 const pairOf = (pool) => `${unitOfAsset(pool[1])}/${unitOfAsset(pool[2])}`;
 const accountLink = (address, name, root) => {
@@ -163,6 +163,7 @@ function page({ title, description, depth, active, body, meta, root }) {
     ['bonfire/index.html', 'Bonfire'],
     ['accounts/index.html', 'Accounts'],
     ['technicals/index.html', 'Technicals'],
+    ...(HAS.usdc ? [['usdc/index.html', 'USDC']] : []),
     ['watchlist/index.html', 'Watchlist'],
   ];
   const link = ([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`;
@@ -223,7 +224,7 @@ const pageHero = (kicker, title, tagline, stats = []) => {
   return `<section class="phero"><p class="kicker">${esc(kicker)}</p><h1>${title}</h1>${list.length ? '' : `<p class="tagline">${tagline}</p>`}${list.length ? `<div class="pstats">${list.map(([v, l, n]) => `<div class="ps"><span class="bv">${v}</span><span class="bl">${esc(l)}</span>${n ? `<span class="bn">${esc(n)}</span>` : ''}</div>`).join('')}</div>` : ''}</section>`;
 };
 // The cards chat apps show under a link: one per main page, drawn from what the home page's cards say (see cards.mjs).
-export const CARD_NAMES = ['Quantum', 'Compare', 'Validation', 'Stake', 'Tokens', 'Builders', 'Apps', 'DeFi', 'Earn', 'Properties', 'Predictions', 'Flows', 'Bonfire', 'Accounts', 'Markets', 'Technicals', 'Method', 'Data'];
+export const CARD_NAMES = ['Quantum', 'Compare', 'Validation', 'Stake', 'Tokens', 'Builders', 'Apps', 'DeFi', 'Earn', 'Properties', 'Predictions', 'Flows', 'Bonfire', 'Accounts', 'Markets', 'Technicals', 'USDC', 'Method', 'Data'];
 const SITE_URL = 'https://algotables.github.io/';
 let CARD_LIST = [];
 export const cardList = () => CARD_LIST;
@@ -533,6 +534,7 @@ ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on 
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', largest?.summary?.accounts ? `${n0(largest.summary.accounts)} accounts hold over ${compact(largest.min)} ALGO` : '')}
 ${xcard('📈', 'Markets', 'markets/', "ALGO's price against the biggest coins.", markets?.rows?.length ? `${n0(markets.rows.length)} coins, live prices` : '')}
+${usdc ? xcard('💵', 'USDC', 'usdc/', 'The dollar on Algorand.', `$${compact(usdc.supply)} in circulation`) : ''}
 ${xcard('🔬', 'Technicals', 'technicals/', 'Ranges, RSI and moving averages, plainly read.', technicals?.rows?.length ? `${n0(technicals.rows.length)} coins charted` : '')}
 ${xcard('🧭', 'Method', 'methodology/', 'How every number is made, and where it comes from.', '')}
 ${xcard('⬇️', 'Data', 'data/', 'Every table, free as JSON or CSV.', `${n0(DATA_FILES.reduce((n, f) => n + f.files.length, 0))} free data files`)}
@@ -568,6 +570,7 @@ export const DATA_FILES = [
   { page: 'Data status', href: 'status/', what: 'Whether each part of the collector is working, when it last did, how much of Nodely\'s daily quota is used, and how much history is still filling.', files: ['health.json'] },
   { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json', 'technicals-charts.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
+  { page: 'USDC', href: 'usdc/', what: 'USDC in circulation on Algorand each day, its change, what Folks Finance holds, and the large transfers. The files are listed under Earn (Folks lending) and Flows: USDC.', files: [] },
   { page: 'Earn (Folks lending)', href: 'earn/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the daily snapshots and USDC supply.", files: ['lending.json'] },
   { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the share of its supply burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
   { page: 'Account pages: Folks Finance loans', href: 'accounts/', what: "What each account has deposited as collateral and borrowed in Folks Finance loans, read from the loan apps' own records.", files: ['folks-loans.json'] },
@@ -592,6 +595,35 @@ ${howFold(`<p>Every file keeps the same address from one rebuild to the next, so
 <p>Each account, token and project page has its own file: <code>data/account/ADDRESS.json</code> for an account, <code>data/token/ID.json</code> for a token (with its daily transfers) and <code>data/project/SLUG.json</code> for an app project. The link is at the foot of the page. A file's <code>generatedAt</code> says when it was built.</p>
 <p class="downloads">Prices come from <a href="https://www.coingecko.com/">CoinGecko</a>; chain data from Nodely's public API. How each number is made is on <a href="${r}methodology/index.html">Method</a>.</p>`;
   return page({ title: 'Data · ALGO Tables', description: 'Every ALGO Tables download: JSON and CSV for each table, free and rebuilt every 15 minutes.', depth: 1, body, meta });
+}
+
+// USDC on Algorand: the supply, how it moved, and where the large transfers went. Algorand's only officially supported stablecoin.
+function usdcPage({ st, flow, pages, meta }) {
+  const r = '../';
+  const c = st.coins.find((x) => x.unit === 'USDC') ?? st.coins[0];
+  const days = (st.history ?? []).slice(-365);
+  const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
+  const cash = (v) => `$${compact(v)}`;
+  const w24 = flow?.windows?.['24h'];
+  const stats = [
+    [cash(c.supply), 'USDC on Algorand', 'in circulation'],
+    c.change30d != null ? [`${c.change30d >= 0 ? '▲' : '▼'} ${pct(Math.abs(c.change30d), 1)}`, 'Supply, 30 days', 'change in circulation'] : c.change7d != null ? [`${c.change7d >= 0 ? '▲' : '▼'} ${pct(Math.abs(c.change7d), 1)}`, 'Supply, 7 days', 'change in circulation'] : null,
+    c.inFolks != null ? [cash(c.inFolks), 'Deposited in Folks Finance', 'earning a lending rate'] : null,
+    w24 ? [n0(w24.moves), 'Large transfers', `${compact(w24.amount)} USDC in 24 hours`] : null,
+  ];
+  const chart = days.length >= 3
+    ? (days[days.length - 1].total >= days[0].total
+      ? barChart({ rows: days, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC in circulation`, aria: 'USDC in circulation each day', labelLast: true, fmt: cash, caption: 'USDC in circulation each day.' })
+      : lineChart({ rows: days, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC in circulation`, aria: 'USDC in circulation each day', caption: 'USDC in circulation each day.', format: cash }))
+    : '<p class="muted">The chart starts once there are three daily readings.</p>';
+  const body = `
+${pageHero('USDC · THE DOLLAR ON ALGORAND', 'USDC', '', stats.filter(Boolean))}
+<h2>In circulation</h2>
+${chart}
+<h2>Where to look next</h2>
+<p><a href="${pages.has(c.id) ? `${r}token/${c.id}/` : lora.asset(c.id)}">USDC's page</a> · <a href="${r}flows/usdc/">Large USDC transfers</a> · <a href="${r}earn/">Ways to earn on USDC</a></p>
+${howFold(`<p>Circulating means issued and not held in reserve: the total supply less what the reserve and the burn address hold and less the two pre-mint accounts, read from the chain each run. Deposited in Folks Finance is the pool's own deposit total. Large transfers are the ones of 100,000 USDC or more, the same as on <a href="${r}flows/usdc/">Flows</a>. Every dollar figure here counts USDC at $1.</p>`)}`;
+  return page({ title: 'USDC · ALGO Tables', description: 'USDC on Algorand: how much is in circulation, how it changed, and the large transfers.', depth: 1, active: 'USDC', body, meta });
 }
 
 // A short page for a new visitor: what this is and where the numbers come from.
@@ -2924,7 +2956,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   HOLD = poolHolders?.by ?? {};
   EARN_WAYS = new Map();
   for (const r of [...(yields?.stake ?? []), ...(yields?.lending ?? [])]) if (r.asset != null) EARN_WAYS.set(String(r.asset), [...(EARN_WAYS.get(String(r.asset)) ?? []), r]);
-  HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
+  HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions), usdc: Boolean(lending?.stables?.coins?.some((c) => c.supply > 0)) };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   STAKERS = new Map(Object.entries(ways?.named ?? {}));
@@ -3062,6 +3094,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta, cross }));
   await writeOut(`${dir}/token/live/index.html`, liveTokenPage({ meta }));
   await writeOut(`${dir}/watchlist/index.html`, watchlistPage({ meta }));
+  if (HAS.usdc) await writeOut(`${dir}/usdc/index.html`, usdcPage({ st: lending.stables, flow: flows?.usdc ?? null, pages: pageSet(tokens), meta }));
   await writeOut(`${dir}/about/index.html`, aboutPage({ meta }));
   await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
   // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
