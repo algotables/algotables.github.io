@@ -16,7 +16,7 @@ const MAX_ACCOUNTS = 20_000;
 // Going backwards a chunk is smaller: the first weeks after launch were far denser (a 20,000-round chunk was about 178
 // pages, 860 MB), and a chunk the run can't finish is thrown away, so the backfill never moved.
 const BACK_CHUNK_ROUNDS = 400; // about a page of 1,000 in recent weeks; 2,000 rounds ran past a run's allowance and was thrown away, 20 MB for nothing
-const CHUNK_HEADROOM = 8e6; // a chunk is only started with this much of the run's download allowance left
+const CHUNK_HEADROOM = 4e6; // a chunk is only started with this much of the run's download allowance left
 const BACKFILL_MB = 300; // the most one run downloads going backwards: a page of 1,000 is about 5 MB
 
 export const emptyQuantum = () => ({ v: 2, fwd: null, back: null, days: {}, accounts: {}, recent: {} }); // v1 counted logic signatures by size, and was dropped
@@ -69,6 +69,20 @@ async function scan(first, last, reserveMs) {
   }
 }
 
+// One backward chunk, page by page: each page is counted as soon as it is read and the place is kept in cur, so a run
+// that runs out of allowance part way loses nothing and the next run carries on from the same page.
+async function scanInto(Q, cur, reserveMs, until) {
+  for (;;) {
+    if (spent(reserveMs) || Date.now() >= until) return false;
+    const j = await getJSON(`${IDX}/v2/transactions?sig-type=pqsig&min-round=${cur.first}&max-round=${cur.last}&limit=1000${cur.next ? `&next=${encodeURIComponent(cur.next)}` : ''}`);
+    const page = j?.transactions ?? [];
+    pages++;
+    addTxns(Q, page.map((t) => ({ sender: t.sender, 'round-time': t['round-time'], signature: { pqsig: 1 } })));
+    if (page.length < 1000 || !j['next-token']) return true;
+    cur.next = j['next-token'];
+  }
+}
+
 // Forward from the last round counted to the tip, then backwards from where the first run began down to `startRound`.
 export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until, backMb = BACKFILL_MB) {
   if (!tip) return 'no tip';
@@ -91,11 +105,11 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
   }
   const mb0 = budget.bytes;
   while (startRound && Q.back > startRound && Date.now() < until && !spent(reserveMs) && (budget.bytes - mb0) / 1e6 < backMb && budget.maxBytes - budget.nodely > CHUNK_HEADROOM) {
-    const first = Math.max(startRound, Q.back - BACK_CHUNK_ROUNDS);
-    const rows = await scan(first, Q.back - 1, reserveMs);
-    if (!rows) break;
-    addTxns(Q, rows);
-    Q.back = first;
+    const cur = Q.cur ?? { first: Math.max(startRound, Q.back - BACK_CHUNK_ROUNDS), last: Q.back - 1, next: null };
+    Q.cur = cur;
+    if (!(await scanInto(Q, cur, reserveMs, until))) break;
+    Q.back = cur.first;
+    Q.cur = null;
     chunks++;
   }
   const oldest = Math.floor(Date.now() / 1000 / BUCKET) - RECENT_BUCKETS;
