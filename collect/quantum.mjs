@@ -15,7 +15,8 @@ const MAX_ACCTS_PER_DAY = 300;
 const MAX_ACCOUNTS = 20_000;
 // Going backwards a chunk is smaller: the first weeks after launch were far denser (a 20,000-round chunk was about 178
 // pages, 860 MB), and a chunk the run can't finish is thrown away, so the backfill never moved.
-const BACK_CHUNK_ROUNDS = 2_000;
+const BACK_CHUNK_ROUNDS = 400; // about a page of 1,000 in recent weeks; 2,000 rounds ran past a run's allowance and was thrown away, 20 MB for nothing
+const CHUNK_HEADROOM = 25e6; // a chunk is only started with this much of the run's download allowance left
 const BACKFILL_MB = 300; // the most one run downloads going backwards: a page of 1,000 is about 5 MB
 
 export const emptyQuantum = () => ({ v: 2, fwd: null, back: null, days: {}, accounts: {}, recent: {} }); // v1 counted logic signatures by size, and was dropped
@@ -89,7 +90,7 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
     forward++;
   }
   const mb0 = budget.bytes;
-  while (startRound && Q.back > startRound && Date.now() < until && !spent(reserveMs) && (budget.bytes - mb0) / 1e6 < backMb) {
+  while (startRound && Q.back > startRound && Date.now() < until && !spent(reserveMs) && (budget.bytes - mb0) / 1e6 < backMb && budget.maxBytes - budget.nodely > CHUNK_HEADROOM) {
     const first = Math.max(startRound, Q.back - BACK_CHUNK_ROUNDS);
     const rows = await scan(first, Q.back - 1, reserveMs);
     if (!rows) break;
