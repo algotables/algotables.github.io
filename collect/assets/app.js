@@ -45,19 +45,27 @@ function flashChanges(before, root) {
   return n;
 }
 
-// The currency switch: a value marked .mv carries its amount in dollars (data-u) or ALGO (data-a) and shows in the
-// unit chosen in the header, converted at the ALGO price this page was built with. The choice is kept in this browser.
+// The currency switch. One switch in the header sets the unit for every amount of money on every page. A value the
+// page marked itself is a .mv carrying its amount in dollars (data-u) or ALGO (data-a); any other amount written as
+// "$1.2M" or "12,000 ALGO" is found in the text and wrapped the same way, charts included. They are shown in the chosen
+// unit, converted at the ALGO price the page was built with. The choice is kept in this browser.
 const CUR_KEY = 'algotables.currency';
 const curMode = () => { try { return localStorage.getItem(CUR_KEY) === 'algo' ? 'algo' : 'usd'; } catch { return 'usd'; } };
 const algoRate = () => { const p = Number(document.body.dataset.algoUsd); return p > 0 ? p : null; };
 const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
-function fmtMv(v, k, unit) {
+function sayNumber(v) {
+  if (v >= 1000) return Math.round(v).toLocaleString('en-US');
+  if (v >= 1) return v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  if (v >= 0.000001) return String(Number(v.toFixed(Math.min(8, Math.max(2, 2 - Math.floor(Math.log10(v)))))));
+  return v > 0 ? '<0.000001' : '0';
+}
+function fmtMv(v, k, unit, bare) {
   let t;
   if (k === 'c') t = COMPACT.format(v);
   else if (k === 'p') t = v >= 1000 ? Math.round(v).toLocaleString('en-US') : v.toLocaleString('en-US', { maximumSignificantDigits: 4 });
-  else if (k === 'a') t = v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : v >= 0.01 ? v.toFixed(3) : v > 0 ? '<0.01' : '0';
+  else if (k === 'a' || k === 'x') t = sayNumber(v);
   else t = v >= 1 ? Math.round(v).toLocaleString('en-US') : v >= 0.01 ? v.toFixed(2) : v > 0 ? '<0.01' : '0';
-  return unit === 'usd' ? `$${t}` : `${t} ALGO`;
+  return unit === 'usd' ? `$${t}` : bare ? t : `${t} ALGO`;
 }
 // A value in its own unit, for tables the page draws itself; applyCurrency() then shows it in the chosen one.
 function mvSpan(v, unit, k) {
@@ -69,62 +77,137 @@ function mvSpan(v, unit, k) {
   s.textContent = fmtMv(v, k, unit);
   return s;
 }
+// Amounts written in text: "$1,234", "$1.2M", "$0.0001", "1,234 ALGO", "12M ALGO". "$500 USDC" counts as dollars.
+const MONEY = /\$(\d[\d,]*(?:\.\d+)?)([KMBT]?)(?: USDC\b)?|(\d[\d,]*(?:\.\d+)?)([KMBT]?) ALGO\b/g;
+const MONEY_ANY = /\$\d|\d(?:[KMBT])? ALGO\b/;
+const SCALE = { '': 1, K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
+const MONEY_SKIP = '.mv, .nc, th, summary, details, h1, h2, h3, button, script, style, textarea, input, code, .promo, header, footer, nav, .updatebar, .chart-tip, .site-search, .cur, .chips';
+// What one amount reads as in a unit: its own text when it is already in that unit, else converted.
+function moneyText(m, mode, rate) {
+  const own = m.u ? 'usd' : 'algo';
+  if (own === mode || !rate) return m.o;
+  const v = m.u ? m.v / rate : m.v * rate;
+  return fmtMv(v, m.c ? 'c' : 'x', mode);
+}
+function moneyFind(str) {
+  const out = [];
+  MONEY.lastIndex = 0;
+  for (let hit = MONEY.exec(str); hit; hit = MONEY.exec(str)) {
+    const usd = hit[0].startsWith('$');
+    const num = Number((usd ? hit[1] : hit[3]).replace(/,/g, '')) * SCALE[(usd ? hit[2] : hit[4]) || ''];
+    out.push({ at: hit.index, o: hit[0], u: usd, v: num, c: Boolean(usd ? hit[2] : hit[4]) });
+  }
+  return out;
+}
+// Wraps the amounts found in a text node; chart text (inside an svg, where a span can't go) keeps its first wording on the element and is rewritten whole.
+function moneyNode(node, mode, rate) {
+  const el = node.parentElement;
+  if (!el || !MONEY_ANY.test(node.nodeValue) || el.closest(MONEY_SKIP)) return;
+  if (el.closest('svg')) {
+    if (el.dataset.c !== node.nodeValue) el.dataset.o = node.nodeValue; // new wording from the page, not our own rewrite
+    return;
+  }
+  const found = moneyFind(node.nodeValue);
+  if (!found.length) return;
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  for (const m of found) {
+    if (m.at > last) frag.append(node.nodeValue.slice(last, m.at));
+    const s = document.createElement('span');
+    s.className = 'mv';
+    s.dataset.o = m.o;
+    s.dataset[m.u ? 'u' : 'a'] = String(m.v);
+    s.dataset.k = m.c ? 'c' : 'x';
+    s.textContent = moneyText(m, mode, rate);
+    frag.append(s);
+    last = m.at + m.o.length;
+  }
+  if (last < node.nodeValue.length) frag.append(node.nodeValue.slice(last));
+  node.replaceWith(frag);
+}
+function moneyScan(root, mode, rate) {
+  if (root.nodeType === 3) return moneyNode(root, mode, rate);
+  if (root.nodeType !== 1 || root.closest?.(MONEY_SKIP)) return;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (MONEY_ANY.test(n.nodeValue)) nodes.push(n);
+  for (const n of nodes) moneyNode(n, mode, rate);
+  if (root.matches?.('svg text, svg title') && root.dataset.o === undefined && MONEY_ANY.test(root.textContent)) root.dataset.o = root.textContent;
+}
 let curApplying = false;
-function applyCurrency() {
+function applyCurrency(scope) {
   if (curApplying) return;
   curApplying = true;
   const mode = curMode();
   const rate = algoRate();
-  const nodes = document.querySelectorAll('.mv');
+  document.documentElement.dataset.cur = mode;
   const sw = document.querySelector('.cur');
   if (sw) {
-    sw.hidden = !nodes.length || !rate;
+    sw.hidden = !rate;
     for (const b of sw.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.cur === mode));
   }
-  if (rate) {
-    for (const n of nodes) {
-      const v = mode === 'usd' ? (n.dataset.u != null ? Number(n.dataset.u) : Number(n.dataset.a) * rate) : (n.dataset.a != null ? Number(n.dataset.a) : Number(n.dataset.u) / rate);
-      if (!Number.isFinite(v)) continue;
-      const text = fmtMv(v, n.dataset.k, mode);
+  const main = document.querySelector('main');
+  if (rate && main) {
+    for (const r of scope ?? [main]) if (main.contains(r) || r === main) moneyScan(r, mode, rate);
+    for (const n of main.querySelectorAll('.mv')) {
+      let text;
+      if (n.dataset.o !== undefined) {
+        text = moneyText({ o: n.dataset.o, u: n.dataset.u != null, v: Number(n.dataset.u ?? n.dataset.a), c: n.dataset.k === 'c' }, mode, rate);
+      } else {
+        const v = mode === 'usd' ? (n.dataset.u != null ? Number(n.dataset.u) : Number(n.dataset.a) * rate) : (n.dataset.a != null ? Number(n.dataset.a) : Number(n.dataset.u) / rate);
+        if (!Number.isFinite(v)) continue;
+        text = (n.dataset.s ?? '') + fmtMv(Math.abs(v), n.dataset.k, mode, n.dataset.bare != null);
+      }
       if (n.textContent !== text) n.textContent = text;
     }
+    // Chart labels and tooltips are rewritten from their first wording.
+    for (const n of main.querySelectorAll('svg [data-o]')) {
+      const o = n.dataset.o;
+      const text = mode === 'usd' && !/ALGO\b/.test(o) ? o : o.replace(MONEY, (hit, ud, us, ad, as, at) => {
+        const usd = hit.startsWith('$');
+        const raw = usd ? ud : ad;
+        const suffix = (usd ? us : as) || '';
+        return moneyText({ o: hit, u: usd, v: Number(raw.replace(/,/g, '')) * SCALE[suffix], c: Boolean(suffix) }, mode, rate);
+      });
+      const shown = mode === 'algo' && n.classList.contains('tick') ? text.replace(/ ALGO$/, '') : text; // ticks drop the unit: the chart names it
+      if (n.textContent !== shown) n.textContent = shown;
+      n.dataset.c = shown;
+    }
   }
+  // A chart of money names its unit above the axis, and drops the unit from each tick so the labels stay inside the margin.
+  for (const svg of document.querySelectorAll('main svg:has([data-o])')) {
+    let tag = svg.querySelector('text.unit');
+    if (!tag) {
+      tag = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      tag.setAttribute('class', 'unit');
+      tag.setAttribute('x', '48');
+      tag.setAttribute('y', '11');
+      tag.setAttribute('text-anchor', 'end');
+      svg.append(tag);
+    }
+    tag.textContent = mode === 'usd' ? 'USD' : 'ALGO';
+  }
+  for (const n of document.querySelectorAll('.cu')) n.textContent = mode === 'usd' ? 'USD' : 'ALGO';
+  for (const n of document.querySelectorAll('.bv, .big .bv, .ps .bv, .tile .value')) n.classList.toggle('long', n.textContent.trim().length > 9);
   curApplying = false;
 }
 let curFrame = 0;
+let curQueue = new Set();
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('.cur button');
   if (!b) return;
   try { localStorage.setItem(CUR_KEY, b.dataset.cur); } catch { /* the choice just isn't kept */ }
-  // Charts tell their numbers on hover with a mouse. A touchscreen has no hover, so there a tap on a column or point shows the same text.
-(() => {
-  if (window.chartTipReady) return;
-  window.chartTipReady = true;
-  let tip = null;
-  let timer = 0;
-  const hide = () => { clearTimeout(timer); tip?.remove(); tip = null; };
-  document.addEventListener('click', (e) => {
-    const g = e.target.closest?.('.chart g.bar');
-    const text = g?.querySelector('title')?.textContent;
-    hide();
-    if (!text || !matchMedia('(hover: none)').matches) return;
-    tip = document.createElement('div');
-    tip.className = 'chart-tip';
-    tip.setAttribute('role', 'status');
-    tip.textContent = text;
-    document.body.append(tip);
-    const w = tip.offsetWidth;
-    const h = tip.offsetHeight;
-    tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, e.clientX - w / 2))}px`;
-    tip.style.top = `${e.clientY - h - 16 < 8 ? e.clientY + 18 : e.clientY - h - 16}px`;
-    timer = setTimeout(hide, 5000);
-  });
-  addEventListener('scroll', hide, { passive: true });
-})();
-
-applyCurrency();
+  applyCurrency();
 });
-new MutationObserver(() => { cancelAnimationFrame(curFrame); curFrame = requestAnimationFrame(applyCurrency); }).observe(document.documentElement, { childList: true, subtree: true });
+// New content (a page swapped in, a live price written, a table drawn) is looked over for amounts as it arrives.
+new MutationObserver((records) => {
+  for (const r of records) {
+    if (r.type === 'characterData') curQueue.add(r.target);
+    else for (const n of r.addedNodes) curQueue.add(n);
+  }
+  cancelAnimationFrame(curFrame);
+  curFrame = requestAnimationFrame(() => { const scope = [...curQueue].filter((n) => n.isConnected); curQueue = new Set(); applyCurrency(scope); });
+}).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
 function flashPrice(el, price) {
   const base = Number(el.dataset.fp);
@@ -1344,33 +1427,7 @@ if (first) {
           }
         });
         scrollTo(0, y);
-        // Charts tell their numbers on hover with a mouse. A touchscreen has no hover, so there a tap on a column or point shows the same text.
-(() => {
-  if (window.chartTipReady) return;
-  window.chartTipReady = true;
-  let tip = null;
-  let timer = 0;
-  const hide = () => { clearTimeout(timer); tip?.remove(); tip = null; };
-  document.addEventListener('click', (e) => {
-    const g = e.target.closest?.('.chart g.bar');
-    const text = g?.querySelector('title')?.textContent;
-    hide();
-    if (!text || !matchMedia('(hover: none)').matches) return;
-    tip = document.createElement('div');
-    tip.className = 'chart-tip';
-    tip.setAttribute('role', 'status');
-    tip.textContent = text;
-    document.body.append(tip);
-    const w = tip.offsetWidth;
-    const h = tip.offsetHeight;
-    tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, e.clientX - w / 2))}px`;
-    tip.style.top = `${e.clientY - h - 16 < 8 ? e.clientY + 18 : e.clientY - h - 16}px`;
-    timer = setTimeout(hide, 5000);
-  });
-  addEventListener('scroll', hide, { passive: true });
-})();
-
-applyCurrency();
+        applyCurrency();
         const changed = flashChanges(before, document.querySelector('main'));
         if (changed) { changedMsg = ` ${changed.toLocaleString('en-US')} ${changed === 1 ? 'number' : 'numbers'} changed.${fellInWindow ? ' Counts can fall as older activity leaves the window.' : ''}`; setTimeout(() => { changedMsg = ''; draw(); }, 30_000); }
         fresh = false;

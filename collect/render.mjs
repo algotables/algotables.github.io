@@ -228,7 +228,7 @@ let CARD_LIST = [];
 export const cardList = () => CARD_LIST;
 const cardImage = (active) => `${SITE_URL}cards/${CARD_NAMES.includes(active) ? String(active).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'default'}.png`;
 const xcard = (icon, title, href, blurb, stat) =>
-  (CARD_LIST.push({ name: title, blurb, stat: stat || '' }), `<a class="xcard" href="${href}index.html"><span class="xi" aria-hidden="true">${icon}</span><span class="xa" aria-hidden="true">→</span><span class="xt">${title}</span><span class="xd">${esc(blurb)}</span>${stat ? `<span class="xs">${stat}</span>` : ''}</a>`);
+  (CARD_LIST.push({ name: title, blurb, stat: String(stat || '').replace(/<span class="only-usd">.*?<\/span>/g, '').replace(/<[^>]+>/g, '') }), `<a class="xcard" href="${href}index.html"><span class="xi" aria-hidden="true">${icon}</span><span class="xa" aria-hidden="true">→</span><span class="xt">${title}</span><span class="xd">${esc(blurb)}</span>${stat ? `<span class="xs">${stat}</span>` : ''}</a>`);
 const big = (value, label, note, href) =>
   `<a class="big" href="${href}"><span class="bv">${value}</span><span class="bl">${esc(label)}</span><span class="bn">${esc(note)}</span></a>`;
 // A fee in dollars, with enough digits to show how small it is: $0.00011.
@@ -238,6 +238,8 @@ const howFold = (html, title = 'How this is measured') => `<details class="fold 
 // A value the currency switch can show in either unit (see app.js). Its text is already in its own unit; `k` says how
 // to write it after a switch: c compact (1.2M), n whole number, p price (4 significant digits), a whatever fits.
 const mv = (v, unit, k, text) => `<span class="mv" data-${unit === 'usd' ? 'u' : 'a'}="${v}" data-k="${k}">${text}</span>`;
+// One amount that is told differently in each unit (a sum of daily dollar values is not the ALGO sum at today's price), so each unit shows its own.
+const pair = (algoHtml, usdHtml) => `<span class="only-algo">${algoHtml}</span><span class="only-usd">${usdHtml}</span>`;
 const mvUsd = (v, k = 'n') => (ok(v) ? mv(v, 'usd', k, k === 'c' ? `$${compact(v)}` : `$${n0(v)}`) : '—');
 const mvAlgo = (v, k = 'n') => (ok(v) ? mv(v, 'algo', k, `${k === 'p' ? sig4.format(v) : k === 'c' ? compact(v) : n0(v)} ALGO`) : '—');
 const tile = (label, value, note = '') =>
@@ -252,18 +254,20 @@ const LONG = 150;
 export function table(id, columns, rows, { rowKey, sorted, sortable = true, star } = {}) {
   const pin = columns[0]?.label === '#' ? 1 : 0;
   const cls = (c, i, cell) => {
-    const list = [c.num ? 'num' : '', i === pin ? 'pin' : '', c.phone === false ? 'wide' : '', cell && c.wrap ? 'long' : ''].filter(Boolean);
+    const list = [c.num ? 'num' : '', i === pin ? 'pin' : '', c.phone === false ? 'wide' : '', cell && c.wrap ? 'long' : '', c.only ? `only-${c.only}` : ''].filter(Boolean);
     return list.length ? ` class="${list.join(' ')}"` : '';
   };
   const head = columns
-    .map((c, i) => `<th scope="col"${cls(c, i, false)}${c.num ? ' data-type="num"' : ''}${sortable ? ` data-key="${esc(c.key)}"` : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${esc(c.label).replace(/\b\d+-(?:day|hour|month|year|week)s?\b/g, '<span class="nb">$&</span>')}</th>`)
+    .map((c, i) => `<th scope="col"${cls(c, i, false)}${c.num ? ' data-type="num"' : ''}${sortable ? ` data-key="${esc(c.key)}"` : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${esc(c.label).replace(/\b\d+-(?:day|hour|month|year|week)s?\b/g, '<span class="nb">$&</span>').replace(/\((ALGO|USD)\)/, (m, u) => (c.money ? `(<span class="cu">${u}</span>)` : m))}</th>`)
     .join('');
   const body = rows
     .map((row) => {
       const cells = columns
         .map((c, i) => {
           const value = c.value ? c.value(row) : row[c.key];
-          const shown = c.html ? c.html(row) : esc(c.fmt ? c.fmt(value, row) : value ?? '—');
+          let shown = c.html ? c.html(row) : esc(c.fmt ? c.fmt(value, row) : value ?? '—');
+          // A column whose cells are amounts of money in one unit: the currency switch shows them in the chosen one.
+          if (c.money && !c.html && ok(value)) shown = `<span class="mv" data-${c.money === 'usd' ? 'u' : 'a'}="${Math.abs(value)}" data-k="${c.k ?? 'n'}" data-bare="1"${c.signed && value !== 0 ? ` data-s="${value > 0 ? '+' : '−'}"` : ''}>${shown}</span>`;
           // What a click on the header sorts by: the number itself, or a column's own key when its text
           // doesn't sort the way it reads (months by name, periods, times shown without the year).
           const key = !sortable ? undefined : c.sort ? c.sort(row) : c.num ? (ok(value) ? value : '') : undefined;
@@ -515,7 +519,7 @@ ${usdc ? big(usd(usdc.supply), 'USDC on Algorand', 'Send it to and from Kraken a
 <div class="explore">
 ${xcard('⚛️', 'Quantum', 'quantum/', 'Post-quantum Falcon signing, live on mainnet.', quantum ? `${n0(quantum.windows['24h'].transactions)} Falcon transactions today` : '')}
 ${xcard('⚖️', 'Compare', 'compare/', 'Quantum-safe, fast and cheap, next to Bitcoin, Ethereum and Solana.', compareWin ? compareWin : '')}
-${xcard('🛡️', 'Validation', 'validation/', 'What validators earn for securing every block.', ok(h.payout30) ? `${compact(h.payout30)} ALGO paid in ${h.windowDays} days` : '')}
+${xcard('🛡️', 'Validation', 'validation/', 'What validators earn for securing every block.', ok(h.payout30) ? pair(`${compact(h.payout30)} ALGO paid in ${h.windowDays} days`, ok(h.payoutUsd30) ? `${usd(h.payoutUsd30)} paid in ${h.windowDays} days` : `${compact(h.payout30)} ALGO paid in ${h.windowDays} days`) : '')}
 ${xcard('⚡', 'Stake', 'stake/', 'Everyone proposing blocks, and every way to stake.', ok(s.onlineStake) ? `${compact(s.onlineStake)} ALGO online` : '')}
 ${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour to all time.', t24?.tokens ? `${n0(t24.tokens)} tokens on the move today` : '')}
 ${xcard('🛠️', 'Builders', 'builders/', 'What is being built on Algorand, in the open.', builders ? `${n0(builders.updated30)} projects updated this month` : '')}
@@ -594,45 +598,45 @@ function securityPage({ sb, meta }) {
     { key: 'month', label: 'Month', fmt: (v, r) => `${monthLabel(v)}${r.partial ? ' (partial)' : ''}`, sort: (r) => r.month },
     { key: 'blocks', label: 'Blocks', num: true, fmt: n0, phone: false },
     { key: 'paidShare', label: 'Blocks that paid', num: true, fmt: (v) => pct(v), phone: false },
-    { key: 'payout', label: 'Paid to validators (ALGO)', num: true, fmt: n0 },
-    { key: 'payoutUsd', label: 'Paid (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), phone: false },
-    { key: 'fees', label: 'Fees (ALGO)', num: true, fmt: n0 },
-    { key: 'feesUsd', label: 'Fees (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), phone: false },
+    { key: 'payout', label: 'Paid to validators (ALGO)', num: true, fmt: n0, money: 'algo', only: 'algo' },
+    { key: 'payoutUsd', label: 'Paid to validators (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), money: 'usd', only: 'usd' },
+    { key: 'fees', label: 'Fees (ALGO)', num: true, fmt: n0, money: 'algo', only: 'algo' },
+    { key: 'feesUsd', label: 'Fees (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), money: 'usd', only: 'usd' },
     { key: 'txns', label: 'Transactions', num: true, fmt: n0, phone: false },
-    { key: 'feePerTxn', label: 'Fee per txn (ALGO)', num: true, fmt: n4, phone: false },
+    { key: 'feePerTxn', label: 'Fee per txn (ALGO)', num: true, fmt: n4, money: 'algo', k: 'x', phone: false },
     { key: 'bonusEnd', label: 'Bonus at month end', num: true, fmt: n2, phone: false },
   ];
   const topups = sb.topups.length
     ? table('topups', [
         { key: 'date', label: 'Date' },
-        { key: 'algo', label: 'Inferred top-up (ALGO)', num: true, fmt: n0 },
+        { key: 'algo', label: 'Inferred top-up (ALGO)', num: true, fmt: n0, money: 'algo' },
         { key: 'round', label: 'Seen by round', num: true, fmt: n0, html: (r) => `<a href="${lora.block(r.round)}">${n0(r.round)}</a>` },
       ], [...sb.topups].reverse())
     : `<p class="muted">None seen since tracking began${meta.firstSample ? ` on ${esc(meta.firstSample)}` : ''}.</p>`;
   const holdings = table('holdings', [
     { key: 'date', label: 'Quarter end' },
-    { key: 'algo', label: 'Algorand ALGO', num: true, fmt: n0 },
-    { key: 'change', label: 'Change from previous', num: true, fmt: (v) => (ok(v) ? (v > 0 ? '+' : '') + n0(v) : '—') },
-    { key: 'usdInvestments', label: 'Investments (USD)', num: true, fmt: (v) => (ok(v) ? usd(v) : '—'), phone: false },
+    { key: 'algo', label: 'Algorand (ALGO)', num: true, fmt: n0, money: 'algo' },
+    { key: 'change', label: 'Change from previous (ALGO)', num: true, fmt: (v) => (ok(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + n0(Math.abs(v)) : '—'), money: 'algo', signed: true },
+    { key: 'usdInvestments', label: 'Investments (USD)', num: true, fmt: (v) => (ok(v) ? usd(v) : '—'), money: 'usd', k: 'c', phone: false },
     { key: 'source', label: 'Source', html: (r) => `<a href="${esc(r.source)}">report</a>${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ''}`, phone: false, wrap: true },
   ], [...sb.holdings].reverse(), { sorted: { key: 'date', dir: 'descending' } });
   // Newest first: by the day a period ends, then the later start (the shorter period) first.
   const byEnd = (r) => `${r.to}|${r.from}`;
   const checks = table('checks', [
     { key: 'label', label: 'Period', sort: byEnd, wrap: true },
-    { key: 'algo', label: 'Published (ALGO)', num: true, fmt: n0 },
-    { key: 'ours', label: 'ALGO Tables (ALGO)', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not covered yet'), phone: false },
+    { key: 'algo', label: 'Published (ALGO)', num: true, fmt: n0, money: 'algo' },
+    { key: 'ours', label: 'ALGO Tables (ALGO)', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not covered yet'), money: 'algo', phone: false },
     { key: 'diff', label: 'Difference', num: true, fmt: (v) => (ok(v) ? `${v > 0 ? '+' : ''}${(v * 100).toFixed(2)}%` : '—') },
     { key: 'source', label: 'Published by', html: (r) => `<a href="${esc(r.source)}">${esc(r.by)}</a>`, phone: false, wrap: true },
   ], [...sb.checks].sort((a, b) => byEnd(b).localeCompare(byEnd(a))), { sorted: { key: 'label', dir: 'descending' } });
   const body = `
-${pageHero('VALIDATION · SECURING EVERY BLOCK', 'Validation', 'Every single block pays the validator who proposed it, round the clock, with nobody switching it on.', [ok(h.payout30) ? [`${compact(h.payout30)} ALGO`, 'Paid to validators', ok(h.payoutUsd30) ? `last ${h.windowDays} days, about ${usd(h.payoutUsd30)}` : `last ${h.windowDays} days`] : null, ok(h.txns30) ? [compact(h.txns30), 'Transactions secured', `last ${h.windowDays} days`] : null, ok(h.blockTime) ? [`${n1(h.blockTime)} s`, 'A new block every', 'on average'] : null])}
+${pageHero('VALIDATION · SECURING EVERY BLOCK', 'Validation', 'Every single block pays the validator who proposed it, round the clock, with nobody switching it on.', [ok(h.payout30) ? [ok(h.payoutUsd30) ? pair(`${compact(h.payout30)} ALGO`, usd(h.payoutUsd30)) : `${compact(h.payout30)} ALGO`, 'Paid to validators', `last ${h.windowDays} days`] : null, ok(h.txns30) ? [compact(h.txns30), 'Transactions secured', `last ${h.windowDays} days`] : null, ok(h.blockTime) ? [`${n1(h.blockTime)} s`, 'A new block every', 'on average'] : null])}
 ${coverageNote(meta)}
 <div class="tiles">
 ${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028, ${n0(h.daysToEnd)} days away` : '')}
 </div>
-${monthlyChart(sb.monthly)}
-${monthlyUsdChart(sb.monthly)}
+<div class="only-algo">${monthlyChart(sb.monthly)}</div>
+<div class="only-usd">${monthlyUsdChart(sb.monthly)}</div>
 <h2>Month by month</h2>
 ${table('monthly', monthlyColumns, [...sb.monthly].reverse(), { sorted: { key: 'month', dir: 'descending' } })}
 ${howFold(`<p>Every block pays the validator who proposed it. Here is the total, month by month.</p>
@@ -658,14 +662,14 @@ function stakePage({ stake, reti, meta }) {
   const columns = [
     { key: 'rank', label: '#', num: true, value: (r) => r.rank, fmt: n0, phone: false },
     { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, '../') },
-    { key: 'stake', label: 'Stake (ALGO)', num: true, fmt: n0 },
+    { key: 'stake', label: 'Stake (ALGO)', num: true, fmt: n0, money: 'algo' },
     { key: 'status', label: 'Status', fmt: (v) => v ?? 'checking', phone: false },
     { key: 'eligible', label: 'Takes rewards', fmt: (v) => (v == null ? '—' : v ? 'yes' : 'no'), phone: false },
     { key: 'blocks7', label: 'Blocks, 7 days', num: true, fmt: n0, phone: false },
     { key: 'blocks30', label: 'Blocks, 30 days', num: true, fmt: n0, phone: false },
     { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—'), phone: false },
     { key: 'blocks90', label: 'Blocks, 90 days', num: true, fmt: n0, phone: false },
-    { key: 'payout30', label: 'ALGO paid, 30 days', num: true, fmt: n0 },
+    { key: 'payout30', label: 'Paid, 30 days (ALGO)', num: true, fmt: n0, money: 'algo' },
     { key: 'hoursSinceProposal', label: 'Since last block', num: true, html: (r) => `${sinceFmt(r.hoursSinceProposal)}${quiet.has(r.address) ? ' <span class="warn" title="No block or heartbeat for longer than a working node with this stake goes 999 times in 1,000: its node may be down">⚠</span>' : ''}` },
   ];
   const rows = stake.rows.map((r, i) => ({ ...r, rank: i + 1 }));
@@ -699,7 +703,7 @@ function retiPage({ reti, meta }) {
   const columns = [
     { key: 'rank', label: '#', num: true, fmt: n0, phone: false },
     { key: 'name', label: 'Validator', html: (v) => `<a class="name" href="${v.id}/index.html">${esc(v.name).replaceAll('.', '.<wbr>')}</a>${v.nameFrom ? `<span class="muted sub">Réti ${v.id}</span>` : ''}` },
-    { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0 },
+    { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0, money: 'algo' },
     { key: 'stakers', label: 'Stakers', num: true, fmt: n0, phone: false },
     { key: 'poolsHolding', label: 'Pools', num: true, fmt: n0, phone: false },
     { key: 'commission', label: 'Commission', num: true, fmt: commissionFmt, phone: false },
@@ -740,12 +744,12 @@ function validatorPage({ v, reti, meta }) {
   const poolColumns = [
     { key: 'pool', label: 'Pool', html: (p) => `<a class="addr name" href="${accountHref(p.address, r)}">Pool ${p.pool}</a><span class="addr muted sub">${short(p.address)}</span>` },
     { key: 'stakers', label: 'Stakers', num: true, fmt: n0, phone: false },
-    { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0 },
+    { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0, money: 'algo' },
     { key: 'status', label: 'Status', fmt: (x) => x ?? '—', phone: false },
     { key: 'eligible', label: 'Takes rewards', fmt: (x) => (x == null ? '—' : x ? 'yes' : 'no'), phone: false },
     { key: 'blocks30', label: 'Blocks, 30 days', num: true, fmt: n0 },
     { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: expectedFmt, phone: false },
-    { key: 'payout30', label: 'ALGO paid, 30 days', num: true, fmt: n0 },
+    { key: 'payout30', label: 'Paid, 30 days (ALGO)', num: true, fmt: n0, money: 'algo' },
   ];
   const hours = ok(v.epochHours) ? (v.epochHours < 1.5 ? `about ${n0(v.epochHours * 60)} minutes` : v.epochHours < 36 ? `about ${n0(v.epochHours)} hours` : `about ${n0(v.epochHours / 24)} days`) : null;
   const facts = [
@@ -805,7 +809,7 @@ function waysPage({ ways, meta }) {
   const columns = [
     { key: 'name', label: 'Way to stake', html: (w) => `${w.page ? `<a class="name" href="${w.page.replace('reti/', '../reti/')}">${esc(w.name)}</a>` : w.url ? `<a class="name" href="${esc(w.url)}">${esc(w.name)}</a>` : `<span class="name">${esc(w.name)}</span>`}<span class="muted sub">${esc([w.provider && w.provider !== w.name.replace(/ pools$/, '') ? w.provider : null, w.kind].filter(Boolean).join(' · '))}</span>` },
     { key: 'net', label: 'Paid a year, after fees', num: true, html: (w) => withNote(ok(w.net) ? yearlyFmt(w.net) : '—', w.netNote ?? (w.key === 'node' ? 'before running costs' : null)) },
-    { key: 'staked', label: 'Staked (ALGO)', num: true, html: (w) => (w.staked ? withNote(n0(w.staked), `${share(w.share)} of online stake`) : '—'), phone: false },
+    { key: 'staked', label: 'Staked (ALGO)', num: true, money: 'algo', html: (w) => (w.staked ? withNote(`<span class="mv" data-a="${w.staked}" data-k="n" data-bare="1">${n0(w.staked)}</span>`, `${share(w.share)} of online stake`) : '—'), phone: false },
     { key: 'fee', label: 'Fee', html: (w) => withNote(w.fee, w.feeNote), phone: false },
     { key: 'custody', label: 'Who holds your ALGO', html: (w) => withNote(w.custody, w.custodyNote), phone: false },
     { key: 'minimum', label: 'Minimum', html: (w) => withNote(w.minimum, w.minimumNote), wrap: true },
@@ -1294,6 +1298,8 @@ function technicalsPage({ tk, meta }) {
   const y = techRange(algo, '1y');
   const body = `
 ${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI and moving averages for ALGO, plainly read.", [])}
+<p class="curnote">Prices on this page stay in dollars: it measures ALGO's own price, the rate every other value converts at.</p>
+<div class="nc">
 <p class="muted" id="technicals-live">Ranges and the all-coins table follow the live price; the rest updates every 15 minutes.</p>
 ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 <h2>ALGO's range</h2>
@@ -1302,6 +1308,7 @@ ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.wi
 ${table('tech-indicators', indCols, indRows, { sortable: false })}
 <h2>Every coin</h2>
 ${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
+</div>
 ${howFold(`<p>Where ALGO's price sits in its range, from the last hour to all time, with RSI and moving averages. Measurements, not signals. RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
 <p>Candles from Binance, or Coinbase for coins Binance doesn't list. ALGO's history starts ${esc(algo.since)}${algo.complete ? '' : ' (older candles are still being read)'}.</p>`)}
 <p class="downloads">Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
@@ -1813,7 +1820,7 @@ function bonfirePage({ bl, meta }) {
 ${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(days[0].day)}. It moves with prices and pool depth as well as with new burns.` })}`
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
-${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [n0(algoRow[4]), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} in pools`] : null, burned30 ? [n0(burned30), 'ALGO burned, last 30 days', 'from the daily readings'] : null].filter(Boolean))}
+${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[mvAlgo(bl.valueAlgo, 'c'), 'Burned, all tokens', 'valued like holdings'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [mvAlgo(algoRow[4], 'c'), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} in pools`] : null, burned30 ? [mvAlgo(burned30, 'c'), 'ALGO burned, last 30 days', 'from the daily readings'] : null].filter(Boolean))}
 ${chart}
 <h2>Everything burned</h2>
 <div id="bonfire-table" data-root="${r}"><p class="muted">Loading the list…</p></div>
@@ -2059,13 +2066,13 @@ function proposerPage(a, apps, meta) {
     { key: 'blocks', label: 'Blocks', num: true, fmt: n0 },
     { key: 'expected', label: 'Expected', num: true, fmt: expectedFmt, phone: false },
     { key: 'ratio', label: 'Actual ÷ expected', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—') },
-    { key: 'payout', label: 'ALGO paid', num: true, fmt: n0 },
+    { key: 'payout', label: 'Paid (ALGO)', num: true, fmt: n0, money: 'algo' },
     { key: 'yearly', label: 'Paid a year', num: true, fmt: (v) => (ok(v) ? yearlyFmt(v) : '—') },
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
     { key: 'blocks', label: 'Blocks', num: true, fmt: n0 },
-    { key: 'payout', label: 'ALGO paid', num: true, fmt: n0 },
+    { key: 'payout', label: 'Paid (ALGO)', num: true, fmt: n0, money: 'algo' },
   ];
   const active = [...p.daily].reverse().filter((d) => d.blocks > 0);
 
@@ -2081,7 +2088,7 @@ ${liveBlock(p.address, true)}
 <div class="tiles">
 ${tile('Stake', p.stake > 0 ? `${compact(p.stake)} ALGO` : p.stake === 0 ? 'Offline' : '—', p.share ? `${share(p.share)} of online stake` : p.stake === 0 ? 'no stake online now' : 'not checked yet')}
 ${tile(`Blocks, last ${w30.days} days`, n0(w30.blocks), ok(w30.expected) ? `${expectedFmt(w30.expected)} expected` : '')}
-${tile(`ALGO paid, last ${w30.days} days`, n0(w30.payout), p.eligible === false ? 'takes no rewards' : ok(w30.yearly) ? `${yearlyFmt(w30.yearly)} a year on its stake` : '')}
+${tile(`Paid, last ${w30.days} days`, mvAlgo(w30.payout, 'c'), p.eligible === false ? 'takes no rewards' : ok(w30.yearly) ? `${yearlyFmt(w30.yearly)} a year on its stake` : '')}
 ${tile('Last block', p.lastProposedAt ? agoText(p.lastProposedAt, meta.now) : '—', [p.lastProposed ? `round ${n0(p.lastProposed)}` : '', ok(p.every) ? `one expected about every ${spanText(p.every).replace(/^1 /, '')}` : ''].filter(Boolean).join('; '))}
 </div>
 ${accountChart(p.daily)}
@@ -2120,7 +2127,7 @@ function accountColumns(largest, root) {
   return [
     { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, root) },
-    { key: 'algo', label: 'ALGO', num: true, fmt: n0 },
+    { key: 'algo', label: 'Balance (ALGO)', num: true, fmt: n0, money: 'algo' },
     { key: 'share', label: 'Share of all ALGO', num: true, fmt: share, phone: false },
     { key: 'status', label: 'Status', fmt: (v) => STATUS[v] ?? v ?? '—' },
     { key: 'eligible', label: 'Takes rewards', fmt: (v, r) => (r.status === 'Online' ? (v ? 'yes' : 'no') : '—'), phone: false },
@@ -2134,7 +2141,7 @@ function accountsPage({ largest, meta }) {
   const of = (v) => (L.total ? pct(v / L.total) : '—');
   const changeColumns = [
     { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, '../') },
-    { key: 'change', label: 'Change (ALGO)', num: true, fmt: (v) => `${v > 0 ? '+' : '−'}${n0(Math.abs(v))}` },
+    { key: 'change', label: 'Change (ALGO)', num: true, fmt: (v) => `${v > 0 ? '+' : '−'}${n0(Math.abs(v))}`, money: 'algo', signed: true },
     { key: 'algo', label: 'Now', num: true, fmt: n0 },
     { key: 'was', label: 'Before', num: true, fmt: n0, phone: false },
     { key: 'what', label: 'What it is', html: (r) => whatLink(r.what, '../'), phone: false },
@@ -2845,7 +2852,7 @@ ${table('cross-checks', [
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
 <p>The bar at the top of each page counts down to the next refresh. When new data lands, an open page fetches the new version and swaps its content in without reloading, keeping your scroll position, filter boxes and open sections; it waits while you type, pauses while the tab is hidden, and falls back to a normal reload if anything is off. The Auto-update button turns this off, and a Refresh now button appears instead. The site is dark by default; the button in the header switches to light, and the choice is kept in your browser.</p>
-<p><strong>USD | ALGO switch:</strong> on pages that value tokens, pools and holdings (Tokens, token and pool pages, Earn, Bonfire, account holdings), a switch under the search box shows those values in dollars or in ALGO, converted at ALGO's price as of the latest update, and remembers the choice in this browser. Amounts that are ALGO by nature (ALGO paid, staked or burned), USDC amounts, real-world prices and other coins' prices don't change.</p>
+<p><strong>USD | ALGO switch:</strong> one switch in the header changes every amount on every page, converted at ALGO's price as of the latest update. The choice is kept in this browser. Charts convert their whole history at that same price. ALGO's own price on Technicals stays in dollars, since it is the rate everything else converts at.</p>
 <p><strong>Link previews:</strong> when a page is shared in a chat app or on social media, the preview shows a picture with the page's name and the same headline figure its card has on the home page. Each main page has its own picture, redrawn every update; account, token, pool and project pages use the page's section picture, and any other page uses the default.</p>
 <p><strong>ALGO's price in the header and the tab title:</strong> next to the brand on every page, ALGO's price with an arrow and its change over the last 24 hours, and the same reading at the front of the browser tab's title, followed by the page and site names. Your browser listens to Binance's public price stream (ALGO against USDT, treated as a dollar), which pushes a new price about once a second (the header takes the latest one every 15 seconds), and asks the ticker every 15 seconds as a fallback, and CoinGecko if that fails. It keeps going in a background tab so the title stays current there; browsers slow a hidden tab's timers, often to about once a minute, and may freeze a tab they have put to sleep, in which case the title catches up when you return. The 24-hour change is Binance's rolling day: the price now against the price 24 hours ago. The price is redrawn once every 15 seconds: the number changes and flashes green or red, fading to plain over about six seconds, then holds still and plain until the next redraw; the change stays green or red.</p>
 <p><strong>Leaving the site:</strong> a link to another site first shows a reminder about phishing and wallet safety, with the address it is going to. Continue opens it; the tick box turns the reminder off for good in your browser. Links within ALGO Tables are not affected.</p>

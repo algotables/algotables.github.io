@@ -946,7 +946,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   assert(!(await readFile(`${dir}/site/markets/index.html`, "utf8")).includes("class=\"finding\""), "Markets has no sentence repeating what its table already shows");
   {
     const sbHtml = await readFile(`${dir}/site/validation/index.html`, 'utf8');
-    assert(sbHtml.includes('Paid (USD)') && sbHtml.includes('Dollars paid to validators each month') && sbHtml.includes('at each day'), 'Security Budget shows payouts in dollars');
+    assert(sbHtml.includes('Paid to validators (<span class="cu">USD</span>)') && sbHtml.includes('Dollars paid to validators each month') && sbHtml.includes('at each day'), 'Security Budget shows payouts in dollars');
   }
   {
     const mh = await readFile(`${dir}/site/methodology/index.html`, 'utf8');
