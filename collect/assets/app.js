@@ -95,6 +95,7 @@ function swapPage(doc, main, href, push, top) {
     keepMenuPlace(menuAt);
   }
   for (const k of ['generated', 'build', 'root']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
+  document.querySelector('a.ticker')?.setAttribute('href', `${document.body.dataset.root ?? ''}token/0/`); // the price box opens the ALGO page from any depth
   if (push) history.pushState(null, '', href);
   loadedPath = location.pathname + location.search;
   run(false, true);
@@ -1619,8 +1620,10 @@ if (first) {
 if (first) {
   const bar = document.querySelector('.top .bar');
   if (bar) {
-    const box = document.createElement('span');
+    const box = document.createElement('a');
     box.className = 'ticker';
+    box.title = 'ALGO page';
+    box.href = `${document.body.dataset.root ?? ''}token/0/`;
     box.hidden = true;
     const priceEl = document.createElement('span');
     priceEl.className = 'tk-price';

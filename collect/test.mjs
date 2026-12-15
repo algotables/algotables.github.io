@@ -892,6 +892,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   assert(bonfireHtml.includes('id="bonfire-table"') && bonfireHtml.includes('aria-current="page">Bonfire') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="bonfire/"'), 'the Bonfire page, its nav entry and its home section are built');
   const quantumHtml = await readFile(`${dir}/site/quantum/index.html`, 'utf8');
   assert(quantumHtml.includes('<details class="fold how">') && !quantumHtml.includes('class="lede"') && !quantumHtml.includes('class="notice"'), 'Quantum leads with its numbers: the explaining text is in a closed fold, with no paragraph or notice above the tables');
+  { const js = await readFile(new URL('./assets/app.js', import.meta.url), 'utf8'); assert(js.includes("createElement('a');\n    box.className = 'ticker'") && js.includes("querySelector('a.ticker')?.setAttribute('href'") && js.includes('token/0/'), 'the price box at the top is a link to the ALGO page, kept right when pages swap'); }
   assert(quantumHtml.includes('<h1>Quantum</h1>') && /quantum-accounts/.test(quantumHtml) && quantumHtml.includes('Falcon transactions, last 24 hours') && /aria-label="Time window"/.test(quantumHtml) && /quantum-windows/.test(quantumHtml) && quantumHtml.includes('Last 24 hours') && quantumHtml.includes('Since launch') && homeHtml.includes('href="quantum/"'), 'the Quantum page and its home section render');
 }
 {

@@ -498,3 +498,5 @@ a.buy { transition: transform 0.18s ease, filter 0.25s ease, box-shadow 0.25s ea
 /* A short status next to a figure, in place of a paragraph. */
 .chip { display: inline-block; margin: 8px 0; padding: 4px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--notice); color: var(--ink-2); font-size: 0.85rem; }
 .fold.how { margin-top: 28px; }
+a.ticker { color: inherit; text-decoration: none; }
+a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
