@@ -2228,4 +2228,104 @@ addEventListener('resize', set);
   addEventListener('scroll', hide, { passive: true });
 })();
 
+// Share a chart: draws it on a card with its heading and the site's name, then opens the phone's share sheet, or downloads
+// the picture where there is none. Built here from the chart's own drawing, so it shows what is on screen, in the unit chosen.
+const SVG_LOOK = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'paint-order', 'opacity', 'fill-opacity', 'stroke-opacity', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'dominant-baseline', 'letter-spacing'];
+function headingFor(fig) {
+  for (let n = fig; n && n.tagName !== 'MAIN'; n = n.parentElement) {
+    for (let p = n.previousElementSibling; p; p = p.previousElementSibling) if (/^H[123]$/.test(p.tagName)) return p.textContent.trim();
+  }
+  return document.querySelector('main h1')?.textContent.trim() ?? '';
+}
+async function chartPicture(fig) {
+  const svg = fig.querySelector('svg');
+  const box = svg.viewBox.baseVal;
+  const clone = svg.cloneNode(true);
+  const from = [svg, ...svg.querySelectorAll('*')];
+  const to = [clone, ...clone.querySelectorAll('*')];
+  from.forEach((el, i) => {
+    const cs = getComputedStyle(el);
+    for (const p of SVG_LOOK) to[i].setAttribute(p, cs.getPropertyValue(p));
+  });
+  clone.querySelectorAll('title, .hit, .hits').forEach((n) => n.remove());
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('width', String(box.width));
+  clone.setAttribute('height', String(box.height));
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+  await img.decode();
+  const W = 1200;
+  const pad = 56;
+  const scale = (W - pad * 2) / box.width;
+  const H = Math.round(box.height * scale);
+  const font = getComputedStyle(document.body).fontFamily;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = pad + 96 + H + 28 + 70;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#0b0d14';
+  c.fillRect(0, 0, W, canvas.height);
+  const glow = c.createLinearGradient(0, 0, W, 0);
+  glow.addColorStop(0, '#4f8cff');
+  glow.addColorStop(1, '#2dd4a7');
+  c.fillStyle = glow;
+  c.fillRect(0, 0, W, 8);
+  const fit = (text, max) => { let t = text; while (t.length > 4 && c.measureText(t).width > max) t = `${t.slice(0, -2)}…`; return t; };
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = '#ffffff';
+  c.font = `700 40px ${font}`;
+  c.fillText(fit(headingFor(fig), W - pad * 2), pad, pad + 40);
+  c.fillStyle = '#9aa3b8';
+  c.font = `400 24px ${font}`;
+  c.fillText(fit(svg.getAttribute('aria-label') ?? '', W - pad * 2), pad, pad + 80);
+  c.drawImage(img, pad, pad + 96, W - pad * 2, H);
+  const base = canvas.height - 34;
+  c.fillStyle = '#ffffff';
+  c.font = `700 26px ${font}`;
+  c.fillText('ALGO Tables', pad, base);
+  c.fillStyle = '#9aa3b8';
+  c.font = `400 22px ${font}`;
+  c.fillText('algotables.github.io', pad + c.measureText('ALGO Tables  ').width + 20, base);
+  const date = new Date().toISOString().slice(0, 10);
+  c.textAlign = 'right';
+  c.fillText(`Read from the Algorand chain · ${date}`, W - pad, base);
+  const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'));
+  const slug = `${location.pathname.replace(/\/+$/, '').split('/').filter(Boolean).pop() ?? 'home'}-${headingFor(fig).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
+  return new File([blob], `algo-tables-${slug}.png`, { type: 'image/png' });
+}
+function addShareButtons() {
+  for (const fig of document.querySelectorAll('main figure.chart')) {
+    if (fig.querySelector('.share') || !fig.querySelector('svg')) continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'share';
+    b.textContent = 'Share';
+    b.setAttribute('aria-label', 'Share this chart as a picture');
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        const file = await chartPicture(fig);
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file], text: 'algotables.github.io' });
+        } else {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(file);
+          a.download = file.name;
+          document.body.append(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+        }
+      } catch (e) {
+        if (e?.name !== 'AbortError') { b.textContent = "Couldn't make it"; setTimeout(() => { b.textContent = 'Share'; }, 2500); }
+      }
+      b.disabled = false;
+    });
+    (fig.querySelector('figcaption') ?? fig).append(b);
+  }
+}
+addShareButtons();
+let shareQueued = false;
+new MutationObserver(() => { if (shareQueued) return; shareQueued = true; requestAnimationFrame(() => { shareQueued = false; addShareButtons(); }); }).observe(document.body, { childList: true, subtree: true });
+
 applyCurrency();
