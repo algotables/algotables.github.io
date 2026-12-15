@@ -51,7 +51,8 @@ function flashChanges(before, root) {
 // unit, converted at the ALGO price the page was built with. The choice is kept in this browser.
 const CUR_KEY = 'algotables.currency';
 const curMode = () => { try { return localStorage.getItem(CUR_KEY) === 'algo' ? 'algo' : 'usd'; } catch { return 'usd'; } };
-const algoRate = () => { const p = Number(document.body.dataset.algoUsd); return p > 0 ? p : null; };
+// The live price when the header ticker has one (so ALGO reads exactly 1 ALGO beside live prices), else the build-time price.
+const algoRate = () => { const live = Number(document.documentElement.dataset.algo); if (live > 0) return live; const p = Number(document.body.dataset.algoUsd); return p > 0 ? p : null; };
 const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 function sayNumber(v) {
   if (v >= 1000) return Math.round(v).toLocaleString('en-US');
@@ -1869,6 +1870,7 @@ if (first) {
       document.documentElement.dataset.algo = String(price);
       document.documentElement.dataset.algoOpen = String(open > 0 ? open : price / (1 + pct / 100));
       document.dispatchEvent(new CustomEvent('algo-price', { detail: price }));
+      if (curMode() === 'algo') applyCurrency();
       paintTitle();
     };
     // Keeps running in a background tab too, so the title (which shows in the tab strip) stays current. The browser may slow a hidden tab's timers to about once a minute.
