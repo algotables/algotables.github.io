@@ -1813,7 +1813,7 @@ function bonfirePage({ bl, meta }) {
 ${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(days[0].day)}. It moves with prices and pool depth as well as with new burns.` })}`
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
-${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [n0(algoRow[4]), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} inside burned liquidity tokens`] : null, burned30 ? [n0(burned30), 'ALGO burned, last 30 days', 'from the daily readings'] : null].filter(Boolean))}
+${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [n0(algoRow[4]), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} in pools`] : null, burned30 ? [n0(burned30), 'ALGO burned, last 30 days', 'from the daily readings'] : null].filter(Boolean))}
 ${chart}
 <h2>Everything burned</h2>
 <div id="bonfire-table" data-root="${r}"><p class="muted">Loading the list…</p></div>
