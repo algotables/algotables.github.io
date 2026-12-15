@@ -1610,7 +1610,7 @@ function hayMarketsSection(h) {
   const px = (v, cur) => (v == null ? '—' : `${cur === 'USD' ? '$' : ''}${v >= 100 ? n0(v) : v >= 1 ? v.toFixed(2) : v.toPrecision(3)}${cur && cur !== 'USD' ? ` ${esc(cur)}` : ''}`);
   const lead = (x) => (x.yesShare == null ? null : x.yesShare >= 0.5 ? { p: x.yesShare, label: 'Higher' } : { p: 1 - x.yesShare, label: 'Lower' });
   const columns = [
-    { key: 'feed', label: 'Market', html: (x) => `${esc(x.feed || 'Market ' + x.id)} up or down<span class="muted sub">${px(x.startPrice, x.cur)} at the start, ${px(x.price, x.cur)} now</span>`, sort: (x) => x.feed },
+    { key: 'feed', label: 'Market', html: (x) => `<a class="tok" href="../prediction/haystack-${encodeURIComponent(x.id)}/">${esc(x.feed || 'Market ' + x.id)} up or down</a><span class="muted sub">${px(x.startPrice, x.cur)} at the start, ${px(x.price, x.cur)} now</span>`, sort: (x) => x.feed },
     { key: 'p', label: 'Leading', num: true, html: (x) => { const l = lead(x); return l ? `${pct(l.p, 0)}<span class="muted sub">${l.label}</span>` : '—'; }, value: (x) => lead(x)?.p ?? 0, phone: false },
     { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
     leftCol,
@@ -1642,6 +1642,28 @@ ${p.hay ? hayMarketsSection(p.hay) : ''}
 ${p.rows.length ? `<h2>Alpha Arcade</h2>\n${table('predictions', columns, p.rows, { sorted: { key: 'usd', dir: 'descending' } })}` : ''}
 <p class="downloads">${p.hay ? `Haystack's markets are Haystack's own, from its public API: each asks whether a price will be higher or lower when its window ends, and the pool share is the split of money between the two sides, not a probability. They are read about every half hour. ` : ''}${p.rows.length ? `Markets are found on the chain from Alpha Arcade's market creator and counted by the USDC each one holds; the biggest ${n0(p.rows.length)} are listed. Links, odds and reward pools are Alpha Arcade's own, from its public market list. ` : ''}Download: <a href="../data/predictions.json">JSON</a></p>`;
   return page({ title: 'Predictions · ALGO Tables', description: 'Open prediction markets on Algorand: Alpha Arcade markets, with the USDC each one holds, read from the chain.', depth: 1, active: 'Predictions', body, meta });
+}
+
+// One Haystack market: its facts and where to trade it.
+function hayMarketPage({ x, meta }) {
+  const url = `https://hay.app/pvp/${encodeURIComponent(x.id)}`;
+  const px = (v) => (v == null ? '—' : `${x.cur === 'USD' ? '$' : ''}${v >= 100 ? n0(v) : v >= 1 ? v.toFixed(2) : v.toPrecision(3)}${x.cur && x.cur !== 'USD' ? ` ${esc(x.cur)}` : ''}`);
+  const lead = x.yesShare == null ? null : x.yesShare >= 0.5 ? { p: x.yesShare, label: 'Higher' } : { p: 1 - x.yesShare, label: 'Lower' };
+  const name = `${x.feed || 'Market ' + x.id} up or down`;
+  const tiles = [
+    tile('USDC in it', `$${x.usd < 100 ? x.usd.toFixed(2) : n0(x.usd)}`, "Haystack's figure"),
+    x.startPrice != null ? tile('Start price', px(x.startPrice), x.start ? utc(x.start) : '') : '',
+    x.price != null ? tile('Price now', px(x.price), 'as of the last read') : '',
+    tile('Closes', utc(x.end).slice(0, 10), timeLeft(x.end) + ' left'),
+    lead ? tile('Leading', pct(lead.p, 0), lead.label) : '',
+  ].join('');
+  const body = `
+<p class="crumbs"><a href="../../predictions/">All predictions</a></p>
+<div class="title-row"><h1>${esc(name)}</h1><a class="buy" href="${esc(url)}" rel="noopener" target="_blank">Trade on Haystack<span aria-hidden="true">↗</span></a></div>
+<p class="subhead muted">Prediction market on Haystack${x.cat ? ` · ${esc(x.cat)}` : ''}</p>
+<div class="tiles">${tiles}</div>
+<p class="downloads">Each side of this market bets on whether the price is higher or lower when the window ends. The leading side is the one with more money behind it, which is a split of the pool, not a probability. Figures are Haystack's own, from its public API, read about every half hour. Odds are not a promise.</p>`;
+  return page({ title: `${name} · ALGO Tables`, description: `${name}: an open prediction market on Haystack, with what is in it and where to trade it.`, depth: 2, active: 'Predictions', body, meta });
 }
 
 // One prediction market: its facts, its options, and where to trade and earn on it.
@@ -2866,6 +2888,7 @@ export async function renderSite(dir, { lofty = null, predictions = null, yields
   if (predictions) {
     await writeOut(`${dir}/predictions/index.html`, predictionsPage({ p: predictions, meta }));
     for (const x of predictions.rows) await writeOut(`${dir}/prediction/${x.id}/index.html`, predictionPage({ x, meta }));
+    for (const x of predictions.hay?.rows ?? []) await writeOut(`${dir}/prediction/haystack-${x.id}/index.html`, hayMarketPage({ x, meta }));
     await writeOut(`${dir}/data/predictions.json`, { generatedAt: meta.generatedAt, ...predictions });
   }
   if (yields) {
