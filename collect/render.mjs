@@ -490,7 +490,7 @@ ${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour
 ${xcard('🛠️', 'Builders', 'builders/', 'What is being built on Algorand, in the open.', builders ? `${n0(builders.updated30)} projects updated this month` : '')}
 ${xcard('🧩', 'Apps', 'apps/', 'What people are building and using on Algorand.', a24?.apps ? `${n0(a24.apps)} apps in use today` : '')}
 ${xcard('💎', 'DeFi', 'defi/', 'Value locked and the protocols behind it.', defi?.tvl ? `${usd(defi.tvl)} locked` : '')}
-${yields ? xcard('🌱', 'Earn', 'earn/', 'Lending and pools with measured rates, each one a click from Haystack.', `${n0(yields.ways)} ways to earn`) : ''}
+${yields ? xcard('🌱', 'Earn', 'earn/', 'Staking, lending and pools, every rate measured.', `${n0(yields.ways)} ways to earn`) : ''}
 ${lofty ? xcard('🏠', 'Properties', 'properties/', 'Rental homes owned as Algorand tokens.', `${n0(lofty.properties)} properties, ${usd(lofty.monthlyRent)} rent a month`) : ''}
 ${predictions ? xcard('🔮', 'Predictions', 'predictions/', 'Open markets on what happens next.', `${n0((predictions.count || 0) + (predictions.hay?.count || 0))} open markets on ${predictions.hay && predictions.count ? 'Haystack and Alpha Arcade' : predictions.hay ? 'Haystack' : 'Alpha Arcade'}`) : ''}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
@@ -1475,7 +1475,7 @@ function earnPage({ y, meta, lend = '' }) {
   ];
   const rewardsSection = y.rewards?.length ? (notes.push(['Market making', "Alpha Arcade pays for resting orders near a market's midpoint. These are the biggest daily reward pools, as Alpha lists them: pools shared by those who qualify, not a yearly rate."]), `<h2>Market making</h2>\n${table('earn-rewards', rewardCols, y.rewards, { sorted: { key: 'usdcDay', dir: 'descending' } })}`) : '';
   const body = `
-${pageHero('EARN · MEASURED', 'Earn', 'Put USDC and ALGO to work on Algorand. Rates are measured, and each one ends at Haystack.', stats)}
+${pageHero('EARN · MEASURED', 'Earn', 'Stake, lend and provide liquidity on Algorand, with every rate measured.', stats)}
 ${section('earn-stake', 'Stake', 'Put ALGO, HAY or ALPHA to work. ALGO\'s rate is what stakers were actually paid over 30 days, after the provider\'s fee; HAY and ALPHA stakers share the USDC fees their platform takes in.', y.stake, 'Asset')}
 ${section('earn-lending', 'Lend', 'Deposit and earn from borrowers. The rate is the pool\'s own, read from the chain. Where Folks Finance has a second, isolated pool for an asset, it is listed separately.', y.lending, 'Asset')}
 ${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC and history</summary>\n${lend}\n</details>` : ''}
@@ -1483,7 +1483,7 @@ ${y.pools.length ? `<h2>Pools</h2>\n${(notes.push(['Pools', 'Provide liquidity a
 ${rewardsSection}
 ${howFold(`${['Stake', 'Lend', 'Pools', 'Market making'].map((t) => notes.find((n) => n[0] === t)).filter(Boolean).map(([t, text]) => `<p><strong>${t}.</strong> ${text}</p>`).join('\n')}\n<p>Only ways with $10K or more in them. Other ways to stake ALGO are on the <a href="../stake/">Stake page</a>.</p>`, 'How these rates are measured')}
 <p class="downloads">Rates move with activity and are not a promise. Download: <a href="../data/earn.json">JSON</a></p>`;
-  return page({ title: 'Earn · ALGO Tables', description: 'Where USDC and ALGO earn on Algorand, with each rate measured from the chain and Pact, and a button to earn it on Haystack.', depth: 1, active: 'Earn', body, meta });
+  return page({ title: 'Earn · ALGO Tables', description: 'Where to earn on Algorand: staking, lending, liquidity pools and market making, with each rate measured and a button to earn it.', depth: 1, active: 'Earn', body, meta });
 }
 
 // One pool: the numbers behind its Earn row, the tokens in it, and where to earn on it.
