@@ -94,6 +94,8 @@ function moneyFind(str) {
   const out = [];
   MONEY.lastIndex = 0;
   for (let hit = MONEY.exec(str); hit; hit = MONEY.exec(str)) {
+    // A limit a page states ("100,000 ALGO or more", "accounts over 1M ALGO") is a fixed figure, not a worth: it stays as written.
+    if (/^ or (?:more|higher|above)/i.test(str.slice(hit.index + hit[0].length)) || /\b(?:over|at least|minimum|payments? of|transfers? of) $/i.test(str.slice(0, hit.index))) continue;
     const usd = hit[0].startsWith('$');
     const num = Number((usd ? hit[1] : hit[3]).replace(/,/g, '')) * SCALE[(usd ? hit[2] : hit[4]) || ''];
     out.push({ at: hit.index, o: hit[0], u: usd, v: num, c: Boolean(usd ? hit[2] : hit[4]) });

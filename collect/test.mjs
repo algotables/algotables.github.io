@@ -528,7 +528,7 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   // The status page: a step that failed after working a while ago is failing; one that worked this hour is retrying.
   const nowH = Math.floor(Date.now() / 1000);
   assert(stepStatus({ ok: nowH - 60 }, nowH) === 'Working' && stepStatus({ ok: nowH - 600, failed: nowH - 60, error: 'x' }, nowH) === 'Retrying' && stepStatus({ ok: nowH - 7200, failed: nowH - 60 }, nowH) === 'Failing' && stepStatus({ failed: nowH }, nowH) === 'Failing' && stepStatus(undefined, nowH) === 'Waiting' && stepStatus({ ok: nowH - 10, failed: nowH - 900 }, nowH) === 'Working', 'step statuses');
-  globalThis.__health = { generatedAt: new Date().toISOString(), steps: { markets: { ok: nowH - 60 }, 'new blocks': { ok: nowH - 9000, failed: nowH - 30, error: 'HTTP 403 Daily free API quota exceeded.' } }, nodely: { usedBytes: 4.3e9, capBytes: 4.2e9, out: true, resetsAt: (Math.floor(nowH / 86400) + 1) * 86400, runBytes: 0 }, chain: { round: 100, tip: 160, lastTime: nowH - 7200 }, progress: { historyProgress: 0.4, historyDone: false, tokenDaysMissing: 12, appDaysMissing: 3, tokenArchiveDone: false, appArchiveDone: false, liquidationsDone: true, quantumRoundsToGo: 5000 } };
+  globalThis.__health = { generatedAt: new Date().toISOString(), steps: { markets: { ok: nowH - 60 }, price: { ok: nowH - 20000 }, 'new blocks': { ok: nowH - 9000, failed: nowH - 30, error: 'HTTP 403 Daily free API quota exceeded.' } }, nodely: { usedBytes: 4.3e9, capBytes: 4.2e9, out: true, resetsAt: (Math.floor(nowH / 86400) + 1) * 86400, runBytes: 0 }, chain: { round: 100, tip: 160, lastTime: nowH - 7200 }, progress: { historyProgress: 0.4, historyDone: false, tokenDaysMissing: 12, appDaysMissing: 3, tokenArchiveDone: false, appArchiveDone: false, liquidationsDone: true, quantumRoundsToGo: 5000 } };
 }
 {
   // Technicals: indicators and ranges from candles.
@@ -875,6 +875,7 @@ assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"')
   {
     const tk = await readFile(`${dir}/site/tokens/index.html`, 'utf8');
     const st = await readFile(`${dir}/site/status/index.html`, 'utf8');
+    assert(st.includes('Stale') && st.includes('Not updated for over 3 hours'), 'a part that should refresh every run but has not worked for 3 hours is flagged Stale');
     assert(tk.includes('<meta property="og:image" content="https://algotables.github.io/cards/tokens.png">') && tk.includes('name="twitter:card" content="summary_large_image"') && tk.includes('og:title') && st.includes('cards/default.png'), 'pages carry share-card tags: their own card for main pages, the default for the rest');
     const list = cardList();
     assert(list.some((c) => c.name === 'Tokens' && c.stat) && CARD_NAMES.every((n) => /^[A-Za-z]+$/.test(n)), 'the home page cards feed the share cards');

@@ -80,7 +80,7 @@ table.collapsed:not(.watching):not(.searching) tbody tr:nth-child(n+101) { displ
      long for the column (alexanderthegreat.algo) breaks inside the word. */
   td:not(.num) { white-space: normal; }
   td .sub { white-space: normal; }
-  .card:not(.all) td a, .card:not(.all) td .sub { overflow-wrap: anywhere; }
+  .card:not(.all) td a, .card:not(.all) td .sub { overflow-wrap: break-word; }
   .all-cols { display: inline-block; margin: 8px 0 -4px; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
   .all-cols:hover { color: var(--ink); }
 }

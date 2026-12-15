@@ -1066,6 +1066,7 @@ const STEP_INFO = {
   'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], defi: ['DeFi', 'DeFi'], 'haystack pages': ['Haystack token pages', 'Tokens'], compare: ['Cost comparison', 'Compare'], builders: ['GitHub projects', 'Builders'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
 };
 const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'folks loans', 'asset names', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'app calls', 'app names', 'app history']);
+const FAST_STEPS = new Set(['chain tip', 'new blocks', 'price', 'markets', 'dex prices', 'flows', 'technicals']);
 const agoShort = (sec, now) => {
   const d = Math.max(0, now - sec);
   return d < 90 ? 'just now' : d < 5400 ? `${Math.round(d / 60)} min ago` : d < 172800 ? `${Math.round(d / 3600)} h ago` : `${Math.round(d / 86400)} days ago`;
@@ -1082,10 +1083,13 @@ function statusPage({ health, meta }) {
     .map(([name, rec]) => {
       const chain = NODELY_STEPS.has(name);
       // A chain step has "worked" when it last read something; with the quota used up it is paused, not working.
-      const status = chain && health.nodely.out ? 'Paused' : stepStatus(rec, now);
-      return { name: STEP_INFO[name][0], group: STEP_INFO[name][1], status, ok: chain ? rec.read ?? null : rec.ok ?? null, error: status === 'Paused' ? 'Waiting for the daily quota to reset' : rec.error ?? null };
+      let status = chain && health.nodely.out ? 'Paused' : stepStatus(rec, now);
+      // A part that should refresh every run but hasn't worked for 3 hours is flagged even if its last attempt didn't fail.
+      const seen = chain ? rec?.read ?? rec?.ok : rec?.ok;
+      if (status === 'Working' && FAST_STEPS.has(name) && seen && now - seen > 3 * 3600) status = 'Stale';
+      return { name: STEP_INFO[name][0], group: STEP_INFO[name][1], status, ok: chain ? rec.read ?? null : rec.ok ?? null, error: status === 'Paused' ? 'Waiting for the daily quota to reset' : status === 'Stale' ? 'Not updated for over 3 hours' : rec.error ?? null };
     });
-  const failing = rows.filter((x) => x.status === 'Failing').length;
+  const failing = rows.filter((x) => x.status === 'Failing' || x.status === 'Stale').length;
   const n = health.nodely;
   const lag = health.chain.tip != null && health.chain.round != null ? health.chain.tip - health.chain.round : null;
   const behind = meta.lastTime ? now - meta.lastTime : null;
@@ -1093,7 +1097,7 @@ function statusPage({ health, meta }) {
     ? `<p class="notice">Nodely's free daily quota is used up, so anything read from the chain is paused until ${utc(n.resetsAt)}. Prices and candles come from other sources and keep updating.</p>`
     : '';
   const paused = rows.filter((x) => x.status === 'Paused').length;
-  const line = paused ? `${paused} parts that read the chain are paused until the quota resets.${failing ? ` ${failing} are failing.` : ''}` : failing ? `${failing} ${failing === 1 ? 'part is' : 'parts are'} failing right now.` : 'Every part of the collector is working.';
+  const line = paused ? `${paused} parts that read the chain are paused until the quota resets.${failing ? ` ${failing} are failing.` : ''}` : failing ? `${failing} ${failing === 1 ? 'part is' : 'parts are'} failing or out of date right now.` : 'Every part of the collector is working.';
   const cols = [
     { key: 'group', label: 'Area' },
     { key: 'name', label: 'Part' },
@@ -1119,7 +1123,7 @@ ${tile('Last run', esc(agoShort(Date.parse(health.generatedAt) / 1000, now)), es
 </div>
 <h2>Each part of the collector</h2>
 ${table('status-steps', cols, rows, { sorted: { key: 'group', dir: 'ascending' }, sortable: false })}
-<p class="downloads">A run starts about every 15 minutes, sooner while history is filling. Failing means its latest attempt failed and it hasn't worked in the last hour; Retrying means it failed but worked within the hour; Paused means it reads from Nodely and today's quota is used up. For parts that read from Nodely, last read is when one last downloaded something, so a quiet part with nothing due keeps its older time. Download: <a href="../data/health.json">JSON</a> · <a href="../data/manifest.json">the last run's checks</a></p>
+<p class="downloads">A run starts about every 15 minutes, sooner while history is filling. Failing means its latest attempt failed and it hasn't worked in the last hour; Retrying means it failed but worked within the hour; Stale means a part that should refresh every run hasn't worked in 3 hours; Paused means it reads from Nodely and today's quota is used up. For parts that read from Nodely, last read is when one last downloaded something, so a quiet part with nothing due keeps its older time. Download: <a href="../data/health.json">JSON</a> · <a href="../data/manifest.json">the last run's checks</a></p>
 <h2>History still filling</h2>
 ${table('status-history', [{ key: 'what', label: 'Dataset' }, { key: 'state', label: 'Progress', num: true }], todo.map(([what, state]) => ({ what, state })), { sortable: false })}
 <p class="downloads">Older days fill in a little each run, within what Nodely's free quota allows. Tables built on them say when their early days are still partial.</p>`;
@@ -1960,7 +1964,7 @@ ${table(id, columns, list, { sortable: false })}
       { key: 'key', label: 'Project', html: (x) => (x.slug ? `<a class="tok" href="${r}project/${x.slug}/index.html">${esc(name(x))}</a>` : esc(name(x))) },
       { key: 'wallets_24h', label: 'Wallets, 24h', num: true, fmt: n0 },
       { key: 'calls_24h', label: 'Calls, 24h', num: true, fmt: n0 },
-      ...(c30?.days ? [{ key: 'wallets_30d', label: `Wallets a day, ${days30}`, num: true, fmt: walletFmt('30d') }] : []),
+      ...(c30?.days ? [{ key: 'wallets_30d', label: `Wallets a day, ${days30.replace(/^last /, "")}`, num: true, fmt: walletFmt('30d') }] : []),
     ];
     out.push(`<h2>Apps it deploys</h2>
 ${table('account-projects', columns, a.projects, { sortable: false })}
@@ -2615,7 +2619,7 @@ function projectPage({ p, apps, meta }) {
     { key: 'id', label: 'App', html: (row) => `<a class="tok" href="${accountHref(appAddress(row.id), '../../')}">${esc(row.name ?? `App ${row.id}`)}</a>${row.name ? `<span class="muted sub">${row.id}</span>` : ''}` },
     { key: 'wallets_24h', label: 'Wallets, 24h', num: true, fmt: n0 },
     { key: 'calls_24h', label: 'Calls, 24h', num: true, fmt: n0 },
-    ...(c30.days ? [{ key: 'wallets_30d', label: `Wallets a day, ${days30}`, num: true, fmt: walletFmt('30d') }, { key: 'calls_30d', label: `Calls, ${days30}`, num: true, fmt: n0 }] : []),
+    ...(c30.days ? [{ key: 'wallets_30d', label: `Wallets a day, ${days30.replace(/^last /, "")}`, num: true, fmt: walletFmt('30d') }, { key: 'calls_30d', label: `Calls, ${days30}`, num: true, fmt: n0 }] : []),
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
