@@ -638,3 +638,8 @@ html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at th
 .share:hover:not(:disabled) { color: var(--ink); }
 .share:disabled { opacity: 0.6; cursor: progress; }
 @media (pointer: coarse) { .share { position: relative; } .share::after { content: ''; position: absolute; inset: -10px -6px; } }
+
+.watch-list .watch-now, .watch-list .watch-move { display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.watch-list .watch-now { color: var(--ink); }
+.watch-list .watch-move.up { color: var(--up); }
+.watch-list .watch-move.down { color: var(--down); }

@@ -1556,7 +1556,7 @@ function earnPage({ y, meta, lend = '', pages = new Set() }) {
     { key: 'go', label: '', html: go, sort: () => 0 },
   ];
   const notes = [];
-  const section = (id, title, blurb, rows, what) => (rows.length ? (notes.push([title, blurb]), `<h2>${title}</h2>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' } })}`) : '');
+  const section = (id, title, blurb, rows, what) => (rows.length ? (notes.push([title, blurb]), `<h2>${title}</h2>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' }, star: (x) => `e:${x.provider}|${x.name}` })}`) : '');
   const alphaUrl = (x) => (x.slug ? `https://www.alphaarcade.com/market/${x.slug}` : 'https://www.alphaarcade.com');
   const rewardCols = [
     { key: 'title', label: 'Market', html: (x) => `${x.page ? `<a class="tok" href="../prediction/${x.page}/">${esc(x.title)}</a>` : x.slug ? `<a class="tok" href="${esc(alphaUrl(x))}" rel="noopener" target="_blank">${esc(x.title)}</a>` : `<strong>${esc(x.title)}</strong>`}<span class="muted sub">Alpha Arcade${x.end ? ` · closes ${utc(x.end).slice(0, 10)}` : ''}</span>`, sort: (x) => x.title },
@@ -2897,7 +2897,7 @@ ${table('cross-checks', [
 <h2>Search</h2>
 <ul>
 <li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, and so does a link to an account without a page, such as a smaller one on Flows. Your browser asks Nodely's public API for it directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
-<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows and Markets adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
+<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows, Markets, Properties and Earn adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on. The Watchlist page also shows what each is worth or paying now, and how much it has moved since you last looked (a reading kept in your browser, renewed every 12 hours).</li>
 <li><strong>Sorting</strong> a table by a column puts it in the address, so a copied link opens the table sorted the same way, and the time-window links keep it.</li>
 <li><strong>Long tables</strong> show their first 100 rows, in whatever order they're sorted, with a button under them for the rest. Every row is on the page, so a table's find box, sorting and the watchlist reach all of them; the button remembers your choice per table.</li>
 </ul>

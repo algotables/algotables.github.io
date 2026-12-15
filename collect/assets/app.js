@@ -1397,18 +1397,55 @@ showStars();
 {
   const out = document.getElementById('watchlist-out');
   if (out) {
-    const GROUPS = [['t', 'Tokens'], ['a', 'Accounts'], ['p', 'Projects'], ['x', 'Apps'], ['v', 'Validators'], ['m', 'Coins'], ['h', 'Properties'], ['l', 'Pools']];
+    const GROUPS = [['t', 'Tokens'], ['a', 'Accounts'], ['p', 'Projects'], ['x', 'Apps'], ['v', 'Validators'], ['m', 'Coins'], ['h', 'Properties'], ['l', 'Pools'], ['e', 'Ways to earn']];
     const draw = async () => {
       const idx = await loadIndex();
-      const names = { t: new Map(), a: new Map(), p: new Map(), x: new Map(), v: new Map(), l: new Map() };
-      if ([...watched].some((k) => k.startsWith('l:'))) {
-        const earn = await fetch(`${root}data/earn.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-        for (const r of earn?.pools ?? []) {
-          const key = String(r.addr ?? r.poolId);
-          const href = r.provider === 'Lofty' ? (r.asset ? `${root}token/${r.asset}/` : `${root}earn/`) : r.addr ? `${root}pool/${r.addr}/` : `${root}earn/`;
-          names.l.set(key, { name: r.name, sub: r.provider, href });
-        }
+      const names = { t: new Map(), a: new Map(), p: new Map(), x: new Map(), v: new Map(), l: new Map(), e: new Map(), m: new Map(), h: new Map() };
+      const money = (v) => (v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `$${Math.round(v / 1e3)}K` : v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(8, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
+      const need = (k) => [...watched].some((w) => w.startsWith(`${k}:`));
+      const J = (f) => fetch(`${root}data/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const [earn, mk, props, reti, port] = await Promise.all([need('l') || need('e') ? J('earn.json') : null, need('m') ? J('markets.json') : null, need('h') ? J('properties.json') : null, need('v') ? J('reti.json') : null, need('t') ? J('portfolio.json') : null]);
+      // What each starred thing is worth or paying right now: { text, v, pp } where pp means v moves in percentage points.
+      const facts = new Map();
+      const rateText = (r) => `${(r.rate * 100).toFixed(1)}% a year · ${money(r.usd)} in it`;
+      for (const r of earn?.pools ?? []) {
+        const key = String(r.addr ?? r.poolId);
+        const href = r.provider === 'Lofty' ? (r.asset ? `${root}token/${r.asset}/` : `${root}earn/`) : r.addr ? `${root}pool/${r.addr}/` : `${root}earn/`;
+        names.l.set(key, { name: r.name, sub: r.provider, href });
+        facts.set(`l:${key}`, { text: rateText(r), v: r.rate * 100, pp: true });
       }
+      for (const r of [...(earn?.stake ?? []), ...(earn?.lending ?? [])]) {
+        const key = `${r.provider}|${r.name}`;
+        names.e.set(key, { name: r.name, sub: `${r.kind === 'Stake' ? 'Stake' : 'Lend'} · ${r.provider}`, href: `${root}earn/` });
+        facts.set(`e:${key}`, { text: rateText(r), v: r.rate * 100, pp: true });
+      }
+      for (const r of mk?.rows ?? []) {
+        names.m.set(r.id, { name: r.name, sub: r.symbol, href: `${root}markets/` });
+        facts.set(`m:${r.id}`, { text: money(r.price), v: r.price });
+      }
+      for (const r of props?.rows ?? []) {
+        names.h.set(r.id, { name: `${r.addr}, ${r.city}`, sub: r.state ?? '', href: r.asset ? `${root}token/${r.asset}/` : `${root}properties/` });
+        facts.set(`h:${r.id}`, { text: `${r.yieldPct}% projected yield · ${money(r.invested)} invested`, v: r.yieldPct, pp: true });
+      }
+      for (const r of reti?.rows ?? []) facts.set(`v:${r.id}`, { text: `${(r.commission * 100).toFixed(1)}% fee · ${Math.round(r.staked).toLocaleString('en-US')} ALGO staked`, v: r.staked });
+      for (const [id, row] of Object.entries(port?.tokens ?? {})) if (row[0] > 0 && port.algoUsd > 0) facts.set(`t:${id}`, { text: money(row[0] * port.algoUsd), v: row[0] * port.algoUsd });
+      // Movement since the last time you looked: the reading is kept in this browser and renewed once it is half a day old.
+      let seen = {};
+      try { seen = JSON.parse(store.get('watch.seen') ?? '{}') || {}; } catch { seen = {}; }
+      const now = Date.now();
+      const moves = new Map();
+      for (const [k, f] of facts) {
+        if (!watched.has(k) || !(f.v >= 0)) continue;
+        const was = seen[k];
+        if (was && now - was[1] >= 3_600_000 && was[0] > 0) {
+          const d = f.pp ? f.v - was[0] : ((f.v - was[0]) / was[0]) * 100;
+          const ago = now - was[1] >= 86_400_000 ? `${Math.round((now - was[1]) / 86_400_000)} d` : `${Math.round((now - was[1]) / 3_600_000)} h`;
+          if (Math.abs(d) >= 0.05) moves.set(k, { d, ago, pp: f.pp });
+        }
+        if (!was || now - was[1] >= 43_200_000) seen[k] = [f.v, now];
+      }
+      for (const k of Object.keys(seen)) if (!watched.has(k)) delete seen[k];
+      store.set('watch.seen', Object.keys(seen).length ? JSON.stringify(seen) : null);
       if (idx) {
         for (const [id, name, unit] of idx.tokens) names.t.set(String(id), { name: name || unit || `ASA ${id}`, sub: `${name && unit ? `${unit} · ` : ''}${id}`, href: `${root}token/${id}/` });
         for (const [address, name] of idx.accounts) names.a.set(address, { name: name ?? shortAddress(address), sub: name ? shortAddress(address) : '', href: `${root}account/${address}/` });
@@ -1417,8 +1454,8 @@ showStars();
         for (const [id, name] of idx.validators ?? []) names.v.set(String(id), { name, sub: `Réti validator ${id}`, href: `${root}stake/reti/${id}/` });
       }
       const info = (kind, id) => {
-        if (kind === 'm') return { name: id.charAt(0).toUpperCase() + id.slice(1), sub: '', href: `${root}markets/` };
-        if (kind === 'h') return { name: `Property ${id}`, sub: '', href: `${root}properties/` };
+        if (kind === 'm' && !names.m.has(id)) return { name: id.charAt(0).toUpperCase() + id.slice(1), sub: '', href: `${root}markets/` };
+        if (kind === 'h' && !names.h.has(id)) return { name: `Property ${id}`, sub: '', href: `${root}properties/` };
         return names[kind].get(id) ?? { name: kind === 'a' ? shortAddress(id) : id, sub: '', href: kind === 'a' ? `${root}lookup/?address=${id}` : kind === 'l' ? `${root}earn/` : root };
       };
       out.replaceChildren();
@@ -1450,6 +1487,20 @@ showStars();
             store.set('watch', watched.size ? JSON.stringify([...watched]) : null);
             draw();
           });
+          const f = facts.get(`${kind}:${id}`);
+          const mv = moves.get(`${kind}:${id}`);
+          if (f) {
+            const now = document.createElement('span');
+            now.className = 'watch-now';
+            now.textContent = f.text;
+            sub.append(now);
+            if (mv) {
+              const c = document.createElement('span');
+              c.className = `watch-move ${mv.d >= 0 ? 'up' : 'down'}`;
+              c.textContent = `${mv.d >= 0 ? '▲ +' : '▼ '}${Math.abs(mv.d).toFixed(mv.pp ? 1 : 2)}${mv.pp ? ' pts' : '%'} in ${mv.ago}`;
+              sub.append(c);
+            }
+          }
           li.append(a, sub, x);
           ul.append(li);
         }
@@ -2270,7 +2321,8 @@ function addShareButtons() {
     b.textContent = 'Share';
     b.setAttribute('aria-label', 'Share a link to this chart');
     b.addEventListener('click', async () => {
-      const url = `${location.origin}${location.pathname}#${anchor}`;
+      const rng = fig.dataset.r ?? fig.closest('.range')?.dataset.r; // the window showing (24h, 7d…), so the link opens on it
+      const url = `${location.origin}${location.pathname}#${anchor}${rng ? `~${rng}` : ''}`;
       const title = `${(fig.previousElementSibling?.textContent || document.title.split(' · ')[1] || 'Chart').trim()} · ALGO Tables`;
       try {
         if (navigator.share) await navigator.share({ title, url });
@@ -2284,8 +2336,12 @@ function addShareButtons() {
 }
 addShareButtons();
 if (/^#chart-/.test(location.hash)) {
-  const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-  (target?.hidden && target.dataset.group ? document.querySelector(`main figure.chart[data-group="${target.dataset.group}"]:not([hidden])`) : target)?.scrollIntoView({ block: 'center' });
+  const [hid, want] = decodeURIComponent(location.hash.slice(1)).split('~');
+  let target = document.getElementById(hid);
+  const group = target?.dataset.group ?? target?.closest('.range')?.dataset.group;
+  if (group && want) document.querySelector(`.range-tabs button[data-group="${group}"][data-r="${want}"]`)?.click();
+  if (target?.hidden && target.dataset.group) target = document.querySelector(`main figure.chart[data-group="${target.dataset.group}"]:not([hidden])`);
+  target?.scrollIntoView({ block: 'center' });
 }
 let shareQueued = false;
 new MutationObserver(() => { if (shareQueued) return; shareQueued = true; requestAnimationFrame(() => { shareQueued = false; addShareButtons(); }); }).observe(document.body, { childList: true, subtree: true });
