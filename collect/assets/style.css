@@ -175,6 +175,12 @@ table.short:not(.open) tbody tr:nth-child(n+11) { display: none; }
 .updatebar { border-bottom: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); font-size: 0.8rem; }
 .updatebar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-top: 6px; padding-bottom: 6px; }
 .updatebar .clock { font-variant-numeric: tabular-nums; }
+.updatebar { position: relative; }
+.updatebar .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; }
+.updatebar .prog[hidden] { display: none; }
+.updatebar .prog::after { content: ''; position: absolute; top: 0; height: 100%; width: 30%; background: linear-gradient(90deg, var(--glow-a), var(--glow-b)); animation: updslide 1.6s ease-in-out infinite; }
+@keyframes updslide { from { left: -30%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .updatebar .prog::after { animation: none; left: 0; width: 100%; opacity: 0.5; } }
 .updatebar button { font: inherit; font-size: 0.78rem; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 1px 10px; cursor: pointer; }
 .updatebar button:hover { color: var(--ink); }
 .updatebar .refresh { margin-left: 6px; }

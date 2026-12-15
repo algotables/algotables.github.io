@@ -1175,7 +1175,8 @@ if (first) {
       if (auto && fresh) go();
     } });
     const reload = el('button', { type: 'button', className: 'refresh', textContent: 'Refresh now', hidden: true, onclick: () => location.reload() });
-    const bar = el('div', { className: 'updatebar' }, el('div', { className: 'wrap' }, status, clock, reload, toggle));
+    const prog = el('div', { className: 'prog', hidden: true });
+    const bar = el('div', { className: 'updatebar' }, el('div', { className: 'wrap' }, status, clock, reload, toggle), prog);
     bar.setAttribute('aria-label', 'Data refresh');
     header.before(bar);
     const two = (n) => String(n).padStart(2, '0');
@@ -1186,7 +1187,8 @@ if (first) {
     const draw = () => {
       const left = gen() + EVERY - Date.now();
       status.textContent = `Updated ${ago(Date.now() - gen())}.`;
-      clock.textContent = fresh ? ' New data is ready.' : left > 0 ? ` Next update in ${Math.floor(left / 60_000)}:${two(Math.floor((left % 60_000) / 1000))}.` : ` Updating now, checking every 20 seconds.`;
+      clock.textContent = fresh ? ' New data is ready.' : left > 0 ? ` Next update in ${Math.floor(left / 60_000)}:${two(Math.floor((left % 60_000) / 1000))}.` : ` Updating, ${Math.max(0, Math.floor(-left / 60_000))} min so far. It usually takes 5 to 10.`;
+      prog.hidden = fresh || left > 0;
       toggle.textContent = auto ? 'Auto-update: on' : 'Auto-update: off';
       toggle.setAttribute('aria-pressed', String(auto));
       reload.hidden = !fresh || auto;

@@ -21,6 +21,7 @@ import { buildCross } from './crosscheck.mjs';
 import { refreshLofty, buildLofty } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions } from './defi.mjs';
+import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
 import { emptyHayLinks, refreshHayLinks, buildHayLinks, cleanLink } from './haylinks.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets, compactHayAsset } from './hayassets.mjs';
 import { emptyHayMarkets, refreshHayMarkets, buildHayMarkets, compactHayMarket } from './haymarkets.mjs';
@@ -694,6 +695,23 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   assert(urls.length === before, 'a token read today is not read again');
   assert(buildHayAssets(H, 2000).by['4']?.s === 'warning' && !buildHayAssets(H, 6000).by['4'] && buildHayAssets(H, 6000).by['1'].v === 'verified' && !buildHayAssets(H, 2000).by['3'], 'a warning shows until it expires, and tokens with nothing are left out');
   assert(compactHayAsset({ verified: 'bogus' }).v === null, 'only the three tiers count');
+  globalThis.fetch = rf;
+}
+// Pool holders: the pool's own account and dust are left out, the burn address is flagged, shares are of what was issued.
+{
+  const rf = globalThis.fetch; const urls = [];
+  const BURNA = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY';
+  globalThis.fetch = async (u) => {
+    urls.push(String(u));
+    if (/\/v2\/accounts\/POOLA/.test(String(u))) return new Response(JSON.stringify({ 'created-assets': [{ index: 77, params: { total: 1000000 } }], assets: [{ 'asset-id': 77, amount: 400000 }] }));
+    return new Response(JSON.stringify({ balances: [{ address: 'POOLA', amount: 400000 }, { address: 'WHALE', amount: 300000 }, { address: BURNA, amount: 200000 }, { address: 'FISH', amount: 5000 }, { address: 'MID', amount: 95000 }] }));
+  };
+  const Hs = emptyHolders();
+  const msg = await refreshHolders(Hs, [['POOLA', 1, 2, 50_000], ['SMALL', 1, 2, 500]], 1000, 5, 0);
+  const rows = Hs.by.POOLA.rows;
+  assert(/1 pools read/.test(msg) && rows.length === 3 && rows[0][0] === 'WHALE' && Math.abs(rows[0][1] - 0.5) < 1e-9 && rows.some((r) => r[0] === BURNA && r[2] === 1) && !rows.some((r) => r[0] === 'POOLA' || r[0] === 'FISH'), 'pool holders: shares of what was issued, the pool itself and under-1% accounts left out, the burn flagged');
+  const before = urls.length; await refreshHolders(Hs, [['POOLA', 1, 2, 50_000]], 1500, 5, 0);
+  assert(urls.length === before && buildHolders(Hs).by.POOLA.holders[0].address === 'WHALE', 'a pool read today is not read again');
   globalThis.fetch = rf;
 }
 // Haystack's token links: one token a request, plain https links on the right hosts, a week before a token is read again.

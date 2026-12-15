@@ -115,6 +115,7 @@ const hayLinkLine = (id) => {
 };
 const WARN_TEXT = { caution: 'Haystack flags recent trading in this token as unusual: be careful.', warning: 'Haystack warns that recent trading in this token looks manipulated.' };
 let POOL_LINKED = new Set(); // pools shown on a token page without an Earn row: they get a plain pool page too
+let HOLD = {}; // pool address -> its biggest liquidity providers
 let PORT = {}; // id -> [price in ALGO, pool depth in ALGO, decimals, unit], the same file the account pages value holdings with
 let EARN_WAYS = new Map(); // asset id -> its staking and lending rows on Earn
 let EARN_POOLS = new Map(); // address (or Lofty pool id) -> the Earn row, for rates and pool pages
@@ -515,7 +516,7 @@ ${todayBand}
 export const DATA_FILES = [
   { page: 'Properties', href: 'properties/', what: "Lofty's tokenised rental properties: total investment, monthly rent, projected yield and pool size.", files: ['properties.json'] },
   { page: 'Predictions', href: 'predictions/', what: 'Open Haystack and Alpha Arcade markets.', files: ['predictions.json'] },
-  { page: 'Earn', href: 'earn/', what: 'Measured ways to earn that Haystack can do: Folks Finance lending and Pact pools, with the yearly rate and what is in each.', files: ['earn.json'] },
+  { page: 'Earn', href: 'earn/', what: 'Measured ways to earn that Haystack can do: Folks Finance lending and Pact pools, with the yearly rate and what is in each.', files: ['earn.json', 'pool-holders.json'] },
   { page: 'Validation', href: 'validation/', what: "What validators are paid, month by month and day by day, with fees, the bonus and, from the past year, each day's ALGO price.", files: ['validation.json', 'validation-monthly.csv', 'validation-daily.csv'] },
   { page: 'Stake', href: 'stake/', what: 'Every account that proposed a block in the last 90 days: stake, blocks, expected blocks and pay.', files: ['stake.json', 'stake.csv'] },
   { page: 'Staking ways', href: 'stake/ways/', what: 'The ways to stake ALGO (a node, a Réti pool, liquid staking and others) with their fees, size and yearly rates.', files: ['staking.json', 'staking.csv'] },
@@ -1489,11 +1490,20 @@ function poolPage({ x, pages, meta }) {
     x.farm > 0 ? tile('From the farm', pct(x.farm, 1), "the exchange's published farm rate") : '',
     tile('TVL', `$${n0(x.usd)}`, 'what the pool holds'),
   ].join('');
+  const hold = HOLD[x.addr];
+  const holdersHtml = hold ? `<h2>Biggest liquidity providers</h2>
+${table('pool-holders', [
+    { key: 'address', label: 'Account', html: (h) => (h.burned ? '<strong>Burned</strong><span class="muted sub">sent to the burn address</span>' : accountLink(h.address, null, '../../')), sort: (h) => h.address },
+    { key: 'share', label: 'Share of the pool', num: true, fmt: (v) => (v < 0.01 ? '<1%' : pct(v, 1)) },
+    { key: 'worth', label: 'Worth', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+  ], hold.holders.map((h) => ({ ...h, worth: h.share * x.usd })), { sorted: { key: 'share', dir: 'descending' } })}
+${howFold('<p>Accounts holding at least 1% of the pool\'s liquidity tokens, read once a day. Tokens staked in a farm or held by a contract count for that contract\'s account. The pool\'s own account is left out.</p>')}` : '';
   const body = `
 <p class="crumbs"><a href="../../earn/">Earn</a></p>
 <div class="title-row"><h1>${esc(x.name)}</h1>${poolButton({ ...x, url: x.url })}</div>
 <p class="subhead muted">${esc(x.provider)} pool · ${short(x.addr)}</p>
 <div class="tiles">${tiles}</div>
+${holdersHtml}
 ${info ? `<p>Holds ${tokenLink(info[1])} and ${tokenLink(info[2])}. Its account is on <a href="${accountHref(x.addr, '../../')}">its account page</a> and <a href="${lora.account(x.addr)}">Lora</a>.</p>` : ''}
 ${howFold(`<p>${x.rate > 0 ? `The rate is last week's fees as a yearly rate${x.farm > 0 ? ', plus the farm rate the exchange publishes' : ''}. Rates move with activity and are not a promise.` : 'No yearly rate here: the pool earned no fees this week, or it is a concentrated pool, whose yield depends on the range chosen.'}</p>`)}`;
   return page({ title: `${x.name} (${x.provider}) · ALGO Tables`, description: `${x.name} on ${x.provider}: its TVL and where to earn on it.`, depth: 2, active: 'Earn', body, meta });
@@ -2823,7 +2833,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { hayAssets = null, hayLinks = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolHolders = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
   HAYA = hayAssets?.by ?? {};
@@ -2831,6 +2841,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, lofty
   POOL_LINKED = new Set();
   EARN_POOLS = new Map((yields?.pools ?? []).map((r) => [String(r.addr ?? r.poolId), r]));
   PORT = portfolio?.tokens ?? {};
+  HOLD = poolHolders?.by ?? {};
   EARN_WAYS = new Map();
   for (const r of [...(yields?.stake ?? []), ...(yields?.lending ?? [])]) if (r.asset != null) EARN_WAYS.set(String(r.asset), [...(EARN_WAYS.get(String(r.asset)) ?? []), r]);
   HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
@@ -2917,6 +2928,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, lofty
   if (yields) {
     await writeOut(`${dir}/earn/index.html`, earnPage({ y: yields, pages: pageSet(tokens ?? { pages: [] }), meta, lend: lending ? lendingPage({ g: lending, tokens, meta, parts: true }) : '' }));
     await writeOut(`${dir}/data/earn.json`, { generatedAt: meta.generatedAt, ...yields });
+    await writeOut(`${dir}/data/pool-holders.json`, { generatedAt: meta.generatedAt, note: 'Accounts holding at least 1% of a pool\'s liquidity tokens, by pool account address.', by: {}, ...(poolHolders ?? {}) });
     const pageIdsE = pageSet(tokens ?? { pages: [] });
     for (const x of yields.pools) if (x.addr && x.provider !== 'Lofty') await writeOut(`${dir}/pool/${x.addr}/index.html`, poolPage({ x, pages: pageIdsE, meta }));
   }
