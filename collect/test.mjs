@@ -710,6 +710,14 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   const msg = await refreshHolders(Hs, [['POOLA', 1, 2, 50_000], ['SMALL', 1, 2, 500]], 1000, 5, 0);
   const rows = Hs.by.POOLA.rows;
   assert(/1 pools read/.test(msg) && rows.length === 3 && rows[0][0] === 'WHALE' && Math.abs(rows[0][1] - 0.5) < 1e-9 && rows.some((r) => r[0] === BURNA && r[2] === 1) && !rows.some((r) => r[0] === 'POOLA' || r[0] === 'FISH'), 'pool holders: shares of what was issued, the pool itself and under-1% accounts left out, the burn flagged');
+  globalThis.fetch = async (u) => {
+    if (/\/v2\/accounts\/TINYA/.test(String(u))) return new Response(JSON.stringify({ 'created-assets': [], assets: [{ 'asset-id': 5, amount: 1 }, { 'asset-id': 88, amount: '18446744073709000000' }] }));
+    if (/\/v2\/assets\/88$/.test(String(u))) return new Response(JSON.stringify({ params: { total: '18446744073709551615' } }));
+    return new Response(JSON.stringify({ balances: [{ address: 'TINYA', amount: '18446744073709000000' }, { address: 'LP1', amount: '300000' }] }));
+  };
+  await refreshHolders(Hs, [['TINYA', 1, 2, 50_000]], 1000, 5, 0);
+  assert(Hs.by.TINYA.lp === 88 && Hs.by.TINYA.rows.length === 1 && Hs.by.TINYA.rows[0][0] === 'LP1', 'a Tinyman pool is found by the liquidity token it holds nearly all of');
+  globalThis.fetch = async (u) => { urls.push(String(u)); return new Response('{}'); };
   const before = urls.length; await refreshHolders(Hs, [['POOLA', 1, 2, 50_000]], 1500, 5, 0);
   assert(urls.length === before && buildHolders(Hs).by.POOLA.holders[0].address === 'WHALE', 'a pool read today is not read again');
   globalThis.fetch = rf;

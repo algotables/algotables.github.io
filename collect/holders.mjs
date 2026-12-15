@@ -14,6 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // pools: [address, ..., ..., dollars] rows, as the Pact and Tinyman lists carry them.
 export async function refreshHolders(Hs, pools, nowSec, maxPools = 12, gap = 1000) {
+  if (Hs.v !== 2) { Hs.by = {}; Hs.v = 2; } // v1 could not find Tinyman's liquidity token
   const due = pools.filter((p) => p[3] >= FLOOR && !(Hs.by[p[0]]?.at > nowSec - DAY))
     .sort((a, b) => (Hs.by[a[0]]?.at ?? 0) - (Hs.by[b[0]]?.at ?? 0) || b[3] - a[3]);
   let read = 0;
@@ -22,9 +23,15 @@ export async function refreshHolders(Hs, pools, nowSec, maxPools = 12, gap = 100
     if (read) await sleep(gap);
     read++;
     const acc = await getJSON(`${ALGOD}/v2/accounts/${addr}`, { allow: [404] });
-    const made = acc?.['created-assets']?.[0];
-    const lp = made?.index;
-    if (!lp || !made.params?.total) { Hs.by[addr] = { lp: 0, rows: [], at: nowSec }; continue; }
+    // Pact's pool account creates its liquidity token; a Tinyman V2 pool holds nearly all of its (made elsewhere), so its holding above 9e18 marks it.
+    let made = acc?.['created-assets']?.[0];
+    let lp = made?.index;
+    if (!lp) {
+      lp = acc?.assets?.find((a) => BigInt(a.amount) > 9_000_000_000_000_000_000n)?.['asset-id'];
+      const info = lp ? await getJSON(`${ALGOD}/v2/assets/${lp}`, { allow: [404] }) : null;
+      made = info?.params ? { index: lp, params: info.params } : null;
+    }
+    if (!lp || !made?.params?.total) { Hs.by[addr] = { lp: 0, rows: [], at: nowSec }; continue; }
     const total = BigInt(made.params.total);
     const held = BigInt(acc.assets?.find((a) => a['asset-id'] === lp)?.amount ?? 0);
     const issued = total - held;
