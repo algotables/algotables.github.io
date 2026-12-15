@@ -463,7 +463,7 @@ button.buy:disabled { cursor: not-allowed; color: var(--ink-2); background: var(
 
 /* Earn page */
 .cta-row { margin: 22px 0 6px; }
-.buy.small { padding: 6px 14px; font-size: 0.85rem; white-space: nowrap; justify-content: center; min-width: 11.5em; box-sizing: border-box; }
+.buy.small { padding: 6px 14px; font-size: 0.85rem; white-space: nowrap; justify-content: center; min-width: 14em; box-sizing: border-box; }
 td .sub, th .sub { display: block; font-size: 0.8rem; margin-top: 2px; }
 .fold { margin: 18px 0; border: 1px solid var(--rule-2); border-radius: 14px; background: rgb(255 255 255 / 0.03); }
 .fold > summary { cursor: pointer; list-style: none; padding: 14px 18px; font-weight: 600; }
