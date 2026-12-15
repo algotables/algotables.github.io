@@ -1549,8 +1549,8 @@ function propertiesPage({ l, meta }) {
   const cash = (v) => `$${compact(v)}`;
   const stats = [
     [n0(l.properties), 'Properties', 'each one an Algorand token'],
-    [cash(l.invested), 'Total investment', 'across every property, as Lofty lists it'],
-    [cash(l.monthlyRent), 'Rent a month', 'across every property, as Lofty lists it'],
+    [cash(l.invested), 'Total investment', 'as Lofty lists it'],
+    [cash(l.monthlyRent), 'Rent a month', 'as Lofty lists it'],
     l.medianYield > 0 ? [`${n1(l.medianYield)}%`, 'Median projected rental yield', "Lofty's projection"] : null,
     l.rows.some((x) => x.zest > 0) ? [n0(l.rows.filter((x) => x.zest > 0).length), 'With a Zillow estimate', "not every property is on Zillow"] : null,
     l.poolUsd > 0 ? [cash(l.poolUsd), 'In trading pools', `${n0(l.pools)} pools`] : null,

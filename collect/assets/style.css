@@ -188,6 +188,7 @@ table.short:not(.open) tbody tr:nth-child(n+11) { display: none; }
 .updatebar [hidden] { display: none; }
 
 tr.mark td { background: color-mix(in srgb, var(--series-1) 9%, transparent); font-weight: 600; }
+tr.mark td.pin { background: color-mix(in srgb, var(--series-1) 9%, var(--surface)); } /* the pinned name must stay solid, or numbers scrolling under it show through */
 .subnav { display: flex; gap: 4px; margin: 20px 0 -16px -12px; }
 .subnav a { padding: 5px 12px; border-radius: 999px; color: var(--ink-2); text-decoration: none; font-size: 0.9rem; }
 .subnav a:hover { background: var(--rule); }
