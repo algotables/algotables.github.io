@@ -1223,3 +1223,39 @@ console.log('all checks passed; output in', dir);
   const v = valueLoan(kv, pools, ix, { 0: 1e10 }, 100);
   assert(v && v.colAssets[0][0] === 0 && v.colAssets[0][2] === 2_000_000 && v.borAssets.length === 0 && v.borrow === 0, 'a collateral-only loan is valued, with the amount of the underlying asset');
 }
+{
+  // Every internal link and every #anchor in the built site must land on a real page and a real id, so a change can't quietly break navigation.
+  const root = `${dir}/site`;
+  const files = (await readdir(root, { recursive: true })).filter((f) => f.endsWith('.html'));
+  const cache = new Map();
+  const text = async (f) => (cache.has(f) ? cache.get(f) : cache.set(f, existsSync(`${root}/${f}`) ? await readFile(`${root}/${f}`, 'utf8') : null).get(f));
+  const bad = [];
+  let seen = 0;
+  for (const f of files) {
+    const html = await text(f);
+    for (const m of html.matchAll(/<a [^>]*?href="([^"#?][^"]*|#[^"]+)"/g)) {
+      const href = m[1].replace(/&amp;/g, '&');
+      if (/^(https?:|mailto:|tel:|javascript:|\/\/|data:)/i.test(href)) continue;
+      seen++;
+      const [pathPart, hash] = [href.split('#')[0].split('?')[0], href.includes('#') ? href.slice(href.indexOf('#') + 1) : ''];
+      const here = f.split('/').slice(0, -1);
+      const parts = pathPart ? [...here, ...pathPart.split('/')] : [...here, f.split('/').pop()];
+      const out = [];
+      for (const p of parts) { if (p === '..') out.pop(); else if (p && p !== '.') out.push(p); }
+      let target = out.join('/');
+      if (!pathPart) target = f;
+      else if (pathPart.endsWith('/') || !/\.[a-z0-9]+$/i.test(out[out.length - 1] ?? '')) target = `${target}/index.html`.replace(/^\//, '');
+      if (!existsSync(`${root}/${target}`)) { bad.push(`${f} -> ${href}`); continue; }
+      if (hash && target.endsWith('.html')) {
+        const body = await text(target);
+        if (!body.includes(`id="${hash}"`) && !body.includes(`name="${hash}"`)) bad.push(`${f} -> ${href} (no #${hash})`);
+      }
+    }
+  }
+  assert(seen > 200 && bad.length === 0, `every internal link and anchor resolves (${seen} checked); broken: ${[...new Set(bad)].slice(0, 8).join('; ')}`);
+}
+{
+  const about = await readFile(`${dir}/site/about/index.html`, 'utf8');
+  const wl = await readFile(`${dir}/site/watchlist/index.html`, 'utf8');
+  assert(about.includes('Where the numbers come from') && about.includes('href="../methodology/"') && wl.includes('id="watchlist-out"') && about.includes('href="../about/"'), 'the About and Watchlist pages exist and the footer links About');
+}

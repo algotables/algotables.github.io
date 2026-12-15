@@ -207,7 +207,7 @@ ${stale}${nbText(body)}
 <footer class="wrap foot">
 <div class="foot-top">
 <div class="foot-brand"><img src="${r}assets/favicon.svg" alt="" width="36" height="36"><div><strong>ALGO Tables</strong><span>Every number straight from the Algorand chain.</span></div></div>
-<nav class="foot-links" aria-label="Footer"><a href="${r}data/index.html">Data</a><a href="${r}status/index.html">Status</a><a href="${r}methodology/index.html"${active === 'Method' ? ' aria-current="page"' : ''}>Method</a><a href="${REPO}">GitHub</a><a href="https://x.com/algotables">X</a></nav>
+<nav class="foot-links" aria-label="Footer"><a href="${r}about/index.html">About</a><a href="${r}data/index.html">Data</a><a href="${r}status/index.html">Status</a><a href="${r}methodology/index.html"${active === 'Method' ? ' aria-current="page"' : ''}>Method</a><a href="${REPO}">GitHub</a><a href="https://x.com/algotables">X</a></nav>
 </div>
 <p class="foot-live"><span class="pulse" aria-hidden="true"></span>Live through round ${n0(meta.round)}${meta.lastTime ? ` · ${utc(meta.lastTime)}` : ''} · refreshed every 15 minutes from Nodely's free API</p>
 <p class="foot-line">An independent, free, open-source project by a member of the Algorand community, for anyone who wants to see the chain for themselves. Not run by Algorand. Tips welcome at <a href="${r}lookup/?address=AT5FZJ3SMNUA5EBVFB65TJ4T4T6KJZUFTXQFRXITQKXFBIGHJLPETATYUM">algotables.algo</a>.</p>
@@ -581,16 +581,37 @@ function dataPage({ meta }) {
   const link = (f) => `<a href="${r}data/${f}">${esc(f)}</a>`;
   const body = `
 <h1>Data</h1>
-<p class="lede">Every table, as JSON or CSV. Free, no key, rebuilt about every 15 minutes.</p>
+<p class="lede">Every table, as JSON or CSV. Free, no key, rebuilt about every 15 minutes. Last rebuilt ${utc(meta.now)}.</p>
 ${table('data-files', [
     { key: 'page', label: 'Page', html: (x) => `<a href="${r}${x.href}">${esc(x.page)}</a>`, sort: (x) => x.page },
     { key: 'what', label: "What's in it", wrap: true },
     { key: 'files', label: 'Files', html: (x) => x.files.map(link).join('<br>'), phone: false, sort: (x) => x.files[0] },
   ], DATA_FILES, { sorted: { key: 'page', dir: 'ascending' }, sortable: false })}
+${howFold(`<p>Every file keeps the same address from one rebuild to the next, so it can be fetched straight from a page or a script: <code>https://algotables.github.io/data/&lt;file&gt;</code>. Any site may fetch them from the browser. Each table's page says how its numbers are made.</p>`, 'Using the files')}
 <h2>One file each</h2>
 <p>Each account, token and project page has its own file: <code>data/account/ADDRESS.json</code> for an account, <code>data/token/ID.json</code> for a token (with its daily transfers) and <code>data/project/SLUG.json</code> for an app project. The link is at the foot of the page. A file's <code>generatedAt</code> says when it was built.</p>
 <p class="downloads">Prices come from <a href="https://www.coingecko.com/">CoinGecko</a>; chain data from Nodely's public API. How each number is made is on <a href="${r}methodology/index.html">Method</a>.</p>`;
   return page({ title: 'Data · ALGO Tables', description: 'Every ALGO Tables download: JSON and CSV for each table, free and rebuilt every 15 minutes.', depth: 1, body, meta });
+}
+
+// A short page for a new visitor: what this is and where the numbers come from.
+function aboutPage({ meta }) {
+  const body = `
+${pageHero('ABOUT · THE ALGORAND CHAIN, IN TABLES', 'About', 'Free tables of what is happening on Algorand, read from the chain and rebuilt every 15 minutes.', [])}
+<div class="tiles">
+${tile('Every 15 minutes', 'Rebuilt', `last ${utc(meta.now)}`)}
+${tile('Free', 'No key, no sign-up', 'every table is a download too')}
+${tile('Open', 'Source on GitHub', 'anyone can check the code')}
+</div>
+<h2>Where the numbers come from</h2>
+<ul class="plain">
+<li><strong>Chain data:</strong> blocks, balances, tokens and apps, read from Nodely's public Algorand API.</li>
+<li><strong>Prices:</strong> ALGO and the other coins from Binance and CoinGecko; token and pool prices from Pact and Tinyman.</li>
+<li><strong>Staking, lending and earning:</strong> each protocol's own contracts, and Haystack for the buttons that open a deposit.</li>
+<li><strong>Everything else</strong> says where it is from on its own page, in the fold at the bottom.</li>
+</ul>
+<p class="downloads"><a href="${'../'}methodology/index.html">Method</a> · <a href="${'../'}data/index.html">Data</a> · <a href="${'../'}status/index.html">Status</a> · <a href="${REPO}">GitHub</a> · <a href="https://x.com/algotables">X</a></p>`;
+  return page({ title: 'About · ALGO Tables', description: 'What ALGO Tables is and where its numbers come from.', depth: 1, body, meta });
 }
 
 // Everything the visitor has starred, in one place. Built in their browser from the stars kept there.
@@ -1049,7 +1070,7 @@ function marketsPage({ mk, meta }) {
   const yearChange = where.find((w) => w.window === '1y')?.change;
   const body = `
 ${pageHero('MARKETS · ALGO AMONG THE LARGEST', 'Markets', 'ALGO next to the biggest coins in crypto, priced live.', [])}
-<p class="muted" id="markets-live">Live prices while this page is open.</p>
+<p class="muted" id="markets-live">Prices as of ${utc(mk.asOf)}. They turn live once the feed connects.</p>
 <h2>Where ALGO stands</h2>
 ${table('markets-algo', WHERE_COLUMNS, where, { sortable: false })}
 <h2>Price change</h2>
@@ -1314,7 +1335,7 @@ function technicalsPage({ tk, meta }) {
 ${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI and moving averages for ALGO, plainly read.", [])}
 <p class="curnote">Prices on this page stay in dollars: it measures ALGO's own price, the rate every other value converts at.</p>
 <div class="nc">
-<p class="muted" id="technicals-live">Ranges and the all-coins table follow the live price; the rest updates every 15 minutes.</p>
+<p class="muted" id="technicals-live">Ranges and the all-coins table follow the live price once it loads; the rest updates every 15 minutes.</p>
 ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 <h2>ALGO's range</h2>
 ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
@@ -2279,7 +2300,7 @@ ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) =>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.filter((t) => !isPoolToken(t)).slice(0, 500).map((t, k) => ({ ...t, rank: k + 1, price: PORT[t.id]?.[0] ?? null, depth: PORT[t.id]?.[1] ?? null })), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
 ${howFold(`<p>The last hour and last 24 hours roll forward with every update: new transfers come in and the oldest leave, so a token's count can fall as well as rise.</p>
-<p>Algorand tokens ranked by how often they move. Each one has its own page, and so does <a href="../token/0/">ALGO</a>. ${top ? `${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.` : ''}</p>\n<p>${W.tokens > 500 ? `The table shows the top 500 of ${n0(W.tokens)} assets that moved. ` : ''}${Object.keys(HAYA).length ? 'Badges are Haystack\'s, read from its API about once a day. A token with no badge has none from them.' : ''}</p>`)}
+<p>Algorand tokens ranked by how often they move. Each one has its own page, and so does <a href="${r}token/0/">ALGO</a>. ${top ? `${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.` : ''}</p>\n<p>${W.tokens > 500 ? `The table shows the top 500 of ${n0(W.tokens)} assets that moved. ` : ''}${Object.keys(HAYA).length ? 'Badges are Haystack\'s, read from its API about once a day. A token with no badge has none from them.' : ''}</p>`)}
 <p class="downloads">Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
 }
@@ -3041,6 +3062,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta, cross }));
   await writeOut(`${dir}/token/live/index.html`, liveTokenPage({ meta }));
   await writeOut(`${dir}/watchlist/index.html`, watchlistPage({ meta }));
+  await writeOut(`${dir}/about/index.html`, aboutPage({ meta }));
   await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
   // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
   // projects, and the apps listed on project pages.
