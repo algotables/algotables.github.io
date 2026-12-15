@@ -1258,7 +1258,7 @@ function technicalsPage({ tk, meta }) {
     { key: 'hi', label: 'High', num: true, fmt: techPrice },
     { key: 'fromHigh', label: 'From high', num: true, fmt: arrowed(1), tone: true },
     { key: 'fromLow', label: 'From low', num: true, fmt: arrowed(1), tone: true },
-    { key: 'pos', label: 'Where in the range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) },
+    { key: 'pos', label: 'Range position', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)) },
   ];
   const ind = (tf) => algo.ind[tf];
   const against = (v) => (v > 0 ? algo.price / v - 1 : null);
@@ -1285,10 +1285,10 @@ function technicalsPage({ tk, meta }) {
     { key: 'price', label: 'Price', num: true, fmt: techPrice, phone: false },
     { key: 'rsiH', label: 'RSI 1h', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)), phone: false },
     { key: 'rsiD', label: 'RSI 1d', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)) },
-    { key: 'vs50', label: 'Against 50-day average', num: true, fmt: arrowed(1), tone: true },
-    { key: 'vs200', label: 'Against 200-day average', num: true, fmt: arrowed(1), tone: true, phone: false },
+    { key: 'vs50', label: 'vs 50-day avg', num: true, fmt: arrowed(1), tone: true },
+    { key: 'vs200', label: 'vs 200-day avg', num: true, fmt: arrowed(1), tone: true, phone: false },
     { key: 'from1y', label: 'From 1-year high', num: true, fmt: arrowed(1), tone: true },
-    { key: 'pos1y', label: 'Where in the 1-year range', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)), phone: false },
+    { key: 'pos1y', label: '1-year range position', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)), phone: false },
     { key: 'fromAll', label: 'From all-time high', num: true, fmt: arrowed(1), tone: true, phone: false },
   ];
   const y = techRange(algo, '1y');
