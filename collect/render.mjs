@@ -1,5 +1,5 @@
 // Static HTML for every page, plus the data files. No framework: plain strings, escaped.
-import { cp } from 'node:fs/promises';
+import { cp, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeOut, toCSV } from './lib.mjs';
@@ -595,6 +595,29 @@ ${howFold(`<p>Every file keeps the same address from one rebuild to the next, so
 <p>Each account, token and project page has its own file: <code>data/account/ADDRESS.json</code> for an account, <code>data/token/ID.json</code> for a token (with its daily transfers) and <code>data/project/SLUG.json</code> for an app project. The link is at the foot of the page. A file's <code>generatedAt</code> says when it was built.</p>
 <p class="downloads">Prices come from <a href="https://www.coingecko.com/">CoinGecko</a>; chain data from Nodely's public API. How each number is made is on <a href="${r}methodology/index.html">Method</a>.</p>`;
   return page({ title: 'Data · ALGO Tables', description: 'Every ALGO Tables download: JSON and CSV for each table, free and rebuilt every 15 minutes.', depth: 1, body, meta });
+}
+
+// A plain-text index for AI assistants and scripts (the llms.txt convention): what the site is, its pages and every data file.
+export function llmsText() {
+  const lines = [
+    '# ALGO Tables',
+    '',
+    `> Free, independent tables of Algorand on-chain data, rebuilt every 15 minutes from the chain and public price feeds. Every table is also a JSON or CSV file with a stable address. Not run by Algorand. ${SITE_URL}`,
+    '',
+    '## Pages and their data',
+    '',
+    ...DATA_FILES.map((f) => `- [${f.page}](${SITE_URL}${f.href}): ${f.what}${f.files.length ? ` Files: ${f.files.map((x) => `${SITE_URL}data/${x}`).join(', ')}` : ''}`),
+    '',
+    '## More',
+    '',
+    `- [Data](${SITE_URL}data/): every download, with notes.`,
+    `- [Method](${SITE_URL}methodology/): how each number is made.`,
+    `- [Status](${SITE_URL}status/): whether each part of the collector is working.`,
+    `- [About](${SITE_URL}about/): what this is and where numbers come from.`,
+    `- [Search index](${SITE_URL}data/search.json): accounts, tokens, projects and apps that have a page.`,
+    '',
+  ];
+  return lines.join('\n');
 }
 
 // USDC on Algorand: the supply, how it moved, and where the large transfers went. Algorand's only officially supported stablecoin.
@@ -3096,6 +3119,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   await writeOut(`${dir}/watchlist/index.html`, watchlistPage({ meta }));
   if (HAS.usdc) await writeOut(`${dir}/usdc/index.html`, usdcPage({ st: lending.stables, flow: flows?.usdc ?? null, pages: pageSet(tokens), meta }));
   await writeOut(`${dir}/about/index.html`, aboutPage({ meta }));
+  await writeFile(`${dir}/llms.txt`, llmsText());
   await writeOut(`${dir}/lookup/index.html`, lookupPage({ meta, online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime }));
   // Everything with a page, for the search box: accounts, tokens (with decimals, for the lookup page),
   // projects, and the apps listed on project pages.

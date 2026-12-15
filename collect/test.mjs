@@ -1143,6 +1143,13 @@ assert(whaleHtml.includes(`id="lookup" data-address="${WHALE}"`) && !whaleHtml.i
 assert(labelledHtml.includes(`id="lookup" data-address="${proposers[2]}"`) && labelledHtml.includes('data-proposer="1"') && labelledHtml.includes('<h2>As a block proposer</h2>') && !labelledHtml.includes('<h2>The account now</h2>'), "a validator's page has the live panel before its proposer record, and no second 'account now'");
 assert(/data-generated="\d{4}-/.test(tokensHtml), 'pages say when their data was made, for the countdown');
 assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as sponsored');
+{
+  const llms = await readFile(`${dir}/site/llms.txt`, 'utf8');
+  assert(llms.startsWith('# ALGO Tables'), 'llms.txt names the site first');
+  assert(llms.includes('https://algotables.github.io/stake/'), 'llms.txt lists the pages');
+  assert(llms.includes('https://algotables.github.io/data/'), 'llms.txt points at the data files');
+  assert(!/undefined|NaN/.test(llms), 'llms.txt has no undefined or NaN');
+}
 console.log('all checks passed; output in', dir);
 
 // Long windows for tokens: days past the year fold into months and the 2y, 3y, 5y and All windows add them to the year's.
