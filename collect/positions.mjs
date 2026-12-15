@@ -127,40 +127,77 @@ export function dropToLiquidation(v) {
 }
 
 export const LADDER = [0.05, 0.1, 0.2, 0.3, 0.5];
-export const emptyPositions = () => ({ at: null, apps: {}, rows: [], ladder: [], top: [], debt: 0, owners: {} });
+export const emptyPositions = () => ({ at: null, apps: {}, rows: [], ladder: [], top: [], debt: 0, owners: {}, byApp: {}, run: null });
 export const MIN_OWNED = 1; // dollars of collateral plus borrows before a loan is kept for its owner's account page
 
-// Every loan of every loan app, valued now: about twenty requests. The loans worth listing (borrowing at
-// least $10, with health under 1.25) are kept, closest to liquidation first.
+// The scan is split by loan app and carried across runs: a run starts with the app read longest ago, or the one it
+// was part-way through (its next-page token is kept), reads until its Nodely allowance is used, and saves where it
+// got to. Before this, every run began with the same app and the last one was never reached. Each finished app is
+// kept whole in `byApp`; the totals the site shows add those up, once every app has been read at least once.
+const MIN_GAP = 2 * 3600; // an app read less than this long ago waits, so the allowance goes to other work
+const freshRun = (app) => ({
+  app: Number(app),
+  next: null,
+  A: { loans: 0, borrowers: 0, unpriced: 0, borrowed: 0, collateral: 0, below1: 0, below105: 0, below11: 0 },
+  ladder: LADDER.map((drop) => ({ drop, loans: 0, debt: 0 })),
+  top: [],
+  rows: [],
+  owners: {},
+});
+
+// The totals over every app's last finished read. Until all six have one, the earlier totals stay as they were.
+export function aggregatePositions(P) {
+  const by = Object.entries(P.byApp ?? {});
+  if (by.length < Object.keys(LOAN_APPS).length) return false;
+  const merged = {};
+  for (const [, r] of by) for (const [who, list] of Object.entries(r.owners ?? {})) (merged[who] ??= []).push(...list);
+  P.apps = Object.fromEntries(by.map(([app, r]) => [app, r.A]));
+  P.ladder = LADDER.map((drop, i) => ({ drop, loans: by.reduce((t, [, r]) => t + (r.ladder[i]?.loans ?? 0), 0), debt: by.reduce((t, [, r]) => t + (r.ladder[i]?.debt ?? 0), 0) }));
+  P.debt = by.reduce((t, [, r]) => t + r.A.borrowed, 0);
+  P.top = by.flatMap(([, r]) => r.top).sort((a, b) => b.borrowed - a.borrowed).slice(0, 10);
+  P.rows = by.flatMap(([, r]) => r.rows).sort((a, b) => a.health - b.health).slice(0, KEEP_ROWS);
+  P.at = Math.min(...by.map(([, r]) => r.at));
+  // Owners are rebuilt from the per-app reads every run, so they are not saved a second time.
+  Object.defineProperty(P, 'owners', { value: merged, enumerable: false, writable: true, configurable: true });
+  return true;
+}
+
+// Every loan of every loan app, valued now. The loans worth listing (borrowing at least $10, with health under
+// 1.25) are kept, closest to liquidation first.
 export async function refreshPositions(P, nowSec, reserveMs) {
+  P.byApp ??= {};
+  aggregatePositions(P);
   const [oracle, manager] = await Promise.all([globalState(ORACLE), globalState(POOL_MANAGER)]);
   const prices = oraclePrices(oracle);
   const indexes = poolIndexes(manager);
-  const rows = [];
-  const owners = {};
-  let cut = false;
-  const apps = {};
-  const loans = []; // every loan borrowing $10 or more, for who owes the most
-  const ladder = LADDER.map((drop) => ({ drop, loans: 0, debt: 0 }));
-  for (const app of Object.keys(LOAN_APPS)) {
-    if (spent(reserveMs)) return `stopped before app ${app}`;
+  const all = Object.keys(LOAN_APPS);
+  const order = [...all].sort((a, b) => (P.byApp[a]?.at ?? 0) - (P.byApp[b]?.at ?? 0));
+  if (P.run) order.unshift(...order.splice(order.indexOf(String(P.run.app)), 1));
+  const log = [];
+  for (const app of order) {
+    if (spent(reserveMs)) break;
+    if (P.run?.app !== Number(app) && P.byApp[app]?.at && nowSec - P.byApp[app].at < MIN_GAP) continue;
+    const run = P.run?.app === Number(app) ? P.run : freshRun(app);
     const pools = loanPools(await globalState(app));
-    const A = (apps[app] = { loans: 0, borrowers: 0, unpriced: 0, borrowed: 0, collateral: 0, below1: 0, below105: 0, below11: 0 });
-    let next = null;
+    const A = run.A;
+    let next = run.next;
+    let cut = false;
+    let pages = 0;
     do {
       const j = await getJSON(`${IDX}/v2/accounts?application-id=${app}&exclude=assets,created-assets,created-apps&limit=1000${next ? `&next=${encodeURIComponent(next)}` : ''}`);
+      pages++;
       for (const a of j.accounts ?? []) {
-        const s = (a['apps-local-state'] ?? []).find((l) => l.id === Number(app));
-        if (!s) continue;
+        const st = (a['apps-local-state'] ?? []).find((l) => l.id === Number(app));
+        if (!st) continue;
         const kv = {};
-        for (const k of s['key-value'] ?? []) kv[Buffer.from(k.key, 'base64').toString('latin1')] = k.value.bytes ? hexOf(k.value.bytes) : k.value.uint;
+        for (const k of st['key-value'] ?? []) kv[Buffer.from(k.key, 'base64').toString('latin1')] = k.value.bytes ? hexOf(k.value.bytes) : k.value.uint;
         const hasBorrow = kv.bb && !/^0*$/.test(kv.bb);
         const hasColl = kv.cb && !/^0*$/.test(kv.cb);
         if (!hasBorrow && !hasColl) continue;
         const v = valueLoan(kv, pools, indexes, prices, nowSec);
         const who = typeof kv.u === 'string' && kv.u.length === 64 ? encodeAddress(Buffer.from(kv.u, 'hex')) : null;
         // Every loan with something in it, collateral only or borrowing, is kept under its owner for the account pages.
-        if (v && who && v.coll + v.borrow >= MIN_OWNED) (owners[who] ??= []).push([Number(app), v.colAssets.map(([id, , amount]) => [id, amount]), v.borAssets.map(([id, , amount]) => [id, amount])]);
+        if (v && who && v.coll + v.borrow >= MIN_OWNED) (run.owners[who] ??= []).push([Number(app), v.colAssets.map(([id, , amount]) => [id, amount]), v.borAssets.map(([id, , amount]) => [id, amount])]);
         if (!hasBorrow) continue;
         A.borrowers++;
         if (!v) {
@@ -169,25 +206,30 @@ export async function refreshPositions(P, nowSec, reserveMs) {
         }
         if (v.borrow < MIN_BORROW || v.health == null) continue;
         A.loans++;
-        loans.push({ app: Number(app), escrow: a.address, owner: typeof kv.u === 'string' && kv.u.length === 64 ? encodeAddress(Buffer.from(kv.u, 'hex')) : null, borrowed: v.borrow, health: v.health });
+        run.top.push({ app: Number(app), escrow: a.address, owner: who, borrowed: v.borrow, health: v.health });
         A.borrowed += v.borrow;
         A.collateral += v.coll;
         if (v.health < 1) A.below1++;
         if (v.health < 1.05) A.below105++;
         if (v.health < 1.1) A.below11++;
         const drop = dropToLiquidation(v);
-        if (drop != null) for (const step of ladder) if (drop <= step.drop) (step.loans++, (step.debt += v.borrow));
-        if (v.health < SHOW_BELOW || (drop != null && drop < 0.2)) rows.push({ drop, app: Number(app), escrow: a.address, owner: typeof kv.u === 'string' && kv.u.length === 64 ? encodeAddress(Buffer.from(kv.u, 'hex')) : null, collateral: v.coll, borrowed: v.borrow, health: v.health, colAssets: v.colAssets.map(([id]) => id), borAssets: v.borAssets.map(([id]) => id), stable: Number(u64(kv.t ?? '', 0)) > 0 });
+        if (drop != null) for (const step of run.ladder) if (drop <= step.drop) (step.loans++, (step.debt += v.borrow));
+        if (v.health < SHOW_BELOW || (drop != null && drop < 0.2)) run.rows.push({ drop, app: Number(app), escrow: a.address, owner: who, collateral: v.coll, borrowed: v.borrow, health: v.health, colAssets: v.colAssets.map(([id]) => id), borAssets: v.borAssets.map(([id]) => id), stable: Number(u64(kv.t ?? '', 0)) > 0 });
       }
+      run.top = run.top.sort((a, b) => b.borrowed - a.borrowed).slice(0, 10);
+      run.rows = run.rows.sort((a, b) => a.health - b.health).slice(0, KEEP_ROWS);
       next = (j.accounts ?? []).length === 1000 ? j['next-token'] : null;
+      run.next = next;
     } while (next && !(cut = spent(reserveMs)));
+    if (next) {
+      P.run = run; // part-way: the next run carries on from this page
+      log.push(`${LOAN_APPS[app]} part-way (${pages} pages)`);
+      break;
+    }
+    P.byApp[app] = { at: nowSec, A: run.A, ladder: run.ladder, top: run.top, rows: run.rows, owners: run.owners };
+    if (P.run?.app === Number(app)) P.run = null;
+    log.push(`${LOAN_APPS[app]} done (${pages} pages)`);
   }
-  if (!cut) P.owners = owners;
-  P.at = nowSec;
-  P.apps = apps;
-  P.ladder = ladder;
-  P.debt = loans.reduce((t, l) => t + l.borrowed, 0);
-  P.top = loans.sort((a, b) => b.borrowed - a.borrowed).slice(0, 10);
-  P.rows = rows.sort((a, b) => a.health - b.health).slice(0, KEEP_ROWS);
-  return `${Object.values(apps).reduce((s, a) => s + a.loans, 0)} loans valued, ${P.rows.length} listed`;
+  const whole = aggregatePositions(P);
+  return `${log.join(', ') || 'nothing due'}${whole ? '' : '; totals wait for every app to be read once'}`;
 }

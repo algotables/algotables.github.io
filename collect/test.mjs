@@ -12,10 +12,10 @@ import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysM
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
-import { utcDay, addDays, runAllowance, getJSON } from './lib.mjs';
+import { utcDay, addDays, runAllowance, getJSON, budget } from './lib.mjs';
 import { DATA_FILES } from './render.mjs';
 import { refreshZillo, emptyZillo, sameHome } from './zillo.mjs';
-import { valueLoan, dropToLiquidation } from './positions.mjs';
+import { valueLoan, dropToLiquidation, refreshPositions, emptyPositions, aggregatePositions, LOAN_APPS } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
 import { refreshLofty, buildLofty } from './lofty.mjs';
@@ -647,6 +647,33 @@ const alphaApi = { at: 5, markets: [compactMarket({ title: 'Will it rain?', slug
 assert(alphaApi.markets[0].slug === 'will-it-rain' && alphaApi.markets[0].usdcDay === 30 && alphaApi.markets[0].alphaDay === 3000 && alphaApi.markets[0].options[0].p === 0.62 && alphaApi.markets[0].end === 4_000_000_000 && alphaKey("Will it rain?") === alphaKey('will  it RAIN'), 'Alpha markets are compacted: slug, odds as fractions, reward pools in dollars and ALPHA');
 assert(compactMarket({ title: 'Old', slug: 'old', endTs: 5 }, 1000) === null && compactMarket({ title: 'No slug', endTs: 4e9 }, 1000) === null, 'ended markets and markets without a link are dropped');
 assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing read');
+// The Folks loan scan carries on across runs and takes the app read longest ago first.
+{
+  const rf = globalThis.fetch; const seen = []; const saved = budget.maxBytes;
+  const reply = (body) => ({ ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body, headers: { get: () => null } });
+  globalThis.fetch = async (u) => {
+    u = String(u); seen.push(u);
+    if (/\/v2\/applications\//.test(u)) return reply({ application: { params: { 'global-state': [] } } });
+    if (u.includes('next=')) return reply({ accounts: [] });
+    budget.maxBytes = 0; // the allowance is gone after this page
+    return reply({ accounts: Array.from({ length: 1000 }, (_, i) => ({ address: `A${i}`, 'apps-local-state': [] })), 'next-token': 'page2' });
+  };
+  const P = emptyPositions(); const first = Object.keys(LOAN_APPS)[0]; const second = Object.keys(LOAN_APPS)[1];
+  await refreshPositions(P, 1_000_000, 0);
+  assert(P.run?.app === Number(first) && P.run.next === 'page2' && !P.byApp[first], 'a scan that runs out of allowance keeps where it got to');
+  budget.maxBytes = saved; seen.length = 0;
+  await refreshPositions(P, 1_000_900, 0);
+  assert(seen.some((x) => x.includes(`application-id=${first}`) && x.includes('next=page2')), 'the next run carries on from the saved page');
+  assert(P.byApp[first]?.at === 1_000_900 && P.run?.app === Number(second), 'a finished app is kept, and the scan moves on to the one read longest ago');
+  budget.maxBytes = saved; seen.length = 0;
+  await refreshPositions(P, 1_001_000, 0);
+  assert(!seen.some((x) => x.includes(`application-id=${first}`) && !x.includes('/v2/applications/')), 'an app read moments ago is left alone');
+  globalThis.fetch = rf; budget.maxBytes = saved;
+  const Q = emptyPositions(); const row = (b) => ({ at: 50, A: { loans: 1, borrowers: 1, unpriced: 0, borrowed: b, collateral: 2 * b, below1: 0, below105: 0, below11: 0 }, ladder: [0.05, 0.1, 0.2, 0.3, 0.5].map((drop) => ({ drop, loans: 1, debt: b })), top: [{ borrowed: b, health: 1.5 }], rows: [], owners: { W: [[1, [], []]] } });
+  Q.byApp = { 1: row(10) }; assert(!aggregatePositions(Q) && Q.debt === 0, 'totals wait until every loan app has been read');
+  Q.byApp = Object.fromEntries(Object.keys(LOAN_APPS).map((a, i) => [a, row(10 + i)]));
+  assert(aggregatePositions(Q) && Q.debt === 75 && Q.ladder[0].loans === 6 && Q.top[0].borrowed === 15 && Q.owners.W.length === 6 && !Object.keys(Q).includes('owners') && Q.at === 50, 'totals add up every app, and owners are not saved twice');
+}
 // Haystack's price markets: a key is needed, a market is read once and kept half an hour, finished ones are dropped.
 {
   const rf = globalThis.fetch; const urls = []; const keys = [];
