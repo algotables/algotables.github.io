@@ -1,7 +1,7 @@
 // Haystack's view of each token: whether it is trusted, verified or suspicious, and any warning that recent trading
 // looks manipulated. Read from Haystack's documented asset list, ten tokens a request,
 // with the API key in the HAYSTACK_API_KEY secret. A token is read again after a day.
-import { getJSON, spent } from './lib.mjs';
+import { getJSON, outOfTime } from './lib.mjs';
 
 const API = 'https://api.hay.app/api/assets';
 const DAY = 86400;
@@ -30,7 +30,7 @@ export async function refreshHayAssets(H, ids, nowSec, key = process.env.HAYSTAC
   let requests = 0;
   let read = 0;
   for (let i = 0; i < due.length && requests < maxRequests; i += 10) {
-    if (spent(30_000)) break;
+    if (outOfTime(30_000)) break; // Haystack is not Nodely: only the clock counts
     const batch = due.slice(i, i + 10);
     requests++;
     let j;
