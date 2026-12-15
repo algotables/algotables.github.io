@@ -1164,7 +1164,7 @@ assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as
 {
   const cmp = await readFile(`${dir}/site/tokens/compare/index.html`, 'utf8').catch(() => '');
   const tp = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
-  assert(cmp.includes('id="tcompare"') && cmp.includes('Compare tokens') && tp.includes('tokens/compare/?a=100'), 'the token compare page exists and token pages link to it');
+  assert(cmp.includes('id="tcompare"') && cmp.includes('Compare tokens') && tp.includes('tokens/compare/?a=100') && (await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('tokens/compare/'), 'the token compare page exists and the Tokens page and token pages link to it');
 }
 console.log('all checks passed; output in', dir);
 

@@ -2330,6 +2330,7 @@ ${pageHero('TOKENS · ALGORAND IS BUSY', 'Tokens', 'Every transfer, every token,
 ${switcher}
 ${tokenCoverage(tokens, w, meta)}
 ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), monthly: monthsFor(w, tokens.monthly, W.coverage.from), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
+<p class="links"><a href="${r}tokens/compare/">Compare two tokens</a></p>
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.filter((t) => !isPoolToken(t)).slice(0, 500).map((t, k) => ({ ...t, rank: k + 1, price: PORT[t.id]?.[0] ?? null, depth: PORT[t.id]?.[1] ?? null })), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
@@ -2908,7 +2909,7 @@ ${table('cross-checks', [
 <h2>Search</h2>
 <ul>
 <li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, and so does a link to an account without a page, such as a smaller one on Flows. Your browser asks Nodely's public API for it directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
-<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows, Markets, Properties and Earn adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on. The Watchlist page also shows what each is worth or paying now, and how much it has moved since you last looked (a reading kept in your browser, renewed every 12 hours).</li>
+<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows, Markets, Properties and Earn adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
 <li><strong>Sorting</strong> a table by a column puts it in the address, so a copied link opens the table sorted the same way, and the time-window links keep it.</li>
 <li><strong>Long tables</strong> show their first 100 rows, in whatever order they're sorted, with a button under them for the rest. Every row is on the page, so a table's find box, sorting and the watchlist reach all of them; the button remembers your choice per table.</li>
 </ul>
