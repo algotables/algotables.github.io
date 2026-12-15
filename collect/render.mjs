@@ -115,6 +115,8 @@ const hayLinkLine = (id) => {
 };
 const WARN_TEXT = { caution: 'Haystack flags recent trading in this token as unusual: be careful.', warning: 'Haystack warns that recent trading in this token looks manipulated.' };
 let POOL_LINKED = new Set(); // pools shown on a token page without an Earn row: they get a plain pool page too
+let PORT = {}; // id -> [price in ALGO, pool depth in ALGO, decimals, unit], the same file the account pages value holdings with
+let EARN_WAYS = new Map(); // asset id -> its staking and lending rows on Earn
 let EARN_POOLS = new Map(); // address (or Lofty pool id) -> the Earn row, for rates and pool pages
 let HAS = { earn: false, properties: false, predictions: false }; // pages that exist this run, so the menu never links to one that doesn't
 const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
@@ -1493,7 +1495,7 @@ function poolPage({ x, pages, meta }) {
 <p class="subhead muted">${esc(x.provider)} pool · ${short(x.addr)}</p>
 <div class="tiles">${tiles}</div>
 ${info ? `<p>Holds ${tokenLink(info[1])} and ${tokenLink(info[2])}. Its account is on <a href="${accountHref(x.addr, '../../')}">its account page</a> and <a href="${lora.account(x.addr)}">Lora</a>.</p>` : ''}
-<p class="downloads">${x.rate > 0 ? `The rate is last week's fees as a yearly rate${x.farm > 0 ? ', plus the farm rate the exchange publishes' : ''}. Rates move with activity and are not a promise.` : 'A yearly rate is shown on pools with $10K or more in them and a measured rate.'}</p>`;
+${howFold(`<p>${x.rate > 0 ? `The rate is last week's fees as a yearly rate${x.farm > 0 ? ', plus the farm rate the exchange publishes' : ''}. Rates move with activity and are not a promise.` : 'No yearly rate here: the pool earned no fees this week, or it is a concentrated pool, whose yield depends on the range chosen.'}</p>`)}`;
   return page({ title: `${x.name} (${x.provider}) · ALGO Tables`, description: `${x.name} on ${x.provider}: its TVL and where to earn on it.`, depth: 2, active: 'Earn', body, meta });
 }
 
@@ -1675,7 +1677,7 @@ function hayMarketPage({ x, meta }) {
 <div class="title-row"><h1>${esc(name)}</h1><a class="buy" href="${esc(url)}" rel="noopener" target="_blank">Trade on Haystack<span aria-hidden="true">↗</span></a></div>
 <p class="subhead muted">Prediction market on Haystack${x.cat ? ` · ${esc(x.cat)}` : ''}</p>
 <div class="tiles">${tiles}</div>
-<p class="downloads">Each side of this market bets on whether the price is higher or lower when the window ends. The leading side is the one with more money behind it, which is a split of the pool, not a probability. Figures are Haystack's own, from its public API, read about every half hour. Odds are not a promise.</p>`;
+${howFold(`<p>Each side of this market bets on whether the price is higher or lower when the window ends. The leading side is the one with more money behind it, which is a split of the pool, not a probability. Figures are Haystack's own, from its public API, read about every half hour. Odds are not a promise.</p>`)}`;
   return page({ title: `${name} · ALGO Tables`, description: `${name}: an open prediction market on Haystack, with what is in it and where to trade it.`, depth: 2, active: 'Predictions', body, meta });
 }
 
@@ -1701,7 +1703,7 @@ function predictionPage({ x, meta }) {
 <div class="tiles">${tiles}</div>
 ${x.choices?.length ? `<h2>Options</h2>\n${table('prediction-options', optCols, x.choices, { sorted: { key: 'p', dir: 'descending' } })}` : ''}
 ${rewarded ? `<h2>Earn on it</h2>\n<p>Alpha Arcade pays for resting orders near this market's midpoint: ${x.usdcDay > 0 ? `a reward pool of $${n0(x.usdcDay)} USDC a day` : ''}${x.usdcDay > 0 && x.alphaDay > 0 ? ' and ' : ''}${x.alphaDay > 0 ? `${n0(x.alphaDay)} ALPHA a day` : ''}, shared by those who qualify. It is a pool, not a yearly rate. <a class="buy small" href="${esc(url)}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a></p>` : ''}
-<p class="downloads">USDC held is read from the chain; links, odds and reward pools are Alpha Arcade's own. Odds are not a promise.</p>`;
+${howFold(`<p>USDC held is read from the chain; links, odds and reward pools are Alpha Arcade's own. Odds are not a promise.</p>`)}`;
   return page({ title: `${x.title} · ALGO Tables`, description: `${x.title}: an open prediction market on Algorand, with what is in it and where to trade it.`, depth: 2, active: 'Predictions', body, meta });
 }
 
@@ -2172,6 +2174,8 @@ function tokenColumns(w, link) {
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) },
     { key: 'share', label: 'Share of all transfers', num: true, fmt: share, phone: false },
+    { key: 'price', label: 'Price (ALGO)', num: true, fmt: (v) => (v > 0 ? sig4.format(v) : '—'), phone: false },
+    { key: 'depth', label: 'Pool depth (ALGO)', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
   ];
 }
 
@@ -2204,7 +2208,7 @@ ${tokenCoverage(tokens, w, meta)}
 ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), monthly: monthsFor(w, tokens.monthly, W.coverage.from), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
-${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.filter((t) => !isPoolToken(t)).slice(0, 500).map((t, k) => ({ ...t, rank: k + 1 })), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
+${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.filter((t) => !isPoolToken(t)).slice(0, 500).map((t, k) => ({ ...t, rank: k + 1, price: PORT[t.id]?.[0] ?? null, depth: PORT[t.id]?.[1] ?? null })), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
 ${howFold(`<p>Algorand tokens ranked by how often they move. Each one has its own page, and so does <a href="../token/0/">ALGO</a>. ${top ? `${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.` : ''}</p>\n<p>${W.tokens > 500 ? `The table shows the top 500 of ${n0(W.tokens)} assets that moved. ` : ''}${Object.keys(HAYA).length ? 'Badges are Haystack\'s, read from its API about once a day. A token with no badge has none from them.' : ''}</p>`)}
 <p class="downloads">Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
@@ -2257,9 +2261,11 @@ function poolsSection(p) {
     })
     .sort((a, b) => b.usd - a.usd)
     .slice(0, 20);
-  if (!rows.length) return '';
+  const ways = (EARN_WAYS.get(String(p.id)) ?? []).map((r) => ({ name: r.provider, sub: '', provider: '', addr: null, rate: r.rate, how: r.how, usd: r.usd, url: r.url, cta: r.cta ?? 'Earn on Haystack' }));
+  const waysHtml = ways.length ? `<h2>Stake and lend</h2>\n${table('ways', poolColumns('../../'), ways, { sorted: { key: 'rate', dir: 'descending' } })}\n` : '';
+  if (!rows.length) return waysHtml;
   for (const r of rows) if (r.addr && !EARN_POOLS.has(r.addr)) POOL_LINKED.add(r.addr);
-  return `<h2>Liquidity pools</h2>
+  return `${waysHtml}<h2>Liquidity pools</h2>
 <p>Where ${esc(p.unit || p.name || 'this token')} trades: the biggest pools it is in, named by the pair, on Tinyman and Pact. TVL is what each pool holds, at the exchange's own prices; the yearly rate is shown where it is measured, as on Earn.</p>
 ${table('pools', poolColumns('../../'), rows, { sorted: { key: 'usd', dir: 'descending' } })}`;
 }
@@ -2383,7 +2389,6 @@ function tokenPage({ p, tokens, meta, property = null }) {
 ${buy.note}
 ${HAYA[p.id]?.s ? `<p class="notice">${WARN_TEXT[HAYA[p.id].s]} <span class="muted">From Haystack.</span></p>` : ''}
 <p class="subhead muted">${pb ? `${pb.sub} · ` : ''}${!pb && p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>${pb ? `${pb.facts ? `<p class="muted">${pb.facts}</p>` : ''}<p class="lede">${pb.intro}</p><div class="tiles">${pb.tiles}</div>` : ''}
-${finding}
 <p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.${hayLinkLine(p.id)}</p>
 <div class="tiles">
 ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActive(w24.rank)} of any token` : '')}
@@ -2823,6 +2828,9 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, lofty
   HAYL = hayLinks?.by ?? {};
   POOL_LINKED = new Set();
   EARN_POOLS = new Map((yields?.pools ?? []).map((r) => [String(r.addr ?? r.poolId), r]));
+  PORT = portfolio?.tokens ?? {};
+  EARN_WAYS = new Map();
+  for (const r of [...(yields?.stake ?? []), ...(yields?.lending ?? [])]) if (r.asset != null) EARN_WAYS.set(String(r.asset), [...(EARN_WAYS.get(String(r.asset)) ?? []), r]);
   HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));

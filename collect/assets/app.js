@@ -662,6 +662,10 @@ if (lookup) {
         const fmt = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: n < 10 ? Math.max(d, 4) : d });
         let P;
         try { P = await (await fetch(`${root}data/portfolio.json`)).json(); } catch { status.textContent = "Couldn't load the price list just now."; return; }
+        let tiers = {};
+        try { tiers = (await (await fetch(`${root}data/token-verification.json`)).json()).tokens ?? {}; } catch { /* no badges this time */ }
+        const tierLabel = { trusted: 'Trusted', verified: 'Verified', suspicious: 'Suspicious' };
+        const badge = (id) => (tiers[id]?.v ? el('span', { className: `vbadge vbadge-${tiers[id].v}`, title: 'Verification from Haystack', textContent: tierLabel[tiers[id].v] }) : '');
         const raw = new Map(held.map((h) => [h['asset-id'], h.amount]));
         const inside = new Map(); // raw amounts of each token inside liquidity tokens held
         const lps = new Set();
@@ -721,12 +725,12 @@ if (lookup) {
         rows.sort((a, b) => b.value - a.value || a.id - b.id);
         const total = rows.reduce((n, r) => n + r.value, 0);
         const spotTotal = rows.reduce((n, r) => n + r.spot, 0);
-        status.textContent = `${rows.length.toLocaleString('en-US')} valued ${rows.length === 1 ? 'holding' : 'holdings'}, worth about ${fmt(total)} ALGO if sold into their pools (${fmt(spotTotal)} ALGO at spot prices).`;
+        status.textContent = `${rows.length.toLocaleString('en-US')} valued ${rows.length === 1 ? 'holding' : 'holdings'}, worth about ${fmt(total)} ALGO.`;
         const num = (text) => el('td', { className: 'num', textContent: text });
         box.append(el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }), el('th', { scope: 'col', className: 'num', textContent: 'Price (ALGO)' }), el('th', { scope: 'col', className: 'num', textContent: 'Value (ALGO)' }), el('th', { scope: 'col', className: 'num', textContent: 'Spot value (ALGO)' }))), el('tbody', {}, ...rows.map((r) => el('tr', {},
-          el('td', {}, r.id === 0 ? el('span', { className: 'tok', textContent: 'ALGO' }) : el('a', { className: 'tok', href: tokens.has(r.id) ? `${root}token/${r.id}/` : `${root}token/live/?id=${r.id}`, textContent: r.unit || `ASA ${r.id}` }), ...(r.pools > 0 ? [el('span', { className: 'muted sub', textContent: `${fmt(r.held, 2)} held, ${fmt(r.pools, 2)} inside liquidity tokens` })] : [])),
+          el('td', {}, r.id === 0 ? el('a', { className: 'tok', href: `${root}token/0/`, textContent: 'ALGO' }) : el('a', { className: 'tok', href: tokens.has(r.id) ? `${root}token/${r.id}/` : `${root}token/live/?id=${r.id}`, textContent: r.unit || `ASA ${r.id}` }), badge(r.id), ...(r.pools > 0 ? [el('span', { className: 'muted sub', textContent: `${fmt(r.held, 2)} held, ${fmt(r.pools, 2)} inside liquidity tokens` })] : [])),
           num(fmt(r.amount, 2)), num(r.id === 0 ? '1' : fmt(r.price)), num(fmt(r.value)), num(fmt(r.spot))))))),
-        el('p', { className: 'downloads', textContent: `Only tokens with at least $${P.minDepthUsd.toLocaleString('en-US')} of liquidity on one side of their pools are valued${unvalued ? `; ${unvalued.toLocaleString('en-US')} other ${unvalued === 1 ? 'token is' : 'tokens are'} left out` : ''}. Pact and Tinyman liquidity tokens are counted as the tokens inside them. Value is what the amount would fetch sold into the pools, so a large holding of a thinly traded token is worth less than price times amount (the spot value). It's an estimate of liquidity, not a bid. Prices read ${P.asOf ? new Date(P.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'recently'}.` }));
+        el('details', { className: 'fold how' }, el('summary', { textContent: 'How holdings are valued' }), el('p', { textContent: `Only tokens with at least $${P.minDepthUsd.toLocaleString('en-US')} of liquidity on one side of their pools are valued${unvalued ? `; ${unvalued.toLocaleString('en-US')} other ${unvalued === 1 ? 'token is' : 'tokens are'} left out` : ''}. Pact and Tinyman liquidity tokens are counted as the tokens inside them. Value is what the amount would fetch sold into the pools, so a large holding of a thinly traded token is worth less than price times amount (the spot value). It's an estimate of liquidity, not a bid. Prices read ${P.asOf ? new Date(P.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'recently'}.` })));
       })();
     }
     // Folks Finance loans: collateral and borrows live in a loan account, so they are not among the wallet's holdings.

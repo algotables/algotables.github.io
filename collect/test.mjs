@@ -853,6 +853,7 @@ assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>
 assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {
   const yieldHtml = await readFile(`${dir}/site/earn/index.html`, 'utf8');
+  { const tk = await readFile(`${dir}/site/tokens/index.html`, 'utf8'); assert(tk.includes('Price (ALGO)') && tk.includes('Pool depth (ALGO)'), 'the Tokens table shows price and pool depth'); }
   assert(yieldHtml.includes('href="../token/0/"'), 'a Stake or Lend row links to its token page');
   const names = yieldFixture.rows.map((r) => r.name);
   assert(!names.includes('DUST') && !names.includes('OLD') && yieldFixture.rows.find((r) => r.name === 'X/Y')?.rate === 0 && yieldFixture.rows.every((r) => r.url.startsWith('https://hay.app/') || r.cta), 'earn lists every pool of $10K or more (a concentrated or fee-less one with no rate), not tiny or deprecated ones, each pointing at a Haystack page; only rated ones count as ways');
