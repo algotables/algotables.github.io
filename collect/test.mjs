@@ -21,6 +21,7 @@ import { buildCross } from './crosscheck.mjs';
 import { refreshLofty, buildLofty } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions } from './defi.mjs';
+import { emptyHayLinks, refreshHayLinks, buildHayLinks, cleanLink } from './haylinks.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets, compactHayAsset } from './hayassets.mjs';
 import { emptyHayMarkets, refreshHayMarkets, buildHayMarkets, compactHayMarket } from './haymarkets.mjs';
 import { buildDefi, refreshHaystackPages, tallyFeesIn } from './defi.mjs';
@@ -695,6 +696,22 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   assert(compactHayAsset({ verified: 'bogus' }).v === null, 'only the three tiers count');
   globalThis.fetch = rf;
 }
+// Haystack's token links: one token a request, plain https links on the right hosts, a week before a token is read again.
+{
+  const rf = globalThis.fetch; const urls = [];
+  globalThis.fetch = async (u) => { urls.push(String(u)); const id = String(u).match(/asset=(\d+)/)[1]; if (id === '9') return new Response('{}', { status: 404 }); return new Response(JSON.stringify({ Url: `https://site${id}.example/`, twitterUrl: id === '2' ? 'javascript:alert(1)' : 'https://x.com/tok' + id, telegramUrl: 'https://evil.example/t', discordUrl: 'https://discord.gg/abc' }), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  const H = emptyHayLinks();
+  assert(await refreshHayLinks(H, ['1'], 1000, undefined) === 'no key' && !urls.length, 'links need a key');
+  const msg = await refreshHayLinks(H, ['1', '2', '9', '4', '5'], 1000, 'k', 3, 0);
+  assert(urls.length === 3 && /asset=\d+$/.test(urls[0]) && /3 tokens read, 2 waiting/.test(msg), 'one token a request, a few a run');
+  assert(H.by['1'].w === 'https://site1.example/' && H.by['1'].x === 'https://x.com/tok1' && H.by['1'].d === 'https://discord.gg/abc' && !H.by['1'].t && !H.by['2'].x && Object.keys(H.by['9']).join() === 'at', 'links kept only on plain https and the right host; a 404 is remembered as none');
+  const before = urls.length; await refreshHayLinks(H, ['1', '2', '9'], 2000, 'k', 3, 0);
+  assert(urls.length === before, 'a token read this week is not read again');
+  assert(cleanLink('w', 'http://a.example/') === null && cleanLink('w', 'https://user:pw@a.example/') === null && cleanLink('w', 'https://1.2.3.4/') === null && cleanLink('x', '@tok') === 'https://x.com/tok', 'no http, logins or bare addresses; a bare X handle becomes a link');
+  const B = buildHayLinks(H, { by: { 1: { v: 'suspicious', s: null } } });
+  assert(!B.by['1'] && B.by['2'].w && !B.by['9'], 'none for a suspicious token or one without links');
+  globalThis.fetch = rf;
+}
 // Haystack's price markets: a key is needed, a market is read once and kept half an hour, finished ones are dropped.
 {
   const rf = globalThis.fetch; const urls = []; const keys = [];
@@ -715,7 +732,7 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
 }
 const predictionsFixture = buildPredictions({ alpha: { at: 5, open: [{ title: 'Will it rain?', id: 1, end: 4_000_000_000, usd: 1234.5, options: 1 }, { title: 'Unlisted', id: 2, end: 4_000_000_000, usd: 10, options: 1 }] } }, 1000, alphaApi);
 assert(predictionsFixture.count === 2 && predictionsFixture.rows[0].slug === 'will-it-rain' && !predictionsFixture.rows[1].slug, 'predictions counts open markets');
-await renderSite(`${dir}/site`, { hayAssets: { by: { 100: { v: 'verified', s: null }, 200: { v: 'suspicious', s: 'warning' } } }, lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+await renderSite(`${dir}/site`, { hayLinks: { by: { 100: { w: 'https://tok.example/', x: 'https://x.com/tok' } } }, hayAssets: { by: { 100: { v: 'verified', s: null }, 200: { v: 'suspicious', s: 'warning' } } }, lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
@@ -745,6 +762,7 @@ assert(tokensHtml.includes('href="../tokens/7d/"') && (await readFile(`${dir}/si
 const token100 = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
 const token200 = await readFile(`${dir}/site/token/200/index.html`, 'utf8');
 assert(token100.includes('<h2>Liquidity pools</h2>') && token100.includes('TOK/ALGO') && token100.includes('Pact pool') && token100.includes('TOK/200') && token100.includes('id="holder-search"') && !token100.includes('aria-current="page">Tokens'), 'a token page lists its pools by pair, has a holder search, and does not light up Tokens in the menu');
+assert(token100.includes('Project links, as its project gave them to Haystack: <a href="https://tok.example/" rel="nofollow noopener" target="_blank">Website</a> · <a href="https://x.com/tok"'), 'a token page shows its project links');
 assert(token100.includes(`href="../../pool/${B}/"`), "a pool without an Earn row links to its own pool page");
 const plainPool = await readFile(`${dir}/site/pool/${B}/index.html`, "utf8");
 assert(plainPool.includes("TOK/200") && !plainPool.includes("Yearly rate") && plainPool.includes("hay.app/pools/tinyman/"), "a pool page for a pool with no measured rate shows its TVL and a Haystack link, without a rate tile");

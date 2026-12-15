@@ -100,10 +100,18 @@ const stakerTitle = (x) => `${x.name}, ${x.pool ? `pool ${x.pool.pool}` : x.note
 let POOLS = { pools: {}, units: {}, hay: {} };
 // Haystack's verification tier and trading warning for each token, id -> { v, s }.
 let HAYA = {};
+let HAYL = {};
 const TIER_LABEL = { trusted: 'Trusted', verified: 'Verified', suspicious: 'Suspicious' };
 const hayBadge = (id) => {
   const a = HAYA[id];
   return a?.v ? `<span class="vbadge vbadge-${a.v}" title="Verification from Haystack">${TIER_LABEL[a.v]}</span>` : '';
+};
+// A token's project links, as its project gave them to Haystack: shown only for plain https links, never for a token Haystack calls suspicious.
+const LINK_LABEL = { w: 'Website', x: 'X', t: 'Telegram', d: 'Discord' };
+const hayLinkLine = (id) => {
+  const L = HAYL[id];
+  const parts = L ? Object.keys(LINK_LABEL).filter((k) => L[k]).map((k) => `<a href="${esc(L[k])}" rel="nofollow noopener" target="_blank">${LINK_LABEL[k]}</a>`) : [];
+  return parts.length ? ` Project links, as its project gave them to Haystack: ${parts.join(' · ')}.` : '';
 };
 const WARN_TEXT = { caution: 'Haystack flags recent trading in this token as unusual: be careful.', warning: 'Haystack warns that recent trading in this token looks manipulated.' };
 let POOL_LINKED = new Set(); // pools shown on a token page without an Earn row: they get a plain pool page too
@@ -511,7 +519,7 @@ export const DATA_FILES = [
   { page: 'Staking ways', href: 'stake/ways/', what: 'The ways to stake ALGO (a node, a Réti pool, liquid staking and others) with their fees, size and yearly rates.', files: ['staking.json', 'staking.csv'] },
   { page: 'Réti validators', href: 'stake/reti/', what: "Réti Pooling's validators: pools, staked ALGO, commission and limits.", files: ['reti.json', 'reti.csv'] },
   { page: 'Tokens', href: 'tokens/', what: 'Token transfers, wallets and ranks for every window, from the last hour to all time.', files: ['tokens.json', 'tokens.csv'] },
-  { page: 'Tokens', href: 'tokens/', what: 'Which tokens carry a trusted, verified or suspicious badge from Haystack, and any trading warning.', files: ['token-verification.json'] },
+  { page: 'Tokens', href: 'tokens/', what: 'Which tokens carry a trusted, verified or suspicious badge from Haystack, and any trading warning.', files: ['token-verification.json', 'token-links.json'] },
   { page: 'Apps', href: 'apps/', what: 'App calls, wallets and ranks for apps and the projects they belong to, for every window.', files: ['apps.json', 'apps.csv', 'app-projects.csv'] },
   { page: 'Accounts', href: 'accounts/', what: 'Every account holding over 1 million ALGO: balance, share, status, and what it is.', files: ['accounts.json', 'accounts.csv'] },
   { page: 'Builders', href: 'builders/', what: 'Projects tagged algorand on GitHub: how many were updated this month and the busiest ones, from GitHub.', files: ['builders.json'] },
@@ -2388,7 +2396,7 @@ ${HAYA[p.id]?.s ? `<p class="notice">${WARN_TEXT[HAYA[p.id].s]} <span class="mut
 <p class="subhead muted">${pb ? `${pb.sub} · ` : ''}${!pb && p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>${pb ? `${pb.facts ? `<p class="muted">${pb.facts}</p>` : ''}<p class="lede">${pb.intro}</p><div class="tiles">${pb.tiles}</div>` : ''}
 ${finding}
 <p class="lede">How often this token moves, who holds the most, and how it's set up.</p>
-<p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.</p>
+<p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.${hayLinkLine(p.id)}</p>
 <div class="tiles">
 ${tile('Transfers, last 24 hours', n0(w24.transfers), w24.rank ? `the ${mostActive(w24.rank)} of any token` : '')}
 ${tile('Active wallets, last 24 hours', n0(w24.wallets))}
@@ -2824,10 +2832,11 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { hayAssets = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { hayAssets = null, hayLinks = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
   HAYA = hayAssets?.by ?? {};
+  HAYL = hayLinks?.by ?? {};
   POOL_LINKED = new Set();
   EARN_POOLS = new Map((yields?.pools ?? []).map((r) => [String(r.addr ?? r.poolId), r]));
   HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
@@ -2881,6 +2890,7 @@ export async function renderSite(dir, { hayAssets = null, lofty = null, predicti
   if (quantum) for (const w of Object.keys(quantum.windows)) await writeOut(`${dir}/${quantumPath(w)}`, quantumPage({ qm: quantum, w, meta }));
   else await writeOut(`${dir}/quantum/index.html`, quantumPendingPage({ meta }));
   await writeOut(`${dir}/bonfire/index.html`, burnList ? bonfirePage({ bl: burnList, meta }) : bonfirePendingPage({ meta }));
+  if (hayLinks) await writeOut(`${dir}/data/token-links.json`, { generatedAt: meta.generatedAt, note: "Each token's project links (website, X, Telegram, Discord) as its project gave them to Haystack. Only plain https links; none for tokens Haystack calls suspicious or warns about.", tokens: hayLinks.by });
   if (hayAssets) await writeOut(`${dir}/data/token-verification.json`, { generatedAt: meta.generatedAt, note: "Haystack's verification tier for a token (trusted, verified or suspicious), and its trading warning where one is current. Tokens with neither are left out.", tokens: hayAssets.by });
   if (burnList) await writeOut(`${dir}/data/burn-tokens.json`, { generatedAt: meta.generatedAt, ...burnList });
   // Written even before the first loan scan finishes (empty), so the Data page's link never leads to a missing file.

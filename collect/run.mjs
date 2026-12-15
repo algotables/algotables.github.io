@@ -24,6 +24,7 @@ import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs'
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets } from './hayassets.mjs';
+import { emptyHayLinks, refreshHayLinks, buildHayLinks } from './haylinks.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
 import { emptyTech, refreshTech, buildTech } from './technicals.mjs';
 import { emptyBurnPools, refreshBurnPools, buildBurnPools } from './burnpools.mjs';
@@ -104,6 +105,7 @@ const Bp = (await readState(`${STATE}/burnpools.json.gz`, null)) ?? emptyBurnPoo
 const Dp = (await readState(`${STATE}/dexprices.json.gz`, null)) ?? emptyDexPrices();
 const Pn = (await readState(`${STATE}/positions.json.gz`, null)) ?? emptyPositions();
 const Ha = (await readState(`${STATE}/hayassets.json.gz`, null)) ?? emptyHayAssets();
+const Hl = (await readState(`${STATE}/haylinks.json.gz`, null)) ?? emptyHayLinks();
 const Cx = (await readState(`${STATE}/crosscheck.json.gz`, null)) ?? emptyCross();
 const Bu = (await readState(`${STATE}/builders.json.gz`, null)) ?? emptyBuilders();
 const Cp = (await readState(`${STATE}/compare.json.gz`, null)) ?? emptyCompare();
@@ -185,6 +187,7 @@ if (!tokensChecked) T = (await readState(`${STATE}/tokens.json.gz`, null)) ?? em
 const tokens = buildTokens(T, today);
 if (tokens) await step('haystack pages', () => refreshHaystackPages(Df, tokens.pages.map((p) => p.id), nowSec));
 if (tokens) await step('haystack assets', () => refreshHayAssets(Ha, [...new Set([...tokens.pages.map((p) => p.id), ...Object.values(tokens.windows).flatMap((W) => W.rows.slice(0, 500).map((t) => t.id))])], nowSec));
+if (tokens) await step('haystack links', () => refreshHayLinks(Hl, tokens.pages.map((p) => p.id), nowSec));
 pruneApps(A, today);
 const appsChecked = await step('app checks', () => {
   verifyApps(A, appsBefore, S.days);
@@ -318,7 +321,7 @@ const predictions = hayMarkets ? { ...(predictionsAlpha ?? { asOf: Hm.at, count:
 const yields = buildYield({ ways, lending, pact: Df.pact, tinyRates: Df.tinyRates, algoUsd: price.usd, hay: Df.hay, hayFees: Df.hayFees, alphaStake: Df.alphaStake, lofty, alphaRewards: buildAlphaRewards(Al, 15, predictions?.rows ?? []) });
 const poolIdx = poolIndex(Df);
 for (const [, a, b] of Object.values(poolIdx.pools)) for (const id of [a, b]) if (!poolIdx.units[id] && T.meta[id]) poolIdx.units[id] = T.meta[id].u || T.meta[id].n;
-await renderSite(`${OUT}/site`, { hayAssets: buildHayAssets(Ha, nowSec), lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+await renderSite(`${OUT}/site`, { hayAssets: buildHayAssets(Ha, nowSec), hayLinks: buildHayLinks(Hl, buildHayAssets(Ha, nowSec)), lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
@@ -329,6 +332,7 @@ await writeOut(`${STATE}/staking.json.gz`, St);
 await writeOut(`${STATE}/flows.json.gz`, F);
 await writeOut(`${STATE}/positions.json.gz`, Pn);
 await writeOut(`${STATE}/hayassets.json.gz`, Ha);
+await writeOut(`${STATE}/haylinks.json.gz`, Hl);
 await writeOut(`${STATE}/asset-names.json.gz`, An);
 await writeOut(`${STATE}/crosscheck.json.gz`, Cx);
 await writeOut(`${STATE}/defi.json.gz`, Df);
