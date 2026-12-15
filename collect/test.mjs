@@ -904,11 +904,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
     const mkHtml = await readFile(`${dir}/site/markets/index.html`, 'utf8');
     assert(mkHtml.includes('<h1>Markets</h1>') && /markets-usd/.test(mkHtml) && /markets-btc/.test(mkHtml) && /class="mark"/.test(mkHtml) && /data-w="m:algorand"/.test(mkHtml) && /data-for="markets-btc"/.test(mkHtml) && mkHtml.includes('coingecko.com') && /href="markets\/"/.test(homeHtml), 'the Markets page, with ALGO marked and its place');
   }
-  {
-    const mkHtml = await readFile(`${dir}/site/markets/index.html`, 'utf8');
-    const headline = mkHtml.match(/<p class="finding">(.*?)<\/p>/)?.[1] ?? '';
-    assert(/^Over the last year ALGO placed 9th of 42 coins here\.$/.test(headline) && !/moved|14\.6/.test(headline), `the Markets headline leads with ALGO's best place, not a fall: ${headline}`);
-  }
+  assert(!(await readFile(`${dir}/site/markets/index.html`, "utf8")).includes("class=\"finding\""), "Markets has no sentence repeating what its table already shows");
   {
     const sbHtml = await readFile(`${dir}/site/validation/index.html`, 'utf8');
     assert(sbHtml.includes('Paid (USD)') && sbHtml.includes('Dollars paid to validators each month') && sbHtml.includes('at each day'), 'Security Budget shows payouts in dollars');

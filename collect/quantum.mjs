@@ -69,7 +69,7 @@ async function scan(first, last, reserveMs) {
 }
 
 // Forward from the last round counted to the tip, then backwards from where the first run began down to `startRound`.
-export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until) {
+export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until, backMb = BACKFILL_MB) {
   if (!tip) return 'no tip';
   if (Q.v !== 2) Object.assign(Q, emptyQuantum());
   if (Q.fwd == null) {
@@ -89,7 +89,7 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
     forward++;
   }
   const mb0 = budget.bytes;
-  while (startRound && Q.back > startRound && Date.now() < until && !spent(reserveMs) && (budget.bytes - mb0) / 1e6 < BACKFILL_MB) {
+  while (startRound && Q.back > startRound && Date.now() < until && !spent(reserveMs) && (budget.bytes - mb0) / 1e6 < backMb) {
     const first = Math.max(startRound, Q.back - BACK_CHUNK_ROUNDS);
     const rows = await scan(first, Q.back - 1, reserveMs);
     if (!rows) break;
