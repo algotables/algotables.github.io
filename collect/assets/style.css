@@ -543,3 +543,9 @@ a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
   .card.scroll:not(.all) td:first-child { min-width: 11rem; }
   .card.scroll:not(.all) td .sub { overflow-wrap: break-word; }
 }
+
+/* Small phones: the name stays on one line beside the price box. */
+@media (max-width: 520px) {
+  .brand span { white-space: nowrap; }
+  .top .ticker { padding: 6px 10px; font-size: 0.8rem; gap: 0.3em; }
+}
