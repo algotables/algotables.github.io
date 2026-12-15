@@ -21,7 +21,7 @@ export async function refreshHolders(Hs, pools, nowSec, maxPools = 12, gap = 100
     if (read >= maxPools || outOfTime(60_000)) break;
     if (read) await sleep(gap);
     read++;
-    const acc = await getJSON(`${ALGOD}/v2/accounts/${addr}?exclude=apps-local-state,created-apps`, { allow: [404] });
+    const acc = await getJSON(`${ALGOD}/v2/accounts/${addr}`, { allow: [404] });
     const made = acc?.['created-assets']?.[0];
     const lp = made?.index;
     if (!lp || !made.params?.total) { Hs.by[addr] = { lp: 0, rows: [], at: nowSec }; continue; }
