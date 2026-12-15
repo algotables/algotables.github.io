@@ -423,17 +423,17 @@ async function mountBurnTable(el, box, status) {
     const algo = (v) => (v == null ? '—' : v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : v >= 0.01 ? v.toFixed(3) : v > 0 ? '<0.01' : '0');
     const price = (v) => (v == null ? '—' : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 3 }) : v.toPrecision(3).replace(/e-(\d+)$/, (_, n) => `e-${n}`));
     // Most valuable first, which is how the list arrives; a click on a column heading sorts by it instead.
-    const SORTS = { value: (a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0], amount: (a, b) => b[4] - a[4] || a[0] - b[0], price: (a, b) => (b[6] ?? -1) - (a[6] ?? -1) || b[4] - a[4], pool: (a, b) => (b[8] ?? -1) - (a[8] ?? -1) || b[4] - a[4] };
+    const SORTS = { value: (a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0], amount: (a, b) => (b[10] > 0 ? b[4] / b[10] : -1) - (a[10] > 0 ? a[4] / a[10] : -1) || b[4] - a[4] || a[0] - b[0], price: (a, b) => (b[6] ?? -1) - (a[6] ?? -1) || b[4] - a[4], pool: (a, b) => (b[8] ?? -1) - (a[8] ?? -1) || b[4] - a[4] };
     let sortKey = 'value';
     const heads = {};
     const head = (key, text) => (heads[key] = el('th', { scope: 'col', className: 'num', textContent: text, onclick: () => { sortKey = key; draw(); }, style: 'cursor:pointer' }));
     const draw = () => {
       const q = input.value.trim().toLowerCase();
       const hits = (q ? rows.filter((r) => `${r[1]} ${r[2]} ${r[0]}`.toLowerCase().includes(q)) : [...rows]).sort(SORTS[sortKey]);
-      for (const [k, th] of Object.entries(heads)) th.textContent = `${{ value: 'Value (ALGO)', amount: 'Amount burned', price: 'Price (ALGO)', pool: 'Pool depth (ALGO)' }[k]}${k === sortKey ? ' ▼' : ''}`;
+      for (const [k, th] of Object.entries(heads)) th.textContent = `${{ value: 'Value (ALGO)', amount: '% burned', price: 'Price (ALGO)', pool: 'Pool depth (ALGO)' }[k]}${k === sortKey ? ' ▼' : ''}`;
       body.replaceChildren(...hits.slice(0, LIMIT).map((r) => el('tr', {},
         el('td', {}, r[0] === 0 ? el('span', { className: 'tok', textContent: 'ALGO' }) : el('a', { className: 'tok', href: pages.has(r[0]) ? `${root}token/${r[0]}/` : `${root}token/live/?id=${r[0]}`, textContent: r[1] || r[2] || `ASA ${r[0]}` }), el('span', { className: 'muted sub', textContent: r[9]?.pools ? `${r[9].held.toLocaleString('en-US', { maximumFractionDigits: 2 })} held, ${r[9].pools.toLocaleString('en-US', { maximumFractionDigits: 2 })} inside ${r[9].count.toLocaleString('en-US')} burned liquidity ${r[9].count === 1 ? 'token' : 'tokens'}` : r[9] === 'pool' ? 'Liquidity token; what is inside it is counted in the ALGO and token rows' : `${r[2] && r[1] && r[2] !== r[1] ? `${r[2]} · ` : ''}${r[0]}` })),
-        el('td', { className: 'num', textContent: r[4].toLocaleString('en-US', { maximumFractionDigits: 4 }) }),
+        el('td', { className: 'num', title: `${r[4].toLocaleString('en-US', { maximumFractionDigits: 4 })} burned`, textContent: r[9] === 'pool' || !(r[10] > 0) ? '—' : (() => { const p = (r[4] / r[10]) * 100; return p >= 10 ? `${p.toFixed(1)}%` : p >= 0.01 ? `${p.toFixed(2)}%` : '<0.01%'; })() }),
         el('td', { className: 'num', textContent: price(r[6]) }),
         el('td', { className: 'num', textContent: algo(r[7]) }),
         el('td', { className: 'num', textContent: algo(r[8]) }))));

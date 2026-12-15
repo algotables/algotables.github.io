@@ -531,7 +531,7 @@ export const DATA_FILES = [
   { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json', 'technicals-charts.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
   { page: 'Earn (Folks lending)', href: 'earn/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the daily snapshots and USDC supply.", files: ['lending.json'] },
-  { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the amount burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
+  { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the share of its supply burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
   { page: 'Account pages: Folks Finance loans', href: 'accounts/', what: "What each account has deposited as collateral and borrowed in Folks Finance loans, read from the loan apps' own records.", files: ['folks-loans.json'] },
   { page: 'Portfolio values', href: 'accounts/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings.', files: ['portfolio.json'] },
   { page: 'Method', href: 'methodology/', what: "Totals from this site beside DefiLlama's for stablecoins, Réti, xALGO and Folks Finance lending.", files: ['cross-checks.json'] },

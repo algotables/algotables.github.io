@@ -231,7 +231,7 @@ const technicals = buildTech(Tk, Mk, nowSec);
 const builders = buildBuilders(Bu);
 const compare = buildCompare(Cp, markets, sb.headline.blockTime);
 const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries(sb.daily.map((d) => [d.date, d.txns])));
-const burnList = buildBurnList(Bl, mergedPrices(Dp), buildBurnPools(Bp, Bl, Dp.pact?.lps));
+const burnList = buildBurnList(Bl, mergedPrices(Dp), buildBurnPools(Bp, Bl, Dp.pact?.lps), samples.at(-1)?.total > 0 ? samples.at(-1).total / 1e6 : null);
 recordBurnDay(Bl, burnList, today, poolsComplete(Bp, Bl));
 if (burnList) burnList.history = Bl.history ?? [];
 const lending = buildLending(Lg, Pn, An.names);

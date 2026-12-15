@@ -27,10 +27,10 @@ export async function refreshBurnList(L, nowSec, reserveMs) {
   // Names for tokens not read yet, a few hundred a run until the backlog is gone.
   let read = 0;
   for (const id of Object.keys(L.amounts)) {
-    if (L.assets[id] || read >= NAMES_PER_RUN || spent(reserveMs)) continue;
+    if ((L.assets[id]?.length >= 4) || read >= NAMES_PER_RUN || spent(reserveMs)) continue; // an older entry without the supply is read once more
     const j = await getJSON(`${IDX}/v2/assets/${id}?include-all=true`, { allow: [404] });
     const p = j?.asset?.params;
-    L.assets[id] = p ? [p.name ?? '', p['unit-name'] ?? '', p.decimals ?? 0] : ['', '', 0];
+    L.assets[id] = p ? [p.name ?? '', p['unit-name'] ?? '', p.decimals ?? 0, Number(p.total) || 0] : ['', '', 0, 0];
     read++;
   }
   return { tokens: Object.keys(L.amounts).length, named: Object.keys(L.assets).length, read };
@@ -49,7 +49,7 @@ export function recordBurnDay(L, list, today, complete) {
 }
 
 // P: merged DEX prices (dexprices.mjs). A token's price in ALGO is its USD price over ALGO's; no pool, no price.
-export function buildBurnList(L, P = null, BP = null) {
+export function buildBurnList(L, P = null, BP = null, algoTotal = null) {
   const ids = Object.keys(L.amounts);
   if (!L.at || !ids.length) return null;
   // What the burned liquidity tokens hold of each token, counted with the token (as AsaStats does): { id: raw }.
@@ -60,7 +60,7 @@ export function buildBurnList(L, P = null, BP = null) {
     for (const [a, raw] of x.sides) if (a !== 0 && raw > 0) { inPools[a] = (inPools[a] ?? 0) + raw; poolCount[a] = (poolCount[a] ?? 0) + 1; }
   }
   const row = (id, rawHeld) => {
-    const [name, unit, decimals] = L.assets[id] ?? ['', '', 0];
+    const [name, unit, decimals, total = 0] = L.assets[id] ?? ['', '', 0, 0];
     const held = rawHeld / 10 ** decimals;
     const pools = (inPools[id] ?? 0) / 10 ** decimals;
     const amount = held + pools;
@@ -71,7 +71,7 @@ export function buildBurnList(L, P = null, BP = null) {
     const depth = price != null && depthUsd > 0 ? depthUsd / P.algoUsd : null; // ALGO on one side of the pool
     const reserve = depth != null ? depth / price : null; // the token on the other
     const value = depth != null ? (depth * amount) / (reserve + amount) : null;
-    return [Number(id), name, unit, decimals, amount, L.assets[id] ? 1 : 0, price, value, depth, pools > 0 ? { held, pools, count: poolCount[id] } : undefined];
+    return [Number(id), name, unit, decimals, amount, L.assets[id] ? 1 : 0, price, value, depth, pools > 0 ? { held, pools, count: poolCount[id] } : undefined, total > 0 ? total / 10 ** decimals : null];
   };
   const rows = ids.map((id) => row(id, L.amounts[id]));
   // Tokens that are only held inside burned liquidity tokens still get a row.
@@ -84,7 +84,7 @@ export function buildBurnList(L, P = null, BP = null) {
       if (lp) { r[6] = null; r[7] = lp.algo > 0 ? lp.algo : null; r[8] = null; r[9] = 'pool'; }
     }
     const total = BP.balanceAlgo + BP.inPools;
-    rows.push([0, 'Algorand', 'ALGO', 6, total, 1, 1, total, null, { held: BP.balanceAlgo, pools: BP.inPools, count: BP.lps.filter((x) => x.algo > 0).length }]);
+    rows.push([0, 'Algorand', 'ALGO', 6, total, 1, 1, total, null, { held: BP.balanceAlgo, pools: BP.inPools, count: BP.lps.filter((x) => x.algo > 0).length }, algoTotal > 0 ? algoTotal : null]);
   }
   // Most valuable first, the ones with no price after them by amount.
   rows.sort((a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0]);

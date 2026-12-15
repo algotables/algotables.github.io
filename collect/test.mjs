@@ -1058,10 +1058,11 @@ assert(token100.includes('<div class="site-search" role="search" data-root="../.
     const listP = buildBurnList(L3, null, BP2);
     const nine = listP.rows.find((r) => r[0] === 9);
     assert(Math.abs(nine[4] - 4100) < 1e-9 && nine[9].held === 100 && nine[9].pools === 4000 && listP.rows.find((r) => r[0] === 0)[4] === 407, `a token adds its share of burned pools: ${JSON.stringify(listP.rows)}`);
-    const withAlgo = buildBurnList(L2, null, BP);
+    const withAlgo = buildBurnList(L2, null, BP, 1000);
     const algoRow = withAlgo.rows.find((r) => r[0] === 0);
     const lpRow = withAlgo.rows.find((r) => r[0] === 5);
     assert(algoRow[4] === 27 && algoRow[7] === 27 && lpRow[9] === 'pool' && lpRow[7] === 20 && withAlgo.valueAlgo === 27, `ALGO row counts its balance and the pools: ${JSON.stringify(withAlgo.rows)}`);
+    assert(algoRow[10] === 1000 && listP.rows.every((r) => r.length >= 11 && r[10] === null || r[10] > 0), "each burn row carries the token total supply for the percent column, ALGO from the network total");
   }
   {
     // daily history: nothing until every Tinyman pool has been read, then one entry a day, replaced within the day
