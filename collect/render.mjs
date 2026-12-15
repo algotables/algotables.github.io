@@ -1760,12 +1760,16 @@ function bonfirePage({ bl, meta }) {
   const algoRow = bl.rows.find((x) => x[0] === 0);
   const days = (bl.history ?? []).slice(-365);
   const mark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
+  // ALGO burned in the last 30 days: today's amount less the reading from 30 or more days ago, once there is one.
+  const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const before = [...(bl.history ?? [])].reverse().find((d) => d.day <= cutoff && ok(d.algo));
+  const burned30 = before && algoRow && algoRow[4] > before.algo ? algoRow[4] - before.algo : null;
   const chart = days.length >= 2
     ? `<h2>Over time</h2>
 ${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(days[0].day)}. It moves with prices and pool depth as well as with new burns.` })}`
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
-${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [n0(algoRow[4]), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} inside burned liquidity tokens`] : null])}
+${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[n0(bl.valueAlgo), 'Burned, in ALGO', 'all tokens valued'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [n0(algoRow[4]), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} inside burned liquidity tokens`] : null, burned30 ? [n0(burned30), 'ALGO burned, last 30 days', 'from the daily readings'] : null].filter(Boolean))}
 ${chart}
 <h2>Everything burned</h2>
 <div id="bonfire-table" data-root="${r}"><p class="muted">Loading the list…</p></div>
