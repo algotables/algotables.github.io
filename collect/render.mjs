@@ -174,6 +174,14 @@ function page({ title, description, depth, active, body, meta, root }) {
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
+<meta property="og:site_name" content="ALGO Tables">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:image" content="${cardImage(active)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${r}assets/favicon.svg" type="image/svg+xml">
 <script src="${assetUrl(r, 'theme.js')}"></script>
 <link rel="stylesheet" href="${assetUrl(r, 'style.css')}">
@@ -209,8 +217,14 @@ const pageHero = (kicker, title, tagline, stats = []) => {
   const list = stats.filter((x) => x && x[0] && x[0] !== '—');
   return `<section class="phero"><p class="kicker">${esc(kicker)}</p><h1>${title}</h1><p class="tagline">${tagline}</p>${list.length ? `<div class="pstats">${list.map(([v, l, n]) => `<div class="ps"><span class="bv">${v}</span><span class="bl">${esc(l)}</span>${n ? `<span class="bn">${esc(n)}</span>` : ''}</div>`).join('')}</div>` : ''}</section>`;
 };
+// The cards chat apps show under a link: one per main page, drawn from what the home page's cards say (see cards.mjs).
+export const CARD_NAMES = ['Quantum', 'Compare', 'Validation', 'Stake', 'Tokens', 'Builders', 'Apps', 'DeFi', 'Earn', 'Properties', 'Predictions', 'Flows', 'Bonfire', 'Accounts', 'Markets', 'Technicals', 'Method', 'Data'];
+const SITE_URL = 'https://algotables.github.io/';
+let CARD_LIST = [];
+export const cardList = () => CARD_LIST;
+const cardImage = (active) => `${SITE_URL}cards/${CARD_NAMES.includes(active) ? String(active).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'default'}.png`;
 const xcard = (icon, title, href, blurb, stat) =>
-  `<a class="xcard" href="${href}index.html"><span class="xi" aria-hidden="true">${icon}</span><span class="xa" aria-hidden="true">→</span><span class="xt">${title}</span><span class="xd">${esc(blurb)}</span>${stat ? `<span class="xs">${stat}</span>` : ''}</a>`;
+  (CARD_LIST.push({ name: title, blurb, stat: stat || '' }), `<a class="xcard" href="${href}index.html"><span class="xi" aria-hidden="true">${icon}</span><span class="xa" aria-hidden="true">→</span><span class="xt">${title}</span><span class="xd">${esc(blurb)}</span>${stat ? `<span class="xs">${stat}</span>` : ''}</a>`);
 const big = (value, label, note, href) =>
   `<a class="big" href="${href}"><span class="bv">${value}</span><span class="bl">${esc(label)}</span><span class="bn">${esc(note)}</span></a>`;
 // A fee in dollars, with enough digits to show how small it is: $0.00011.
@@ -2810,6 +2824,7 @@ ${table('cross-checks', [
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
 <p>The bar at the top of each page counts down to the next refresh. When new data lands, an open page fetches the new version and swaps its content in without reloading, keeping your scroll position, filter boxes and open sections; it waits while you type, pauses while the tab is hidden, and falls back to a normal reload if anything is off. The Auto-update button turns this off, and a Refresh now button appears instead. The site is dark by default; the button in the header switches to light, and the choice is kept in your browser.</p>
+<p><strong>Link previews:</strong> when a page is shared in a chat app or on social media, the preview shows a picture with the page's name and the same headline figure its card has on the home page. Each main page has its own picture, redrawn every update; account, token, pool and project pages use the page's section picture, and any other page uses the default.</p>
 <p><strong>ALGO's price in the header and the tab title:</strong> next to the brand on every page, ALGO's price with an arrow and its change over the last 24 hours, and the same reading at the front of the browser tab's title, followed by the page and site names. Your browser listens to Binance's public price stream (ALGO against USDT, treated as a dollar), which pushes a new price about once a second (the header takes the latest one every 15 seconds), and asks the ticker every 15 seconds as a fallback, and CoinGecko if that fails. It keeps going in a background tab so the title stays current there; browsers slow a hidden tab's timers, often to about once a minute, and may freeze a tab they have put to sleep, in which case the title catches up when you return. The 24-hour change is Binance's rolling day: the price now against the price 24 hours ago. The price is redrawn once every 15 seconds: the number changes and flashes green or red, fading to plain over about six seconds, then holds still and plain until the next redraw; the change stays green or red.</p>
 <p><strong>Leaving the site:</strong> a link to another site first shows a reminder about phishing and wallet safety, with the address it is going to. Continue opens it; the tick box turns the reminder off for good in your browser. Links within ALGO Tables are not affected.</p>
 <h2>What the words mean</h2>
@@ -2864,6 +2879,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   await writeOut(`${dir}/.nojekyll`, '');
   await writeOut(`${dir}/token/0/index.html`, algoPage({ mk: markets, yields, meta }));
   const loftyByAsset = new Map((lofty?.rows ?? []).filter((x) => x.asset).map((x) => [Number(x.asset), x]));
+  CARD_LIST = [];
   await writeOut(`${dir}/index.html`, homePage({ lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/validation/index.html`, securityPage({ sb, meta }));

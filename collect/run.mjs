@@ -8,7 +8,8 @@ import { refreshAccounts, refreshNames, refreshPrice, backfillPrices, emptyBalan
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing, tokenArchiveDone } from './tokens.mjs';
 import { emptyApps, appsForward, appsBackfill, appDaysMissing, appArchiveDone, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
-import { renderSite } from './render.mjs';
+import { renderSite, cardList, CARD_NAMES } from './render.mjs';
+import { makeCards } from './cards.mjs';
 import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyCross, refreshCross, buildCross } from './crosscheck.mjs';
@@ -327,6 +328,7 @@ const yields = buildYield({ ways, lending, pact: Df.pact, tinyRates: Df.tinyRate
 const poolIdx = poolIndex(Df);
 for (const [, a, b] of Object.values(poolIdx.pools)) for (const id of [a, b]) if (!poolIdx.units[id] && T.meta[id]) poolIdx.units[id] = T.meta[id].u || T.meta[id].n;
 await renderSite(`${OUT}/site`, { hayAssets: buildHayAssets(Ha, nowSec), hayLinks: buildHayLinks(Hl, buildHayAssets(Ha, nowSec)), poolHolders: buildHolders(Hp), lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+try { log('share cards:', makeCards(`${OUT}/site`, cardList(), { names: CARD_NAMES })); } catch (e) { log('share cards failed:', e.message); }
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);

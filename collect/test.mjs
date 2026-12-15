@@ -1,6 +1,7 @@
 // Offline smoke test: synthetic blocks through the real build, verify and render code.
 // Usage: node collect/test.mjs   (writes to a temp dir, needs no network)
 import { readFile, readdir, rm, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { buildLargest, useLabels, buildAccountPages } from './accounts.mjs';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from './chain.mjs';
@@ -33,6 +34,8 @@ import { buildCompare, totalCost, parseReadiness } from './compare.mjs';
 import { isFalcon, addTxns, buildQuantum, emptyQuantum } from './quantum.mjs';
 import { emptyBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
 import { isAlgoPool, readPoolState, buildBurnPools, VALIDATOR } from './burnpools.mjs';
+import { cardHtml, cardSlug, makeCards, DEFAULT_CARD } from './cards.mjs';
+import { cardList, CARD_NAMES } from './render.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
 import { rsi, sma, indicators, buildTech, emptyTech } from './technicals.mjs';
@@ -879,6 +882,17 @@ assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>
 assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {
   const yieldHtml = await readFile(`${dir}/site/earn/index.html`, 'utf8');
+  {
+    const tk = await readFile(`${dir}/site/tokens/index.html`, 'utf8');
+    const st = await readFile(`${dir}/site/status/index.html`, 'utf8');
+    assert(tk.includes('<meta property="og:image" content="https://algotables.github.io/cards/tokens.png">') && tk.includes('name="twitter:card" content="summary_large_image"') && tk.includes('og:title') && st.includes('cards/default.png'), 'pages carry share-card tags: their own card for main pages, the default for the rest');
+    const list = cardList();
+    assert(list.some((c) => c.name === 'Tokens' && c.stat) && CARD_NAMES.every((n) => /^[A-Za-z]+$/.test(n)), 'the home page cards feed the share cards');
+    const html = cardHtml({ name: 'A<b>', stat: '1,205 <i>tokens</i> & more', blurb: 'x' });
+    assert(!html.includes('<b>') && !html.includes('<i>') && html.includes('1,205 tokens &amp; more') && !/<script/i.test(html) && cardSlug('DeFi') === 'defi' && existsSync(DEFAULT_CARD), 'a share card escapes its text, has no script and the default image is kept');
+    const miss = makeCards(`${dir}/cards-test`, [], { names: ['Tokens'], chrome: '/nonexistent/chrome' });
+    assert(/0 drawn, 2 from the default/.test(miss) && existsSync(`${dir}/cards-test/cards/tokens.png`) && existsSync(`${dir}/cards-test/cards/default.png`), 'when Chrome is missing every card falls back to the default image');
+  }
   { const js = await readFile(new URL('./assets/app.js', import.meta.url), 'utf8'); assert(js.includes('flashChanges(before') && js.includes('numbers changed') || js.includes("'numbers'"), 'a data swap flashes the numbers that changed and says how many'); }
   { const tk = await readFile(`${dir}/site/tokens/index.html`, 'utf8'); assert(tk.includes('Price (ALGO)') && tk.includes('Pool depth (ALGO)'), 'the Tokens table shows price and pool depth'); }
   assert(yieldHtml.includes('href="../token/0/"'), 'a Stake or Lend row links to its token page');
