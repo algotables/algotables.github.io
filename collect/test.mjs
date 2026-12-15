@@ -860,7 +860,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   globalThis.fetch = realFetch;
   assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
-assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){9}<\/div>/.test(token100), 'the menu has a More list holding the nine quieter pages, Watchlist last');
+assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){8}<\/div>/.test(token100), 'the menu has a More list holding the eight quieter pages, Watchlist last');
 assert(!(await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('hay.app/asset'), 'the Tokens table has no Haystack buttons: they live on each token page');
 assert(token100.includes('href="https://hay.app/pools/pact/') || token100.includes('href="https://hay.app/pools/tinyman/'), "a token page's liquidity pools link to each pool on Haystack");
 {
@@ -1267,8 +1267,4 @@ console.log('all checks passed; output in', dir);
   const about = await readFile(`${dir}/site/about/index.html`, 'utf8');
   const wl = await readFile(`${dir}/site/watchlist/index.html`, 'utf8');
   assert(about.includes('Where the numbers come from') && about.includes('href="../methodology/"') && wl.includes('id="watchlist-out"') && about.includes('href="../about/"'), 'the About and Watchlist pages exist and the footer links About');
-}
-{
-  const u = await readFile(`${dir}/site/usdc/index.html`, 'utf8').catch(() => '');
-  assert(u.includes('USDC on Algorand') && u.includes('How this is measured') && !/NaN|undefined/.test(u), 'the USDC page exists, leads with numbers and has its method in the fold');
 }

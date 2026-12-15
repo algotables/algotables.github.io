@@ -180,7 +180,7 @@ table.short:not(.open) tbody tr:nth-child(n+11) { display: none; }
 .updatebar .prog[hidden] { display: none; }
 .updatebar .prog::after { content: ''; position: absolute; top: 0; height: 100%; width: 30%; background: linear-gradient(90deg, var(--glow-a), var(--glow-b)); animation: updslide 1.6s ease-in-out infinite; }
 @keyframes updslide { from { left: -30%; } to { left: 100%; } }
-@media (prefers-reduced-motion: reduce) { .updatebar .prog::after { animation: none; left: 0; width: 100%; opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .updatebar .prog::after { animation-duration: 3.6s; } }
 .updatebar button { font: inherit; font-size: 0.78rem; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 1px 10px; cursor: pointer; }
 .updatebar button:hover { color: var(--ink); }
 .updatebar .refresh { margin-left: 6px; }

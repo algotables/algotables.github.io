@@ -1397,10 +1397,18 @@ showStars();
 {
   const out = document.getElementById('watchlist-out');
   if (out) {
-    const GROUPS = [['t', 'Tokens'], ['a', 'Accounts'], ['p', 'Projects'], ['x', 'Apps'], ['v', 'Validators'], ['m', 'Coins'], ['h', 'Properties']];
+    const GROUPS = [['t', 'Tokens'], ['a', 'Accounts'], ['p', 'Projects'], ['x', 'Apps'], ['v', 'Validators'], ['m', 'Coins'], ['h', 'Properties'], ['l', 'Pools']];
     const draw = async () => {
       const idx = await loadIndex();
-      const names = { t: new Map(), a: new Map(), p: new Map(), x: new Map(), v: new Map() };
+      const names = { t: new Map(), a: new Map(), p: new Map(), x: new Map(), v: new Map(), l: new Map() };
+      if ([...watched].some((k) => k.startsWith('l:'))) {
+        const earn = await fetch(`${root}data/earn.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        for (const r of earn?.pools ?? []) {
+          const key = String(r.addr ?? r.poolId);
+          const href = r.provider === 'Lofty' ? (r.asset ? `${root}token/${r.asset}/` : `${root}earn/`) : r.addr ? `${root}pool/${r.addr}/` : `${root}earn/`;
+          names.l.set(key, { name: r.name, sub: r.provider, href });
+        }
+      }
       if (idx) {
         for (const [id, name, unit] of idx.tokens) names.t.set(String(id), { name: name || unit || `ASA ${id}`, sub: `${name && unit ? `${unit} · ` : ''}${id}`, href: `${root}token/${id}/` });
         for (const [address, name] of idx.accounts) names.a.set(address, { name: name ?? shortAddress(address), sub: name ? shortAddress(address) : '', href: `${root}account/${address}/` });
@@ -1411,7 +1419,7 @@ showStars();
       const info = (kind, id) => {
         if (kind === 'm') return { name: id.charAt(0).toUpperCase() + id.slice(1), sub: '', href: `${root}markets/` };
         if (kind === 'h') return { name: `Property ${id}`, sub: '', href: `${root}properties/` };
-        return names[kind].get(id) ?? { name: kind === 'a' ? shortAddress(id) : id, sub: '', href: kind === 'a' ? `${root}lookup/?address=${id}` : root };
+        return names[kind].get(id) ?? { name: kind === 'a' ? shortAddress(id) : id, sub: '', href: kind === 'a' ? `${root}lookup/?address=${id}` : kind === 'l' ? `${root}earn/` : root };
       };
       out.replaceChildren();
       let any = false;
@@ -2234,103 +2242,51 @@ addEventListener('resize', set);
   addEventListener('scroll', hide, { passive: true });
 })();
 
-// Share a chart: draws it on a card with its heading and the site's name, then opens the phone's share sheet, or downloads
-// the picture where there is none. Built here from the chart's own drawing, so it shows what is on screen, in the unit chosen.
-const SVG_LOOK = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'paint-order', 'opacity', 'fill-opacity', 'stroke-opacity', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'dominant-baseline', 'letter-spacing'];
-function headingFor(fig) {
-  for (let n = fig; n && n.tagName !== 'MAIN'; n = n.parentElement) {
-    for (let p = n.previousElementSibling; p; p = p.previousElementSibling) if (/^H[123]$/.test(p.tagName)) return p.textContent.trim();
-  }
-  return document.querySelector('main h1')?.textContent.trim() ?? '';
-}
-async function chartPicture(fig) {
-  const svg = fig.querySelector('svg');
-  const box = svg.viewBox.baseVal;
-  const clone = svg.cloneNode(true);
-  const from = [svg, ...svg.querySelectorAll('*')];
-  const to = [clone, ...clone.querySelectorAll('*')];
-  from.forEach((el, i) => {
-    const cs = getComputedStyle(el);
-    for (const p of SVG_LOOK) to[i].setAttribute(p, cs.getPropertyValue(p));
-  });
-  clone.querySelectorAll('title, .hit, .hits').forEach((n) => n.remove());
-  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  clone.setAttribute('width', String(box.width));
-  clone.setAttribute('height', String(box.height));
-  const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
-  await img.decode();
-  const W = 1200;
-  const pad = 56;
-  const scale = (W - pad * 2) / box.width;
-  const H = Math.round(box.height * scale);
-  const font = getComputedStyle(document.body).fontFamily;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = pad + 96 + H + 28 + 70;
-  const c = canvas.getContext('2d');
-  c.fillStyle = '#0b0d14';
-  c.fillRect(0, 0, W, canvas.height);
-  const glow = c.createLinearGradient(0, 0, W, 0);
-  glow.addColorStop(0, '#4f8cff');
-  glow.addColorStop(1, '#2dd4a7');
-  c.fillStyle = glow;
-  c.fillRect(0, 0, W, 8);
-  const fit = (text, max) => { let t = text; while (t.length > 4 && c.measureText(t).width > max) t = `${t.slice(0, -2)}…`; return t; };
-  c.textBaseline = 'alphabetic';
-  c.fillStyle = '#ffffff';
-  c.font = `700 40px ${font}`;
-  c.fillText(fit(headingFor(fig), W - pad * 2), pad, pad + 40);
-  c.fillStyle = '#9aa3b8';
-  c.font = `400 24px ${font}`;
-  c.fillText(fit(svg.getAttribute('aria-label') ?? '', W - pad * 2), pad, pad + 80);
-  c.drawImage(img, pad, pad + 96, W - pad * 2, H);
-  const base = canvas.height - 34;
-  c.fillStyle = '#ffffff';
-  c.font = `700 26px ${font}`;
-  c.fillText('ALGO Tables', pad, base);
-  c.fillStyle = '#9aa3b8';
-  c.font = `400 22px ${font}`;
-  c.fillText('algotables.github.io', pad + c.measureText('ALGO Tables  ').width + 20, base);
-  const date = new Date().toISOString().slice(0, 10);
-  c.textAlign = 'right';
-  c.fillText(`Read from the Algorand chain · ${date}`, W - pad, base);
-  const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'));
-  const slug = `${location.pathname.replace(/\/+$/, '').split('/').filter(Boolean).pop() ?? 'home'}-${headingFor(fig).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
-  return new File([blob], `algo-tables-${slug}.png`, { type: 'image/png' });
-}
+// Share a chart as a link that opens this page scrolled to that chart (#chart-name). The preview under the link is the
+// page's own share card. Charts get their id from the heading above them.
+const chartSlug = (fig) => {
+  let n = fig.previousElementSibling;
+  while (n && !/^H[1-3]$/.test(n.tagName)) n = n.previousElementSibling;
+  const base = (n?.textContent ?? fig.querySelector('svg')?.getAttribute('aria-label') ?? 'chart').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chart';
+  return `chart-${base}`;
+};
 function addShareButtons() {
+  const used = new Set([...document.querySelectorAll('main [id]')].map((n) => n.id));
   for (const fig of document.querySelectorAll('main figure.chart')) {
     if (fig.querySelector('.share') || !fig.querySelector('svg')) continue;
+    // The windows of one chart (24h, 7d…) share a heading and the link: only the first carries the id.
+    const sibling = fig.dataset.group ? document.querySelector(`main figure.chart[data-group="${fig.dataset.group}"][id]`) : null;
+    if (!fig.id && !sibling) {
+      const base = chartSlug(fig);
+      let id = base, k = 2;
+      while (used.has(id)) id = `${base}-${k++}`;
+      used.add(id);
+      fig.id = id;
+    }
+    const anchor = fig.id || sibling.id;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'share';
     b.textContent = 'Share';
-    b.setAttribute('aria-label', 'Share this chart as a picture');
+    b.setAttribute('aria-label', 'Share a link to this chart');
     b.addEventListener('click', async () => {
-      b.disabled = true;
+      const url = `${location.origin}${location.pathname}#${anchor}`;
+      const title = `${(fig.previousElementSibling?.textContent || document.title.split(' · ')[1] || 'Chart').trim()} · ALGO Tables`;
       try {
-        const file = await chartPicture(fig);
-        if (navigator.canShare?.({ files: [file] })) {
-          await navigator.share({ files: [file], text: 'algotables.github.io' });
-        } else {
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(file);
-          a.download = file.name;
-          document.body.append(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-        }
+        if (navigator.share) await navigator.share({ title, url });
+        else { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; setTimeout(() => { b.textContent = 'Share'; }, 2000); }
       } catch (e) {
-        if (e?.name !== 'AbortError') { b.textContent = "Couldn't make it"; setTimeout(() => { b.textContent = 'Share'; }, 2500); }
+        if (e?.name !== 'AbortError') { b.textContent = "Couldn't share"; setTimeout(() => { b.textContent = 'Share'; }, 2500); }
       }
-      b.disabled = false;
     });
     (fig.querySelector('figcaption') ?? fig).append(b);
   }
 }
 addShareButtons();
+if (/^#chart-/.test(location.hash)) {
+  const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  (target?.hidden && target.dataset.group ? document.querySelector(`main figure.chart[data-group="${target.dataset.group}"]:not([hidden])`) : target)?.scrollIntoView({ block: 'center' });
+}
 let shareQueued = false;
 new MutationObserver(() => { if (shareQueued) return; shareQueued = true; requestAnimationFrame(() => { shareQueued = false; addShareButtons(); }); }).observe(document.body, { childList: true, subtree: true });
 
