@@ -6,6 +6,7 @@ import { buildLargest, useLabels, buildAccountPages } from './accounts.mjs';
 import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
+import { backfillCeiling } from './lib.mjs';
 import { renderSite, table, barChart, accountHref, stepStatus } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, burnedOver, BURN } from './tokens.mjs';
@@ -522,6 +523,7 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   assert(runAllowance({ day: '2026-12-10', bytes: 3e9 }, '2026-12-10', six) === 1.5e6, 'ahead of pace reads the minimum');
   const onPace = runAllowance({ day: '2026-12-10', bytes: 1.05e9 }, '2026-12-10', six);
   assert(onPace > 30e6, `on pace reads its share: ${onPace}`);
+  assert(backfillCeiling({ day: '2026-12-10', bytes: 3.4e9 }, '2026-12-10', 2e6, 40e6) === 2e6 && backfillCeiling({ day: '2026-12-10', bytes: 1e9 }, '2026-12-10', 2e6, 40e6) === 40e6 && backfillCeiling({ day: '2026-12-10', bytes: 3.35e9 }, '2026-12-10', 1e6, 40e6) === 1e7, 'history filling stops at 80% of the day, live reads keep going');
   assert(runAllowance({ day: '2026-12-09', bytes: 9e9 }, '2026-12-10', noon) === fresh && runAllowance({ day: '2026-12-10', bytes: 5e9 }, '2026-12-10', noon) === 0, 'a new day starts over; a spent one gives nothing');
 }
 {

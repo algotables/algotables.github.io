@@ -40,6 +40,14 @@ export function runAllowance(usage, day, nowSec) {
   if (left < 5e6) return 0;
   return Math.floor(Math.min(left, Math.max(1.5e6, Math.min(left / runsLeft, pace)))); // never under 1.5 MB, so the chain tip still moves
 }
+// History filling (old blocks, token and app days, the Falcon backfill) may only use the first 80% of the day's quota, so the last fifth
+// is kept for the live reads that come first in every run. Returns what the run may have read in all once the live steps are done.
+export const BACKFILL_SHARE = 0.8;
+export function backfillCeiling(usage, day, readSoFar, runMax) {
+  const cap = dailyNodelyBytes(day);
+  const used = usage?.day === day ? usage.bytes ?? 0 : 0;
+  return Math.min(runMax, Math.max(readSoFar, BACKFILL_SHARE * cap - used));
+}
 export const msLeft = () => budget.maxMs - (Date.now() - budget.started);
 // True once the run has used its download allowance or is inside the time reserve.
 // Time only, for work that doesn't touch Nodely (CoinGecko, Binance, Coinbase, the DEXs' own price lists).
