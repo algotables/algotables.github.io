@@ -521,7 +521,7 @@ function nearestMatches(text) {
   for (const [address, name] of searchIndex.accounts) look(name, () => ({ kind: 'Account', name, sub: shortAddress(address), href: `${root}account/${address}/`, key: address }));
   for (const a of document.querySelectorAll('.top nav a, .more-panel a')) look(a.textContent.trim(), () => ({ kind: 'Page', name: a.textContent.trim(), sub: '', href: a.getAttribute('href'), key: `page-${a.textContent.trim()}` }));
   look('algorand', () => ({ kind: 'Coin', name: 'ALGO', sub: 'Algorand · price, staking and pools', href: `${root}token/0/`, key: 'algo' }));
-  return found.sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, item]) => item);
+  return found.sort((a, b) => a[0] - b[0] || (b[1].kind === 'Page') - (a[1].kind === 'Page')).slice(0, 3).map(([, item]) => item);
 }
 // The last few results opened, kept in this browser and offered when the box is empty. Stored without the page's own depth.
 const RECENT_KEY = 'algotables.recent';
