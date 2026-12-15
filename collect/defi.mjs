@@ -349,7 +349,7 @@ const HAYSTACK_VALID = 'https://api.hay.app/api/assets/validAssets';
 export async function refreshHaystackPages(D, ids, nowSec) {
   const H = (D.hayPages ??= { at: null, ids: {} });
   if (H.at && nowSec - H.at < 6 * 3600 && ids.every((id) => id in H.ids)) return 'Haystack pages: up to date';
-  if (H.refusedAt && nowSec - H.refusedAt < 24 * 3600) return 'Haystack pages: refused the last request, not asking again for a day';
+  if (H.refusedAt && nowSec - H.refusedAt < 24 * 3600 && H.refusedKey === !!process.env.HAYSTACK_API_KEY) return 'Haystack pages: refused the last request, not asking again for a day';
   const key = process.env.HAYSTACK_API_KEY;
   const fresh = {};
   let failed = null;
@@ -362,7 +362,7 @@ export async function refreshHaystackPages(D, ids, nowSec) {
         signal: AbortSignal.timeout(30_000),
       });
       if (!res.ok) {
-        if (res.status === 401 || res.status === 403 || res.status === 429) H.refusedAt = nowSec; // don't keep knocking
+        if (res.status === 401 || res.status === 403 || res.status === 429) { H.refusedAt = nowSec; H.refusedKey = !!key; } // don't keep knocking; a new key is worth a new try
         throw new Error(`HTTP ${res.status}`);
       }
       for (const [id, v] of Object.entries((await res.json()).assets ?? {})) fresh[id] = v ? 1 : 0;
