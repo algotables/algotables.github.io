@@ -1935,10 +1935,11 @@ keepMenuPlace();
 (() => {
   const head = document.querySelector('header.top');
   if (!head) return;
-  const set = () => document.documentElement.style.setProperty('--head-h', `${Math.round(head.getBoundingClientRect().height) - 1}px`);
+  const set = () => document.documentElement.style.setProperty('--head-h', getComputedStyle(head).position === 'sticky' ? `${Math.round(head.getBoundingClientRect().height) - 1}px` : '0px'); // phones: the header scrolls away, so headings stick at the very top
   set();
   if ('ResizeObserver' in window) new ResizeObserver(set).observe(head);
   else addEventListener('resize', set);
+addEventListener('resize', set);
 })();
 
 applyCurrency();
