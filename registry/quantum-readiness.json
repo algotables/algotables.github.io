@@ -1,6 +1,6 @@
 {
-  "note": "Used when DefiLlama's Quantum Readiness page can't be read live. Copied from https://defillama.com/quantum-readiness; update it when that table changes.",
-  "checked": "2026-12-13",
+  "note": "Copied by hand from https://defillama.com/quantum-readiness (the page refuses automated requests and the table has no API). Checked against the page each month; update it when that table changes.",
+  "checked": "2026-12-15",
   "chains": {
     "algorand": { "live": "native", "plan": "Falcon-1024 accounts live, opt-in", "stage": "mainnet_optional", "rotation": "yes", "rotationNote": "Rekeying replaces the key, even with a Falcon key, keeping the address and funds." },
     "bitcoin": { "live": "theoretical", "plan": "BIP-360 and BIP-361 drafted, not live", "stage": "proposal", "rotation": "no", "rotationNote": "Changing keys means moving funds to a new address." },

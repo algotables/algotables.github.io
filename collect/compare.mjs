@@ -21,7 +21,8 @@ export const emptyCompare = () => ({ at: null, btc: null, eth: null, quotes: nul
 
 // Where each chain stands on post-quantum signatures, from DefiLlama's Quantum Readiness table. Its page carries the
 // table as JSON; the four chains compared here are kept, with the short status line DefiLlama gives each.
-const PQ_EVERY = 6 * 3600; // tried with the site's own plain request; the repo's copy covers a refusal
+// DefiLlama's page refuses automated requests (HTTP 403) and the table has no API, so it isn't read on a timer:
+// the repo's dated copy is checked against the page by hand each month, with the Zillow reminder.
 const PQ_CHAINS = ['algorand', 'bitcoin', 'ethereum', 'solana'];
 export const PQ_SOURCE = 'https://defillama.com/quantum-readiness';
 // The copy kept in the repo, used when the live table can't be read.
@@ -74,13 +75,6 @@ export async function refreshCompare(C, nowSec) {
       } catch (e) { got.push(`${from}-${to} quotes failed: ${e.message}`); }
     }
     if (Object.keys(quotes).length) { C.quotes = quotes; C.quotesAt = nowSec; got.push(`${Object.keys(quotes).length} corridors`); }
-  }
-  if (!C.pqAt || nowSec - C.pqAt >= PQ_EVERY) {
-    try {
-      const res = await fetch(PQ_SOURCE, { headers: { 'user-agent': 'ALGO-Tables/2 (+https://algotables.github.io)' }, signal: AbortSignal.timeout(30_000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      C.pq = parseReadiness(await res.text()); C.pqAt = nowSec; got.push('post-quantum status');
-    } catch (e) { got.push(`post-quantum status failed: ${e.message}`); }
   }
   if (!got.some((g) => !g.includes('failed'))) throw new Error(got.join('; ') || 'nothing read');
   C.at = nowSec;
