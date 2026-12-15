@@ -1552,7 +1552,7 @@ showStars();
         t24: w['24h']?.transfers, t7: w['7d']?.transfers, t30: w['30d']?.transfers,
         w24: w['24h']?.wallets, w30: w['30d']?.wallets,
         rank: w['24h']?.rank,
-        supply: i?.total > 0 ? i.total / 10 ** (i.decimals ?? 0) : null,
+        supply: i?.total > 0 && i.total / 10 ** (i.decimals ?? 0) < 1e12 ? i.total / 10 ** (i.decimals ?? 0) : null, // a total near the chain's maximum is a reserve, not a supply
         burned: i?.total > 0 && i.burned != null ? i.burned / i.total : null,
       });
     };
