@@ -526,3 +526,14 @@ a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
 .cur button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
 .cur button:focus-visible { outline: 2px solid var(--glow-a); outline-offset: -2px; }
 @media (max-width: 760px) { .cur { grid-column: 1; grid-row: 4; justify-self: start; } }
+
+/* Phones: the header scrolls away instead of covering a fifth of the screen, table headings stick to the top edge,
+   buttons beside a table's numbers stay small enough to leave the names room, and the hero's tag fits on one line. */
+@media (max-width: 760px) {
+  .top { position: static; backdrop-filter: none; -webkit-backdrop-filter: none; background: transparent; }
+  .card.fits thead th { top: 0; }
+  .buy.small { min-width: 0; padding: 6px 12px; font-size: 0.8rem; }
+  .buy.small .rest { display: none; }
+  .hero .kicker { font-size: 0.66rem; letter-spacing: 0.07em; padding: 6px 12px; }
+  .updatebar .wrap { gap: 2px 8px; }
+}

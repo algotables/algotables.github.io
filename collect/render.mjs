@@ -1451,7 +1451,12 @@ ${howFold(`<p>${cash(d.tvl)} locked across ${n0(d.protocolCount)} protocols, cou
 // Earn: the ways to earn that Haystack can do, each rate measured here, each row ending at Haystack.
 // The pool table, the same on Earn and on a token's page: pool, exchange, yearly rate, TVL, button.
 // href(row) is where the pool's name goes, if it has a page.
-const poolButton = (r) => (r.url ? `<a class="buy small" href="${esc(r.url)}" rel="noopener" target="_blank">${esc(r.cta ?? 'Earn on Haystack')}<span aria-hidden="true">↗</span></a>` : '');
+// A small button beside a table's numbers. On phones only its first word shows ("Earn ↗"), so the names keep their room.
+const smallBuy = (href, label) => {
+  const [first, ...rest] = String(label).split(' ');
+  return `<a class="buy small" href="${esc(href)}" rel="noopener" target="_blank" aria-label="${esc(label)}">${esc(first)}${rest.length ? `<span class="rest"> ${esc(rest.join(' '))}</span>` : ''}<span aria-hidden="true">↗</span></a>`;
+};
+const poolButton = (r) => (r.url ? smallBuy(r.url, r.cta ?? 'Earn on Haystack') : '');
 const poolHref = (r, root) => (r.provider === 'Lofty' ? (r.asset ? `${root}token/${r.asset}/` : null) : r.addr ? `${root}pool/${r.addr}/` : null);
 const poolColumns = (root) => [
   { key: 'name', label: 'Pool', html: (r) => { const h = poolHref(r, root); return `${h ? `<a class="tok" href="${esc(h)}">${esc(r.name)}</a>` : `<strong>${esc(r.name)}</strong>`}${r.sub ? `<span class="muted sub">${esc(r.sub)}</span>` : ''}`; }, sort: (r) => r.name },
@@ -1463,7 +1468,7 @@ const poolColumns = (root) => [
 
 function earnPage({ y, meta, lend = '', pages = new Set() }) {
   const cash = (v) => `$${compact(v)}`;
-  const go = (x) => `<a class="buy small" href="${esc(x.url)}" rel="noopener" target="_blank">${esc(x.cta ?? 'Earn on Haystack')}<span aria-hidden="true">↗</span></a>`;
+  const go = (x) => smallBuy(x.url, x.cta ?? 'Earn on Haystack');
   const stats = [
     [pct(y.best.rate, 1), 'Top rate, pools of $100K+', `${y.best.name} on ${y.best.provider}`],
     [String(y.ways), 'Ways to earn', 'each rate measured'],
@@ -1482,7 +1487,7 @@ function earnPage({ y, meta, lend = '', pages = new Set() }) {
     { key: 'title', label: 'Market', html: (x) => `${x.page ? `<a class="tok" href="../prediction/${x.page}/">${esc(x.title)}</a>` : x.slug ? `<a class="tok" href="${esc(alphaUrl(x))}" rel="noopener" target="_blank">${esc(x.title)}</a>` : `<strong>${esc(x.title)}</strong>`}<span class="muted sub">Alpha Arcade${x.end ? ` · closes ${utc(x.end).slice(0, 10)}` : ''}</span>`, sort: (x) => x.title },
     { key: 'usdcDay', label: 'USDC a day', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'alphaDay', label: 'ALPHA a day', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
-    { key: 'go', label: '', html: (x) => `<a class="buy small" href="${esc(alphaUrl(x))}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
+    { key: 'go', label: '', html: (x) => smallBuy(alphaUrl(x), 'Earn on Alpha Arcade'), sort: () => 0 },
   ];
   const rewardsSection = y.rewards?.length ? (notes.push(['Market making', "Alpha Arcade pays for resting orders near a market's midpoint. These are the biggest daily reward pools, as Alpha lists them: pools shared by those who qualify, not a yearly rate."]), `<h2>Market making</h2>\n${table('earn-rewards', rewardCols, y.rewards, { sorted: { key: 'usdcDay', dir: 'descending' } })}`) : '';
   const body = `
@@ -1581,7 +1586,7 @@ function propertyBits(x) {
     { key: 'name', label: 'Pool', html: () => `<strong>${esc(x.addr ?? 'Pool')}</strong><span class="muted sub">USD and this property's tokens</span>`, sort: () => 0 },
     { key: 'pool', label: 'TVL', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'apyUsd', label: 'Yearly rate, 30 days', num: true, fmt: (v) => (v > 0 ? pct(v, 1) : '—') },
-    { key: 'go', label: '', html: () => `<a class="buy small" href="${esc(poolUrl)}" rel="noopener" target="_blank">Earn on Lofty<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
+    { key: 'go', label: '', html: () => smallBuy(poolUrl, 'Earn on Lofty'), sort: () => 0 },
   ];
   return {
     buy: `<a class="buy" href="${esc(loftyHome(x))}" rel="noopener" target="_blank">Buy on Lofty<span aria-hidden="true">↗</span></a>`,
@@ -1659,13 +1664,13 @@ function hayMarketsSection(h) {
     { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
     leftCol,
     { key: 'usd', label: 'USDC in it', num: true, fmt: (v) => `$${v < 100 ? v.toFixed(2) : n0(v)}` },
-    { key: 'go', label: '', html: (x) => `<a class="buy small" href="https://hay.app/pvp/${encodeURIComponent(x.id)}" rel="noopener" target="_blank">Trade on Haystack<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
+    { key: 'go', label: '', html: (x) => smallBuy(`https://hay.app/pvp/${encodeURIComponent(x.id)}`, 'Trade on Haystack'), sort: () => 0 },
   ];
   return `<h2>Haystack</h2>\n${table('hay-markets', columns, h.rows, { sorted: { key: 'usd', dir: 'descending' } })}`;
 }
 
 function predictionsPage({ p, meta }) {
-  const go = (x) => `<a class="buy small" href="${esc(alphaMarketUrl(x))}" rel="noopener" target="_blank">Trade on Alpha Arcade<span aria-hidden="true">↗</span></a>`;
+  const go = (x) => smallBuy(alphaMarketUrl(x), 'Trade on Alpha Arcade');
   const stats = [
     [n0((p.count || 0) + (p.hay?.count || 0)), 'Open markets', p.hay && p.count ? 'on Haystack and Alpha Arcade' : p.hay ? 'on Haystack' : 'on Alpha Arcade'],
     (p.soon || p.hay?.soon) ? [n0((p.soon || 0) + (p.hay?.soon || 0)), 'Closing this week'] : null,
