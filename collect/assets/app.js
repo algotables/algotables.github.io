@@ -513,7 +513,7 @@ async function mountBurnTable(el, box, status) {
     }
     const rows = list.rows;
     const pages = new Set((index?.tokens ?? []).map((t) => t[0]));
-    const input = el('input', { type: 'search', className: 'search', placeholder: 'Filter by name, unit or ID', ariaLabel: 'Filter the tokens' });
+    const input = el('input', { id: 'bonfire-filter', name: 'filter', type: 'search', className: 'search', placeholder: 'Filter by name, unit or ID', ariaLabel: 'Filter the tokens', autocomplete: 'off' });
     const body = el('tbody');
     const LIMIT = 500;
     const algo = (v) => (v == null ? '—' : v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : v >= 0.01 ? v.toFixed(3) : v > 0 ? '<0.01' : '0');

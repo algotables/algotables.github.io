@@ -192,7 +192,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <body${LIVE.price > 0 ? ` data-algo-usd="${LIVE.price}"` : ''}${BUILD ? ` data-build="${BUILD}"` : ''}${meta.generatedAt ? ` data-generated="${esc(meta.generatedAt)}"` : ''} data-root="${r}">
 <header class="top"><div class="wrap bar"><a class="brand" href="${r}index.html"${active === 'Home' ? ' aria-current="page"' : ''}><img src="${r}assets/favicon.svg" alt="" width="30" height="30"><span>ALGO Tables</span></a>
 <div class="site-search" role="search" data-root="${r}">
-<input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address or NFD" autocomplete="off" spellcheck="false">
+<input id="site-search" name="q" type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address or NFD" autocomplete="off" spellcheck="false">
 <ul class="results" hidden></ul>
 </div>
 <div class="cur" role="group" aria-label="Show values in" hidden><button type="button" data-cur="usd" aria-pressed="true">USD</button><button type="button" data-cur="algo" aria-pressed="false">ALGO</button></div>
