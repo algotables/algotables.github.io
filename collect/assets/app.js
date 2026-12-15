@@ -6,6 +6,40 @@
 // A price's colour flash: green or red against the price at the last flash, fading to plain over about 6 seconds.
 const CYCLE = 15_000; // a price is redrawn once per cycle: flash and fade for about 6 seconds, then plain and still
 const FLASH_GAP = 10_000; // a guard so two flashes never overlap
+// The numbers on the page, keyed so they can be matched after a data swap: tiles and headline stats by their label,
+// table cells by table, row name and column. A changed number flashes green or red (up or down) like the ALGO price, or blue when it isn't a plain number.
+const numeric = (t) => {
+  const m = String(t).replace(/,/g, '').match(/-?\d+(?:\.\d+)?\s*([KMBT])?/);
+  return m ? parseFloat(m[0]) * ({ K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[m[1]] ?? 1) : null;
+};
+function snapNumbers(root) {
+  const out = new Map();
+  root.querySelectorAll('.tile').forEach((t) => { const v = t.querySelector('.value'); if (v) out.set(`t:${t.querySelector('.label')?.textContent}`, [v, v.textContent.trim()]); });
+  root.querySelectorAll('.ps').forEach((t) => { const v = t.querySelector('.bv'); if (v) out.set(`p:${t.querySelector('.bl')?.textContent}`, [v, v.textContent.trim()]); });
+  root.querySelectorAll('table').forEach((tb, ti) => {
+    const id = tb.id || `#${ti}`;
+    tb.querySelectorAll('tbody tr').forEach((tr) => {
+      const cells = [...tr.children];
+      const name = cells.find((c) => /[A-Za-z]/.test(c.textContent))?.textContent.trim().slice(0, 60);
+      if (!name) return;
+      cells.forEach((c, i) => { if (c.classList.contains('num')) out.set(`c:${id}:${name}:${i}`, [c, c.textContent.trim()]); });
+    });
+  });
+  return out;
+}
+function flashChanges(before, root) {
+  let n = 0;
+  for (const [key, [el, text]] of snapNumbers(root)) {
+    const old = before.get(key)?.[1];
+    if (old === undefined || old === text) continue;
+    const a = numeric(old);
+    const b = numeric(text);
+    el.classList.add(a != null && b != null && a !== b ? (b > a ? 'flash-up' : 'flash-down') : 'flash-chg');
+    n++;
+  }
+  return n;
+}
+
 function flashPrice(el, price) {
   const base = Number(el.dataset.fp);
   const now = Date.now();
@@ -1166,6 +1200,7 @@ if (first) {
     };
     let auto = store.get('autoupdate') !== 'off';
     let fresh = false;
+    let changedMsg = '';
     const clock = el('span', { className: 'clock' });
     const status = el('span', { className: 'status' });
     const toggle = el('button', { type: 'button', className: 'auto', onclick: () => {
@@ -1186,7 +1221,7 @@ if (first) {
     };
     const draw = () => {
       const left = gen() + EVERY - Date.now();
-      status.textContent = `Updated ${ago(Date.now() - gen())}.`;
+      status.textContent = `Updated ${ago(Date.now() - gen())}.${changedMsg}`;
       clock.textContent = fresh ? ' New data is ready.' : left > 0 ? ` Next update in ${Math.floor(left / 60_000)}:${two(Math.floor((left % 60_000) / 1000))}.` : ` Updating, ${Math.max(0, Math.floor(-left / 60_000))} min so far. It usually takes 5 to 10.`;
       prog.hidden = fresh || left > 0;
       toggle.textContent = auto ? 'Auto-update: on' : 'Auto-update: off';
@@ -1206,6 +1241,7 @@ if (first) {
         const y = scrollY;
         const filters = [...document.querySelectorAll('main input[data-filter]')].map((i) => i.value);
         const opened = [...document.querySelectorAll('main details')].map((d) => d.open);
+        const before = snapNumbers(document.querySelector('main'));
         document.querySelector('main').replaceWith(document.adoptNode(main));
         const foot = doc.querySelector('footer');
         if (foot) document.querySelector('footer')?.replaceWith(document.adoptNode(foot));
@@ -1220,6 +1256,8 @@ if (first) {
           }
         });
         scrollTo(0, y);
+        const changed = flashChanges(before, document.querySelector('main'));
+        if (changed) { changedMsg = ` ${changed.toLocaleString('en-US')} ${changed === 1 ? 'number' : 'numbers'} changed.`; setTimeout(() => { changedMsg = ''; draw(); }, 30_000); }
         fresh = false;
         draw();
       } catch {

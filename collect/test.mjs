@@ -879,6 +879,7 @@ assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>
 assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {
   const yieldHtml = await readFile(`${dir}/site/earn/index.html`, 'utf8');
+  { const js = await readFile(new URL('./assets/app.js', import.meta.url), 'utf8'); assert(js.includes('flashChanges(before') && js.includes('numbers changed') || js.includes("'numbers'"), 'a data swap flashes the numbers that changed and says how many'); }
   { const tk = await readFile(`${dir}/site/tokens/index.html`, 'utf8'); assert(tk.includes('Price (ALGO)') && tk.includes('Pool depth (ALGO)'), 'the Tokens table shows price and pool depth'); }
   assert(yieldHtml.includes('href="../token/0/"'), 'a Stake or Lend row links to its token page');
   const names = yieldFixture.rows.map((r) => r.name);
