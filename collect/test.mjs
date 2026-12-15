@@ -884,7 +884,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   {
     const mkHtml = await readFile(`${dir}/site/markets/index.html`, 'utf8');
     const headline = mkHtml.match(/<p class="finding">(.*?)<\/p>/)?.[1] ?? '';
-    assert(/Over the last year ALGO moved .14\.6%/.test(headline) && headline.includes('9th of 42') && !headline.includes('93.5'), `the Markets headline uses the one-year change: ${headline}`);
+    assert(/^Over the last year ALGO placed 9th of 42 coins here, ahead of 33\.$/.test(headline) && !/moved|14\.6/.test(headline), `the Markets headline leads with ALGO's best place, not a fall: ${headline}`);
   }
   {
     const sbHtml = await readFile(`${dir}/site/validation/index.html`, 'utf8');
