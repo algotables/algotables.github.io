@@ -165,6 +165,8 @@ async function softLoad(href, push = true, top = false) {
 }
 function swapPage(doc, main, href, push, top) {
   const y = scrollY;
+  // The address changes first: images in the new page (the logo) have paths relative to it and are fetched as they are put in.
+  if (push) history.pushState(null, '', href);
   document.querySelector('main').replaceWith(document.adoptNode(main));
   const foot = doc.querySelector('footer');
   if (foot) document.querySelector('footer')?.replaceWith(document.adoptNode(foot));
@@ -190,7 +192,6 @@ function swapPage(doc, main, href, push, top) {
   }
   for (const k of ['generated', 'build', 'root', 'algoUsd']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
   document.querySelector('a.ticker')?.setAttribute('href', `${document.body.dataset.root ?? ''}token/0/`); // the price box opens the ALGO page from any depth
-  if (push) history.pushState(null, '', href);
   loadedPath = location.pathname + location.search;
   run(false, true);
   scrollTo(0, top ? 0 : y);
