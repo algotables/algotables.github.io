@@ -239,6 +239,14 @@ td.flash-down { animation: flash-down 6.4s linear; }
   #earn-stake th:nth-child(4), #earn-lending th:nth-child(4), #earn-pools th:nth-child(4), #earn-rewards th:nth-child(4) { width: 24%; }
   #earn-stake td:nth-child(n+3), #earn-lending td:nth-child(n+3), #earn-pools td:nth-child(n+3), #earn-rewards td:nth-child(n+3) { white-space: nowrap; }
 }
+/* Largest and Latest on the Flows pages share one set of column widths. */
+@media (min-width: 900px) {
+  #flows-largest, #flows-recent { table-layout: fixed; width: 100%; }
+  #flows-largest th:nth-child(1), #flows-recent th:nth-child(1) { width: 17%; }
+  #flows-largest th:nth-child(2), #flows-recent th:nth-child(2) { width: 15%; }
+  #flows-largest th:nth-child(3), #flows-recent th:nth-child(3), #flows-largest th:nth-child(4), #flows-recent th:nth-child(4) { width: 34%; }
+  #flows-largest td:nth-child(-n+2), #flows-recent td:nth-child(-n+2) { white-space: nowrap; }
+}
 /* The live tables keep their columns where they are: widths are set by the table, not by whatever numbers are in it. */
 @media (min-width: 900px) {
   #markets-usd, #markets-btc, #tech-windows { table-layout: fixed; width: 100%; }
