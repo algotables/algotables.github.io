@@ -98,6 +98,14 @@ const stakerOf = (address) => {
 const stakerTitle = (x) => `${x.name}, ${x.pool ? `pool ${x.pool.pool}` : x.note}`;
 // Liquidity pools (Tinyman and Pact), from the collector: { addr: [dex, sideA, sideB, dollars] }, and what each asset is called.
 let POOLS = { pools: {}, units: {}, hay: {} };
+// Haystack's verification tier and trading warning for each token, id -> { v, s }.
+let HAYA = {};
+const TIER_LABEL = { trusted: 'Trusted', verified: 'Verified', suspicious: 'Suspicious' };
+const hayBadge = (id) => {
+  const a = HAYA[id];
+  return a?.v ? `<span class="vbadge vbadge-${a.v}" title="Verification from Haystack">${TIER_LABEL[a.v]}</span>` : '';
+};
+const WARN_TEXT = { caution: 'Haystack flags recent trading in this token as unusual: be careful.', warning: 'Haystack warns that recent trading in this token looks manipulated.' };
 let EARN_POOLS = new Map(); // address (or Lofty pool id) -> the Earn row, for rates and pool pages
 let HAS = { earn: false, properties: false, predictions: false }; // pages that exist this run, so the menu never links to one that doesn't
 const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
@@ -502,6 +510,7 @@ export const DATA_FILES = [
   { page: 'Staking ways', href: 'stake/ways/', what: 'The ways to stake ALGO (a node, a Réti pool, liquid staking and others) with their fees, size and yearly rates.', files: ['staking.json', 'staking.csv'] },
   { page: 'Réti validators', href: 'stake/reti/', what: "Réti Pooling's validators: pools, staked ALGO, commission and limits.", files: ['reti.json', 'reti.csv'] },
   { page: 'Tokens', href: 'tokens/', what: 'Token transfers, wallets and ranks for every window, from the last hour to all time.', files: ['tokens.json', 'tokens.csv'] },
+  { page: 'Tokens', href: 'tokens/', what: 'Which tokens carry a trusted, verified or suspicious badge from Haystack, and any trading warning.', files: ['token-verification.json'] },
   { page: 'Apps', href: 'apps/', what: 'App calls, wallets and ranks for apps and the projects they belong to, for every window.', files: ['apps.json', 'apps.csv', 'app-projects.csv'] },
   { page: 'Accounts', href: 'accounts/', what: 'Every account holding over 1 million ALGO: balance, share, status, and what it is.', files: ['accounts.json', 'accounts.csv'] },
   { page: 'Builders', href: 'builders/', what: 'Projects tagged algorand on GitHub: how many were updated this month and the busiest ones, from GitHub.', files: ['builders.json'] },
@@ -2147,7 +2156,7 @@ const pageSet = (tokens) => new Set((tokens.pages ?? []).map((p) => p.id));
 // Name, then unit and asset ID underneath; a token with neither name nor unit shows just its ID.
 // The name links to the token's page here when it has one, otherwise to Lora.
 const tokenLinker = (root, pages) => (row) =>
-  `<a class="tok" href="${pages.has(row.id) ? `${root}token/${row.id}/index.html` : lora.asset(row.id)}">${esc(tokenName(row))}</a>${row.name || row.unit ? `<span class="muted sub">${row.unit && row.name ? `${esc(row.unit)} · ` : ''}${row.id}</span>` : ''}`;
+  `<a class="tok" href="${pages.has(row.id) ? `${root}token/${row.id}/index.html` : lora.asset(row.id)}">${esc(tokenName(row))}</a>${hayBadge(row.id)}${row.name || row.unit ? `<span class="muted sub">${row.unit && row.name ? `${esc(row.unit)} · ` : ''}${row.id}</span>` : ''}`;
 // The months of a long window's chart: from the month its data starts. Shorter windows draw days.
 const monthsFor = (w, months, from) => (['2y', '3y', '5y', 'all'].includes(w) && from ? (months ?? []).filter((m) => m.month >= from.slice(0, 7)) : undefined);
 const isRolling = (w) => w === '1h' || w === '24h';
@@ -2195,7 +2204,7 @@ ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) =>
 <label class="search-label" for="token-search">Find a token</label>
 <input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.filter((t) => !isPoolToken(t)).slice(0, 500).map((t, k) => ({ ...t, rank: k + 1 })), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
-<p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} assets that moved. ` : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
+<p class="downloads">${W.tokens > 500 ? `The top 500 of ${n0(W.tokens)} assets that moved. ` : ''}${Object.keys(HAYA).length ? 'Badges are Haystack\'s, read from its API about once a day. A token with no badge has none from them. ' : ''}Download the leaderboards, every window side by side: <a href="${r}data/tokens.csv">CSV</a> · <a href="${r}data/tokens.json">JSON</a></p>`;
   return page({ title: `Tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The most active Algorand tokens ${WINDOW_PHRASE[w]}, by transfers and active wallets.`, depth, active: 'Tokens', body, meta });
 }
 
@@ -2367,8 +2376,9 @@ function tokenPage({ p, tokens, meta, property = null }) {
   ];
   const body = `
 <p class="crumbs">${pb ? `<a href="${r}properties/">All properties</a>` : `<a href="${r}tokens/index.html">All tokens</a>`}</p>
-<div class="title-row"><h1>${esc(name)}</h1>${buy.button}</div>
+<div class="title-row"><h1>${esc(name)}${hayBadge(p.id)}</h1>${buy.button}</div>
 ${buy.note}
+${HAYA[p.id]?.s ? `<p class="notice">${WARN_TEXT[HAYA[p.id].s]} <span class="muted">From Haystack.</span></p>` : ''}
 <p class="subhead muted">${pb ? `${pb.sub} · ` : ''}${!pb && p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>${pb ? `${pb.facts ? `<p class="muted">${pb.facts}</p>` : ''}<p class="lede">${pb.intro}</p><div class="tiles">${pb.tiles}</div>` : ''}
 ${finding}
 <p class="lede">How often this token moves, who holds the most, and how it's set up.</p>
@@ -2808,9 +2818,10 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { hayAssets = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
+  HAYA = hayAssets?.by ?? {};
   EARN_POOLS = new Map((yields?.pools ?? []).map((r) => [String(r.addr ?? r.poolId), r]));
   HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
   RETI_POOLS = new Map(Object.entries(retiPools));
@@ -2863,6 +2874,7 @@ export async function renderSite(dir, { lofty = null, predictions = null, yields
   if (quantum) for (const w of Object.keys(quantum.windows)) await writeOut(`${dir}/${quantumPath(w)}`, quantumPage({ qm: quantum, w, meta }));
   else await writeOut(`${dir}/quantum/index.html`, quantumPendingPage({ meta }));
   await writeOut(`${dir}/bonfire/index.html`, burnList ? bonfirePage({ bl: burnList, meta }) : bonfirePendingPage({ meta }));
+  if (hayAssets) await writeOut(`${dir}/data/token-verification.json`, { generatedAt: meta.generatedAt, note: "Haystack's verification tier for a token (trusted, verified or suspicious), and its trading warning where one is current. Tokens with neither are left out.", tokens: hayAssets.by });
   if (burnList) await writeOut(`${dir}/data/burn-tokens.json`, { generatedAt: meta.generatedAt, ...burnList });
   // Written even before the first loan scan finishes (empty), so the Data page's link never leads to a missing file.
   // The as-of time stays empty until a loan scan has actually filled the file in.

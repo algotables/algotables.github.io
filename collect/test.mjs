@@ -21,6 +21,7 @@ import { buildCross } from './crosscheck.mjs';
 import { refreshLofty, buildLofty } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions } from './defi.mjs';
+import { emptyHayAssets, refreshHayAssets, buildHayAssets, compactHayAsset } from './hayassets.mjs';
 import { emptyHayMarkets, refreshHayMarkets, buildHayMarkets, compactHayMarket } from './haymarkets.mjs';
 import { buildDefi, refreshHaystackPages, tallyFeesIn } from './defi.mjs';
 import { buildYield } from './yield.mjs';
@@ -674,6 +675,22 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   Q.byApp = Object.fromEntries(Object.keys(LOAN_APPS).map((a, i) => [a, row(10 + i)]));
   assert(aggregatePositions(Q) && Q.debt === 75 && Q.ladder[0].loans === 6 && Q.top[0].borrowed === 15 && Q.owners.W.length === 6 && !Object.keys(Q).includes('owners') && Q.at === 50, 'totals add up every app, and owners are not saved twice');
 }
+// Haystack's token badges: a tier, a trading warning that expires, ten tokens a request, a token read once a day.
+{
+  const rf = globalThis.fetch; const urls = []; const keys = [];
+  globalThis.fetch = async (u, init) => { urls.push(String(u)); keys.push(init?.headers?.['X-API-Key']); const ids = [...String(u).matchAll(/asset=(\d+)/g)].map((m) => m[1]); const body = { assets: ids.filter((id) => id !== '3').map((id) => ({ id: Number(id), verified: id === '1' ? 'verified' : id === '2' ? 'suspicious' : undefined, marketSignals: id === '4' ? { level: 'warning', expiresAt: 5000 } : undefined })) }; return { ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body, headers: { get: () => null } }; };
+  const H = emptyHayAssets();
+  assert(await refreshHayAssets(H, ['1', '2'], 1000, undefined) === 'no key' && !urls.length, 'badges need a key');
+  const many = Array.from({ length: 25 }, (_, i) => String(i + 1));
+  await refreshHayAssets(H, many, 1000, 'k');
+  assert(urls.length === 3 && urls[0].includes('limit=10') && keys[0] === 'k', 'ten tokens a request, key in the header');
+  assert(H.by['1'].v === 'verified' && H.by['2'].v === 'suspicious' && H.by['3'].v === null && H.by['5'].v === null, 'tiers kept, tokens without one kept as none');
+  const before = urls.length; await refreshHayAssets(H, many, 1500, 'k');
+  assert(urls.length === before, 'a token read today is not read again');
+  assert(buildHayAssets(H, 2000).by['4']?.s === 'warning' && !buildHayAssets(H, 6000).by['4'] && buildHayAssets(H, 6000).by['1'].v === 'verified' && !buildHayAssets(H, 2000).by['3'], 'a warning shows until it expires, and tokens with nothing are left out');
+  assert(compactHayAsset({ verified: 'bogus' }).v === null, 'only the three tiers count');
+  globalThis.fetch = rf;
+}
 // Haystack's price markets: a key is needed, a market is read once and kept half an hour, finished ones are dropped.
 {
   const rf = globalThis.fetch; const urls = []; const keys = [];
@@ -694,7 +711,7 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
 }
 const predictionsFixture = buildPredictions({ alpha: { at: 5, open: [{ title: 'Will it rain?', id: 1, end: 4_000_000_000, usd: 1234.5, options: 1 }, { title: 'Unlisted', id: 2, end: 4_000_000_000, usd: 10, options: 1 }] } }, 1000, alphaApi);
 assert(predictionsFixture.count === 2 && predictionsFixture.rows[0].slug === 'will-it-rain' && !predictionsFixture.rows[1].slug, 'predictions counts open markets');
-await renderSite(`${dir}/site`, { lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+await renderSite(`${dir}/site`, { hayAssets: { by: { 100: { v: 'verified', s: null }, 200: { v: 'suspicious', s: 'warning' } } }, lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
@@ -724,7 +741,7 @@ assert(tokensHtml.includes('href="../tokens/7d/"') && (await readFile(`${dir}/si
 const token100 = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
 const token200 = await readFile(`${dir}/site/token/200/index.html`, 'utf8');
 assert(token100.includes('<h2>Liquidity pools</h2>') && token100.includes('TOK/ALGO') && token100.includes('Pact pool') && token100.includes('TOK/200') && token100.includes('id="holder-search"') && !token100.includes('aria-current="page">Tokens'), 'a token page lists its pools by pair, has a holder search, and does not light up Tokens in the menu');
-assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;</h1>') && token100.includes('bob&lt;i&gt;.<wbr>algo') && !token100.includes('<i>.algo'), 'token page names are escaped');
+assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;<span class="vbadge') && token100.includes('bob&lt;i&gt;.<wbr>algo') && !token100.includes('<i>.algo'), 'token page names are escaped');
 assert(token100.includes('can move this token out of any account') && token100.includes("no one can freeze holders' balances") && token100.includes('<svg viewBox'), 'settings and chart on the page');
 assert(token100.includes('<a class="buy" href="https://hay.app/asset/100"') && token100.includes('Buy or earn yield on Haystack'), 'a token in a pool gets a live Buy or earn yield on Haystack link');
 assert(token200.includes('<button class="buy" type="button" disabled') && token200.includes('No liquidity pools on Pact or Tinyman for this token') && !token200.includes('hay.app/asset/200'), 'a token Haystack has no page for gets a greyed-out button and the reason');
@@ -747,6 +764,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   const pred2 = await readFile(`${dir}/site/prediction/2/index.html`, 'utf8');
   const hayPg = await readFile(`${dir}/site/prediction/haystack-1/index.html`, 'utf8');
   assert(hayPg.includes('https://hay.app/pvp/1') && hayPg.includes('Trade on Haystack') && hayPg.includes('$4.00') && hayPg.includes('not a probability'), 'each Haystack market has its own page');
+  assert(token100.includes('vbadge-verified') && token200.includes('vbadge-suspicious') && token200.includes('Haystack warns') && token100.includes('Verification from Haystack'), 'token pages carry Haystack\'s badge and warning');
   const earnP = await readFile(`${dir}/site/earn/index.html`, 'utf8');
   assert(pr.includes('<h2>Haystack</h2>') && pr.includes('<h2>Alpha Arcade</h2>') && pr.includes('Trade on Haystack') && pr.includes('https://hay.app/pvp/1') && pr.includes('href="../prediction/haystack-1/"') && pr.includes('75%')  && pr.includes('not a probability'), 'the Predictions page lists Haystack price markets, with the pool split described honestly');
   assert(pr.includes('href="../prediction/1/"') && pred.includes('https://www.alphaarcade.com/market/will-it-rain') && pred.includes('Trade on Alpha Arcade') && pred.includes('Earn on Alpha Arcade') && pred.includes('62%') && pred.includes('$30 USDC a day') && pred2.includes('href="https://www.alphaarcade.com"') && !pred2.includes('Earn on Alpha Arcade'), 'each prediction has its page: trade link to its Alpha market, odds, and the reward pool');

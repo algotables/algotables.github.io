@@ -488,3 +488,9 @@ td, th, .ticker .tk-change, .tile .big, .tile strong, .card tbody tr > *, .subna
 a.buy { transition: transform 0.18s ease, filter 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease; }
 .site-search input { transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease; }
 @media (prefers-reduced-motion: reduce) { td, th, button, .star { transition: none; } }
+
+/* Haystack's verification badges, beside a token's name. */
+.vbadge { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; vertical-align: middle; white-space: nowrap; }
+.vbadge-verified { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; }
+.vbadge-trusted { background: rgba(96, 165, 250, 0.18); color: #93c5fd; }
+.vbadge-suspicious { background: rgba(248, 113, 113, 0.18); color: #fca5a5; }
