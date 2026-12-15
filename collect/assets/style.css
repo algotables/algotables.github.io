@@ -537,3 +537,9 @@ a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
   .hero .kicker { font-size: 0.6rem; letter-spacing: 0.04em; padding: 6px 10px; max-width: 100%; box-sizing: border-box; white-space: nowrap; }
   .updatebar .wrap { gap: 2px 8px; }
 }
+
+/* Phones: a first column that carries a note (Bonfire) keeps a readable width; the table scrolls sideways inside its card instead of breaking words letter by letter. */
+@media (max-width: 760px) {
+  .card.scroll:not(.all) td:first-child { min-width: 11rem; }
+  .card.scroll:not(.all) td .sub { overflow-wrap: break-word; }
+}
