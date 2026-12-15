@@ -18,6 +18,7 @@ function flashPrice(el, price) {
   // No flash unless the number on screen actually changed (a raw change hidden by rounding doesn't count).
   if (price === base || el.textContent === el.dataset.fx || now - Number(el.dataset.ft) < FLASH_GAP) return;
   el.classList.remove('flash-up', 'flash-down');
+  el.style.animationDelay = '';
   void el.offsetWidth;
   el.classList.add(price > base ? 'flash-up' : 'flash-down');
   el.dataset.fp = String(price);
@@ -82,7 +83,14 @@ function swapPage(doc, main, href, push, top) {
     const menuAt = document.querySelector('.top nav')?.scrollLeft ?? null;
     document.querySelector('header.top').replaceWith(document.adoptNode(head));
     const bar = document.querySelector('header.top .bar');
-    if (ticker && bar) bar.append(ticker);
+    if (ticker && bar) {
+      // Moving an element restarts its CSS animation, so a flash in progress would start over on every page change.
+      // Resume it where it was instead.
+      const pe = ticker.querySelector('.tk-price');
+      const gone = Date.now() - Number(pe?.dataset.ft);
+      bar.append(ticker);
+      if (pe && (pe.classList.contains('flash-up') || pe.classList.contains('flash-down')) && gone >= 0 && gone < 6400) pe.style.animationDelay = `-${gone}ms`;
+    }
     if (toggle && bar) bar.append(toggle);
     keepMenuPlace(menuAt);
   }
