@@ -166,7 +166,7 @@ const quantumStart = PQ_START_ROUND;
 await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 // The Falcon backfill takes a small, fixed slice of every run, ahead of the token days: after them it never got any, and its
 // rounds-to-go stayed put for days. QUANTUM_BACK_MB can raise it once Nodely's unlimited tier is in.
-await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 90_000, Number(process.env.QUANTUM_BACK_MB || 8)));
+await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 90_000, Number(process.env.QUANTUM_BACK_MB || 5)));
 // Token days stop after four minutes or 500 MB, so the Falcon backfill and app days get the rest of the run.
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000, budget.bytes + 500e6));
 const board = buildTokens(T, today);
