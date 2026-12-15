@@ -624,3 +624,13 @@ html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at th
 .watch-list .sub { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .watch-x { font: inherit; font-size: 0.78rem; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 3px 12px; cursor: pointer; min-height: 32px; }
 .watch-x:hover { color: var(--ink); }
+/* Touch: small controls keep their look but get a finger-sized hit area (at least 44 px) from an invisible layer around them. */
+@media (pointer: coarse) {
+  button.star, .updatebar button, .watch-filter, .all-cols, .show-all, .promo-arrow, .cur button, .watch-x, .windows a, .subnav a { position: relative; }
+  button.star::after { content: ''; position: absolute; inset: -14px -10px; }
+  .updatebar button::after, .watch-filter::after, .all-cols::after, .show-all::after, .promo-arrow::after, .watch-x::after { content: ''; position: absolute; inset: -8px -6px; }
+  .foot-links a { padding: 11px 0; }
+  .foot-links { gap: 0 20px; }
+  summary { min-height: 44px; }
+}
+:focus-visible { outline: 2px solid var(--glow-a, #4f8cff); outline-offset: 2px; }
