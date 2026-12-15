@@ -581,3 +581,9 @@ a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
   .ps .bl { font-size: 0.9rem; }
   .ps .bn { font-size: 0.76rem; }
 }
+
+.chart figcaption .more { display: inline; }
+.chart figcaption .more summary { display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 650; cursor: pointer; color: var(--link, #8ab4ff); margin-left: 6px; list-style: none; }
+.chart figcaption .more summary::-webkit-details-marker { display: none; }
+.chart figcaption .more[open] summary { display: none; }
+.chart figcaption .more[open] { display: inline; }

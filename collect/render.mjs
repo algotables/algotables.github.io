@@ -216,7 +216,7 @@ ${stale}${body}
 // A page's opening banner: what it is in one proud line, and the strongest true numbers on it. The h1 stays the page's name.
 const pageHero = (kicker, title, tagline, stats = []) => {
   const list = stats.filter((x) => x && x[0] && x[0] !== '—');
-  return `<section class="phero"><p class="kicker">${esc(kicker)}</p><h1>${title}</h1><p class="tagline">${tagline}</p>${list.length ? `<div class="pstats">${list.map(([v, l, n]) => `<div class="ps"><span class="bv">${v}</span><span class="bl">${esc(l)}</span>${n ? `<span class="bn">${esc(n)}</span>` : ''}</div>`).join('')}</div>` : ''}</section>`;
+  return `<section class="phero"><p class="kicker">${esc(kicker)}</p><h1>${title}</h1>${list.length ? '' : `<p class="tagline">${tagline}</p>`}${list.length ? `<div class="pstats">${list.map(([v, l, n]) => `<div class="ps"><span class="bv">${v}</span><span class="bl">${esc(l)}</span>${n ? `<span class="bn">${esc(n)}</span>` : ''}</div>`).join('')}</div>` : ''}</section>`;
 };
 // The cards chat apps show under a link: one per main page, drawn from what the home page's cards say (see cards.mjs).
 export const CARD_NAMES = ['Quantum', 'Compare', 'Validation', 'Stake', 'Tokens', 'Builders', 'Apps', 'DeFi', 'Earn', 'Properties', 'Predictions', 'Flows', 'Bonfire', 'Accounts', 'Markets', 'Technicals', 'Method', 'Data'];
@@ -290,6 +290,13 @@ function niceStep(raw) {
 
 // One series, so no legend: the title names it. Thin columns, rounded data end, square at the baseline.
 // Partial periods are lighter, a period without a value leaves a gap, and the newest whole one can be labelled.
+// A chart's caption shows its first sentence; the rest (how to read it, what the lighter column is) opens on request.
+const capHtml = (caption) => {
+  const text = String(caption ?? '');
+  const at = text.search(/\. (?=\S)/);
+  if (text.length < 90 || at < 20) return text;
+  return `${text.slice(0, at + 1)}<details class="more"><summary>More</summary>${text.slice(at + 2)}</details>`;
+};
 export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = true, fmt = compact }) {
   const W = 720;
   const H = 260;
@@ -345,7 +352,7 @@ export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = 
       return `<g class="bar${r.partial ? ' partial' : ''}"><title>${esc(tip(r))}</title><path class="hit" d="M${(L + band * i).toFixed(1)},${T}h${band.toFixed(1)}v${plotH}h-${band.toFixed(1)}z"/>${column}</g>${xText}`;
     })
     .join('');
-  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${bars}${valueLabel}</svg><figcaption>${caption}</figcaption></figure>`;
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${bars}${valueLabel}</svg><figcaption>${capHtml(caption)}</figcaption></figure>`;
 }
 
 // A line for one series on the same columns as barChart above it (same margins), so the days line up.
@@ -385,7 +392,7 @@ export function lineChart({ rows, value, xLabel, tip, aria, caption, format }) {
   });
   const hits = rows.map((r, i) => `<g class="bar"><title>${esc(tip(r))}</title><path class="hit" d="M${(L + band * i).toFixed(1)},${T}h${band.toFixed(1)}v${plotH}h-${band.toFixed(1)}z"/></g>`).join('');
   const xs = rows.map((r, i) => (xLabel(r, i) ? `<text class="tick" x="${x(i).toFixed(1)}" y="${H - B + 20}" text-anchor="middle">${esc(xLabel(r, i))}</text>` : '')).join('');
-  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}<path class="line" d="${path}"/>${hits}${xs}</svg><figcaption>${caption}</figcaption></figure>`;
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}<path class="line" d="${path}"/>${hits}${xs}</svg><figcaption>${capHtml(caption)}</figcaption></figure>`;
 }
 
 // The same months in dollars at each day's ALGO price: the months with a price for every day.
@@ -1201,7 +1208,7 @@ function techLine({ from, to, lines, log, format, aria, endLabels }) {
 }
 function rangeSet(group, ranges, def, draw, caption, legend) {
   const buttons = ranges.map((r) => `<button type="button" data-group="${group}" data-r="${esc(r.key)}"${r.key === def ? ' aria-pressed="true"' : ''}>${esc(r.label)}</button>`).join('');
-  const figs = ranges.map((r) => `<figure class="chart range" data-group="${group}" data-r="${esc(r.key)}"${r.key === def ? '' : ' hidden'}>${draw(r)}<figcaption>${caption}</figcaption></figure>`).join('');
+  const figs = ranges.map((r) => `<figure class="chart range" data-group="${group}" data-r="${esc(r.key)}"${r.key === def ? '' : ' hidden'}>${draw(r)}<figcaption>${capHtml(caption)}</figcaption></figure>`).join('');
   return `<div class="range-tabs" role="group" aria-label="Range">${buttons}</div>\n${legend ? `<p class="legend">${legend}</p>\n` : ''}${figs}`;
 }
 function technicalsCharts(ch, now) {
@@ -1284,7 +1291,7 @@ function technicalsPage({ tk, meta }) {
   const y = techRange(algo, '1y');
   const body = `
 ${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI and moving averages for ALGO, plainly read.", [])}
-<p class="muted" id="technicals-live">The ranges follow ALGO's price live, and the all-coins table follows each coin's price, redrawn every 15 seconds while this page is open; highs, lows and indicators refresh with the rest of the site every 15 minutes.</p>
+<p class="muted" id="technicals-live">Ranges and the all-coins table follow the live price; the rest updates every 15 minutes.</p>
 ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 <h2>ALGO's range</h2>
 ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
