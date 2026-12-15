@@ -39,7 +39,7 @@ import { cardHtml, cardSlug, makeCards, DEFAULT_CARD } from './cards.mjs';
 import { cardList, CARD_NAMES } from './render.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory } from './sources.mjs';
-import { rsi, sma, indicators, buildTech, emptyTech } from './technicals.mjs';
+import { rsi, sma, indicators, buildTech, emptyTech, gateRows } from './technicals.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 
 const assert = (cond, message) => {
@@ -1167,6 +1167,7 @@ assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as
   assert(cmp.includes('id="tcompare"') && cmp.includes('Compare tokens') && tp.includes('tokens/compare/?a=100') && (await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('tokens/compare/'), 'the token compare page exists and the Tokens page and token pages link to it');
 }
 assert(token100.includes('held at the burn address'), 'a token page says what is held at the burn address (and what is inside burned liquidity tokens, when there are any)');
+assert(JSON.stringify(gateRows([['200', '9', '1.5', '2', '1', '1.2', '5', true], ['100', '9', '1.1', '1.3', '1.0', '1.0', '5', true], ['300', '9', '0', '0', '0', '0', '0', true]])) === JSON.stringify([[100, 1.0, 1.3, 1.1], [200, 1, 2, 1.5]]) && gateRows({ label: 'INVALID_CURRENCY_PAIR' }).length === 0, "Gate.io's daily candles become [time, low, high, close], oldest first, and an error body gives none");
 console.log('all checks passed; output in', dir);
 
 // Long windows for tokens: days past the year fold into months and the 2y, 3y, 5y and All windows add them to the year's.

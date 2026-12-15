@@ -6,6 +6,7 @@ import { getJSON, outOfTime } from './lib.mjs';
 
 const BN = 'https://data-api.binance.vision/api/v3';
 const CB = 'https://api.exchange.coinbase.com';
+const GATE = 'https://api.gateio.ws/api/v4/spot/candlesticks';
 const DAY = 86400;
 export const TECH_WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d', '1y', '2y', '3y', '5y', 'All'];
 const DAILY_DAYS = { '30d': 30, '60d': 60, '90d': 90, '1y': 365, '2y': 730, '3y': 1095, '5y': 1825 };
@@ -55,6 +56,33 @@ function mergeDaily(d, rows) {
 }
 
 const hiLo = (rows) => (rows.length ? [Math.max(...rows.map((r) => r[2])), Math.min(...rows.map((r) => r[1]))] : null);
+
+// Gate.io's daily candles ([time, quote volume, close, high, low, open, …]) as [time, low, high, close], oldest first.
+export const gateRows = (got) => (Array.isArray(got) ? got : []).map((r) => [Number(r[0]), Number(r[4]), Number(r[3]), Number(r[2])]).filter((r) => ok(r[1]) && ok(r[2]) && ok(r[3])).sort((a, b) => a[0] - b[0]);
+
+// A coin Coinbase lists only recently has a short history there. Gate.io (public, no key) has the older days, so they are
+// added once, if its prices agree with the ones already read (a symbol can belong to two coins). Returns the days added.
+async function deepen(e, symbol) {
+  const mine = new Map();
+  for (let i = 0; i < e.d.c.length; i++) if (e.d.c[i] != null) mine.set(e.d.t0 + i, e.d.c[i]);
+  let older = [];
+  let to = null;
+  for (let page = 0; page < 4; page++) {
+    const rows = gateRows(await getJSON(`${GATE}?currency_pair=${encodeURIComponent(symbol)}_USDT&interval=1d&limit=1000${to ? `&to=${to}` : ''}`, { allow: [400, 404] }));
+    if (!rows.length) break;
+    if (page === 0) {
+      const ratios = rows.map((r) => (mine.has(Math.floor(r[0] / DAY)) ? r[3] / mine.get(Math.floor(r[0] / DAY)) : null)).filter((x) => x != null).sort((a, b) => a - b);
+      const mid = ratios[Math.floor(ratios.length / 2)];
+      if (ratios.length < 10 || !(mid > 0.9 && mid < 1.1)) return 0;
+    }
+    older = rows.filter((r) => Math.floor(r[0] / DAY) < e.d.t0).concat(older);
+    if (rows.length < 1000) break;
+    to = rows[0][0] - 1;
+  }
+  if (!older.length) return 0;
+  e.d = mergeDaily(e.d, older);
+  return older.length;
+}
 
 export async function refreshTech(T, M, nowSec, reserveMs) {
   if (!M?.coins?.length) return 'no coins yet';
@@ -108,6 +136,14 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
         pages++;
         if (rows.length) e.d = mergeDaily(e.d, rows);
         if (rows.length < size) e.done = true;
+      }
+      // Once per coin: older days from Gate.io for a coin Coinbase has only recently listed (retried weekly if none were found).
+      if (src.kind === 'coinbase' && e.done && (!e.deep || (e.deepNone && nowSec - e.deep > 7 * DAY)) && !outOfTime(reserveMs)) {
+        let added = 0;
+        try { added = await deepen(e, c.symbol.toUpperCase()); } catch (error) { console.log(`  ${c.id} older candles: ${error.message}`); }
+        e.deep = nowSec;
+        e.deepNone = added === 0;
+        pages++;
       }
       const m5 = await candles(src, '5m', { limit: 300 });
       const h1 = slow ? await candles(src, '1h', { limit: 300 }) : null;
