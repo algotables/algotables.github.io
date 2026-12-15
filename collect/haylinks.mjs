@@ -1,11 +1,11 @@
 // A token's project links (website, X, Telegram, Discord) as Haystack lists them, read from its documented
-// asset details call, one token a request, slowly: that call is limited to 30 a minute, so a request goes out every
-// 2.5 seconds and a few tokens are read each run. A token is read again after a week. API key: HAYSTACK_API_KEY.
+// asset details call, one token a request, slowly: that call is limited to 30 a minute, but Haystack's own answer says 15 a minute, so a request goes out every
+// 6 seconds and a few tokens are read each run. A token is read again after a week. API key: HAYSTACK_API_KEY.
 import { getJSON, outOfTime } from './lib.mjs';
 
 const API = 'https://api.hay.app/api/assets/details';
 const WEEK = 7 * 86400;
-const GAP_MS = 2500;
+const GAP_MS = 6000; // Haystack's answer to a faster pace was "limit 15 a minute", so ten a minute stays well inside it
 export const emptyHayLinks = () => ({ by: {}, refusedAt: null });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -34,9 +34,9 @@ export function compactHayLinks(d) {
   return out;
 }
 
-export async function refreshHayLinks(H, ids, nowSec, key = process.env.HAYSTACK_API_KEY, maxRequests = 20, gap = GAP_MS) {
+export async function refreshHayLinks(H, ids, nowSec, key = process.env.HAYSTACK_API_KEY, maxRequests = 10, gap = GAP_MS) {
   if (!key) return 'no key';
-  if (H.refusedAt && nowSec - H.refusedAt < 86400) return 'Haystack refused the last request, not asking again for a day';
+  if (H.refusedAt && nowSec - H.refusedAt < (H.holdFor ?? 86400)) return 'Haystack asked us to slow down or refused the last request, waiting before asking again';
   const due = [...new Set(ids.map(String))]
     .filter((id) => !(H.by[id]?.at > nowSec - WEEK))
     .sort((a, b) => (H.by[a]?.at ?? 0) - (H.by[b]?.at ?? 0));
@@ -49,7 +49,7 @@ export async function refreshHayLinks(H, ids, nowSec, key = process.env.HAYSTACK
       const j = await getJSON(`${API}?asset=${encodeURIComponent(id)}`, { headers: { 'X-API-Key': key }, tries: 1, allow: [404] });
       H.by[id] = { ...compactHayLinks(j), at: nowSec };
     } catch (e) {
-      if (/\b(401|403|429)\b/.test(e.message)) { H.refusedAt = nowSec; throw new Error(`Haystack links: ${e.message}`); }
+      if (/\b(401|403|429)\b/.test(e.message)) { H.refusedAt = nowSec; H.holdFor = /\b429\b/.test(e.message) ? 3600 : 86400; throw new Error(`Haystack links: ${e.message}`); }
       if (/\b404\b/.test(e.message)) H.by[id] = { at: nowSec };
       else throw new Error(`Haystack links: ${e.message}`);
     }
