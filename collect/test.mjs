@@ -745,6 +745,9 @@ assert(tokensHtml.includes('href="../tokens/7d/"') && (await readFile(`${dir}/si
 const token100 = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
 const token200 = await readFile(`${dir}/site/token/200/index.html`, 'utf8');
 assert(token100.includes('<h2>Liquidity pools</h2>') && token100.includes('TOK/ALGO') && token100.includes('Pact pool') && token100.includes('TOK/200') && token100.includes('id="holder-search"') && !token100.includes('aria-current="page">Tokens'), 'a token page lists its pools by pair, has a holder search, and does not light up Tokens in the menu');
+assert(token100.includes(`href="../../pool/${B}/"`), "a pool without an Earn row links to its own pool page");
+const plainPool = await readFile(`${dir}/site/pool/${B}/index.html`, "utf8");
+assert(plainPool.includes("TOK/200") && !plainPool.includes("Yearly rate") && plainPool.includes("hay.app/pools/tinyman/"), "a pool page for a pool with no measured rate shows its TVL and a Haystack link, without a rate tile");
 assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;<span class="vbadge') && token100.includes('bob&lt;i&gt;.<wbr>algo') && !token100.includes('<i>.algo'), 'token page names are escaped');
 assert(token100.includes('can move this token out of any account') && token100.includes("no one can freeze holders' balances") && token100.includes('<svg viewBox'), 'settings and chart on the page');
 assert(token100.includes('<a class="buy" href="https://hay.app/asset/100"') && token100.includes('Buy or earn yield on Haystack'), 'a token in a pool gets a live Buy or earn yield on Haystack link');
