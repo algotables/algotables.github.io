@@ -29,10 +29,16 @@ export const budget = {
 // share of what is left of the day instead of the whole of it.
 export const dailyNodelyBytes = (day) => (day < '2027-01-01' ? 4.2e9 : 1.6e9);
 export function runAllowance(usage, day, nowSec) {
+  const cap = dailyNodelyBytes(day);
   const used = usage?.day === day ? usage.bytes ?? 0 : 0;
-  const left = Math.max(0, dailyNodelyBytes(day) - used);
-  const runsLeft = Math.max(1, (86400 - (nowSec % 86400)) / 900);
-  return Math.floor(Math.min(left, Math.max(left > 30e6 ? 10e6 : 0, left / runsLeft)));
+  const left = Math.max(0, cap - used);
+  const secs = nowSec % 86400;
+  const runsLeft = Math.max(1, (86400 - secs) / 900);
+  // The pace: what an even spread of the day's quota would have used by the end of this slot. Extra runs (every deploy is one)
+  // push the total past it, and the next runs then read less until the day is back on pace, so the quota never runs dry hours early.
+  const pace = cap * Math.min(1, (secs + 900) / 86400) - used;
+  if (left < 5e6) return 0;
+  return Math.floor(Math.min(left, Math.max(1.5e6, Math.min(left / runsLeft, pace)))); // never under 1.5 MB, so the chain tip still moves
 }
 export const msLeft = () => budget.maxMs - (Date.now() - budget.started);
 // True once the run has used its download allowance or is inside the time reserve.

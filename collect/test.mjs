@@ -517,6 +517,11 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   const fresh = runAllowance({ day: '2026-12-10', bytes: 0 }, '2026-12-10', noon);
   assert(fresh > 30e6 && fresh < 400e6, `an even share: ${fresh}`);
   assert(runAllowance({ day: '2026-12-10', bytes: 4.19e9 }, '2026-12-10', noon) === 0 || runAllowance({ day: '2026-12-10', bytes: 4.19e9 }, '2026-12-10', noon) <= 10e6, 'almost used up');
+  // Ahead of an even pace (extra runs from deploys): runs read little until the day catches up, and never nothing while quota is left.
+  const six = Date.parse('2026-12-10T06:00:00Z') / 1000;
+  assert(runAllowance({ day: '2026-12-10', bytes: 3e9 }, '2026-12-10', six) === 1.5e6, 'ahead of pace reads the minimum');
+  const onPace = runAllowance({ day: '2026-12-10', bytes: 1.05e9 }, '2026-12-10', six);
+  assert(onPace > 30e6, `on pace reads its share: ${onPace}`);
   assert(runAllowance({ day: '2026-12-09', bytes: 9e9 }, '2026-12-10', noon) === fresh && runAllowance({ day: '2026-12-10', bytes: 5e9 }, '2026-12-10', noon) === 0, 'a new day starts over; a spent one gives nothing');
 }
 {
