@@ -535,7 +535,6 @@ a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
   .buy.small { min-width: 0; padding: 6px 12px; font-size: 0.8rem; }
   .buy.small .rest { display: none; }
   .hero .kicker { font-size: 0.6rem; letter-spacing: 0.04em; padding: 6px 10px; max-width: 100%; box-sizing: border-box; white-space: nowrap; }
-  .updatebar .wrap { gap: 2px 8px; }
 }
 
 /* Phones: a first column that carries a note (Bonfire) keeps a readable width; the table scrolls sideways inside its card instead of breaking words letter by letter. */
@@ -555,4 +554,30 @@ a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
   .chart svg { overflow: visible; }
   .chart .tick { font-size: 18px; }
   .chart .label { font-size: 18px; stroke-width: 5px; }
+}
+
+/* Phones: the update bar is one row (text, then a short "on/off" pill), and the page's number tiles sit two to a row inside a hero with less padding, so the screen isn't mostly empty boxes. */
+@media (max-width: 760px) {
+  .updatebar { font-size: 0.74rem; }
+  .updatebar .wrap { flex-wrap: nowrap; gap: 0 8px; align-items: center; }
+  .updatebar .status, .updatebar .clock { flex: 0 1 auto; min-width: 0; }
+  .updatebar .auto { flex: none; margin-left: auto; padding: 1px 9px; }
+  .updatebar .auto .long { display: none; }
+  .hero { padding: 20px 14px; border-radius: 22px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .tile { padding: 12px 13px; border-radius: 14px; }
+  .tile .value { font-size: 1.45rem; overflow-wrap: anywhere; }
+}
+
+/* Phones: a page's headline numbers sit two to a row (an odd last one spans the row), with less padding around them. */
+@media (max-width: 760px) {
+  .phero { padding: 18px 14px; margin-top: 16px; border-radius: 20px; }
+  .phero .tagline { font-size: 1.02rem; }
+  .pstats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+  .pstats > .ps:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .ps { padding: 12px 13px; border-radius: 14px; }
+  .ps .bv { font-size: 1.4rem; }
+  .ps .bl { font-size: 0.9rem; }
+  .ps .bn { font-size: 0.76rem; }
 }
