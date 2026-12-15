@@ -1000,7 +1000,7 @@ function marketsPage({ mk, meta }) {
   const best = mk.windows.filter((w) => mk.standing[w]?.rank).reduce((b, w) => (!b || mk.standing[w].rank <= mk.standing[b].rank ? w : b), null);
   const bs = best && mk.standing[best];
   const bestChange = best ? where.find((w) => w.window === best)?.change : null;
-  const finding = bs ? `Over ${WIN_PHRASE[best] ?? `the last ${best}`} ALGO placed ${placeOf(bs.rank)} of ${bs.of} coins here, ahead of ${n0(bs.beaten)}${bestChange > 0 ? `, up ${bestChange.toFixed(1)}% in dollars` : ''}.` : 'ALGO against the other large coins.';
+  const finding = bs ? `Over ${WIN_PHRASE[best] ?? `the last ${best}`} ALGO placed ${placeOf(bs.rank)} of ${bs.of} coins here, ahead of ${n0(bs.beaten)}${bestChange > 0 ? `, up ${pct(bestChange, 1)} in dollars` : ''}.` : 'ALGO against the other large coins.';
   const body = `
 ${pageHero('MARKETS · ALGO AMONG THE LARGEST', 'Markets', 'ALGO next to the biggest coins in crypto, priced live.', [])}
 <p class="finding">${finding}</p>

@@ -367,7 +367,7 @@ export async function refreshHaystackPages(D, ids, nowSec) {
       }
       for (const [id, v] of Object.entries((await res.json()).assets ?? {})) fresh[id] = v ? 1 : 0;
     } catch (e) { failed = e.message; }
-    await sleep(400);
+    await sleep(1000); // Haystack allows 80 a minute here
   }
   const have = Object.keys(fresh).length;
   if (have) { H.ids = { ...H.ids, ...fresh }; if (!failed) { H.at = nowSec; H.refusedAt = null; } }
