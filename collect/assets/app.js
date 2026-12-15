@@ -1362,7 +1362,7 @@ if (first) {
         const th = table && [...table.tHead.rows[0].cells].find((h) => /^(ascending|descending)$/.test(h.getAttribute('aria-sort') ?? ''));
         if (th && th.dataset.key !== 'rank' && th.dataset.key !== 'name') sortTable(table, th, th.getAttribute('aria-sort'));
       }
-      if (note) note.textContent = `The two tables further down follow prices live, every 15 seconds for coins on Binance and about once a minute for the rest, while this page is open, and stay sorted as they move (last reading ${stamp}); this table refreshes with the rest of the site every 15 minutes.`;
+      if (note) note.textContent = `Live prices · last reading ${stamp}`;
     };
     const pullGecko = async () => {
       if (document.hidden || !rows.length) return;

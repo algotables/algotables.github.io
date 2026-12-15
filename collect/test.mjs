@@ -799,6 +799,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
   {
     const poolPageHtml = await readFile(`${dir}/site/pool/${poolRow.addr}/index.html`, 'utf8');
     assert(earnP.includes('id="pool-search"') && earnP.includes('data-filter="earn-pools"') && earnP.includes(`href="../pool/${poolRow.addr}/"`) && earnP.includes('data-w="l:'), 'Earn pools have a search box, a watchlist star and a link to each pool page');
+  assert(earnP.includes('How these rates are measured') && !earnP.includes('class="lede"'), 'Earn keeps its section explanations in one closed fold, not above each table');
     assert(poolPageHtml.includes('Earn on Haystack') && poolPageHtml.includes(`https://hay.app/pools/`) && poolPageHtml.includes('TVL') && poolPageHtml.includes('Yearly rate'), 'a pool page has its numbers and its Earn on Haystack button');
   }
   assert(!earnP.includes('class="tok" href="../token/undefined/') && earnP.includes('Earn on Lofty'), 'Lofty pool rows keep their own button');
@@ -890,6 +891,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
   const bonfireHtml = await readFile(`${dir}/site/bonfire/index.html`, 'utf8');
   assert(bonfireHtml.includes('id="bonfire-table"') && bonfireHtml.includes('aria-current="page">Bonfire') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="bonfire/"'), 'the Bonfire page, its nav entry and its home section are built');
   const quantumHtml = await readFile(`${dir}/site/quantum/index.html`, 'utf8');
+  assert(quantumHtml.includes('<details class="fold how">') && !quantumHtml.includes('class="lede"') && !quantumHtml.includes('class="notice"'), 'Quantum leads with its numbers: the explaining text is in a closed fold, with no paragraph or notice above the tables');
   assert(quantumHtml.includes('<h1>Quantum</h1>') && /quantum-accounts/.test(quantumHtml) && quantumHtml.includes('Falcon transactions, last 24 hours') && /aria-label="Time window"/.test(quantumHtml) && /quantum-windows/.test(quantumHtml) && quantumHtml.includes('Last 24 hours') && quantumHtml.includes('Since launch') && homeHtml.includes('href="quantum/"'), 'the Quantum page and its home section render');
 }
 {

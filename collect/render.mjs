@@ -212,6 +212,8 @@ const big = (value, label, note, href) =>
   `<a class="big" href="${href}"><span class="bv">${value}</span><span class="bl">${esc(label)}</span><span class="bn">${esc(note)}</span></a>`;
 // A fee in dollars, with enough digits to show how small it is: $0.00011.
 const feeUsd = (v) => (ok(v) ? `$${v >= 0.01 ? v.toFixed(3) : v.toFixed(5).replace(/0+$/, '')}` : '—');
+// The explaining text of a page, kept out of the way: closed until someone wants it, so the page leads with the numbers.
+const howFold = (html, title = 'How this is measured') => `<details class="fold how"><summary>${title}</summary>\n${html}\n</details>`;
 const tile = (label, value, note = '') =>
   `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${value}</div>${note ? `<div class="note">${note}</div>` : ''}</div>`;
 
@@ -1012,16 +1014,16 @@ function marketsPage({ mk, meta }) {
   const body = `
 ${pageHero('MARKETS · ALGO AMONG THE LARGEST', 'Markets', 'ALGO next to the biggest coins in crypto, priced live.', [])}
 <p class="finding">${finding}</p>
-<p class="lede">ALGO's price against the biggest coins, from a day to five years. Prices only.</p>
-<p class="muted" id="markets-live">The two tables further down follow prices live, every 15 seconds for coins on Binance (from its live price stream) and about once a minute for the rest, while this page is open; this table refreshes with the rest of the site every 15 minutes.</p>
+<p class="muted" id="markets-live">Live prices while this page is open.</p>
 <h2>Where ALGO stands</h2>
 ${table('markets-algo', WHERE_COLUMNS, where, { sortable: false })}
 <h2>Price change</h2>
 ${table('markets-usd', usdCols, rows, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
 <h2>Against BTC</h2>
-<p class="muted">The same changes measured against Bitcoin's: whether a coin did better or worse than BTC over the window.</p>
+<p class="muted">Better or worse than Bitcoin, over each window.</p>
 ${table('markets-btc', btcCols, rows, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
-<p class="downloads">Prices from <a href="https://www.coingecko.com/">CoinGecko</a>, as of ${utc(mk.asOf)}. Download: <a href="../data/markets.json">JSON</a></p>`;
+${howFold(`<p>ALGO's price against the biggest coins, from a day to five years. Prices only, from <a href="https://www.coingecko.com/">CoinGecko</a>, as of ${utc(mk.asOf)}.</p>\n<p>The two tables further down follow prices live while this page is open: every 15 seconds for coins on Binance (from its live price stream) and about once a minute for the rest. This table refreshes with the rest of the site every 15 minutes.</p>`)}
+<p class="downloads">Download: <a href="../data/markets.json">JSON</a></p>`;
   return page({ title: 'Markets · ALGO Tables', description: "ALGO's price change over 24 hours, 7 days, 30 days, 90 days, 180 days, a year, 2, 3 and 5 years against the largest coins by market cap.", depth: 1, active: 'Markets', body, meta });
 }
 function marketsPendingPage({ meta }) {
@@ -1462,7 +1464,8 @@ function earnPage({ y, meta, lend = '' }) {
     { key: 'usd', label: 'TVL', num: true, fmt: (v) => `$${n0(v)}`, phone: false },
     { key: 'go', label: '', html: go, sort: () => 0 },
   ];
-  const section = (id, title, blurb, rows, what) => (rows.length ? `<h2>${title}</h2>\n<p class="lede">${blurb}</p>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' } })}` : '');
+  const notes = [];
+  const section = (id, title, blurb, rows, what) => (rows.length ? (notes.push([title, blurb]), `<h2>${title}</h2>\n${table(id, columns(what), rows, { sorted: { key: 'rate', dir: 'descending' } })}`) : '');
   const alphaUrl = (x) => (x.slug ? `https://www.alphaarcade.com/market/${x.slug}` : 'https://www.alphaarcade.com');
   const rewardCols = [
     { key: 'title', label: 'Market', html: (x) => `${x.page ? `<a class="tok" href="../prediction/${x.page}/">${esc(x.title)}</a>` : `<strong>${esc(x.title)}</strong>`}<span class="muted sub">Alpha Arcade${x.end ? ` · closes ${utc(x.end).slice(0, 10)}` : ''}</span>`, sort: (x) => x.title },
@@ -1470,15 +1473,16 @@ function earnPage({ y, meta, lend = '' }) {
     { key: 'alphaDay', label: 'ALPHA a day', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
     { key: 'go', label: '', html: (x) => `<a class="buy small" href="${esc(alphaUrl(x))}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a>`, sort: () => 0 },
   ];
-  const rewardsSection = y.rewards?.length ? `<h2>Market making</h2>\n<p class="lede">Alpha Arcade pays for resting orders near a market's midpoint. These are the biggest daily reward pools, as Alpha lists them: pools shared by those who qualify, not a yearly rate.</p>\n${table('earn-rewards', rewardCols, y.rewards, { sorted: { key: 'usdcDay', dir: 'descending' } })}` : '';
+  const rewardsSection = y.rewards?.length ? (notes.push(['Market making', "Alpha Arcade pays for resting orders near a market's midpoint. These are the biggest daily reward pools, as Alpha lists them: pools shared by those who qualify, not a yearly rate."]), `<h2>Market making</h2>\n${table('earn-rewards', rewardCols, y.rewards, { sorted: { key: 'usdcDay', dir: 'descending' } })}`) : '';
   const body = `
 ${pageHero('EARN · MEASURED', 'Earn', 'Put USDC and ALGO to work on Algorand. Rates are measured, and each one ends at Haystack.', stats)}
 ${section('earn-stake', 'Stake', 'Put ALGO, HAY or ALPHA to work. ALGO\'s rate is what stakers were actually paid over 30 days, after the provider\'s fee; HAY and ALPHA stakers share the USDC fees their platform takes in.', y.stake, 'Asset')}
 ${section('earn-lending', 'Lend', 'Deposit and earn from borrowers. The rate is the pool\'s own, read from the chain. Where Folks Finance has a second, isolated pool for an asset, it is listed separately.', y.lending, 'Asset')}
 ${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC and history</summary>\n${lend}\n</details>` : ''}
-${y.pools.length ? `<h2>Pools</h2>\n<p class="lede">${'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate (Lofty\'s own 30-day rate for its property pools), plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).'}</p>\n<label class="search-label" for="pool-search">Find a pool</label>\n<input id="pool-search" class="search" type="search" placeholder="Pair, exchange or property" data-filter="earn-pools" autocomplete="off">\n${table('earn-pools', poolColumns('../'), y.pools, { sorted: { key: 'rate', dir: 'descending' }, rowKey: (r) => String(r.addr ?? r.poolId), star: (r) => `l:${r.addr ?? r.poolId}` })}` : ''}
+${y.pools.length ? `<h2>Pools</h2>\n${(notes.push(['Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate (Lofty\'s own 30-day rate for its property pools), plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).']), '')}<label class="search-label" for="pool-search">Find a pool</label>\n<input id="pool-search" class="search" type="search" placeholder="Pair, exchange or property" data-filter="earn-pools" autocomplete="off">\n${table('earn-pools', poolColumns('../'), y.pools, { sorted: { key: 'rate', dir: 'descending' }, rowKey: (r) => String(r.addr ?? r.poolId), star: (r) => `l:${r.addr ?? r.poolId}` })}` : ''}
 ${rewardsSection}
-<p class="downloads">Only ways with $10K or more in them. Rates move with activity and are not a promise. Other ways to stake ALGO are on the <a href="../stake/">Stake page</a>. Download: <a href="../data/earn.json">JSON</a></p>`;
+${howFold(`${['Stake', 'Lend', 'Pools', 'Market making'].map((t) => notes.find((n) => n[0] === t)).filter(Boolean).map(([t, text]) => `<p><strong>${t}.</strong> ${text}</p>`).join('\n')}\n<p>Only ways with $10K or more in them. Other ways to stake ALGO are on the <a href="../stake/">Stake page</a>.</p>`, 'How these rates are measured')}
+<p class="downloads">Rates move with activity and are not a promise. Download: <a href="../data/earn.json">JSON</a></p>`;
   return page({ title: 'Earn · ALGO Tables', description: 'Where USDC and ALGO earn on Algorand, with each rate measured from the chain and Pact, and a button to earn it on Haystack.', depth: 1, active: 'Earn', body, meta });
 }
 
@@ -1740,12 +1744,11 @@ ${tile('New accounts', n0(st.newLast7), 'first seen in the last 7 full days')}
 ${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', labelLast: true, caption: `Every account that has signed with Falcon, counted from the day it was first seen${qm.complete ? '' : ' (older days are still being read, so early days can only rise)'}. Hover a column for its numbers.` })}`
     : '';
   const body = `
-${pageHero('POST-QUANTUM · LIVE ON MAINNET', 'Quantum', "Post-quantum Algorand isn't a roadmap. It's mainnet: real transactions, signed by real accounts, every day.", [[n0(qm.windows['24h'].transactions), 'Falcon transactions', 'last 24 hours'], [n0(qm.transactionsTotal), 'Falcon transactions in total', qm.complete ? 'since August 20, 2026' : 'counted so far'], [n0(qm.accountsSeen), 'Accounts signing with Falcon', qm.complete ? 'since August 20, 2026' : 'seen so far']])}
-<p class="lede">Since August 20, 2026, any Algorand account can sign with Falcon-1024, a scheme built to resist quantum computers. ${esc(finding)}</p>
+${pageHero('POST-QUANTUM · LIVE ON MAINNET', 'Quantum', 'Falcon post-quantum signatures, live on Algorand mainnet.', [[n0(qm.windows['24h'].transactions), 'Falcon transactions', 'last 24 hours'], [n0(qm.transactionsTotal), 'Falcon transactions in total', qm.complete ? 'since August 20, 2026' : 'counted so far'], [n0(qm.accountsSeen), 'Accounts signing with Falcon', qm.complete ? 'since August 20, 2026' : 'seen so far']])}
 ${w === '24h' ? '' : `<div class="tiles">
 ${tile(`Transactions ${WINDOW_PHRASE[w]}`, `${n0(W.transactions)}${W.partial ? '+' : ''}`, `from ${n0(W.accounts)} ${plural(W.accounts, 'account')}`)}
 </div>`}
-${qm.complete ? '' : '<p class="notice">Older days are still being read, so the totals can only rise.</p>'}
+${qm.complete ? '' : '<p class="chip">Still reading older days: totals can only rise</p>'}
 <h2>Activity by window</h2>
 ${table('quantum-windows', [{ key: 'w', label: 'Window', fmt: (v) => (v === 'all' ? 'Since launch' : WINDOW_LABEL[v] ?? v) }, { key: 'transactions', label: 'Falcon transactions', num: true, fmt: (v, row) => `${n0(v)}${row.partial ? ' so far' : ''}` }, { key: 'accounts', label: 'Active accounts', num: true, fmt: n0 }], qm.windowList, { sortable: false })}
 <h2>Falcon transactions, ${WINDOW_LABEL[w].toLowerCase()}</h2>
@@ -1753,7 +1756,9 @@ ${switcher}
 ${windowChart({ w, recent: qm.recent, daily: qm.daily, monthly: monthsFor(w, qm.monthly, qm.from), meta, aria: `Falcon transactions, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} Falcon transactions`, what: 'Falcon transactions' })}
 ${adoptionHtml}
 ${qm.accounts.length ? `<h2>Busiest accounts</h2>\n${table('quantum-accounts', columns, qm.accounts, { sorted: { key: 'transactions', dir: 'descending' } })}` : ''}
-<p class="downloads">Accounts are the better measure of adoption than transactions. How it's counted: <a href="${r}methodology/index.html">Method</a>. Compare chains on <a href="https://defillama.com/quantum-readiness">DefiLlama's Quantum Readiness</a>. Download: <a href="${r}data/quantum.json">JSON</a></p>`;
+${howFold(`<p>Since August 20, 2026, any Algorand account can sign with Falcon-1024, a scheme built to resist quantum computers. ${esc(finding)}</p>
+<p>Accounts are the better measure of adoption than transactions. Full counting rules: <a href="${r}methodology/index.html">Method</a>. Compare chains on <a href="https://defillama.com/quantum-readiness">DefiLlama's Quantum Readiness</a>.</p>`)}
+<p class="downloads">Download: <a href="${r}data/quantum.json">JSON</a></p>`;
   return page({ title: `Quantum, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `Falcon post-quantum signatures in use on Algorand ${WINDOW_PHRASE[w]}: transactions and accounts, counted from the chain.`, depth: w === '24h' ? 1 : 2, active: 'Quantum', body, meta });
 }
 function quantumPendingPage({ meta }) {

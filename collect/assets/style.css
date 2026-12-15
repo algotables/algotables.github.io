@@ -494,3 +494,7 @@ a.buy { transition: transform 0.18s ease, filter 0.25s ease, box-shadow 0.25s ea
 .vbadge-verified { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; }
 .vbadge-trusted { background: rgba(96, 165, 250, 0.18); color: #93c5fd; }
 .vbadge-suspicious { background: rgba(248, 113, 113, 0.18); color: #fca5a5; }
+
+/* A short status next to a figure, in place of a paragraph. */
+.chip { display: inline-block; margin: 8px 0; padding: 4px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--notice); color: var(--ink-2); font-size: 0.85rem; }
+.fold.how { margin-top: 28px; }
