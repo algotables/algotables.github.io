@@ -36,7 +36,7 @@ h2 { font-size: 1.2rem; margin: 40px 0 8px; }
 h2 a { color: inherit; }
 .lede { color: var(--ink-2); max-width: 75ch; }
 .finding { font-size: 1.2rem; line-height: 1.4; max-width: 60ch; margin: 4px 0 12px; text-wrap: balance; }
-.notice { background: var(--notice); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; max-width: 75ch; }
+.notice { background: var(--surface-2); border: 1px solid var(--rule); border-left: 3px solid #e0a63a; border-radius: 8px; padding: 10px 14px; max-width: 75ch; }
 .muted { color: var(--ink-2); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 20px 0 8px; }
 .tile { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
@@ -496,7 +496,7 @@ a.buy { transition: transform 0.18s ease, filter 0.25s ease, box-shadow 0.25s ea
 .vbadge-suspicious { background: rgba(248, 113, 113, 0.18); color: #fca5a5; }
 
 /* A short status next to a figure, in place of a paragraph. */
-.chip { display: inline-block; margin: 8px 0; padding: 4px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--notice); color: var(--ink-2); font-size: 0.85rem; }
+.chip { display: inline-block; margin: 8px 0; padding: 4px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: 0.85rem; }
 .fold.how { margin-top: 28px; }
 a.ticker { color: inherit; text-decoration: none; }
 a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
