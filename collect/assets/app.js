@@ -96,7 +96,33 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest?.('.cur button');
   if (!b) return;
   try { localStorage.setItem(CUR_KEY, b.dataset.cur); } catch { /* the choice just isn't kept */ }
-  applyCurrency();
+  // Charts tell their numbers on hover with a mouse. A touchscreen has no hover, so there a tap on a column or point shows the same text.
+(() => {
+  if (window.chartTipReady) return;
+  window.chartTipReady = true;
+  let tip = null;
+  let timer = 0;
+  const hide = () => { clearTimeout(timer); tip?.remove(); tip = null; };
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest?.('.chart g.bar');
+    const text = g?.querySelector('title')?.textContent;
+    hide();
+    if (!text || !matchMedia('(hover: none)').matches) return;
+    tip = document.createElement('div');
+    tip.className = 'chart-tip';
+    tip.setAttribute('role', 'status');
+    tip.textContent = text;
+    document.body.append(tip);
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, e.clientX - w / 2))}px`;
+    tip.style.top = `${e.clientY - h - 16 < 8 ? e.clientY + 18 : e.clientY - h - 16}px`;
+    timer = setTimeout(hide, 5000);
+  });
+  addEventListener('scroll', hide, { passive: true });
+})();
+
+applyCurrency();
 });
 new MutationObserver(() => { cancelAnimationFrame(curFrame); curFrame = requestAnimationFrame(applyCurrency); }).observe(document.documentElement, { childList: true, subtree: true });
 
@@ -1318,7 +1344,33 @@ if (first) {
           }
         });
         scrollTo(0, y);
-        applyCurrency();
+        // Charts tell their numbers on hover with a mouse. A touchscreen has no hover, so there a tap on a column or point shows the same text.
+(() => {
+  if (window.chartTipReady) return;
+  window.chartTipReady = true;
+  let tip = null;
+  let timer = 0;
+  const hide = () => { clearTimeout(timer); tip?.remove(); tip = null; };
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest?.('.chart g.bar');
+    const text = g?.querySelector('title')?.textContent;
+    hide();
+    if (!text || !matchMedia('(hover: none)').matches) return;
+    tip = document.createElement('div');
+    tip.className = 'chart-tip';
+    tip.setAttribute('role', 'status');
+    tip.textContent = text;
+    document.body.append(tip);
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, e.clientX - w / 2))}px`;
+    tip.style.top = `${e.clientY - h - 16 < 8 ? e.clientY + 18 : e.clientY - h - 16}px`;
+    timer = setTimeout(hide, 5000);
+  });
+  addEventListener('scroll', hide, { passive: true });
+})();
+
+applyCurrency();
         const changed = flashChanges(before, document.querySelector('main'));
         if (changed) { changedMsg = ` ${changed.toLocaleString('en-US')} ${changed === 1 ? 'number' : 'numbers'} changed.${fellInWindow ? ' Counts can fall as older activity leaves the window.' : ''}`; setTimeout(() => { changedMsg = ''; draw(); }, 30_000); }
         fresh = false;
@@ -1940,6 +1992,32 @@ keepMenuPlace();
   if ('ResizeObserver' in window) new ResizeObserver(set).observe(head);
   else addEventListener('resize', set);
 addEventListener('resize', set);
+})();
+
+// Charts tell their numbers on hover with a mouse. A touchscreen has no hover, so there a tap on a column or point shows the same text.
+(() => {
+  if (window.chartTipReady) return;
+  window.chartTipReady = true;
+  let tip = null;
+  let timer = 0;
+  const hide = () => { clearTimeout(timer); tip?.remove(); tip = null; };
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest?.('.chart g.bar');
+    const text = g?.querySelector('title')?.textContent;
+    hide();
+    if (!text || !matchMedia('(hover: none)').matches) return;
+    tip = document.createElement('div');
+    tip.className = 'chart-tip';
+    tip.setAttribute('role', 'status');
+    tip.textContent = text;
+    document.body.append(tip);
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, e.clientX - w / 2))}px`;
+    tip.style.top = `${e.clientY - h - 16 < 8 ? e.clientY + 18 : e.clientY - h - 16}px`;
+    timer = setTimeout(hide, 5000);
+  });
+  addEventListener('scroll', hide, { passive: true });
 })();
 
 applyCurrency();

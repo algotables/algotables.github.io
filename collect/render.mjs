@@ -140,7 +140,7 @@ const cleanLinks = (html) => html.replace(/href="([^"]*?)index\.html(?=[?#"])/g,
 
 // Dates and number-hyphen words (2026-12-15, 50-day) stay in one piece when a line wraps on a phone. Only text between tags is touched,
 // and never inside an svg, so attributes, links and chart titles are left alone.
-const nbText = (html) => html.split(/(<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>)/).map((part, i) => i % 2 ? part : part.replace(/>([^<>]+)</g, (m, t) => `>${t.replace(/\b\d{4}-\d{2}-\d{2}\b|\b\d+-(?:day|hour|month|year|week|minute)s?\b|\b[A-Z2-7]{3,6}…[A-Z2-7]{4}\b/g, '<span class="nb">$&</span>')}<`)).join('');
+const nbText = (html) => html.split(/(<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>)/).map((part, i) => i % 2 ? part : part.replace(/>([^<>]+)</g, (m, t) => `>${t.replace(/\b\d{4}-\d{2}-\d{2}\b|\b\d+-(?:day|hour|month|year|week|minute)s?\b|\b[A-Z2-7]{3,6}…[A-Z2-7]{4}\b/g, '<span class="nb">$&</span>').replace(/\b([Hh])over\b/g, (m, c) => `<span class="hv">${m}</span><span class="tp">${c === 'H' ? 'Tap' : 'tap'}</span>`)}<`)).join('');
 function page({ title, description, depth, active, body, meta, root }) {
   const r = root ?? '../'.repeat(depth);
   const NAV = [

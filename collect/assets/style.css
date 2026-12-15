@@ -601,3 +601,8 @@ td a.addr:not(.name) { overflow-wrap: normal; white-space: nowrap; }
   .card:not(.all) td:first-child:not(.num) { min-width: 7.5rem; }
   td.num { white-space: nowrap; }
 }
+
+/* "Hover" reads "Tap" on a touchscreen, and a tapped chart column shows its numbers in a small bubble. */
+.tp { display: none; }
+@media (hover: none) { .hv { display: none; } .tp { display: inline; } }
+.chart-tip { position: fixed; z-index: 100; max-width: min(80vw, 22rem); padding: 7px 11px; background: var(--surface-2); border: 1px solid var(--rule-2); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.5); font-size: 0.82rem; line-height: 1.35; color: var(--ink); pointer-events: none; }
