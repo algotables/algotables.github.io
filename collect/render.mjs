@@ -189,12 +189,13 @@ function page({ title, description, depth, active, body, meta, root }) {
 <script src="${assetUrl(r, 'ga.js')}"></script>
 <script src="${assetUrl(r, 'app.js')}" defer></script>
 </head>
-<body${BUILD ? ` data-build="${BUILD}"` : ''}${meta.generatedAt ? ` data-generated="${esc(meta.generatedAt)}"` : ''} data-root="${r}">
+<body${LIVE.price > 0 ? ` data-algo-usd="${LIVE.price}"` : ''}${BUILD ? ` data-build="${BUILD}"` : ''}${meta.generatedAt ? ` data-generated="${esc(meta.generatedAt)}"` : ''} data-root="${r}">
 <header class="top"><div class="wrap bar"><a class="brand" href="${r}index.html"${active === 'Home' ? ' aria-current="page"' : ''}><img src="${r}assets/favicon.svg" alt="" width="30" height="30"><span>ALGO Tables</span></a>
 <div class="site-search" role="search" data-root="${r}">
 <input type="search" placeholder="Search accounts, tokens, projects" aria-label="Search accounts, tokens, projects and apps, or look up any address or NFD" autocomplete="off" spellcheck="false">
 <ul class="results" hidden></ul>
 </div>
+<div class="cur" role="group" aria-label="Show values in" hidden><button type="button" data-cur="usd" aria-pressed="true">USD</button><button type="button" data-cur="algo" aria-pressed="false">ALGO</button></div>
 <nav aria-label="Main">${links}</nav></div></header>${promoBar() ? `<div class="wrap promos-wrap">${promoBar()}</div>` : ''}
 <main class="wrap">
 ${stale}${body}
@@ -231,6 +232,11 @@ const big = (value, label, note, href) =>
 const feeUsd = (v) => (ok(v) ? `$${v >= 0.01 ? v.toFixed(3) : v.toFixed(5).replace(/0+$/, '')}` : '—');
 // The explaining text of a page, kept out of the way: closed until someone wants it, so the page leads with the numbers.
 const howFold = (html, title = 'How this is measured') => `<details class="fold how"><summary>${title}</summary>\n${html}\n</details>`;
+// A value the currency switch can show in either unit (see app.js). Its text is already in its own unit; `k` says how
+// to write it after a switch: c compact (1.2M), n whole number, p price (4 significant digits), a whatever fits.
+const mv = (v, unit, k, text) => `<span class="mv" data-${unit === 'usd' ? 'u' : 'a'}="${v}" data-k="${k}">${text}</span>`;
+const mvUsd = (v, k = 'n') => (ok(v) ? mv(v, 'usd', k, k === 'c' ? `$${compact(v)}` : `$${n0(v)}`) : '—');
+const mvAlgo = (v, k = 'n') => (ok(v) ? mv(v, 'algo', k, `${k === 'p' ? sig4.format(v) : k === 'c' ? compact(v) : n0(v)} ALGO`) : '—');
 const tile = (label, value, note = '') =>
   `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${value}</div>${note ? `<div class="note">${note}</div>` : ''}</div>`;
 
@@ -1451,7 +1457,7 @@ const poolColumns = (root) => [
   { key: 'name', label: 'Pool', html: (r) => { const h = poolHref(r, root); return `${h ? `<a class="tok" href="${esc(h)}">${esc(r.name)}</a>` : `<strong>${esc(r.name)}</strong>`}${r.sub ? `<span class="muted sub">${esc(r.sub)}</span>` : ''}`; }, sort: (r) => r.name },
   { key: 'provider', label: 'Exchange', phone: false },
   { key: 'rate', label: 'Yearly rate', num: true, html: (r) => (r.rate > 0 ? `${pct(r.rate, 1)}<span class="muted sub">${esc(r.how ?? '')}</span>` : `—<span class="muted sub">${esc(r.how ?? '')}</span>`), value: (r) => r.rate ?? -1 },
-  { key: 'usd', label: 'TVL', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+  { key: 'usd', label: 'TVL', num: true, html: (r) => (r.usd > 0 ? mvUsd(r.usd) : '—'), phone: false },
   { key: 'go', label: '', html: poolButton, sort: () => 0 },
 ];
 
@@ -1461,12 +1467,12 @@ function earnPage({ y, meta, lend = '', pages = new Set() }) {
   const stats = [
     [pct(y.best.rate, 1), 'Top rate, pools of $100K+', `${y.best.name} on ${y.best.provider}`],
     [String(y.ways), 'Ways to earn', 'each rate measured'],
-    [cash(y.usd), 'Earning in these'],
+    [mvUsd(y.usd, 'c'), 'Earning in these'],
   ];
   const columns = (what) => [
     { key: 'name', label: what, html: (x) => `${x.asset != null && (x.asset === 0 || pages.has(Number(x.asset))) ? `<a class="tok" href="../token/${x.asset}/">${esc(x.name)}</a>` : `<strong>${esc(x.name)}</strong>`}${x.asset != null ? hayBadge(x.asset) : ''}<span class="muted sub">${esc(x.provider)}</span>`, sort: (x) => x.name },
     { key: 'rate', label: 'Yearly rate', num: true, html: (x) => `${pct(x.rate, 1)}<span class="muted sub">${esc(x.how)}</span>` },
-    { key: 'usd', label: 'TVL', num: true, fmt: (v) => `$${n0(v)}`, phone: false },
+    { key: 'usd', label: 'TVL', num: true, html: (x) => mvUsd(x.usd), phone: false },
     { key: 'go', label: '', html: go, sort: () => 0 },
   ];
   const notes = [];
@@ -1502,14 +1508,14 @@ function poolPage({ x, pages, meta }) {
     x.rate > 0 ? tile('Yearly rate', pct(x.rate, 1), x.how ?? '') : '',
     x.fees > 0 ? tile('From fees', pct(x.fees, 1), 'trading fees, yearly') : '',
     x.farm > 0 ? tile('From the farm', pct(x.farm, 1), "the exchange's published farm rate") : '',
-    tile('TVL', `$${n0(x.usd)}`, 'what the pool holds'),
+    tile('TVL', mvUsd(x.usd), 'what the pool holds'),
   ].join('');
   const hold = HOLD[x.addr];
   const holdersHtml = hold ? `<h2>Biggest liquidity providers</h2>
 ${table('pool-holders', [
     { key: 'address', label: 'Account', html: (h) => (h.burned ? '<strong>Burned</strong><span class="muted sub">sent to the burn address</span>' : accountLink(h.address, null, '../../')), sort: (h) => h.address },
     { key: 'share', label: 'Share of the pool', num: true, fmt: (v) => (v < 0.01 ? '<1%' : pct(v, 1)) },
-    { key: 'worth', label: 'Worth', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+    { key: 'worth', label: 'Worth', num: true, html: (h) => (h.worth > 0 ? mvUsd(h.worth) : '—'), phone: false },
   ], hold.holders.map((h) => ({ ...h, worth: h.share * x.usd })), { sorted: { key: 'share', dir: 'descending' } })}
 ${howFold('<p>Accounts holding at least 1% of the pool\'s liquidity tokens, read once a day. Tokens staked in a farm or held by a contract count for that contract\'s account. The pool\'s own account is left out.</p>')}` : '';
   const body = `
@@ -1843,7 +1849,7 @@ function accountChart(daily) {
 
 // The part of an account page the browser fills from the chain: balance, status, tokens held and the account's
 // facts, the same on every account page and on the lookup. What this site collected follows it.
-let LIVE = { online: null, blockTime: null };
+let LIVE = { online: null, blockTime: null, price: null };
 let HAS_FLOWS = false;
 const liveBlock = (address, proposer = false) => `<div id="lookup" data-address="${address}" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../../"${proposer ? ' data-proposer="1"' : ''}${ok(LIVE.online) ? ` data-online="${LIVE.online}"` : ''}${ok(LIVE.blockTime) ? ` data-block-time="${LIVE.blockTime}"` : ''}>
 <div id="lookup-out"><p class="muted">Asking the chain…</p></div>
@@ -2201,8 +2207,8 @@ function tokenColumns(w, link) {
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) },
     { key: 'share', label: 'Share of all transfers', num: true, fmt: share, phone: false },
-    { key: 'price', label: 'Price (ALGO)', num: true, fmt: (v) => (v > 0 ? sig4.format(v) : '—'), phone: false },
-    { key: 'depth', label: 'Pool depth (ALGO)', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
+    { key: 'price', label: 'Price', num: true, html: (r) => (r.price > 0 ? mvAlgo(r.price, 'p') : '—'), phone: false },
+    { key: 'depth', label: 'Pool depth', num: true, html: (r) => (r.depth > 0 ? mvAlgo(r.depth) : '—'), phone: false },
   ];
 }
 
@@ -2824,6 +2830,7 @@ ${table('cross-checks', [
 <h2>Freshness and failures</h2>
 <p>A GitHub Actions job runs about every 15 minutes. Each run picks up new blocks and asset transfers, refreshes a slice of accounts and names, and spends any spare time filling in history. Before publishing, it checks that every round is counted exactly once and that no day pays more than the bonus allows; if a check fails, nothing is published and the site keeps its last good version. If a source is down, the run publishes what it has and lists the problem in <a href="../data/manifest.json">the data status file</a>.</p>
 <p>The bar at the top of each page counts down to the next refresh. When new data lands, an open page fetches the new version and swaps its content in without reloading, keeping your scroll position, filter boxes and open sections; it waits while you type, pauses while the tab is hidden, and falls back to a normal reload if anything is off. The Auto-update button turns this off, and a Refresh now button appears instead. The site is dark by default; the button in the header switches to light, and the choice is kept in your browser.</p>
+<p><strong>USD | ALGO switch:</strong> on pages that value tokens, pools and holdings (Tokens, token and pool pages, Earn, Bonfire, account holdings), a switch under the search box shows those values in dollars or in ALGO, converted at ALGO's price as of the latest update, and remembers the choice in this browser. Amounts that are ALGO by nature (ALGO paid, staked or burned), USDC amounts, real-world prices and other coins' prices don't change.</p>
 <p><strong>Link previews:</strong> when a page is shared in a chat app or on social media, the preview shows a picture with the page's name and the same headline figure its card has on the home page. Each main page has its own picture, redrawn every update; account, token, pool and project pages use the page's section picture, and any other page uses the default.</p>
 <p><strong>ALGO's price in the header and the tab title:</strong> next to the brand on every page, ALGO's price with an arrow and its change over the last 24 hours, and the same reading at the front of the browser tab's title, followed by the page and site names. Your browser listens to Binance's public price stream (ALGO against USDT, treated as a dollar), which pushes a new price about once a second (the header takes the latest one every 15 seconds), and asks the ticker every 15 seconds as a fallback, and CoinGecko if that fails. It keeps going in a background tab so the title stays current there; browsers slow a hidden tab's timers, often to about once a minute, and may freeze a tab they have put to sleep, in which case the title catches up when you return. The 24-hour change is Binance's rolling day: the price now against the price 24 hours ago. The price is redrawn once every 15 seconds: the number changes and flashes green or red, fading to plain over about six seconds, then holds still and plain until the next redraw; the change stays green or red.</p>
 <p><strong>Leaving the site:</strong> a link to another site first shows a reminder about phishing and wallet safety, with the address it is going to. Continue opens it; the tick box turns the reminder off for good in your browser. Links within ALGO Tables are not affected.</p>
@@ -2873,7 +2880,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   }
   ACCOUNT_PAGES = new Set(accounts.map((a) => a.address));
   HAS_FLOWS = Boolean(flows);
-  LIVE = { online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime };
+  LIVE = { online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime, price: markets?.rows?.find((x) => x.id === 'algorand')?.price ?? null };
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');

@@ -894,7 +894,8 @@ assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"')
     assert(/0 drawn, 2 from the default/.test(miss) && existsSync(`${dir}/cards-test/cards/tokens.png`) && existsSync(`${dir}/cards-test/cards/default.png`), 'when Chrome is missing every card falls back to the default image');
   }
   { const js = await readFile(new URL('./assets/app.js', import.meta.url), 'utf8'); assert(js.includes('flashChanges(before') && js.includes('numbers changed') || js.includes("'numbers'"), 'a data swap flashes the numbers that changed and says how many'); }
-  { const tk = await readFile(`${dir}/site/tokens/index.html`, 'utf8'); assert(tk.includes('Price (ALGO)') && tk.includes('Pool depth (ALGO)'), 'the Tokens table shows price and pool depth'); }
+  assert(yieldHtml.includes('class="mv" data-u=') && yieldHtml.includes('class="cur"') && /data-algo-usd="[\d.]+"/.test(yieldHtml), 'Earn marks its dollar values for the currency switch and carries the switch and the ALGO price');
+  { const tk = await readFile(`${dir}/site/tokens/index.html`, 'utf8'); assert(tk.includes('>Price<') && tk.includes('>Pool depth<'), 'the Tokens table shows price and pool depth'); }
   assert(yieldHtml.includes('href="../token/0/"'), 'a Stake or Lend row links to its token page');
   const names = yieldFixture.rows.map((r) => r.name);
   assert(!names.includes('DUST') && !names.includes('OLD') && yieldFixture.rows.find((r) => r.name === 'X/Y')?.rate === 0 && yieldFixture.rows.every((r) => r.url.startsWith('https://hay.app/') || r.cta), 'earn lists every pool of $10K or more (a concentrated or fee-less one with no rate), not tiny or deprecated ones, each pointing at a Haystack page; only rated ones count as ways');
@@ -1061,7 +1062,7 @@ assert((await readFile(`${dir}/site/index.html`, 'utf8')).includes('<a class="br
 }
 // Every page carries the commit it was built from, and data/version.json names it, for the update notice.
 const build = process.env.GITHUB_SHA.slice(0, 12);
-assert(new RegExp(`<body data-build="${build}" data-generated="[^"]+" data-root="">`).test(await readFile(`${dir}/site/index.html`, 'utf8')) && new RegExp(`<body data-build="${build}" data-generated="[^"]+" data-root="../">`).test(stakeHtmlReti) && v1Html.includes(`data-root="../../../"`), 'pages carry their build and their way to the site root');
+assert(new RegExp(`<body(?: data-algo-usd="[\\d.]+")? data-build="${build}" data-generated="[^"]+" data-root="">`).test(await readFile(`${dir}/site/index.html`, 'utf8')) && new RegExp(`<body(?: data-algo-usd="[\\d.]+")? data-build="${build}" data-generated="[^"]+" data-root="../">`).test(stakeHtmlReti) && v1Html.includes(`data-root="../../../"`), 'pages carry their build and their way to the site root');
 assert(JSON.parse(await readFile(`${dir}/site/data/version.json`, 'utf8')).build === build && (await readFile(`${dir}/site/assets/app.js`, 'utf8')).includes('A new version of ALGO Tables is ready.'), 'the version file and the update notice');
 assert(accountsHtml.includes('<span class="muted sub">app <a href="https://lora.algokit.io/mainnet/application/600">600</a>'), "an app's account links its project and the app itself");
 const accountsCsv = await readFile(`${dir}/site/data/accounts.csv`, 'utf8');

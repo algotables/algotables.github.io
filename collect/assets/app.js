@@ -45,6 +45,61 @@ function flashChanges(before, root) {
   return n;
 }
 
+// The currency switch: a value marked .mv carries its amount in dollars (data-u) or ALGO (data-a) and shows in the
+// unit chosen in the header, converted at the ALGO price this page was built with. The choice is kept in this browser.
+const CUR_KEY = 'algotables.currency';
+const curMode = () => { try { return localStorage.getItem(CUR_KEY) === 'algo' ? 'algo' : 'usd'; } catch { return 'usd'; } };
+const algoRate = () => { const p = Number(document.body.dataset.algoUsd); return p > 0 ? p : null; };
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+function fmtMv(v, k, unit) {
+  let t;
+  if (k === 'c') t = COMPACT.format(v);
+  else if (k === 'p') t = v >= 1000 ? Math.round(v).toLocaleString('en-US') : v.toLocaleString('en-US', { maximumSignificantDigits: 4 });
+  else if (k === 'a') t = v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : v >= 0.01 ? v.toFixed(3) : v > 0 ? '<0.01' : '0';
+  else t = v >= 1 ? Math.round(v).toLocaleString('en-US') : v >= 0.01 ? v.toFixed(2) : v > 0 ? '<0.01' : '0';
+  return unit === 'usd' ? `$${t}` : `${t} ALGO`;
+}
+// A value in its own unit, for tables the page draws itself; applyCurrency() then shows it in the chosen one.
+function mvSpan(v, unit, k) {
+  if (v == null || !Number.isFinite(v)) return '—';
+  const s = document.createElement('span');
+  s.className = 'mv';
+  s.dataset[unit === 'usd' ? 'u' : 'a'] = String(v);
+  s.dataset.k = k;
+  s.textContent = fmtMv(v, k, unit);
+  return s;
+}
+let curApplying = false;
+function applyCurrency() {
+  if (curApplying) return;
+  curApplying = true;
+  const mode = curMode();
+  const rate = algoRate();
+  const nodes = document.querySelectorAll('.mv');
+  const sw = document.querySelector('.cur');
+  if (sw) {
+    sw.hidden = !nodes.length || !rate;
+    for (const b of sw.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.cur === mode));
+  }
+  if (rate) {
+    for (const n of nodes) {
+      const v = mode === 'usd' ? (n.dataset.u != null ? Number(n.dataset.u) : Number(n.dataset.a) * rate) : (n.dataset.a != null ? Number(n.dataset.a) : Number(n.dataset.u) / rate);
+      if (!Number.isFinite(v)) continue;
+      const text = fmtMv(v, n.dataset.k, mode);
+      if (n.textContent !== text) n.textContent = text;
+    }
+  }
+  curApplying = false;
+}
+let curFrame = 0;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('.cur button');
+  if (!b) return;
+  try { localStorage.setItem(CUR_KEY, b.dataset.cur); } catch { /* the choice just isn't kept */ }
+  applyCurrency();
+});
+new MutationObserver(() => { cancelAnimationFrame(curFrame); curFrame = requestAnimationFrame(applyCurrency); }).observe(document.documentElement, { childList: true, subtree: true });
+
 function flashPrice(el, price) {
   const base = Number(el.dataset.fp);
   const now = Date.now();
@@ -133,7 +188,7 @@ function swapPage(doc, main, href, push, top) {
     if (toggle && bar) bar.append(toggle);
     keepMenuPlace(menuAt);
   }
-  for (const k of ['generated', 'build', 'root']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
+  for (const k of ['generated', 'build', 'root', 'algoUsd']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
   document.querySelector('a.ticker')?.setAttribute('href', `${document.body.dataset.root ?? ''}token/0/`); // the price box opens the ALGO page from any depth
   if (push) history.pushState(null, '', href);
   loadedPath = location.pathname + location.search;
@@ -470,18 +525,18 @@ async function mountBurnTable(el, box, status) {
     const draw = () => {
       const q = input.value.trim().toLowerCase();
       const hits = (q ? rows.filter((r) => `${r[1]} ${r[2]} ${r[0]}`.toLowerCase().includes(q)) : [...rows]).sort(SORTS[sortKey]);
-      for (const [k, th] of Object.entries(heads)) th.textContent = `${{ value: 'Value (ALGO)', amount: '% burned', price: 'Price (ALGO)', pool: 'Pool depth (ALGO)' }[k]}${k === sortKey ? ' ▼' : ''}`;
+      for (const [k, th] of Object.entries(heads)) th.textContent = `${{ value: 'Value', amount: '% burned', price: 'Price', pool: 'Pool depth' }[k]}${k === sortKey ? ' ▼' : ''}`;
       body.replaceChildren(...hits.slice(0, LIMIT).map((r) => el('tr', {},
         el('td', {}, r[0] === 0 ? el('a', { className: 'tok', href: `${root}token/0/`, textContent: 'ALGO' }) : el('a', { className: 'tok', href: pages.has(r[0]) ? `${root}token/${r[0]}/` : `${root}token/live/?id=${r[0]}`, textContent: r[1] || r[2] || `ASA ${r[0]}` }), el('span', { className: 'muted sub', textContent: r[9]?.pools ? `${r[9].held.toLocaleString('en-US', { maximumFractionDigits: 2 })} held, ${r[9].pools.toLocaleString('en-US', { maximumFractionDigits: 2 })} inside ${r[9].count.toLocaleString('en-US')} burned liquidity ${r[9].count === 1 ? 'token' : 'tokens'}` : r[9] === 'pool' ? 'Liquidity token; what is inside it is counted in the ALGO and token rows' : `${r[2] && r[1] && r[2] !== r[1] ? `${r[2]} · ` : ''}${r[0]}` })),
         el('td', { className: 'num', title: `${r[4].toLocaleString('en-US', { maximumFractionDigits: 4 })} burned`, textContent: r[9] === 'pool' || !(r[10] > 0) ? '—' : (() => { const p = (r[4] / r[10]) * 100; return p >= 10 ? `${p.toFixed(1)}%` : p >= 0.01 ? `${p.toFixed(2)}%` : '<0.01%'; })() }),
-        el('td', { className: 'num', textContent: price(r[6]) }),
-        el('td', { className: 'num', textContent: algo(r[7]) }),
-        el('td', { className: 'num', textContent: algo(r[8]) }))));
+        el('td', { className: 'num' }, mvSpan(r[6], 'algo', 'p')),
+        el('td', { className: 'num' }, mvSpan(r[7], 'algo', 'a')),
+        el('td', { className: 'num' }, mvSpan(r[8], 'algo', 'a')))));
       status.textContent = `${hits.length.toLocaleString('en-US')} ${q ? 'matching ' : ''}${hits.length === 1 ? 'token' : 'tokens'}${hits.length > LIMIT ? `, the ${LIMIT} first shown. Filter to find the rest` : ''}. Amounts as of ${new Date(list.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC${list.named < list.count ? `; ${(list.count - list.named).toLocaleString('en-US')} names are still being read` : ''}.`;
     };
     input.addEventListener('input', draw);
     box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), head('amount', ''), head('price', ''), head('value', ''), head('pool', ''))), body)),
-      el('p', { className: 'downloads', textContent: `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price${list.priced ? `, worth about ${algo(list.valueAlgo)} ALGO together` : ''}.${list.liquidityTokens ? ` ${list.liquidityTokens.toLocaleString('en-US')} burned liquidity tokens are counted inside the tokens they hold.` : ''}` }),
+      el('p', { className: 'downloads' }, `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price`, ...(list.priced ? [', worth about ', mvSpan(list.valueAlgo, 'algo', 'a'), ' together'] : []), `.${list.liquidityTokens ? ` ${list.liquidityTokens.toLocaleString('en-US')} burned liquidity tokens are counted inside the tokens they hold.` : ''}`),
       el('details', { className: 'fold how' }, el('summary', { textContent: 'How the value is worked out' }), el('p', { textContent: "Each token counts what it holds plus its share of the Tinyman and Pact liquidity tokens burned here, ALGO included. Prices come from Tinyman's price list and, for tokens it doesn't price, the deepest Pact pool, read about twice a day; tokens with neither show a dash. Value is what the burned amount would fetch sold into that pool, not price times amount: a pool can only pay out the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth (the ALGO on one side of it). It's an estimate of liquidity, not a bid." })));
     draw();
 }
@@ -764,11 +819,12 @@ if (lookup) {
         rows.sort((a, b) => b.value - a.value || a.id - b.id);
         const total = rows.reduce((n, r) => n + r.value, 0);
         const spotTotal = rows.reduce((n, r) => n + r.spot, 0);
-        status.textContent = `${rows.length.toLocaleString('en-US')} valued ${rows.length === 1 ? 'holding' : 'holdings'}, worth about ${fmt(total)} ALGO.`;
+        status.replaceChildren(`${rows.length.toLocaleString('en-US')} valued ${rows.length === 1 ? 'holding' : 'holdings'}, worth about `, mvSpan(total, 'algo', 'a'), '.');
         const num = (text) => el('td', { className: 'num', textContent: text });
-        box.append(el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }), el('th', { scope: 'col', className: 'num', textContent: 'Price (ALGO)' }), el('th', { scope: 'col', className: 'num', textContent: 'Value (ALGO)' }), el('th', { scope: 'col', className: 'num', textContent: 'Spot value (ALGO)' }))), el('tbody', {}, ...rows.map((r) => el('tr', {},
+        const numNode = (node) => el('td', { className: 'num' }, node);
+        box.append(el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }), el('th', { scope: 'col', className: 'num', textContent: 'Price' }), el('th', { scope: 'col', className: 'num', textContent: 'Value' }), el('th', { scope: 'col', className: 'num', textContent: 'Spot value' }))), el('tbody', {}, ...rows.map((r) => el('tr', {},
           el('td', {}, r.id === 0 ? el('a', { className: 'tok', href: `${root}token/0/`, textContent: 'ALGO' }) : el('a', { className: 'tok', href: tokens.has(r.id) ? `${root}token/${r.id}/` : `${root}token/live/?id=${r.id}`, textContent: r.unit || `ASA ${r.id}` }), badge(r.id), ...(r.pools > 0 ? [el('span', { className: 'muted sub', textContent: `${fmt(r.held, 2)} held, ${fmt(r.pools, 2)} inside liquidity tokens` })] : [])),
-          num(fmt(r.amount, 2)), num(r.id === 0 ? '1' : fmt(r.price)), num(fmt(r.value)), num(fmt(r.spot))))))),
+          num(fmt(r.amount, 2)), numNode(mvSpan(r.price, 'algo', 'p')), numNode(mvSpan(r.value, 'algo', 'a')), numNode(mvSpan(r.spot, 'algo', 'a'))))))),
         el('details', { className: 'fold how' }, el('summary', { textContent: 'How holdings are valued' }), el('p', { textContent: `Only tokens with at least $${P.minDepthUsd.toLocaleString('en-US')} of liquidity on one side of their pools are valued${unvalued ? `; ${unvalued.toLocaleString('en-US')} other ${unvalued === 1 ? 'token is' : 'tokens are'} left out` : ''}. Pact and Tinyman liquidity tokens are counted as the tokens inside them. Value is what the amount would fetch sold into the pools, so a large holding of a thinly traded token is worth less than price times amount (the spot value). It's an estimate of liquidity, not a bid. Prices read ${P.asOf ? new Date(P.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'recently'}.` })));
       })();
     }
@@ -1261,6 +1317,7 @@ if (first) {
           }
         });
         scrollTo(0, y);
+        applyCurrency();
         const changed = flashChanges(before, document.querySelector('main'));
         if (changed) { changedMsg = ` ${changed.toLocaleString('en-US')} ${changed === 1 ? 'number' : 'numbers'} changed.${fellInWindow ? ' Counts can fall as older activity leaves the window.' : ''}`; setTimeout(() => { changedMsg = ''; draw(); }, 30_000); }
         fresh = false;
@@ -1883,3 +1940,5 @@ keepMenuPlace();
   if ('ResizeObserver' in window) new ResizeObserver(set).observe(head);
   else addEventListener('resize', set);
 })();
+
+applyCurrency();

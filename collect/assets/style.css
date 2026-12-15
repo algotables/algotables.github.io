@@ -518,3 +518,11 @@ a.buy { transition: transform 0.18s ease, filter 0.25s ease, box-shadow 0.25s ea
 .fold.how { margin-top: 28px; }
 a.ticker { color: inherit; text-decoration: none; }
 a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
+
+/* The currency switch: shown only on pages with values it can convert. */
+.cur { grid-column: 3; grid-row: 2; justify-self: end; display: inline-flex; border: 1px solid var(--rule-2); border-radius: 999px; overflow: hidden; }
+.cur[hidden] { display: none; }
+.cur button { font: inherit; font-size: 0.8rem; font-weight: 600; padding: 6px 12px; background: transparent; color: var(--ink-2); border: 0; cursor: pointer; }
+.cur button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
+.cur button:focus-visible { outline: 2px solid var(--glow-a); outline-offset: -2px; }
+@media (max-width: 760px) { .cur { grid-column: 1; grid-row: 4; justify-self: start; } }
