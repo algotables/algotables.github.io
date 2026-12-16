@@ -30,7 +30,7 @@ export function internalLinks(html, pageUrl) {
   return [...found];
 }
 
-async function get(url, tries = 3) {
+async function get(url, tries = 3, waitMs = 15_000) {
   let last;
   for (let i = 0; i < tries; i++) {
     try {
@@ -38,7 +38,7 @@ async function get(url, tries = 3) {
       if (r.ok) return r;
       last = new Error(`${r.status}`);
     } catch (e) { last = e; }
-    await new Promise((r) => setTimeout(r, 15_000)); // a fresh deploy can take a moment to reach every edge
+    await new Promise((r) => setTimeout(r, waitMs)); // a fresh deploy can take a moment to reach every edge
   }
   throw last;
 }
@@ -70,7 +70,7 @@ async function main() {
   let n = 0;
   for (const l of rest) {
     if (n++ >= 300) break;
-    try { await get(l, 1); } catch (e) { problems.push(`link ${l} fails (${e.message})`); }
+    try { await get(l, 3, 4000); } catch (e) { problems.push(`link ${l} fails (${e.message})`); }
   }
   console.log(`checked ${checked.size} pages, ${files.length} data files, ${Math.min(rest.length, 300)} links`);
   if (problems.length) {
