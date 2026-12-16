@@ -60,7 +60,7 @@ const hiLo = (rows) => (rows.length ? [Math.max(...rows.map((r) => r[2])), Math.
 // Gate.io's daily candles ([time, quote volume, close, high, low, open, …]) as [time, low, high, close], oldest first.
 export const gateRows = (got) => (Array.isArray(got) ? got : []).map((r) => [Number(r[0]), Number(r[4]), Number(r[3]), Number(r[2])]).filter((r) => ok(r[1]) && ok(r[2]) && ok(r[3])).sort((a, b) => a[0] - b[0]);
 
-// A coin Coinbase lists only recently has a short history there. Gate.io (public, no key) has the older days, so they are
+// A coin its exchange lists only recently has a short history there. Gate.io (public, no key) has the older days, so they are
 // added once, if its prices agree with the ones already read (a symbol can belong to two coins). Returns the days added.
 async function deepen(e, symbol) {
   const mine = new Map();
@@ -137,13 +137,13 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
         if (rows.length) e.d = mergeDaily(e.d, rows);
         if (rows.length < size) e.done = true;
       }
-      // Once per coin: older days from Gate.io for a coin Coinbase has only recently listed (retried weekly if none were found).
-      if (src.kind === 'coinbase' && e.done && (!e.deep || e.deepV !== 3 || (e.deepNone && nowSec - e.deep > 7 * DAY)) && !outOfTime(reserveMs)) {
+      // Once per coin: older days from Gate.io for a coin whose exchange listed it only recently (retried weekly if none were found).
+      if (e.done && e.d.c.length < 1800 && (!e.deep || e.deepV !== 4 || (e.deepNone && nowSec - e.deep > 7 * DAY)) && !outOfTime(reserveMs)) {
         let added = 0;
         try { added = await deepen(e, c.symbol.toUpperCase()); } catch (error) { console.log(`  ${c.id} older candles: ${error.message}`); }
         console.log(`  ${c.id}: ${added} older days added, history now starts day ${e.d.t0}`);
         e.deep = nowSec;
-        e.deepV = 3;
+        e.deepV = 4;
         e.deepNone = added === 0;
         pages++;
       }
