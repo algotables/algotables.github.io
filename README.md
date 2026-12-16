@@ -10,7 +10,7 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Validation**: what Algorand pays the validators who secure it, block by block.
 - **Stake**: every account that proposed a block, with its blocks against what its stake predicts, plus staking pools and liquid staking.
 - **Tokens** and **Apps**: activity per asset and per project, with daily charts and window tables.
-- **Accounts**: look up any address for balances, tokens, block proposals, Folks Finance loans and Haystack staking, read live in your browser.
+- **Accounts**: look up any address for balances, tokens, block proposals, Folks Finance loans, Haystack staking and Tardly lottery entries, read live in your browser.
 - **Flows**: where ALGO and USDC moved, by window.
 - **Compare**: post-quantum status, cost and time to final on Algorand next to Bitcoin, Ethereum and Solana, and what banks and apps charge to send money abroad.
 - **Builders**: how many open-source projects tagged algorand were updated on GitHub this month, the teams shipping (Algorand, TxnLab, Pera, Akita Labs, Galaxy Pay, Folks Finance, GoPlausible, Tinyman) and their busiest projects.

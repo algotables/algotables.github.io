@@ -1106,6 +1106,53 @@ if (lookup) {
         );
       })();
     }
+    // Tardly no-loss lottery: each depositor has a box named "a" plus the account's public key, whose 8 bytes are a slot number.
+    // The ALGO entered sits in that slot of the amounts list ("c" plus a chunk number, 4096 slots of 8 bytes, micro-ALGO).
+    // The amounts add up to the app's algoInRaffle total. Entered ALGO is in Tardly's contract, not the wallet.
+    if (!isBurn) {
+      const tardlyBox = el('div');
+      parts.push(tardlyBox);
+      (async () => {
+        const TARDLY = 2875198019;
+        const algod = lookup.dataset.algod;
+        let key;
+        try {
+          const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+          let bits = '';
+          for (const ch of address) bits += chars.indexOf(ch).toString(2).padStart(5, '0');
+          key = Uint8Array.from({ length: 32 }, (_, i) => parseInt(bits.slice(i * 8, i * 8 + 8), 2));
+        } catch { return; }
+        const boxName = (bytes) => encodeURIComponent(`b64:${btoa(String.fromCharCode(...bytes))}`);
+        const readBox = async (bytes) => {
+          const res = await fetch(`${algod}/v2/applications/${TARDLY}/box?name=${boxName(bytes)}`);
+          if (!res.ok) return null;
+          return Uint8Array.from(atob((await res.json()).value), (c) => c.charCodeAt(0));
+        };
+        try {
+          const slotBytes = await readBox([0x61, ...key]);
+          if (!slotBytes || slotBytes.length < 8) return;
+          const slot = Number(new DataView(slotBytes.buffer).getBigUint64(0));
+          const chunk = Math.floor(slot / 4096);
+          const chunkBytes = await readBox([0x63, 0, 0, 0, 0, ...new Uint8Array(new Uint32Array([chunk]).buffer).reverse()]);
+          if (!chunkBytes || chunkBytes.length < ((slot % 4096) + 1) * 8) return;
+          const entered = Number(new DataView(chunkBytes.buffer).getBigUint64((slot % 4096) * 8)) / 1e6;
+          if (!(entered > 0)) return;
+          const app = await (await fetch(`${algod}/v2/applications/${TARDLY}`)).json();
+          const g = Object.fromEntries((app.params['global-state'] || []).map((kv) => [atob(kv.key), kv.value.uint]));
+          const total = Number(g.algoInRaffle) / 1e6;
+          const nextRound = Number(g.nextRaffleRound);
+          const now = Number(account.round);
+          const share = total > 0 ? (entered / total) * 100 : 0;
+          const left = (nextRound - now) * 2.8; // seconds, at about 2.8 s a round
+          const when = !(nextRound > now) ? '' : left < 3600 ? 'within the hour' : left < 172800 ? `in about ${Math.round(left / 3600)} hours` : `in about ${Math.round(left / 86400)} days`;
+          const f = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+          tardlyBox.append(
+            el('h2', { textContent: "In Tardly's no-loss lottery" }),
+            el('p', {}, `${f(entered)} ALGO entered, ${share < 0.01 ? 'under 0.01' : f(share)}% of the ${f(total)} ALGO in this draw. `, when ? `Next draw ${when}, at round ${nextRound.toLocaleString('en-US')}. ` : '', 'Entered ALGO sits in Tardly\'s contract, not the wallet, so it isn\'t among the holdings above.'),
+          );
+        } catch { /* the lottery's data can't be read right now: leave the section out */ }
+      })();
+    }
     if (!isBurn && known.length) {
       known.sort((a, b) => b.amount / 10 ** (tokens.get(b['asset-id']).decimals ?? 0) - a.amount / 10 ** (tokens.get(a['asset-id']).decimals ?? 0));
       const rows = known.map((h) => {
