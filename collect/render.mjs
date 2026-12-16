@@ -2996,6 +2996,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
+  await writeOut(`${dir}/.well-known/nodely-verify.txt`, '43886e30c7cc11bbb8d560be6eea1f6b'); // proves to Nodely's portal that this site is ours, so its API accepts calls from our pages
   await writeOut(`${dir}/token/0/index.html`, algoPage({ mk: markets, yields, meta }));
   const loftyByAsset = new Map((lofty?.rows ?? []).filter((x) => x.asset).map((x) => [Number(x.asset), x]));
   CARD_LIST = [];
