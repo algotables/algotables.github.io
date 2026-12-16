@@ -616,7 +616,10 @@ html[data-cur="algo"] .only-usd { display: none !important; }
 .curnote { display: none; margin: 14px 0 0; padding: 8px 14px; max-width: 75ch; font-size: 0.85rem; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--rule); border-radius: 999px; }
 html[data-cur="algo"] .curnote { display: block; }
 .chart text.unit { fill: var(--ink-2); font-size: 11px; }
-.bv.long, .tile .value.long { font-size: 0.8em; }
+.ps .bv.long { font-size: clamp(1.25rem, 2.5vw, 1.75rem); } /* a long number steps down from the big size, never to body size (em here would measure the parent) */
+a.big .bv.long { font-size: clamp(1.5rem, 2.9vw, 2.1rem); }
+.tile .value.long { font-size: 1.5rem; }
+@media (max-width: 520px) { .ps .bv.long { font-size: 1.15rem; } .tile .value.long { font-size: 1.2rem; } a.big .bv.long { font-size: 1.4rem; } }
 html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at the top of a page, where it left phones snapped past the update bar */
 .watch-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .watch-list li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; }
