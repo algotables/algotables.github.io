@@ -26,7 +26,7 @@ const lora = {
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://www.googletagmanager.com",
-  "connect-src 'self' https://mainnet-api.4160.nodely.dev https://mainnet-idx.4160.nodely.dev https://api.nf.domains https://api.coingecko.com https://data-api.binance.vision wss://data-stream.binance.vision https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+  "connect-src 'self' https://mainnet-api.4160.nodely.io https://mainnet-idx.4160.nodely.io https://mainnet-api.4160.nodely.dev https://mainnet-idx.4160.nodely.dev https://api.nf.domains https://api.coingecko.com https://data-api.binance.vision wss://data-stream.binance.vision https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
   "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com",
   "style-src 'self'",
   "base-uri 'self'",
@@ -1944,7 +1944,7 @@ function accountChart(daily) {
 // facts, the same on every account page and on the lookup. What this site collected follows it.
 let LIVE = { online: null, blockTime: null, price: null };
 let HAS_FLOWS = false;
-const liveBlock = (address, proposer = false) => `<div id="lookup" data-address="${address}" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../../"${proposer ? ' data-proposer="1"' : ''}${ok(LIVE.online) ? ` data-online="${LIVE.online}"` : ''}${ok(LIVE.blockTime) ? ` data-block-time="${LIVE.blockTime}"` : ''}>
+const liveBlock = (address, proposer = false) => `<div id="lookup" data-address="${address}" data-algod="https://mainnet-api.4160.nodely.io" data-indexer="https://mainnet-idx.4160.nodely.io" data-root="../../"${proposer ? ' data-proposer="1"' : ''}${ok(LIVE.online) ? ` data-online="${LIVE.online}"` : ''}${ok(LIVE.blockTime) ? ` data-block-time="${LIVE.blockTime}"` : ''}>
 <div id="lookup-out"><p class="muted">Asking the chain…</p></div>
 </div>`;
 
@@ -2249,7 +2249,7 @@ function accountsPendingPage({ meta }) {
 // The page passes on online stake and the recent block time, so a node's rounds can be read as times.
 function lookupPage({ meta, online = null, blockTime = null }) {
   const body = `
-<div id="lookup" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../"${ok(online) ? ` data-online="${online}"` : ''}${ok(blockTime) ? ` data-block-time="${blockTime}"` : ''}>
+<div id="lookup" data-algod="https://mainnet-api.4160.nodely.io" data-indexer="https://mainnet-idx.4160.nodely.io" data-root="../"${ok(online) ? ` data-online="${online}"` : ''}${ok(blockTime) ? ` data-block-time="${blockTime}"` : ''}>
 <h1 id="lookup-title">Look up an address or NFD</h1>
 <p class="subhead muted" id="lookup-sub">Live from the chain</p>
 <div id="lookup-out"><p class="lede">Type an address or an NFD name (like algotables.algo) into the search box to look it up live.</p></div>
@@ -2260,7 +2260,7 @@ function lookupPage({ meta, online = null, blockTime = null }) {
 // Any token, looked up live in the visitor's browser: static pages exist only for the busiest tokens.
 function liveTokenPage({ meta }) {
   const body = `
-<div id="tokenlive" data-algod="https://mainnet-api.4160.nodely.dev" data-indexer="https://mainnet-idx.4160.nodely.dev" data-root="../../" data-burn="${BURN}">
+<div id="tokenlive" data-algod="https://mainnet-api.4160.nodely.io" data-indexer="https://mainnet-idx.4160.nodely.io" data-root="../../" data-burn="${BURN}">
 <h1 id="tokenlive-title">Token lookup</h1>
 <p class="subhead muted" id="tokenlive-sub">Live from the chain</p>
 <div id="tokenlive-out"><p class="lede">Open this page with a token's asset ID, like <a href="?id=31566704">31566704</a>. Tokens outside the busiest have no page of their own here, so this one asks the chain directly, through Nodely's public API: the token's settings, its supply, how much is burned and its largest holders.</p></div>

@@ -4,8 +4,10 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const IDX = process.env.INDEXER_URL || 'https://mainnet-idx.4160.nodely.dev';
-export const ALGOD = process.env.ALGOD_URL || 'https://mainnet-api.4160.nodely.dev';
+// Nodely: with the project's token (a repository secret) the commercial hosts on nodely.io are used; without one, the free ones on nodely.dev.
+const NODELY_KEY = process.env.NODELY_API_KEY || '';
+export const IDX = process.env.INDEXER_URL || (NODELY_KEY ? 'https://mainnet-idx.4160.nodely.io' : 'https://mainnet-idx.4160.nodely.dev');
+export const ALGOD = process.env.ALGOD_URL || (NODELY_KEY ? 'https://mainnet-api.4160.nodely.io' : 'https://mainnet-api.4160.nodely.dev');
 export const ALGO = 1e6; // microalgos per ALGO
 
 // The public address of the site. One setting, so a move to another domain is a one-line change.
@@ -29,7 +31,8 @@ export const budget = {
 // Nodely's free quota counts per UTC day for this runner's address: 5 GB or 200k requests until 1 January 2027, then 2 GB.
 // Once it is used up every request is refused until 00:00 UTC (and the refused ones count), so each run is given an even
 // share of what is left of the day instead of the whole of it.
-export const dailyNodelyBytes = (day) => (day < '2027-01-01' ? 4.2e9 : 1.6e9);
+// The Unlimited plan has no daily quota, so with the token the day's share is just a generous ceiling and each run's own cap (MAX_MB) paces it.
+export const dailyNodelyBytes = (day) => (NODELY_KEY ? 60e9 : day < '2027-01-01' ? 4.2e9 : 1.6e9);
 export function runAllowance(usage, day, nowSec) {
   const cap = dailyNodelyBytes(day);
   const used = usage?.day === day ? usage.bytes ?? 0 : 0;
@@ -61,10 +64,12 @@ export const spent = (reserveMs = 0) => budget.nodely >= budget.maxBytes || budg
 const HOST_GAP_MS = { 'data-api.binance.vision': 300, 'api.exchange.coinbase.com': 400, 'api.hay.app': 1000, 'api.coingecko.com': 3000, 'api.wise.com': 1500, 'api.nf.domains': 600, 'api.github.com': 600, 'mempool.space': 1000, 'api.llama.fi': 1000, 'stablecoins.llama.fi': 1000, 'api.pact.fi': 1000, 'mainnet.analytics.tinyman.org': 500, 'api.exchange.coinbase.com': 350, 'ethereum-rpc.publicnode.com': 1000 };
 const nextSlot = new Map();
 const coolingUntil = new Map();
-const hostKey = (url) => { const h = new URL(url).hostname; return h.endsWith('nodely.dev') ? 'nodely.dev' : h; };
+const isNodelyHost = (h) => h.endsWith('.nodely.dev') || h.endsWith('.nodely.io');
+const hostKey = (url) => { const h = new URL(url).hostname; return isNodelyHost(h) ? 'nodely.dev' : h; };
 export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, headers = {} } = {}) {
   let lastError;
-  const isNodely = url.includes('nodely.dev');
+  const isNodely = isNodelyHost(new URL(url).hostname);
+  const nodelyAuth = NODELY_KEY && new URL(url).hostname.endsWith('.nodely.io') ? { 'X-API-Key': NODELY_KEY } : {}; // the token goes to Nodely's commercial hosts and nowhere else
   const host = hostKey(url);
   for (let attempt = 0; attempt < tries; attempt++) {
     if (isNodely && budget.quotaOut) throw new Error("Nodely's daily quota is used up");
@@ -76,7 +81,7 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, he
     budget.hosts[host] = (budget.hosts[host] ?? 0) + 1;
     try {
       const res = await fetch(url, {
-        headers: { 'User-Agent': UA, Accept: 'application/json', ...headers, ...(url.startsWith('https://api.github.com/') && process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
+        headers: { 'User-Agent': UA, Accept: 'application/json', ...headers, ...nodelyAuth, ...(url.startsWith('https://api.github.com/') && process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
         signal: AbortSignal.timeout(timeout),
       });
       const text = await res.text();

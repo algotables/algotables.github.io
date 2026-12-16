@@ -1126,7 +1126,7 @@ assert(token100.includes('<div class="site-search" role="search" data-root="../.
   assert(b.count === 2 && b.named === 1 && b.rows[0][0] === 6 && b.rows[1][4] === 3, 'burn list sorts by amount in units and counts names');
 }
 assert((await readFile(`${dir}/site/token/live/index.html`, 'utf8')).includes('id="tokenlive"'), 'the live token page exists');
-assert(token100.includes('connect-src \'self\' https://mainnet-api.4160.nodely.dev'), 'the CSP lets the lookup reach Nodely');
+assert(token100.includes('connect-src \'self\' https://mainnet-api.4160.nodely.io'), 'the CSP lets the lookup reach Nodely');
 // Chain links go to Lora; no page links to other explorers or portfolio trackers.
 const pages = (await readdir(`${dir}/site`, { recursive: true })).filter((f) => f.endsWith('.html'));
 for (const f of pages) {
