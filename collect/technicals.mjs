@@ -69,11 +69,11 @@ async function deepen(e, symbol) {
   let to = null;
   for (let page = 0; page < 4; page++) {
     const rows = gateRows(await getJSON(`${GATE}?currency_pair=${encodeURIComponent(symbol)}_USDT&interval=1d&limit=1000${to ? `&to=${to}` : ''}`, { allow: [400, 404] }));
-    if (!rows.length) break;
+    if (!rows.length) { if (page === 0) console.log(`  ${symbol} older candles: Gate.io sent none`); break; }
     if (page === 0) {
       const ratios = rows.map((r) => (mine.has(Math.floor(r[0] / DAY)) ? r[3] / mine.get(Math.floor(r[0] / DAY)) : null)).filter((x) => x != null).sort((a, b) => a - b);
       const mid = ratios[Math.floor(ratios.length / 2)];
-      if (ratios.length < 10 || !(mid > 0.9 && mid < 1.1)) return 0;
+      if (ratios.length < 10 || !(mid > 0.9 && mid < 1.1)) { console.log(`  ${symbol} older candles: Gate.io prices don't match (${ratios.length} days compared, middle ratio ${mid?.toFixed(3)})`); return 0; }
     }
     older = rows.filter((r) => Math.floor(r[0] / DAY) < e.d.t0).concat(older);
     if (rows.length < 1000) break;
