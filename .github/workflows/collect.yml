@@ -18,7 +18,9 @@ concurrency:
 
 jobs:
   collect:
-    runs-on: ubuntu-latest
+    # Set the repository variable COLLECT_RUNNER (Settings > Secrets and variables > Actions > Variables) to a runner label
+    # such as "self-hosted" to run on your own machine; leave it unset for GitHub's own runners.
+    runs-on: ${{ vars.COLLECT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       # Pushes and chained runs get longer so history fills in faster; scheduled runs stay inside 15 minutes.
@@ -32,7 +34,15 @@ jobs:
       - name: Smoke test
         run: node collect/test.mjs
       - name: Load the previous output
-        run: git clone --quiet --depth 1 --branch site "https://github.com/${GITHUB_REPOSITORY}.git" out || mkdir -p out
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # Start from nothing only when the branch really does not exist yet; a failed login or network must stop the run, not wipe the history.
+          set +e; git ls-remote --exit-code --heads "$url" site >/dev/null 2>&1; rc=$?; set -e
+          if [ "$rc" -eq 0 ]; then git clone --quiet --depth 1 --branch site "$url" out
+          elif [ "$rc" -eq 2 ]; then mkdir -p out
+          else echo "could not reach the repository"; exit 1; fi
       - name: Collect and render
         id: collect
         env:
@@ -82,7 +92,7 @@ jobs:
   verify:
     # The live site, checked as a visitor would see it, once the deploy is up. A red run is emailed to the owner by GitHub.
     needs: deploy
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.COLLECT_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
