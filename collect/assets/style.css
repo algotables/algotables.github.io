@@ -169,6 +169,16 @@ details.more summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
   #ways-table td.num { min-width: 6.5rem; }
 }
 
+/* A token page's Stake and lend table and its Liquidity pools table share five columns at the same widths, so they line up. */
+#token-ways, #token-pools { table-layout: fixed; }
+#token-ways th:nth-child(2), #token-pools th:nth-child(2) { width: 8rem; }
+#token-ways th:nth-child(3), #token-pools th:nth-child(3) { width: 11rem; }
+#token-ways th:nth-child(4), #token-pools th:nth-child(4) { width: 8rem; }
+#token-ways th:nth-child(5), #token-pools th:nth-child(5) { width: 11rem; }
+@media (max-width: 640px) {
+  #token-ways th.num, #token-pools th.num { width: 6.5rem; }
+  #token-ways th:last-child, #token-pools th:last-child { width: 5.5rem; }
+}
 table.short:not(.open) tbody tr:nth-child(n+11) { display: none; }
 .burn-note { margin: 8px 0 12px; color: var(--ink-2); font-size: 0.9rem; }
 

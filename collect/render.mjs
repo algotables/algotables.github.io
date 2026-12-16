@@ -2401,12 +2401,14 @@ function poolsSection(p) {
     })
     .sort((a, b) => b.usd - a.usd)
     .slice(0, 20);
-  const ways = (EARN_WAYS.get(String(p.id)) ?? []).map((r) => ({ name: r.provider, sub: '', provider: '', addr: null, rate: r.rate, how: r.how, usd: r.usd, url: r.url, cta: r.cta ?? 'Earn on Haystack' }));
-  const waysHtml = ways.length ? `<h2>Stake and lend</h2>\n${table('ways', poolColumns('../../').filter((c) => c.key !== 'provider'), ways, { sorted: { key: 'rate', dir: 'descending' } })}\n` : '';
+  const ways = (EARN_WAYS.get(String(p.id)) ?? []).map((r) => ({ name: r.provider, sub: '', provider: r.kind ?? '', addr: null, rate: r.rate, how: r.how, usd: r.usd, url: r.url, cta: r.cta ?? 'Earn on Haystack' }));
+  // The same five columns as the pools table below, so the two line up: only the first two headings change.
+  const waysCols = poolColumns('../../').map((c) => (c.key === 'name' ? { ...c, label: 'Provider' } : c.key === 'provider' ? { ...c, label: 'Type' } : c));
+  const waysHtml = ways.length ? `<h2>Stake and lend</h2>\n${table('token-ways', waysCols, ways, { sorted: { key: 'rate', dir: 'descending' } })}\n` : '';
   if (!rows.length) return waysHtml;
   for (const r of rows) if (r.addr && !EARN_POOLS.has(r.addr)) POOL_LINKED.add(r.addr);
   return `${waysHtml}<h2>Liquidity pools</h2>
-${table('pools', poolColumns('../../'), rows, { sorted: { key: 'usd', dir: 'descending' } })}
+${table('token-pools', poolColumns('../../'), rows, { sorted: { key: 'usd', dir: 'descending' } })}
 <p class="muted sub">The biggest pools ${esc(p.unit || p.name || 'this token')} is in, on Tinyman and Pact. TVL is at each exchange's own prices; a yearly rate is shown where it is measured, as on Earn.</p>`;
 }
 // "Buy or earn yield on Haystack": a link when the token has a page on hay.app, a greyed-out button saying why not when it doesn't.
