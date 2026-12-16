@@ -1587,6 +1587,9 @@ showStars();
         rank: w['24h']?.rank,
         supply: i?.total > 0 && i.total / 10 ** (i.decimals ?? 0) < 1e12 ? i.total / 10 ** (i.decimals ?? 0) : null, // a total near the chain's maximum is a reserve, not a supply
         burned: bRow && bRow[10] > 0 ? bRow[4] / bRow[10] : i?.total > 0 && i.burned != null ? i.burned / i.total : null,
+        burnedHeld: bRow?.[9]?.held ?? (i?.burned > 0 ? i.burned / 10 ** (i.decimals ?? 0) : 0), // what sits at the burn address
+        burnedPools: bRow?.[9]?.pools ?? 0, // what is inside burned liquidity tokens
+        burnedLps: bRow?.[9]?.count ?? 0,
       });
     };
     const ROWS = [
@@ -1600,7 +1603,12 @@ showStars();
       ['Active wallets, 30 days', (t) => n0(t.w30), 'w30'],
       ['Activity rank, 24 hours', (t) => (t.rank ? `#${t.rank}` : '—'), null],
       ['Supply', (t) => (t.supply == null ? '—' : t.supply >= 1e9 ? `${(t.supply / 1e9).toFixed(2)}B` : t.supply >= 1e6 ? `${(t.supply / 1e6).toFixed(2)}M` : n0(t.supply)), null],
-      ['Burned', (t) => (t.burned == null ? '—' : `${(t.burned * 100).toFixed(t.burned < 0.1 ? 2 : 1)}%`), 'burned'],
+      ['Burned', (t) => {
+        if (t.burned == null) return '—';
+        const amt = (v) => `${v.toLocaleString('en-US', { maximumFractionDigits: v >= 100 ? 0 : 2 })}${t.unit ? ` ${t.unit}` : ''}`;
+        const words = t.burnedHeld + t.burnedPools > 0 ? `${amt(t.burnedHeld)} held at the burn address${t.burnedPools > 0 ? `, ${amt(t.burnedPools)} inside ${t.burnedLps > 1 ? `${t.burnedLps} burned liquidity tokens` : 'a burned liquidity token'}` : ''}` : '';
+        return [`${(t.burned * 100).toFixed(t.burned < 0.1 ? 2 : 1)}%`, words]; // a line under the figure, as on the token page
+      }, 'burned'],
     ];
     const draw = async () => {
       const idx = await loadIndex();
@@ -1648,10 +1656,11 @@ showStars();
       table.append(el('thead', {}, head));
       const body = el('tbody');
       for (const [label, fmt, lead] of ROWS) {
-        const a = A ? fmt(A) : '—';
-        const b = B ? fmt(B) : '—';
+        const cell = (t) => { const v = t ? fmt(t) : '—'; return Array.isArray(v) ? v : [v, '']; };
+        const [a, aSub] = cell(A);
+        const [b, bSub] = cell(B);
         const more = lead && A && B && A[lead] != null && B[lead] != null && A[lead] !== B[lead] ? (A[lead] > B[lead] ? 0 : 1) : -1;
-        body.append(el('tr', {}, el('th', { scope: 'row', textContent: label }), el('td', { textContent: a, className: more === 0 ? 'lead' : '' }), el('td', { textContent: b, className: more === 1 ? 'lead' : '' })));
+        body.append(el('tr', {}, el('th', { scope: 'row', textContent: label }), el('td', { className: more === 0 ? 'lead' : '' }, a, ...(aSub ? [el('span', { className: 'muted sub', textContent: aSub })] : [])), el('td', { className: more === 1 ? 'lead' : '' }, b, ...(bSub ? [el('span', { className: 'muted sub', textContent: bSub })] : []))));
       }
       table.append(body);
       box.append(el('div', { className: 'card' }, table));
