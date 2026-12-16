@@ -71,7 +71,7 @@ async function scan(first, last, reserveMs) {
 
 // One backward chunk, page by page: each page is counted as soon as it is read and the place is kept in cur, so a run
 // that runs out of allowance part way loses nothing and the next run carries on from the same page.
-async function scanInto(Q, cur, reserveMs, until) {
+async function scanInto(Q, cur, reserveMs, until, stopAt = Infinity) {
   for (;;) {
     if (spent(reserveMs) || Date.now() >= until) return false;
     const j = await getJSON(`${IDX}/v2/transactions?sig-type=pqsig&min-round=${cur.first}&max-round=${cur.last}&limit=1000${cur.next ? `&next=${encodeURIComponent(cur.next)}` : ''}`);
@@ -80,6 +80,7 @@ async function scanInto(Q, cur, reserveMs, until) {
     addTxns(Q, page.map((t) => ({ sender: t.sender, 'round-time': t['round-time'], signature: { pqsig: 1 } })));
     if (page.length < 1000 || !j['next-token']) return true;
     cur.next = j['next-token'];
+    if (budget.bytes >= stopAt) return false; // this run's slice for going backwards is used; the place is kept in cur (a dense chunk used to take the whole run's allowance)
   }
 }
 
@@ -107,7 +108,7 @@ export async function refreshQuantum(Q, tip, startRound, today, reserveMs, until
   while (startRound && Q.back > startRound && Date.now() < until && !spent(reserveMs) && (budget.bytes - mb0) / 1e6 < backMb && budget.maxBytes - budget.nodely > CHUNK_HEADROOM) {
     const cur = Q.cur ?? { first: Math.max(startRound, Q.back - BACK_CHUNK_ROUNDS), last: Q.back - 1, next: null };
     Q.cur = cur;
-    if (!(await scanInto(Q, cur, reserveMs, until))) break;
+    if (!(await scanInto(Q, cur, reserveMs, until, mb0 + backMb * 1e6))) break;
     Q.back = cur.first;
     Q.cur = null;
     chunks++;
