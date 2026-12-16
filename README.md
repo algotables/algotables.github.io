@@ -15,7 +15,7 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Compare**: post-quantum status, cost and time to final on Algorand next to Bitcoin, Ethereum and Solana, and what banks and apps charge to send money abroad.
 - **Builders**: how many open-source projects tagged algorand were updated on GitHub this month, the teams shipping (Algorand, TxnLab, Pera, Akita Labs, Galaxy Pay, Folks Finance, GoPlausible, Tinyman) and their busiest projects.
 - **DeFi**: value locked on Algorand, counted from the protocols themselves (chain and each protocol's own API).
-- **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins.
+- **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins. Candles come from Binance, or Coinbase for coins Binance doesn't list, with older days from Gate.io for coins their exchange listed recently (read once per coin).
 - **Earn**: staking, lending, pools (Pact, Tinyman, Lofty) and Alpha Arcade market making, each rate measured from the chain or Pact's fees, each row linking to the matching Haystack page. It also holds Folks Finance's full pool table (deposits, borrows, utilisation, rates), USDC supply and their daily history.
 - **Bonfire**: burn pools and burn lists.
 - **Token badges** (`collect/hayassets.mjs`, state `hayassets.json.gz`): Haystack's verification tier for a token (trusted, verified or suspicious) and its trading-manipulation warning, from its documented asset list (`GET https://api.hay.app/api/assets`, ten tokens a request, `HAYSTACK_API_KEY`). Each token shown on a leaderboard is read about once a day. Shown beside the token's name, with the warning on its page; `data/token-verification.json` lists them.
@@ -44,9 +44,9 @@ Every table downloads as CSV or JSON from `/data` (see `/data/manifest.json` for
 `collect/` is a Node 22 collector with no dependencies. A GitHub Actions job (`.github/workflows/collect.yml`) runs it about every 15 minutes, and also on every push to `collect/**` or `registry/**`:
 
 1. Read new blocks, transactions, app state and accounts from [Nodely's](https://nodely.io) public Algorand API, plus prices from CoinGecko, Binance, Coinbase and DEX pools. Other public sources: Lofty's and Alpha Arcade's keyed read-only APIs (properties, markets, estimates; keys live only in repository secrets), DefiLlama (post-quantum readiness and cross-checks only), mempool.space and a public Ethereum node (fees), Wise's public comparison data (bank and app costs) and GitHub's API (Builders).
-2. Spend whatever request budget is left filling in history. A per-run allowance and a circuit breaker keep the job inside Nodely's daily free quota, and steps that don't need Nodely (markets, technicals, prices) keep running if it runs out.
+2. Spend whatever request budget is left filling in history. A per-run allowance and a circuit breaker keep the job inside Nodely's daily free quota (history backfill stops at 80% of the day's quota, `backfillCeiling` in `collect/lib.mjs`, so live data keeps the rest), and steps that don't need Nodely (markets, technicals, prices) keep running if it runs out.
 3. Check that every round is counted exactly once; if anything fails, nothing is published.
-4. Render static pages plus CSV and JSON, push the output and the collector's state (`state/*.json.gz`) to the `site` branch, and deploy to GitHub Pages.
+4. Render static pages plus CSV and JSON, push the output and the collector's state (`state/*.json.gz`) to the `site` branch, and deploy to GitHub Pages. A `verify` job then loads the live site (`collect/smoke.mjs`) and fails the run if anything is broken.
 
 The site itself is static HTML with one small script (`collect/assets/app.js`) and a strict Content-Security-Policy. The script handles live prices over Binance's WebSocket, sorting, search, watchlists, range buttons and the account lookup, which asks Nodely directly from your browser.
 
