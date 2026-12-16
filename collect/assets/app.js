@@ -1148,7 +1148,7 @@ if (lookup) {
           const f = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
           tardlyBox.append(
             el('h2', { textContent: "In Tardly's no-loss lottery" }),
-            el('p', {}, `${f(entered)} ALGO entered, ${share < 0.01 ? 'under 0.01' : f(share)}% of the ${f(total)} ALGO in this draw. `, when ? `Next draw ${when}, at round ${nextRound.toLocaleString('en-US')}. ` : '', 'Entered ALGO sits in Tardly\'s contract, not the wallet, so it isn\'t among the holdings above.'),
+            el('p', {}, `${f(entered)} ALGO entered, ${share < 0.001 ? 'under 0.001' : share < 1 ? Number(share.toPrecision(2)).toString() : f(share)}% of the ${f(total)} ALGO in this draw. `, when ? `Next draw ${when}, at round ${nextRound.toLocaleString('en-US')}. ` : '', 'Entered ALGO sits in Tardly\'s contract, not the wallet, so it isn\'t among the holdings above.'),
           );
         } catch { /* the lottery's data can't be read right now: leave the section out */ }
       })();
