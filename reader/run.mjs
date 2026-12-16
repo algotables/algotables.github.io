@@ -31,7 +31,8 @@ const TOKEN = process.env.READER_TOKEN || tryRead(`${DATA}/algod.admin.token`) |
 async function algod(path, init = {}) {
   const res = await fetch(`${NET}${path}`, { ...init, headers: { 'X-Algo-API-Token': TOKEN, ...(init.headers ?? {}) } });
   if (!res.ok) throw Object.assign(new Error(`${path}: ${res.status} ${(await res.text()).slice(0, 200)}`), { status: res.status });
-  return res.json();
+  const text = await res.text();
+  return text ? JSON.parse(text) : {}; // setting the sync round answers with nothing
 }
 
 mkdirSync(`${OUT}/days`, { recursive: true });
@@ -82,7 +83,7 @@ let since = Date.now();
 let counted = 0;
 while (!stop && next <= TO) {
   const tip = (await algod('/v2/status'))['last-round'];
-  if (next > tip) { await sleep(2000); continue; }
+  if (next > tip) { await sleep(tip < 60_000_000 ? 200 : 2000); continue; }
   const end = Math.min(tip, TO, next + CHECKPOINT_EVERY - 1);
   for (let from = next; from <= end && !stop; from += PARALLEL) {
     const rounds = Array.from({ length: Math.min(PARALLEL, end - from + 1) }, (_, i) => from + i);
