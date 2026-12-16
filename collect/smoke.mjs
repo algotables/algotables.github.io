@@ -10,8 +10,9 @@ export const visibleText = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>
 export function checkPage(html) {
   const out = [];
   const text = visibleText(html);
-  const bad = text.match(/\bNaN\b|\bundefined\b|\[object Object\]|\bInfinity\b/);
-  if (bad) out.push(`shows "${bad[0]}"`);
+  // "Infinity" is also a word in token names, so it only counts as a broken number when it sits where a number should: a whole cell, or touching a digit, $, % or a unit.
+  const bad = text.match(/\bNaN\b|\bundefined\b|\[object Object\]/) ?? html.match(/<t[dh][^>]*>\s*-?Infinity\s*<\/t[dh]>/) ?? text.match(/[$\d.,-]Infinity\b|\bInfinity\s?(?:%|[KMBT]\b|ALGO\b)/);
+  if (bad) out.push(`shows "${bad[0].trim()}"`);
   if (!/<h1[\s>]/.test(html)) out.push('has no heading');
   for (const m of html.matchAll(/<table[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/g)) if (!/<tr[\s>]/.test(m[2])) out.push(`table ${m[1]} is empty`);
   return out;

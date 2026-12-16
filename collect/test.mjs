@@ -1151,6 +1151,8 @@ assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as
 }
 {
   const { checkPage, internalLinks } = await import('./smoke.mjs');
+  assert(checkPage('<h1>x</h1><table><tbody><tr><td>Infinity of Anarchy</td></tr></tbody></table>').length === 0, 'a token named Infinity is not a broken number');
+  assert(checkPage('<h1>x</h1><p>$Infinity</p>').length === 1 && checkPage('<h1>x</h1><table><tbody><tr><td>Infinity</td></tr></tbody></table>').length === 1 && checkPage('<h1>x</h1><p>Infinity%</p>').length === 1, 'Infinity in a number position is flagged');
   assert(checkPage('<h1>x</h1><p>NaN</p>').length === 1 && checkPage('<h1>x</h1><script>var a = undefined</script>').length === 0 && checkPage('<h1>x</h1><table id="t"><tbody></tbody></table>')[0].includes('empty') && checkPage('<p>no heading</p>')[0].includes('heading'), 'the live smoke check spots NaN, empty tables and missing headings, and ignores scripts');
   assert(internalLinks('<a href="../a/">a</a><a href="https://example.com/">b</a><a href="/b/#x">c</a>', 'https://algotables.github.io/x/y/').join() === 'https://algotables.github.io/x/a/,https://algotables.github.io/b/', 'the smoke check follows only same-site links');
   // And it passes every page the test build wrote.
