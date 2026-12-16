@@ -2,7 +2,7 @@
 // (Nodely) or the protocol's own API, and the headline is the sum of the rows. Réti, xALGO and Folks Finance come from
 // this site's own chain tables (passed to buildDefi); Haystack, Myth Finance and Pact are read here, at most every six hours.
 // Each part is read on its own, so one that fails doesn't hide the others.
-import { ALGOD, IDX, getJSON, sleep, spent } from './lib.mjs';
+import { ALGOD, IDX, SITE, getJSON, sleep, spent } from './lib.mjs';
 import { alphaKey } from './alpha.mjs';
 import { TARDLY_POOL } from './staking.mjs';
 import { appAddress } from './apps.mjs';
@@ -358,7 +358,7 @@ export async function refreshHaystackPages(D, ids, nowSec) {
     try {
       const res = await fetch(HAYSTACK_VALID, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'user-agent': 'ALGO-Tables/2 (+https://algotables.github.io)', ...(key ? { 'x-api-key': key } : {}) },
+        headers: { 'content-type': 'application/json', 'user-agent': `ALGO-Tables/2 (+${SITE})`, ...(key ? { 'x-api-key': key } : {}) },
         body: JSON.stringify({ assetIds: ids.slice(i, i + 100).map(String) }),
         signal: AbortSignal.timeout(30_000),
       });

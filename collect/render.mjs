@@ -2,7 +2,7 @@
 import { cp, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { writeOut, toCSV } from './lib.mjs';
+import { writeOut, toCSV, SITE } from './lib.mjs';
 import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf, MIN_CHANGE } from './accounts.mjs';
@@ -225,7 +225,7 @@ const pageHero = (kicker, title, tagline, stats = []) => {
 };
 // The cards chat apps show under a link: one per main page, drawn from what the home page's cards say (see cards.mjs).
 export const CARD_NAMES = ['Quantum', 'Compare', 'Validation', 'Stake', 'Tokens', 'Builders', 'Apps', 'DeFi', 'Earn', 'Properties', 'Predictions', 'Flows', 'Bonfire', 'Accounts', 'Markets', 'Technicals', 'Method', 'Data'];
-const SITE_URL = 'https://algotables.github.io/';
+const SITE_URL = `${SITE}/`;
 let CARD_LIST = [];
 export const cardList = () => CARD_LIST;
 const cardImage = (active) => `${SITE_URL}cards/${CARD_NAMES.includes(active) ? String(active).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'default'}.png`;
@@ -588,7 +588,7 @@ ${table('data-files', [
     { key: 'what', label: "What's in it", wrap: true },
     { key: 'files', label: 'Files', html: (x) => x.files.map(link).join('<br>'), phone: false, sort: (x) => x.files[0] },
   ], DATA_FILES, { sorted: { key: 'page', dir: 'ascending' }, sortable: false })}
-${howFold(`<p>Every file keeps the same address from one rebuild to the next, so it can be fetched straight from a page or a script: <code>https://algotables.github.io/data/&lt;file&gt;</code>. Any site may fetch them from the browser. Each table's page says how its numbers are made.</p>`, 'Using the files')}
+${howFold(`<p>Every file keeps the same address from one rebuild to the next, so it can be fetched straight from a page or a script: <code>${SITE}/data/&lt;file&gt;</code>. Any site may fetch them from the browser. Each table's page says how its numbers are made.</p>`, 'Using the files')}
 <h2>One file each</h2>
 <p>Each account, token and project page has its own file: <code>data/account/ADDRESS.json</code> for an account, <code>data/token/ID.json</code> for a token (with its daily transfers) and <code>data/project/SLUG.json</code> for an app project. The link is at the foot of the page. A file's <code>generatedAt</code> says when it was built.</p>
 <p class="downloads">Prices come from <a href="https://www.coingecko.com/">CoinGecko</a>; chain data from Nodely's public API. How each number is made is on <a href="${r}methodology/index.html">Method</a>.</p>`;

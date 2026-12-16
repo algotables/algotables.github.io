@@ -1,7 +1,7 @@
 // After each deploy: loads the live site and checks it the way a visitor would. Pages must load and carry no NaN,
 // undefined or "[object Object]" in their text; tables must have rows; every data file must parse; every internal link on
 // the main pages must resolve. A failure turns the workflow red, which GitHub emails to the owner. Run: node collect/smoke.mjs [base]
-const BASE = (process.argv[2] ?? 'https://algotables.github.io').replace(/\/$/, '');
+const BASE = (process.argv[2] ?? process.env.SITE_URL ?? 'https://algotables.github.io').replace(/\/$/, '');
 
 // The text a visitor would see: no scripts, styles or tags.
 export const visibleText = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ');
@@ -46,7 +46,9 @@ async function get(url, tries = 3, waitMs = 15_000) {
 async function main() {
   const problems = [];
   const llms = await (await get(`${BASE}/llms.txt`)).text();
-  const urls = [...new Set([...llms.matchAll(/https:\/\/algotables\.github\.io\/[^\s,)]*/g)].map((m) => m[0].replace('https://algotables.github.io', BASE)))];
+  // llms.txt names the site by the address it was built for; read that address from its first link and test the same pages under BASE.
+  const built = (llms.match(/\]\((https:\/\/[^/)]+)/) ?? [])[1] ?? BASE;
+  const urls = [...new Set([...llms.matchAll(new RegExp(`${built.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^\\s,)]*`, 'g'))].map((m) => m[0].replace(built, BASE)))];
   const pages = urls.filter((u) => /\/$/.test(u));
   const files = urls.filter((u) => !/\/$/.test(u) && /\.(json|csv)$/.test(u));
   pages.unshift(`${BASE}/`);

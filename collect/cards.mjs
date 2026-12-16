@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SITE } from './lib.mjs';
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -30,7 +31,7 @@ h1{font-size:${name.length > 11 ? 104 : 124}px;line-height:1.02;font-weight:800;
 .stat{font-size:54px;line-height:1.12;font-weight:700;margin-top:24px;background:linear-gradient(90deg,#6ea2ff,#3ddbb4);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:6px}
 .blurb{font-size:31px;line-height:1.3;color:#a9b3d0;margin-top:14px;max-width:1000px}
 .url{position:absolute;right:72px;top:70px;font-size:27px;color:#7d88a8}
-</style><body><div class="brand"><img src="${MARK}" alt=""><span>ALGO Tables</span></div><div class="url">algotables.github.io</div>
+</style><body><div class="brand"><img src="${MARK}" alt=""><span>ALGO Tables</span></div><div class="url">${new URL(SITE).host}</div>
 <div class="main"><div class="kick">${esc(kicker)}</div><h1>${esc(name)}</h1>${stat ? `<div class="stat">${esc(plain(stat))}</div>` : ''}${blurb ? `<div class="blurb">${esc(plain(blurb))}</div>` : ''}</div></body>`;
 }
 

@@ -8,7 +8,9 @@ export const IDX = process.env.INDEXER_URL || 'https://mainnet-idx.4160.nodely.d
 export const ALGOD = process.env.ALGOD_URL || 'https://mainnet-api.4160.nodely.dev';
 export const ALGO = 1e6; // microalgos per ALGO
 
-const UA = 'ALGO-Tables/2 (+https://algotables.github.io)';
+// The public address of the site. One setting, so a move to another domain is a one-line change.
+export const SITE = (process.env.SITE_URL || 'https://algotables.github.io').replace(/\/+$/, '');
+const UA = `ALGO-Tables/2 (+${SITE})`;
 const GAP_MS = 220; // Nodely's free tier allows bots 5 requests a second
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
