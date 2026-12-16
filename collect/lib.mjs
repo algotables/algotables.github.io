@@ -66,10 +66,12 @@ const nextSlot = new Map();
 const coolingUntil = new Map();
 const isNodelyHost = (h) => h.endsWith('.nodely.dev') || h.endsWith('.nodely.io');
 const hostKey = (url) => { const h = new URL(url).hostname; return isNodelyHost(h) ? 'nodely.dev' : h; };
+let keyRejected = false; // Nodely answered 403 invalid token: the rest of the run uses the free hosts instead of failing
 export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, headers = {} } = {}) {
   let lastError;
+  if (keyRejected) url = url.replace('.nodely.io/', '.nodely.dev/');
   const isNodely = isNodelyHost(new URL(url).hostname);
-  const nodelyAuth = NODELY_KEY && new URL(url).hostname.endsWith('.nodely.io') ? { 'X-API-Key': NODELY_KEY } : {}; // the token goes to Nodely's commercial hosts and nowhere else
+  const authFor = (u) => (NODELY_KEY && new URL(u).hostname.endsWith('.nodely.io') ? { 'X-API-Key': NODELY_KEY } : {}); // the token goes to Nodely's commercial hosts and nowhere else
   const host = hostKey(url);
   for (let attempt = 0; attempt < tries; attempt++) {
     if (isNodely && budget.quotaOut) throw new Error("Nodely's daily quota is used up");
@@ -80,6 +82,7 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, he
     budget.requests++;
     budget.hosts[host] = (budget.hosts[host] ?? 0) + 1;
     try {
+      const nodelyAuth = authFor(url);
       const res = await fetch(url, {
         headers: { 'User-Agent': UA, Accept: 'application/json', ...headers, ...nodelyAuth, ...(url.startsWith('https://api.github.com/') && process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
         signal: AbortSignal.timeout(timeout),
@@ -87,6 +90,12 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, he
       const text = await res.text();
       budget.bytes += text.length;
       if (isNodely) budget.nodely += text.length;
+      if (res.status === 403 && /invalid token/i.test(text) && nodelyAuth['X-API-Key']) {
+        keyRejected = true;
+        console.log('Nodely refused the token (invalid token); using the free hosts for the rest of this run');
+        url = url.replace('.nodely.io/', '.nodely.dev/');
+        continue;
+      }
       if (res.status === 403 && /quota exceeded/i.test(text)) {
         budget.quotaOut = true;
         budget.quotaGB = Number(/([\d.]+) GB/.exec(text)?.[1]) || budget.quotaGB;
