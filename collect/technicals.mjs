@@ -138,10 +138,11 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
         if (rows.length < size) e.done = true;
       }
       // Once per coin: older days from Gate.io for a coin Coinbase has only recently listed (retried weekly if none were found).
-      if (src.kind === 'coinbase' && e.done && (!e.deep || (e.deepNone && nowSec - e.deep > 7 * DAY)) && !outOfTime(reserveMs)) {
+      if (src.kind === 'coinbase' && e.done && (!e.deep || e.deepV !== 2 || (e.deepNone && nowSec - e.deep > 7 * DAY)) && !outOfTime(reserveMs)) {
         let added = 0;
         try { added = await deepen(e, c.symbol.toUpperCase()); } catch (error) { console.log(`  ${c.id} older candles: ${error.message}`); }
         e.deep = nowSec;
+        e.deepV = 2;
         e.deepNone = added === 0;
         pages++;
       }
