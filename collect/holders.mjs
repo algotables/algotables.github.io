@@ -6,7 +6,7 @@ import { getJSON, outOfTime, ALGOD, IDX } from './lib.mjs';
 import { BURN } from './tokens.mjs';
 
 const DAY = 86400;
-const FLOOR = 10_000; // dollars in the pool
+const FLOOR = 500; // dollars in the pool: every pool that has a page here, however small
 const MIN_SHARE = 0.01;
 const KEEP = 10;
 export const emptyHolders = () => ({ by: {} });
@@ -49,8 +49,13 @@ export async function refreshHolders(Hs, pools, nowSec, maxPools = 12, gap = 100
   return `${read} pools read, ${Math.max(0, due.length - read)} waiting`;
 }
 
+// `lps` maps each liquidity token to its pool's account, for every pool read (account pages use it to link a pool an account is in).
 export function buildHolders(Hs) {
   const by = {};
-  for (const [addr, e] of Object.entries(Hs?.by ?? {})) if (e.rows?.length) by[addr] = { lp: e.lp, holders: e.rows.map(([address, share, burned]) => ({ address, share, burned: Boolean(burned) })) };
-  return Object.keys(by).length ? { by } : null;
+  const lps = {};
+  for (const [addr, e] of Object.entries(Hs?.by ?? {})) {
+    if (e.lp) lps[e.lp] = addr;
+    if (e.rows?.length) by[addr] = { lp: e.lp, holders: e.rows.map(([address, share, burned]) => ({ address, share, burned: Boolean(burned) })) };
+  }
+  return Object.keys(by).length || Object.keys(lps).length ? { by, lps } : null;
 }

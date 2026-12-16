@@ -952,7 +952,9 @@ if (lookup) {
     if (!isBurn) {
       const status = el('p', { className: 'muted', textContent: 'Valuing holdings…' });
       const box = el('div');
+      const lpBox = el('div');
       parts.push(el('h2', { textContent: 'Portfolio' }), status, box);
+      parts.push(lpBox);
       (async () => {
         const fmt = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: n < 10 ? Math.max(d, 4) : d });
         let P;
@@ -964,6 +966,7 @@ if (lookup) {
         const raw = new Map(held.map((h) => [h['asset-id'], h.amount]));
         const inside = new Map(); // raw amounts of each token inside liquidity tokens held
         const lps = new Set();
+        const positions = []; // the pools the account has liquidity tokens in
         const add = (id, amount) => { if (amount > 0) inside.set(id, (inside.get(id) ?? 0) + amount); };
         for (const [id, amount] of raw) {
           const t = P.pact[id];
@@ -973,6 +976,7 @@ if (lookup) {
           if (pa > 0) add(a, (half / pa) * 10 ** da);
           if (pb > 0) add(b, (half / pb) * 10 ** db);
           lps.add(id);
+          positions.push({ id, provider: 'Pact', share: Math.min(1, amount / issued), a, b, worth: P.algoUsd > 0 ? (Math.min(1, amount / issued) * tvl) / P.algoUsd : null });
         }
         // Tinyman V2 liquidity tokens have no list of their own: look at the holdings nothing else explains.
         const unknown = [...raw.keys()].filter((id) => !P.tokens[id] && !lps.has(id)).slice(0, 150);
@@ -996,6 +1000,7 @@ if (lookup) {
             add(v.asset_1_id, share * v.asset_1_reserves);
             add(v.asset_2_id, share * v.asset_2_reserves);
             lps.add(id);
+            positions.push({ id, provider: 'Tinyman', share, a: v.asset_1_id, b: v.asset_2_id, raw: [share * v.asset_1_reserves, share * v.asset_2_reserves] });
           }
         };
         await Promise.all(Array.from({ length: 6 }, worker));
@@ -1027,6 +1032,33 @@ if (lookup) {
           el('td', {}, r.id === 0 ? el('a', { className: 'tok', href: `${root}token/0/`, textContent: 'ALGO' }) : el('a', { className: 'tok', href: tokens.has(r.id) ? `${root}token/${r.id}/` : `${root}token/live/?id=${r.id}`, textContent: r.unit || `ASA ${r.id}` }), badge(r.id), ...(r.pools > 0 ? [el('span', { className: 'muted sub', textContent: `${fmt(r.held, 2)} held, ${fmt(r.pools, 2)} inside liquidity tokens` })] : [])),
           num(fmt(r.amount, 2)), numNode(mvSpan(r.price, 'algo', 'p')), numNode(mvSpan(r.value, 'algo', 'a')), numNode(mvSpan(r.spot, 'algo', 'a'))))))),
         el('details', { className: 'fold how' }, el('summary', { textContent: 'How holdings are valued' }), el('p', { textContent: `Only tokens with at least $${P.minDepthUsd.toLocaleString('en-US')} of liquidity on one side of their pools are valued${unvalued ? `; ${unvalued.toLocaleString('en-US')} other ${unvalued === 1 ? 'token is' : 'tokens are'} left out` : ''}. Pact and Tinyman liquidity tokens are counted as the tokens inside them. Value is what the amount would fetch sold into the pools, so a large holding of a thinly traded token is worth less than price times amount (the spot value). It's an estimate of liquidity, not a bid. Prices read ${P.asOf ? new Date(P.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'recently'}.` })));
+        // The pools the account is in: each liquidity token held, with the account's share of that pool.
+        if (positions.length) {
+          let poolOf = {};
+          try { poolOf = (await (await fetch(`${root}data/pool-lps.json`)).json()).pools ?? {}; } catch { /* no links this time */ }
+          const unitOf = (id) => (id === 0 ? 'ALGO' : P.tokens[id]?.[3] || `ASA ${id}`);
+          const algoOf = (id, rawAmount) => (id === 0 ? rawAmount / 1e6 : P.tokens[id] ? (P.tokens[id][0] * rawAmount) / 10 ** P.tokens[id][2] : null);
+          for (const q of positions) {
+            if (q.worth == null && q.raw) {
+              const [x, y] = [algoOf(q.a, q.raw[0]), algoOf(q.b, q.raw[1])];
+              q.worth = x != null && y != null ? x + y : x != null ? 2 * x : y != null ? 2 * y : null;
+            }
+          }
+          positions.sort((p, q) => (q.worth ?? -1) - (p.worth ?? -1));
+          const rows = positions.map((q) => {
+            const name = `${unitOf(q.a)}/${unitOf(q.b)}`;
+            const pct = q.share * 100;
+            return el('tr', {},
+              el('td', {}, poolOf[q.id] ? el('a', { className: 'tok', href: `${root}pool/${poolOf[q.id]}/`, textContent: name }) : el('span', { textContent: name }), el('span', { className: 'muted sub', textContent: q.provider })),
+              el('td', { className: 'num', textContent: pct < 0.001 ? '<0.001%' : pct < 1 ? `${Number(pct.toPrecision(2))}%` : `${pct.toLocaleString('en-US', { maximumFractionDigits: 1 })}%` }),
+              q.worth != null ? el('td', { className: 'num' }, mvSpan(q.worth, 'algo', 'a')) : el('td', { className: 'num', textContent: '—' }));
+          });
+          lpBox.append(
+            el('h2', { textContent: 'Liquidity pools' }),
+            el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Pool' }), el('th', { scope: 'col', className: 'num', textContent: 'Share of the pool' }), el('th', { scope: 'col', className: 'num', textContent: 'Worth' }))), el('tbody', {}, ...rows))),
+            el('p', { className: 'downloads', textContent: 'Liquidity tokens held in this wallet. Tokens staked in a farm or held by a contract are not counted.' }),
+          );
+        }
       })();
     }
     // Folks Finance loans: collateral and borrows live in a loan account, so they are not among the wallet's holdings.

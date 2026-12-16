@@ -116,6 +116,7 @@ const hayLinkLine = (id) => {
 const WARN_TEXT = { caution: 'Haystack flags recent trading in this token as unusual: be careful.', warning: 'Haystack warns that recent trading in this token looks manipulated.' };
 let POOL_LINKED = new Set(); // pools shown on a token page without an Earn row: they get a plain pool page too
 let HOLD = {}; // pool address -> its biggest liquidity providers
+let LP_OF = {}; // liquidity token id -> its pool's account
 let BURNED = new Map(); // token id -> its Bonfire row (amount burned incl. burned liquidity tokens, in whole units)
 let PORT = {}; // id -> [price in ALGO, pool depth in ALGO, decimals, unit], the same file the account pages value holdings with
 let EARN_WAYS = new Map(); // asset id -> its staking and lending rows on Earn
@@ -572,7 +573,7 @@ export const DATA_FILES = [
   { page: 'Earn (Folks lending)', href: 'earn/', what: "Folks Finance's pools (deposits, borrows, utilisation, rates), the daily snapshots and USDC supply.", files: ['lending.json'] },
   { page: 'Bonfire', href: 'bonfire/', what: 'Every token the Bonfire burn address holds, with the share of its supply burned, price and value of each, and a daily total.', files: ['burn-tokens.json'] },
   { page: 'Account pages: Folks Finance loans', href: 'accounts/', what: "What each account has deposited as collateral and borrowed in Folks Finance loans, read from the loan apps' own records.", files: ['folks-loans.json'] },
-  { page: 'Portfolio values', href: 'accounts/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings.', files: ['portfolio.json'] },
+  { page: 'Portfolio values', href: 'accounts/', what: 'Prices, pool depth and liquidity-token shares the account pages use to value any address\'s holdings, and which pool page each liquidity token belongs to.', files: ['portfolio.json', 'pool-lps.json'] },
   { page: 'Method', href: 'methodology/', what: "Totals from this site beside DefiLlama's for stablecoins, Réti, xALGO and Folks Finance lending.", files: ['cross-checks.json'] },
   { page: 'Quantum', href: 'quantum/', what: 'Transactions and accounts signing with Falcon, a post-quantum scheme: daily counts and the busiest accounts.', files: ['quantum.json'] },
   { page: 'The site itself', href: 'methodology/', what: "The search index, the build's version, and the data status: whether the last run passed its checks and any problems it listed.", files: ['search.json', 'version.json', 'manifest.json'] },
@@ -2898,6 +2899,8 @@ ${table('cross-checks', [
 <li><strong>Balances</strong> come from Nodely's indexer: every account holding over 1 million ALGO, listed every 6 hours. Shares are of all ALGO in accounts, from algod's ledger supply.</li>
 <li><strong>Biggest changes</strong> compare today's balances with a snapshot of the same list kept once a day (the last listing of each UTC day, in whole ALGO, 35 days back), so a comparison appears once a snapshot that old exists. Only accounts over the threshold at both times are ranked, so an account that crossed it, or fell below it, isn't, and a balance moving between one owner's accounts shows as both a rise and a fall.</li>
 <li><strong>Folks Finance loans</strong> on an account page list the collateral an account has deposited and what it has borrowed, from the loan apps' records (a loan lives in its own account, which names its owner). They are read about every run with the loan scan (<code>data/folks-loans.json</code>), so they can be a few minutes old; a loan holding under $1 is left out, and so is one with an asset the oracle doesn't price, such as a liquidity token. Amounts include interest to the read time and are valued in ALGO like the holdings above, at spot prices. Collateral isn't in the account's wallet, so it is not in the holdings total.</li>
+<li><strong>Liquidity pools</strong> on an account page lists the Pact and Tinyman liquidity tokens the wallet holds: the account's share of each pool (its tokens over all issued) and what that share is worth at spot, split the same way as the holdings above. Pools with a page here link to it. Tokens staked in a farm or held by a contract are not in the wallet, so they are not counted.</li>
+<li><strong>Biggest liquidity providers</strong> on a pool's page are the accounts holding at least 1% of the pool's liquidity tokens, read once a day for every pool that has a page. Tokens staked in a farm count for the farm's account.</li>
 <li><strong>In Tardly's no-loss lottery</strong> on an account page is read from the chain when the page opens: Tardly's app (2875198019) keeps a box for each depositor, named by the account's public key, that points to a slot in its list of amounts; the ALGO in that slot is what the account has entered, and the slots add up to the lottery's own total. The share is that amount over the total in the draw, and the next draw's round comes from the app's own state (time at about 2.8 seconds a round). It only appears for accounts that have ALGO entered.</li>
 <li><strong>Staked in Haystack</strong> on an account page is read from the chain when the page opens: the Haystack staking app (3321763884) keeps a box for each staker, named by the account's public key, and the first 8 bytes of it are the HAY staked (6 decimals). It shows the stake only, not rewards waiting to be claimed, and is valued like the holdings above.</li>
 <li><strong>Holdings</strong> on an account page are valued in ALGO the way the Bonfire page values what is burned: what the amount would fetch sold into the Tinyman and Pact pools for that token, not price times amount, with the Tinyman and Pact liquidity tokens the account holds opened up into their share of each pool. Tokens whose pools hold under $1,000 on one side are left out and counted as a number. Prices and depths are read about twice a day (<code>data/portfolio.json</code>). The balance in the opening sentence follows the live chain balance when it differs from the six-hourly snapshot, with the snapshot's figure beside it.</li>
@@ -2971,6 +2974,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   EARN_POOLS = new Map((yields?.pools ?? []).map((r) => [String(r.addr ?? r.poolId), r]));
   PORT = portfolio?.tokens ?? {};
   HOLD = poolHolders?.by ?? {};
+  LP_OF = poolHolders?.lps ?? {};
   EARN_WAYS = new Map();
   for (const r of [...(yields?.stake ?? []), ...(yields?.lending ?? [])]) if (r.asset != null) EARN_WAYS.set(String(r.asset), [...(EARN_WAYS.get(String(r.asset)) ?? []), r]);
   HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
@@ -3100,6 +3104,8 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   } else {
     await writeOut(`${dir}/tokens/index.html`, tokensPendingPage({ meta }));
   }
+  // Liquidity token -> pool account, for the pools that have a page here: lets an account page link the pools it is in.
+  await writeOut(`${dir}/data/pool-lps.json`, { generatedAt: meta.generatedAt, note: 'Liquidity token id to the pool account that issued it, for pools with a page on this site (/pool/ACCOUNT/).', pools: Object.fromEntries(Object.entries(LP_OF).filter(([, addr]) => EARN_POOLS.has(addr) || POOL_LINKED.has(addr))) });
   if (apps) {
     for (const w of WINDOWS) await writeOut(`${dir}/${appPath(w)}`, appsPage({ apps, w, meta }));
     for (const p of apps.projectPages) {

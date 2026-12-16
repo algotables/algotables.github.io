@@ -702,7 +702,7 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
     return new Response(JSON.stringify({ balances: [{ address: 'POOLA', amount: 400000 }, { address: 'WHALE', amount: 300000 }, { address: BURNA, amount: 200000 }, { address: 'FISH', amount: 5000 }, { address: 'MID', amount: 95000 }] }));
   };
   const Hs = emptyHolders();
-  const msg = await refreshHolders(Hs, [['POOLA', 1, 2, 50_000], ['SMALL', 1, 2, 500]], 1000, 5, 0);
+  const msg = await refreshHolders(Hs, [['POOLA', 1, 2, 50_000], ['SMALL', 1, 2, 400]], 1000, 5, 0);
   const rows = Hs.by.POOLA.rows;
   assert(/1 pools read/.test(msg) && rows.length === 3 && rows[0][0] === 'WHALE' && Math.abs(rows[0][1] - 0.5) < 1e-9 && rows.some((r) => r[0] === BURNA && r[2] === 1) && !rows.some((r) => r[0] === 'POOLA' || r[0] === 'FISH'), 'pool holders: shares of what was issued, the pool itself and under-1% accounts left out, the burn flagged');
   globalThis.fetch = async (u) => {
@@ -715,6 +715,7 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   globalThis.fetch = async (u) => { urls.push(String(u)); return new Response('{}'); };
   const before = urls.length; await refreshHolders(Hs, [['POOLA', 1, 2, 50_000]], 1500, 5, 0);
   assert(urls.length === before && buildHolders(Hs).by.POOLA.holders[0].address === 'WHALE', 'a pool read today is not read again');
+  assert(Object.keys(buildHolders(Hs).lps).length >= 1 && Object.values(buildHolders(Hs).lps).includes('POOLA'), 'every pool read is mapped from its liquidity token');
   globalThis.fetch = rf;
 }
 // Haystack's token links: one token a request, plain https links on the right hosts, a week before a token is read again.
@@ -1150,6 +1151,8 @@ assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as
   assert(!/undefined|NaN/.test(llms), 'llms.txt has no undefined or NaN');
 }
 {
+  const pl = JSON.parse(await readFile(`${dir}/site/data/pool-lps.json`, 'utf8'));
+  assert(pl.pools && typeof pl.pools === 'object', 'the pool-to-liquidity-token file is written');
   const { checkPage, internalLinks } = await import('./smoke.mjs');
   assert(checkPage('<h1>x</h1><table><tbody><tr><td>Infinity of Anarchy</td></tr></tbody></table>').length === 0, 'a token named Infinity is not a broken number');
   assert(checkPage('<h1>x</h1><p>$Infinity</p>').length === 1 && checkPage('<h1>x</h1><table><tbody><tr><td>Infinity</td></tr></tbody></table>').length === 1 && checkPage('<h1>x</h1><p>Infinity%</p>').length === 1, 'Infinity in a number position is flagged');
