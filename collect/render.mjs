@@ -211,7 +211,7 @@ ${stale}${nbText(body)}
 <div class="foot-brand"><img src="${r}assets/favicon.svg" alt="" width="36" height="36"><div><strong>ALGO Tables</strong><span>Every number straight from the Algorand chain.</span></div></div>
 <nav class="foot-links" aria-label="Footer"><a href="${r}about/index.html">About</a><a href="${r}data/index.html">Data</a><a href="${r}status/index.html">Status</a><a href="${r}methodology/index.html"${active === 'Method' ? ' aria-current="page"' : ''}>Method</a><a href="${REPO}">GitHub</a><a href="https://x.com/algotables">X</a></nav>
 </div>
-<p class="foot-live"><span class="pulse" aria-hidden="true"></span>Live through round ${n0(meta.round)}${meta.lastTime ? ` · ${utc(meta.lastTime)}` : ''} · refreshed every 15 minutes from Nodely's free API</p>
+<p class="foot-live"><span class="pulse" aria-hidden="true"></span>Live through round ${n0(meta.round)}${meta.lastTime ? ` · ${utc(meta.lastTime)}` : ''} · refreshed every 15 minutes from Nodely's API</p>
 <p class="foot-line">An independent, free, open-source project by a member of the Algorand community, for anyone who wants to see the chain for themselves. Not run by Algorand. Tips welcome at <a href="${r}lookup/?address=AT5FZJ3SMNUA5EBVFB65TJ4T4T6KJZUFTXQFRXITQKXFBIGHJLPETATYUM">algotables.algo</a>.</p>
 </footer>
 </body>
@@ -1184,7 +1184,7 @@ function statusPage({ health, meta }) {
 <p class="finding">${esc(line)}${behind != null ? ` The newest block here is ${esc(agoShort(meta.lastTime, now))}${lag != null && lag > 0 ? `, ${n0(lag)} rounds behind the chain` : ''}.` : ''}</p>
 ${quota}
 <div class="tiles">
-${tile('Nodely quota today', pct(Math.min(1, n.usedBytes / n.capBytes), 0), `${(n.usedBytes / 1e9).toFixed(2)} of ${(n.capBytes / 1e9).toFixed(1)} GB; resets ${utc(n.resetsAt)}`)}
+${n.capBytes > 10e9 ? tile('Read from Nodely today', `${(n.usedBytes / 1e9).toFixed(2)} GB`, 'no daily limit on its Unlimited plan') : tile('Nodely quota today', pct(Math.min(1, n.usedBytes / n.capBytes), 0), `${(n.usedBytes / 1e9).toFixed(2)} of ${(n.capBytes / 1e9).toFixed(1)} GB; resets ${utc(n.resetsAt)}`)}
 ${tile('This run may read', `${Math.round(n.runBytes / 1e6)} MB`, "an even share of what's left of the day")}
 ${tile('Last run', esc(agoShort(Date.parse(health.generatedAt) / 1000, now)), esc(utc(Date.parse(health.generatedAt) / 1000)))}
 </div>
@@ -1193,7 +1193,7 @@ ${table('status-steps', cols, rows, { sorted: { key: 'group', dir: 'ascending' }
 <p class="downloads">A run starts about every 15 minutes, sooner while history is filling. Failing means its latest attempt failed and it hasn't worked in the last hour; Retrying means it failed but worked within the hour; Stale means a part that should refresh every run hasn't worked in 3 hours; Paused means it reads from Nodely and today's quota is used up. For parts that read from Nodely, last read is when one last downloaded something, so a quiet part with nothing due keeps its older time. Download: <a href="../data/health.json">JSON</a> · <a href="../data/manifest.json">the last run's checks</a></p>
 <h2>History still filling</h2>
 ${table('status-history', [{ key: 'what', label: 'Dataset' }, { key: 'state', label: 'Progress', num: true }], todo.map(([what, state]) => ({ what, state })), { sortable: false })}
-<p class="downloads">Older days fill in a little each run, within what Nodely's free quota allows. Tables built on them say when their early days are still partial.</p>`;
+<p class="downloads">Older days fill in a little each run, within each run's allowance. Tables built on them say when their early days are still partial.</p>`;
   return page({ title: 'Data status · ALGO Tables', description: 'Whether each part of the ALGO Tables collector is working, how far behind the chain it is, and how much history is still filling.', depth: 1, active: 'Status', body, meta });
 }
 
@@ -2761,8 +2761,8 @@ function methodologyPage({ meta, cross }) {
 <h1>How the numbers are made</h1>
 <h2>Where the data comes from</h2>
 <ul>
-<li><strong>Block headers</strong> from Nodely's free Algorand indexer: every block's proposer, payout, fees, bonus and the accounts suspended in it, back to the start of staking rewards in January 2025.</li>
-<li><strong>Accounts and supply</strong> from Nodely's free algod API: each proposer's balance, status and reward eligibility, online stake, and the FeeSink balance.</li>
+<li><strong>Block headers</strong> from Nodely's Algorand indexer: every block's proposer, payout, fees, bonus and the accounts suspended in it, back to the start of staking rewards in January 2025.</li>
+<li><strong>Accounts and supply</strong> from Nodely's algod API: each proposer's balance, status and reward eligibility, online stake, and the FeeSink balance.</li>
 <li><strong>Names</strong> from the NFD API, verified links only, for proposers, the accounts on token pages and the deployers behind apps.</li>
 <li><strong>ALGO price</strong> from CoinGecko, used only to show rough dollar figures.</li>
 <li><strong>Algorand holdings and published totals</strong>, copied by hand from Algorand's transparency reports and monthly reports into <a href="${REPO}/tree/main/registry">a file in the repo</a>.</li>
@@ -2935,7 +2935,7 @@ ${table('cross-checks', [
 <h2>Data status</h2>
 <ul>
 <li>The <a href="../status/index.html">status page</a> lists each part of the collector with when it last worked and, if its latest attempt failed, why. <strong>Failing</strong> means the latest attempt failed and it hasn't worked in the last hour; <strong>Retrying</strong> means it failed but worked within the hour; <strong>Paused</strong> means it reads from Nodely and the day's quota is used up. The failure notes are the first line of the error the collector got.</li>
-<li><strong>Nodely quota:</strong> chain data comes from Nodely's free API, which allows a fixed amount of responses per UTC day (5 GB until 1 January 2027, 2 GB after). Each run takes an even share of what is left of the day, so the day's quota lasts and chain data keeps updating; if Nodely says it is used up, chain data waits for the reset at 00:00 UTC while prices and candles carry on. The usage shown is what this collector has read, so it can sit a little under Nodely's own count.</li>
+<li><strong>Nodely quota:</strong> chain data comes from Nodely's API, on its Unlimited plan for public-good projects. Each run reads within its own allowance so the collector stays gentle; if Nodely ever limits it (the free tier allows 5 GB a UTC day until 1 January 2027, 2 GB after), chain data waits for the reset at 00:00 UTC while prices and candles carry on. The usage shown is what this collector has read, so it can sit a little under Nodely's own count.</li>
 <li><strong>History still filling</strong> shows how much older data the collector still has to read, a little per run.</li>
 </ul>
 <h2>Freshness and failures</h2>
