@@ -1,6 +1,7 @@
 // One collector run: pick up new blocks, sample the network, refresh accounts and names,
 // spend what's left on history, check everything, then render the site.
 // Usage: node collect/run.mjs <output dir>   (state lives in <dir>/state, the site in <dir>/site)
+import { importOwnDays } from './own.mjs';
 import { readFile, rm, appendFile } from 'node:fs/promises';
 import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance, dailyNodelyBytes, backfillCeiling } from './lib.mjs';
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
@@ -168,6 +169,8 @@ const quantumStart = PQ_START_ROUND;
 // From here on it is history filling: it stops at 80% of the day's quota, which keeps the last fifth for the live reads above.
 budget.maxBytes = backfillCeiling(U, today, budget.nodely, budget.maxBytes);
 // Block and token history come before the Falcon backfill: it can use the whole download allowance, which left them nothing.
+// Days our own node has counted (OWN_DAYS, a folder of the reader's day files) come in first, so what they hold is not read from Nodely.
+await step('own history', () => importOwnDays({ T, A, Q: Qm, chainDays: S.days, today, dir: process.env.OWN_DAYS, startRound: quantumStart, limit: Number(process.env.OWN_DAYS_PER_RUN || 400) }));
 await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 // The Falcon backfill takes a small, fixed slice of every run, ahead of the token days: after them it never got any, and its
 // rounds-to-go stayed put for days. QUANTUM_BACK_MB can raise it once Nodely's unlimited tier is in.

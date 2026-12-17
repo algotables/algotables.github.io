@@ -43,6 +43,16 @@ jobs:
           if [ "$rc" -eq 0 ]; then git clone --quiet --depth 1 --branch site "$url" out
           elif [ "$rc" -eq 2 ]; then mkdir -p out
           else echo "could not reach the repository"; exit 1; fi
+      - name: Pull the day files our own node has counted
+        # Only when the repository variables OWN_DAYS (a folder on this machine) and OWN_DAYS_FROM (where the files are, such as user@host:folder/) are set.
+        if: ${{ vars.OWN_DAYS != '' && vars.OWN_DAYS_FROM != '' }}
+        continue-on-error: true
+        env:
+          OWN_DAYS: ${{ vars.OWN_DAYS }}
+          OWN_DAYS_FROM: ${{ vars.OWN_DAYS_FROM }}
+        run: |
+          mkdir -p "$OWN_DAYS"
+          rsync -rt --timeout=60 -e "ssh -o BatchMode=yes -o ConnectTimeout=10" "$OWN_DAYS_FROM" "$OWN_DAYS/"
       - name: Collect and render
         id: collect
         env:
@@ -51,6 +61,7 @@ jobs:
           ALPHA_API_KEY: ${{ secrets.ALPHA_API_KEY }} # read-only; used only for Alpha Arcade's public market list (links, odds, reward pools)
           LOFTY_API_KEY: ${{ secrets.LOFTY_API_KEY }} # read-only; used only for Lofty's public property and pool listings
           NODELY_API_KEY: ${{ secrets.NODELY_API_KEY }} # the project's token on Nodely's Unlimited plan; sent only to nodely.io
+          OWN_DAYS: ${{ vars.OWN_DAYS }} # a folder of day files counted by our own node (see reader/); empty means none
           QUANTUM_BACK_MB: 40 # the Falcon backfill's share per run, now that Nodely has no daily quota
         run: node collect/run.mjs out
       - name: Publish to the site branch

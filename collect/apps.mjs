@@ -7,7 +7,7 @@ import { nfdNames } from './sources.mjs';
 import { WINDOWS, NEAR_WINDOWS, LONG_WINDOWS, GENESIS, foldDay, isFolded, monthOfDay, olderBounds, DAYS, BUCKET, CHUNK, walletKey, dayStartBucket, daysBack, emptyActivity, rootsIn, applyRoot as applyActivity, collectForward, pruneDays, checkDays, windowTotals, recentSeries } from './activity.mjs';
 
 export const START_DAYS = Number(process.env.APP_START_DAYS || 7); // the first run reaches back this many days
-const KEEP = 1000; // apps and projects kept per day, most wallets first; day totals keep everything
+export const KEEP = 1000; // apps and projects kept per day, most wallets first; day totals keep everything
 const WEEK = 7 * 86_400;
 // Published app IDs and the projects they belong to (registry/apps.json). Tests swap in their own.
 let REGISTRY = JSON.parse(readFileSync(new URL('../registry/apps.json', import.meta.url), 'utf8'));
@@ -121,6 +121,7 @@ function projectDaysNow(A, projectOf) {
 }
 
 // Which app owns each app account, and that app's project, for every app seen or named.
+export { projects as projectOfApp };
 export function appAccounts(A) {
   const of = projects(A);
   const owners = new Map();

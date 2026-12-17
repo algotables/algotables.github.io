@@ -45,3 +45,40 @@ export function readerChecks(assert) {
   assert(JSON.stringify(back.finish(makers)) === JSON.stringify(file), 'a day saved part way and loaded again finishes the same');
   assert(JSON.parse(gunzipSync(packDay(file)).toString()).day === '2026-12-16', 'a day file is gzipped JSON');
 }
+
+// The importer: day files in a folder come into the collector's token, app and Falcon history, only where it has nothing.
+export async function ownChecks(assert) {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { emptyTokens } = await import('../collect/tokens.mjs');
+  const { emptyApps } = await import('../collect/apps.mjs');
+  const { emptyQuantum } = await import('../collect/quantum.mjs');
+  const { isFolded } = await import('../collect/activity.mjs');
+  const { importOwnDays } = await import('../collect/own.mjs');
+  const dir = mkdtempSync(`${tmpdir()}/own-days-`);
+  const makeDay = (day) => {
+    const makers = new Makers();
+    const part = new DayPart(day);
+    part.addBlock(100, rootsOf(block1), makers);
+    part.addBlock(101, rootsOf(block2), makers);
+    const file = part.finish(makers);
+    writeFileSync(`${dir}/${day}.json.gz`, packDay(file));
+    return file;
+  };
+  const recent = makeDay('2026-12-01');
+  makeDay('2025-01-05'); // before the year
+  makeDay('2026-12-02');
+  writeFileSync(`${dir}/2024-06-01.json.gz`, 'not a day file');
+  const T = Object.assign(emptyTokens(), { start: '2026-12-10' });
+  const A = Object.assign(emptyApps(), { start: '2026-12-10' });
+  T.days['2026-12-02'] = { 99: [1, 1] }; // the collector already holds this one
+  const Q = Object.assign(emptyQuantum(), { fwd: 1000, back: 102 });
+  const chainDays = { '2026-12-02': { first: 5, last: 6, blocks: 2 } }; // header data that disagrees with the file
+  const msg = await importOwnDays({ T, A, Q, chainDays, today: '2026-12-17', dir, startRound: 90 });
+  assert(JSON.stringify(T.days['2026-12-01']) === JSON.stringify(recent.tokens) && isFolded(T, '2025-01-05'), 'own history: a day inside the year is kept as it is, an older one is folded into its month');
+  assert(A.totals['2026-12-01'].join() === '5,3,2' && A.days['2026-12-01']['999'].join() === '2,2' && A.arch?.months['2025-01']?.t === 5 && isFolded(A, '2025-01-05'), 'own history: apps close the same way a day read from Nodely does');
+  assert(JSON.stringify(T.days['2026-12-02']) === '{"99":[1,1]}' && !A.totals['2026-12-02'] && /2 not taken/.test(msg), 'own history: a day the collector holds is not overwritten, and a file that is not whole or does not match the headers is not taken');
+  assert(Q.back === 100 && Object.values(Q.days).reduce((n, d) => n + d.tx, 0) === 1 && /1 Falcon days/.test(msg), 'own history: Falcon days just below where the backwards read has got to are counted and move it down');
+  const again = await importOwnDays({ T, A, Q, chainDays, today: '2026-12-17', dir, startRound: 90 });
+  assert(/0 token days, 0 app days, 0 Falcon days/.test(again), 'own history: a second pass takes nothing twice');
+}
