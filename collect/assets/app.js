@@ -264,6 +264,13 @@ function fetchPage(href) {
   text.catch(() => pageCache.delete(key));
   return text;
 }
+// A deep link lands with the thing it points to at the top of the view, just under the site header when that sticks,
+// so a table's first row or a chart's heading isn't left hidden behind it.
+function scrollToTop(node) {
+  const head = document.querySelector('header.top');
+  const stuck = head && getComputedStyle(head).position === 'sticky' ? head.getBoundingClientRect().height : 0;
+  scrollTo(0, Math.max(0, Math.round(node.getBoundingClientRect().top + scrollY - stuck - 14)));
+}
 async function softLoad(href, push = true, top = false) {
   // A thin bar shows if the page takes more than a moment.
   const slow = setTimeout(() => document.documentElement.classList.add('loading'), 140);
@@ -1872,7 +1879,7 @@ if (first) {
     }
     let top = table.closest('.card') ?? table;
     while (top.previousElementSibling?.matches('h2, h3, label, input, button')) top = top.previousElementSibling;
-    if (!soft) top.scrollIntoView({ block: 'start' });
+    if (!soft) scrollToTop(top);
   }
 }
 
@@ -2509,7 +2516,12 @@ if (/^#chart-/.test(location.hash)) {
   const group = target?.dataset.group ?? target?.closest('.range')?.dataset.group;
   if (group && want) document.querySelector(`.range-tabs button[data-group="${group}"][data-r="${want}"]`)?.click();
   if (target?.hidden && target.dataset.group) target = document.querySelector(`main figure.chart[data-group="${target.dataset.group}"]:not([hidden])`);
-  target?.scrollIntoView({ block: 'center' });
+  if (target) {
+    // Start at the chart's own heading when it sits just above it (the window buttons may be between).
+    let at = target;
+    for (let n = target.previousElementSibling, i = 0; n && i < 3; n = n.previousElementSibling, i++) if (/^H[1-3]$/.test(n.tagName)) { at = n; break; }
+    scrollToTop(at);
+  }
 }
 let shareQueued = false;
 new MutationObserver(() => { if (shareQueued) return; shareQueued = true; requestAnimationFrame(() => { shareQueued = false; addShareButtons(); }); }).observe(document.body, { childList: true, subtree: true });

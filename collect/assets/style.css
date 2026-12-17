@@ -663,3 +663,6 @@ html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at th
 #tcompare td.lead { font-weight: 700; color: var(--up); }
 #tcompare th[scope="col"] .sub { display: block; font-weight: 400; }
 @media (max-width: 520px) { .tc-slots { grid-template-columns: 1fr; } }
+
+/* Links to a place on a page (#id) stop just under the sticky site header. */
+main [id] { scroll-margin-top: calc(var(--head-h, 0px) + 14px); }
