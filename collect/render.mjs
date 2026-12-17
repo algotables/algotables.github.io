@@ -143,7 +143,7 @@ const cleanLinks = (html) => html.replace(/href="([^"]*?)index\.html(?=[?#"])/g,
 // Dates and number-hyphen words (2026-12-15, 50-day) stay in one piece when a line wraps on a phone. Only text between tags is touched,
 // and never inside an svg, so attributes, links and chart titles are left alone.
 const nbText = (html) => html.split(/(<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>)/).map((part, i) => i % 2 ? part : part.replace(/>([^<>]+)</g, (m, t) => `>${t.replace(/\b\d{4}-\d{2}-\d{2}\b|\b\d+-(?:day|hour|month|year|week|minute)s?\b|\b[A-Z2-7]{3,6}…[A-Z2-7]{4}\b/g, '<span class="nb">$&</span>').replace(/\b([Hh])over\b/g, (m, c) => `<span class="hv">${m}</span><span class="tp">${c === 'H' ? 'Tap' : 'tap'}</span>`)}<`)).join('');
-function page({ title, description, depth, active, body, meta, root }) {
+function page({ title, description, depth, active, body, meta, root, card = active }) {
   const r = root ?? '../'.repeat(depth);
   const NAV = [
     ['quantum/index.html', 'Quantum'],
@@ -184,7 +184,7 @@ function page({ title, description, depth, active, body, meta, root }) {
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:image" content="${cardImage(active)}">
+<meta property="og:image" content="${cardImage(card)}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -225,7 +225,7 @@ const pageHero = (kicker, title, tagline, stats = []) => {
   return `<section class="phero"><p class="kicker">${esc(kicker)}</p><h1>${title}</h1>${list.length ? '' : `<p class="tagline">${tagline}</p>`}${list.length ? `<div class="pstats">${list.map(([v, l, n]) => `<div class="ps"><span class="bv">${v}</span><span class="bl">${esc(l)}</span>${n ? `<span class="bn">${esc(n)}</span>` : ''}</div>`).join('')}</div>` : ''}</section>`;
 };
 // The cards chat apps show under a link: one per main page, drawn from what the home page's cards say (see cards.mjs).
-export const CARD_NAMES = ['Quantum', 'Compare', 'Validation', 'Stake', 'Tokens', 'Builders', 'Apps', 'DeFi', 'Earn', 'Properties', 'Predictions', 'Flows', 'Bonfire', 'Accounts', 'Markets', 'Technicals', 'Method', 'Data'];
+export const CARD_NAMES = ['Quantum', 'Compare', 'Validation', 'Stake', 'Tokens', 'Builders', 'Apps', 'DeFi', 'Earn', 'Properties', 'Predictions', 'Flows', 'Bonfire', 'Accounts', 'Markets', 'Technicals', 'Method', 'Data', 'Compare tokens'];
 const SITE_URL = `${SITE}/`;
 let CARD_LIST = [];
 export const cardList = () => CARD_LIST;
@@ -647,7 +647,7 @@ function tokenComparePage({ meta }) {
 <h1>Compare tokens</h1>
 <p class="lede">Pick two tokens to put them side by side.</p>
 <div id="tcompare" data-root="../../"><p class="muted">Loading…</p></div>`;
-  return page({ title: 'Compare tokens · ALGO Tables', description: 'Two Algorand tokens side by side: price, activity, wallets, supply and burn.', depth: 2, active: 'Tokens', body, meta });
+  return page({ title: 'Compare tokens · ALGO Tables', description: 'Two Algorand tokens side by side: price, activity, wallets, supply and burn.', depth: 2, active: 'Tokens', card: 'Compare tokens', body, meta });
 }
 
 // Everything the visitor has starred, in one place. Built in their browser from the stars kept there.
@@ -700,7 +700,7 @@ function securityPage({ sb, meta }) {
 ${pageHero('VALIDATION · SECURING EVERY BLOCK', 'Validation', 'Every single block pays the validator who proposed it, round the clock, with nobody switching it on.', [ok(h.payout30) ? [ok(h.payoutUsd30) ? pair(`${compact(h.payout30)} ALGO`, usd(h.payoutUsd30)) : `${compact(h.payout30)} ALGO`, 'Paid to validators', `last ${h.windowDays} days`] : null, ok(h.txns30) ? [compact(h.txns30), 'Transactions secured', `last ${h.windowDays} days`] : null, ok(h.blockTime) ? [`${n1(h.blockTime)} s`, 'A new block every', 'on average'] : null])}
 ${coverageNote(meta)}
 <div class="tiles">
-${tile('Bonus per block', ok(h.bonusNow) ? `${n2(h.bonusNow)} ALGO` : '—', ok(h.bonusAtEnd) ? `about ${n2(h.bonusAtEnd)} by the end of January 2028, ${n0(h.daysToEnd)} days away` : '')}
+${tile('Bonus per block', ok(h.bonusNow) ? mv(h.bonusNow, 'algo', 'a', `${n2(h.bonusNow)} ALGO`) : '—', ok(h.bonusAtEnd) ? `On its set schedule, about ${mv(h.bonusAtEnd, 'algo', 'a', `${n2(h.bonusAtEnd)} ALGO`)} by the end of January 2028 (${n0(h.daysToEnd)} days)` : '')}
 </div>
 <div class="only-algo">${monthlyChart(sb.monthly)}</div>
 <div class="only-usd">${monthlyUsdChart(sb.monthly)}</div>

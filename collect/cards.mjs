@@ -51,7 +51,7 @@ export function makeCards(siteDir, list, { names = [], chrome = process.env.CHRO
   const fallback = existsSync(DEFAULT_CARD) ? DEFAULT_CARD : null;
   const work = mkdtempSync(join(tmpdir(), 'cards-'));
   const t0 = Date.now();
-  const byName = new Map(list.map((c) => [c.name, c]));
+  const byName = new Map([['Compare tokens', { stat: 'Any two tokens, side by side', blurb: 'Price, activity, wallets, supply and burn.' }], ...list.map((c) => [c.name, c])]);
   const todo = [['default', DEFAULT_TEXT], ...names.filter((n) => n !== 'Home').map((n) => [cardSlug(n), { name: n, kicker: 'Live from the Algorand chain', stat: byName.get(n)?.stat ?? '', blurb: byName.get(n)?.blurb ?? '' }])];
   let drawn = 0;
   let copied = 0;

@@ -1664,6 +1664,21 @@ showStars();
       }
       table.append(body);
       box.append(el('div', { className: 'card' }, table));
+      if (A && B) {
+        // The link alone says nothing in a chat, so the shared text names both tokens in front of it.
+        const share = el('button', { type: 'button', className: 'share pair', textContent: 'Share this comparison' });
+        const title = `${A.name} vs ${B.name} · ALGO Tables`;
+        share.addEventListener('click', async () => {
+          const url = location.href;
+          try {
+            if (navigator.share) await navigator.share({ title, text: title, url });
+            else { await navigator.clipboard.writeText(`${title}\n${url}`); share.textContent = 'Copied with both names'; setTimeout(() => { share.textContent = 'Share this comparison'; }, 2000); }
+          } catch (e) {
+            if (e?.name !== 'AbortError') { share.textContent = "Couldn't share"; setTimeout(() => { share.textContent = 'Share this comparison'; }, 2500); }
+          }
+        });
+        box.append(share);
+      }
       applyCurrency();
     };
     draw();

@@ -882,7 +882,7 @@ assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"')
     assert(st.includes('Stale') && st.includes('Not updated for over 3 hours'), 'a part that should refresh every run but has not worked for 3 hours is flagged Stale');
     assert(tk.includes('<meta property="og:image" content="https://algotables.github.io/cards/tokens.png">') && tk.includes('name="twitter:card" content="summary_large_image"') && tk.includes('og:title') && st.includes('cards/default.png'), 'pages carry share-card tags: their own card for main pages, the default for the rest');
     const list = cardList();
-    assert(list.some((c) => c.name === 'Tokens' && c.stat) && CARD_NAMES.every((n) => /^[A-Za-z]+$/.test(n)), 'the home page cards feed the share cards');
+    assert(list.some((c) => c.name === 'Tokens' && c.stat) && CARD_NAMES.every((n) => /^[A-Za-z ]+$/.test(n)), 'the home page cards feed the share cards');
     const html = cardHtml({ name: 'A<b>', stat: '1,205 <i>tokens</i> & more', blurb: 'x' });
     assert(!html.includes('<b>') && !html.includes('<i>') && html.includes('1,205 tokens &amp; more') && !/<script/i.test(html) && cardSlug('DeFi') === 'defi' && existsSync(DEFAULT_CARD), 'a share card escapes its text, has no script and the default image is kept');
     const miss = makeCards(`${dir}/cards-test`, [], { names: ['Tokens'], chrome: '/nonexistent/chrome' });

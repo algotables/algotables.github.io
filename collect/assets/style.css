@@ -651,6 +651,7 @@ html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at th
 .share { position: absolute; right: 12px; bottom: 8px; margin: 0; font: inherit; font-size: 0.78rem; line-height: 1.4; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 14px; cursor: pointer; }
 .share:hover:not(:disabled), .share:focus-visible { color: var(--ink); border-color: var(--ink-2); }
 .share:disabled { opacity: 0.6; cursor: progress; }
+.share.pair { position: relative; right: auto; bottom: auto; margin: 14px 0 0; padding: 6px 16px; font-size: 0.85rem; }
 @media (pointer: coarse) { .share::after { content: ''; position: absolute; inset: -10px -6px; } }
 
 
