@@ -130,9 +130,9 @@ details.more summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
 .search { margin: 6px 0 4px; padding: 8px 10px; width: min(380px, 100%); border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
 .downloads { color: var(--ink-2); font-size: 0.85rem; }
 .elsewhere li { margin: 4px 0; }
-.chart { margin: 24px 0 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 12px 8px; }
+.chart { position: relative; margin: 24px 0 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 12px 8px; }
 .chart svg { width: 100%; height: auto; display: block; }
-.chart figcaption { color: var(--ink-2); font-size: 0.8rem; padding: 4px 4px 0; }
+.chart figcaption { color: var(--ink-2); font-size: 0.8rem; padding: 4px 96px 0 4px; min-height: 26px; }
 .chart .grid { stroke: var(--rule); stroke-width: 1; }
 .chart .axis { stroke: var(--axis); stroke-width: 1; }
 .chart .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -648,10 +648,10 @@ html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at th
   summary { min-height: 44px; }
 }
 :focus-visible { outline: 2px solid var(--glow-a, #4f8cff); outline-offset: 2px; }
-.share { font: inherit; font-size: 0.78rem; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 2px 12px; margin-left: 10px; cursor: pointer; vertical-align: 1px; }
-.share:hover:not(:disabled) { color: var(--ink); }
+.share { position: absolute; right: 12px; bottom: 8px; margin: 0; font: inherit; font-size: 0.78rem; line-height: 1.4; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 14px; cursor: pointer; }
+.share:hover:not(:disabled), .share:focus-visible { color: var(--ink); border-color: var(--ink-2); }
 .share:disabled { opacity: 0.6; cursor: progress; }
-@media (pointer: coarse) { .share { position: relative; } .share::after { content: ''; position: absolute; inset: -10px -6px; } }
+@media (pointer: coarse) { .share::after { content: ''; position: absolute; inset: -10px -6px; } }
 
 
 .tc-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
