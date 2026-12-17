@@ -437,6 +437,8 @@ function monthlyChart(monthly) {
   });
 }
 
+// Axis labels of a chart in ALGO say so, which is how the currency switch finds them and converts them with the tooltips.
+const algoTick = (v) => `${compact(v)} ALGO`;
 const dayLabel = (day) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
 
 // A token's transfers with range buttons: days for up to a year, months for All. Each range is drawn when the site is built.
@@ -936,7 +938,7 @@ function flowColumns(root, f, year) {
 // ({ t, n }) and `daily` each day's total ({ day, n }). Tokens and Apps count whole days, up to yesterday, and
 // leave out days not collected; Flows runs to now, so its last day is today so far, and a day without a large
 // move is a zero.
-function windowChart({ w, recent, daily, monthly, meta, toNow = false, aria, tip, what }) {
+function windowChart({ w, recent, daily, monthly, meta, toNow = false, aria, tip, what, fmt }) {
   const hhmm = (t) => utc(t).slice(11, 16);
   const isoDay = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
   let rows;
@@ -980,7 +982,7 @@ function windowChart({ w, recent, daily, monthly, meta, toNow = false, aria, tip
   // Nothing to draw: the finding above already says there was nothing in the window.
   if (!rows.some((r) => r.n > 0)) return '';
   const lighter = rows.at(-1)?.partial ? `; the lighter column is ${w === '1h' || w === '24h' ? 'still filling in' : 'today so far'}` : '';
-  return barChart({ rows, value: (r) => r.n, xLabel, tip: (r) => `${r.label}${r.partial ? ' so far' : ''}: ${tip(r)}`, aria, caption: `${what} ${span}${lighter}. Hover a column for its numbers.` });
+  return barChart({ rows, value: (r) => r.n, xLabel, tip: (r) => `${r.label}${r.partial ? ' so far' : ''}: ${tip(r)}`, aria, fmt, caption: `${what} ${span}${lighter}. Hover a column for its numbers.` });
 }
 // The two kinds side by side, as the window switcher on Tokens and Apps does it.
 const flowSwitcher = (unit, root, w = '24h') => `<nav class="windows" aria-label="Asset">${['ALGO', 'USDC'].map((u) => `<a href="${root}${flowPath(u, w)}"${u === unit ? ' aria-current="page"' : ''}>${u}</a>`).join('')}</nav>`;
@@ -1037,7 +1039,7 @@ ${W.partial
 <div class="tiles">
 ${top ? tile(`Largest, ${label}`, `${compact(top.amount)} ${f.unit}`, `${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}`) : ''}
 </div>
-${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), monthly: W.monthly, meta, toNow: true, aria: `${f.unit} moved in large ${f.noun}s, ${label}`, tip: (r) => `${compact(r.n)} ${f.unit} in ${n0(r.moves)} ${plural(r.moves, f.noun)}`, what: `${f.unit} moved in ${f.noun}s of ${n0(f.min)} ${f.unit} or more,` })}
+${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), monthly: W.monthly, meta, toNow: true, aria: `${f.unit} moved in large ${f.noun}s, ${label}`, tip: (r) => `${compact(r.n)} ${f.unit} in ${n0(r.moves)} ${plural(r.moves, f.noun)}`, what: `${f.unit} moved in ${f.noun}s of ${n0(f.min)} ${f.unit} or more,`, fmt: f.unit === 'ALGO' ? algoTick : undefined })}
 <h2>Who sent the most, ${label}</h2>
 ${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
 <input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
@@ -1888,7 +1890,7 @@ function bonfirePage({ bl, meta }) {
   const burned30 = before && algoRow && algoRow[4] > before.algo ? algoRow[4] - before.algo : null;
   const chart = days.length >= 2
     ? `<h2>Over time</h2>
-${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(days[0].day)}. It moves with prices and pool depth as well as with new burns.` })}`
+${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, fmt: algoTick, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(days[0].day)}. It moves with prices and pool depth as well as with new burns.` })}`
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
 ${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[mvAlgo(bl.valueAlgo, 'c'), 'Burned, all tokens', 'valued like holdings'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [mvAlgo(algoRow[4], 'c'), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} in pools`] : null, burned30 ? [mvAlgo(burned30, 'c'), 'ALGO burned, last 30 days', 'from the daily readings'] : null].filter(Boolean))}

@@ -174,7 +174,7 @@ function applyCurrency(scope) {
       });
       // Ticks drop the unit (the chart names it) and keep 3 digits, so a long label like 531.91M doesn't run off the chart's edge.
       let shown = text;
-      if (mode === 'algo' && n.classList.contains('tick')) {
+      if (mode === 'algo' && (n.classList.contains('tick') || n.classList.contains('label'))) {
         shown = text.replace(/ ALGO$/, '');
         const m = /^(-?[\d,]*\.\d+)([KMBT])$/.exec(shown);
         if (m) shown = `${Number(Number(m[1].replace(/,/g, '')).toPrecision(3))}${m[2]}`;
