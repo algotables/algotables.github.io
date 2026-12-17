@@ -299,15 +299,15 @@ export function buildDefi(D, markets, own = {}) {
   const algoUsd = own.algoUsd ?? algo?.price ?? null;
   const rows = [
     { name: 'Réti Pooling', url: 'https://reti.nodely.io', category: 'Staking Pools', tvl: own.reti },
-    { name: 'xALGO Liquid Staking', url: 'https://folks.finance/xalgo', category: 'Liquid Staking', tvl: own.xalgo },
+    { name: 'xALGO Liquid Staking', url: 'https://app.folks.finance/liquid-staking', category: 'Liquid Staking', tvl: own.xalgo },
     { name: 'tALGO Liquid Staking', url: 'https://app.tinyman.org/liquid-stake', category: 'Liquid Staking', tvl: own.talgo },
-    { name: 'Folks Finance Lending', url: 'https://folks.finance', category: 'Lending', tvl: own.folks },
+    { name: 'Folks Finance Lending', url: 'https://app.folks.finance/loans', category: 'Lending', tvl: own.folks },
     { name: 'Alpha Arcade', url: 'https://alphaarcade.com', category: 'Prediction Market', tvl: D.alpha?.usd },
     { name: 'Tinyman', url: 'https://tinyman.org', category: 'Dexs', tvl: D.tiny?.usd },
-    { name: 'Alpha Arcade staking', url: 'https://www.alphaarcade.com/stake', category: 'Staking', tvl: D.alphaStake?.usd, rate: D.alphaStake?.rate },
+    { name: 'Alpha Arcade Staking', url: 'https://www.alphaarcade.com/stake', category: 'Staking', tvl: D.alphaStake?.usd, rate: D.alphaStake?.rate },
     { name: 'Lofty', url: 'https://www.lofty.ai', category: 'Tokenised property', tvl: own.lofty },
     { name: 'Pact', url: 'https://pact.fi', category: 'Dexs', tvl: D.pact?.usd },
-    { name: 'Haystack', url: 'https://hay.app', category: 'Staking', tvl: D.hay ? D.hay.staked * D.hay.price : null },
+    { name: 'Haystack Staking', url: 'https://hay.app/stake', category: 'Staking', tvl: D.hay ? D.hay.staked * D.hay.price : null },
     { name: 'Myth Finance dualSTAKE', url: 'https://myth.finance', category: 'Liquid Staking', tvl: D.myth && algoUsd ? D.myth.algo * algoUsd : null },
     // Tardly's deposits sit in one Réti pool, so they are already inside Réti's figure: shown, not added again.
     { name: 'Tardly', url: 'https://algotard.io', category: 'No-loss lottery (inside Réti)', tvl: D.tardly && algoUsd ? D.tardly.algo * algoUsd : null, inside: 'Réti Pooling' },

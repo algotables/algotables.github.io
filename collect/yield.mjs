@@ -19,9 +19,9 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFe
   // Other tokens that pay holders for staking them.
   if (hay?.staked > 0 && hay?.price > 0 && hayFees?.fees7 > 0) {
     const usd = hay.staked * hay.price;
-    if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'HAY', provider: 'Haystack staking', how: 'USDC fees paid in 7 days, yearly', rate: (hayFees.fees7 * 365) / 7 / usd, usd, asset: HAY_ID, url: `${HAY}/stake`, cta: 'Stake on Haystack' });
+    if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'HAY', provider: 'Haystack Staking', how: 'USDC fees paid in 7 days, yearly', rate: (hayFees.fees7 * 365) / 7 / usd, usd, asset: HAY_ID, url: `${HAY}/stake`, cta: 'Stake on Haystack' });
   }
-  if (alphaStake?.rate > 0 && alphaStake.usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALPHA', provider: 'Alpha Arcade staking', how: "stakers' 70% of USDC fees, 7 days, yearly", rate: alphaStake.rate, usd: alphaStake.usd, asset: ALPHA_ID, url: 'https://www.alphaarcade.com/stake', cta: 'Stake on Alpha Arcade' });
+  if (alphaStake?.rate > 0 && alphaStake.usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALPHA', provider: 'Alpha Arcade Staking', how: "stakers' 70% of USDC fees, 7 days, yearly", rate: alphaStake.rate, usd: alphaStake.usd, asset: ALPHA_ID, url: 'https://www.alphaarcade.com/stake', cta: 'Stake on Alpha Arcade' });
   // Folks Finance has a main pool and an isolated pool for some assets: the biggest pool of an asset is the main one.
   const lend = [];
   const byAsset = new Map();
