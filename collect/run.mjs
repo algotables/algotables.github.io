@@ -26,7 +26,7 @@ import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs'
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets } from './hayassets.mjs';
-import { emptyHayLinks, refreshHayLinks, buildHayLinks } from './haylinks.mjs';
+import { emptyHayLinks, refreshHayLinks, buildHayLinks, hayBudget } from './haylinks.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
 import { emptyTech, refreshTech, buildTech } from './technicals.mjs';
@@ -109,6 +109,7 @@ const Dp = (await readState(`${STATE}/dexprices.json.gz`, null)) ?? emptyDexPric
 const Pn = (await readState(`${STATE}/positions.json.gz`, null)) ?? emptyPositions();
 const Ha = (await readState(`${STATE}/hayassets.json.gz`, null)) ?? emptyHayAssets();
 const Hl = (await readState(`${STATE}/haylinks.json.gz`, null)) ?? emptyHayLinks();
+const hayBud = hayBudget(Hl, () => budget.hosts['api.hay.app'] ?? 0, nowSec); // markets, pages, assets and links share one daily allowance
 const Hp = (await readState(`${STATE}/poolholders.json.gz`, null)) ?? emptyHolders();
 const Cx = (await readState(`${STATE}/crosscheck.json.gz`, null)) ?? emptyCross();
 const Bu = (await readState(`${STATE}/builders.json.gz`, null)) ?? emptyBuilders();
@@ -195,9 +196,10 @@ const tokensChecked = await step('token checks', () => {
 });
 if (!tokensChecked) T = (await readState(`${STATE}/tokens.json.gz`, null)) ?? emptyTokens();
 const tokens = buildTokens(T, today);
-if (tokens) await step('haystack pages', () => refreshHaystackPages(Df, tokens.pages.map((p) => p.id), nowSec));
-if (tokens) await step('haystack assets', () => refreshHayAssets(Ha, [...new Set([...tokens.pages.map((p) => p.id), ...Object.values(tokens.windows).flatMap((W) => W.rows.slice(0, 500).map((t) => t.id))])], nowSec));
-if (tokens) await step('haystack links', () => refreshHayLinks(Hl, tokens.pages.map((p) => p.id), nowSec));
+if (tokens) await step('haystack pages', () => hayBud.room() < 6 ? 'Haystack pages: waiting for room in today\'s allowance' : refreshHaystackPages(Df, tokens.pages.map((p) => p.id), nowSec));
+if (tokens) await step('haystack assets', () => refreshHayAssets(Ha, [...new Set([...tokens.pages.map((p) => p.id), ...Object.values(tokens.windows).flatMap((W) => W.rows.slice(0, 500).map((t) => t.id))])], nowSec, undefined, Math.min(15, Math.floor(hayBud.room() / 2))));
+if (tokens) await step('haystack links', () => refreshHayLinks(Hl, tokens.pages.map((p) => p.id), nowSec, undefined, Math.min(10, hayBud.room())));
+hayBud.close();
 await step('pool holders', () => refreshHolders(Hp, [...(Df.pact?.list ?? []), ...(Df.tiny?.list ?? [])], nowSec));
 pruneApps(A, today);
 const appsChecked = await step('app checks', () => {

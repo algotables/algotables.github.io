@@ -24,7 +24,7 @@ import { refreshLofty, buildLofty } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions } from './defi.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
-import { emptyHayLinks, refreshHayLinks, buildHayLinks, cleanLink } from './haylinks.mjs';
+import { emptyHayLinks, refreshHayLinks, buildHayLinks, cleanLink, hayBudget } from './haylinks.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets, compactHayAsset } from './hayassets.mjs';
 import { emptyHayMarkets, refreshHayMarkets, buildHayMarkets, compactHayMarket } from './haymarkets.mjs';
 import { buildDefi, refreshHaystackPages, tallyFeesIn } from './defi.mjs';
@@ -724,6 +724,12 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   const rf = globalThis.fetch; const urls = [];
   globalThis.fetch = async (u) => { urls.push(String(u)); const id = String(u).match(/asset=(\d+)/)[1]; if (id === '9') return new Response('{}', { status: 404 }); return new Response(JSON.stringify({ Url: `https://site${id}.example/`, twitterUrl: id === '2' ? 'javascript:alert(1)' : 'https://x.com/tok' + id, telegramUrl: 'https://evil.example/t', discordUrl: 'https://discord.gg/abc' }), { status: 200, headers: { 'content-type': 'application/json' } }); };
   const H = emptyHayLinks();
+  { const Hb = emptyHayLinks(); let n = 0; const noon = Date.UTC(2026, 11, 17, 12) / 1000; const b = hayBudget(Hb, () => n, noon);
+    assert(b.perRun === Math.floor(700 / 48) && b.room() === b.perRun, 'Haystack: the daily allowance is spread over the runs left in the day');
+    n = 5; assert(b.room() === b.perRun - 5, 'Haystack: requests this run use up its share'); b.close(); assert(Hb.use.n === 5, 'Haystack: the day count keeps this run');
+    const b2 = hayBudget(Hb, () => n, noon + 900); assert(b2.perRun < 700 / 47, 'Haystack: the next run plans from what is left'); n = 700; b2.close();
+    const b3 = hayBudget(Hb, () => n, noon + 1800); assert(b3.perRun === 0 && b3.room() === 0, 'Haystack: an used-up allowance leaves no room');
+    assert(hayBudget(Hb, () => 0, noon + 86400).perRun > 0, 'Haystack: a new day starts a fresh count'); }
   assert(await refreshHayLinks(H, ['1'], 1000, undefined) === 'no key' && !urls.length, 'links need a key');
   const msg = await refreshHayLinks(H, ['1', '2', '9', '4', '5'], 1000, 'k', 3, 0);
   assert(urls.length === 3 && /asset=\d+$/.test(urls[0]) && /3 tokens read, 2 waiting/.test(msg), 'one token a request, a few a run');

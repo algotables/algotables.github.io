@@ -6,7 +6,23 @@ import { getJSON, outOfTime } from './lib.mjs';
 const API = 'https://api.hay.app/api/assets/details';
 const WEEK = 7 * 86400;
 const GAP_MS = 6000; // Haystack's answer to a faster pace was "limit 15 a minute", so ten a minute stays well inside it
-export const emptyHayLinks = () => ({ by: {}, refusedAt: null });
+export const emptyHayLinks = () => ({ by: {}, refusedAt: null, use: { day: null, n: 0 } });
+
+// One shared allowance for every Haystack request: the free key allows 1,000 a day, so we plan for 700 (a 30% margin) and
+// spread it over the runs left in the UTC day. The count is kept in this state and covers markets, pages, assets and links.
+export const HAY_DAILY = 700;
+export function hayBudget(H, hostsNow, nowSec) {
+  const day = new Date(nowSec * 1000).toISOString().slice(0, 10);
+  H.use = H.use?.day === day ? H.use : { day, n: 0 };
+  const startHosts = hostsNow();
+  const runsLeft = Math.max(1, Math.ceil((86400 - (nowSec % 86400)) / 900));
+  const perRun = Math.floor(Math.max(0, HAY_DAILY - H.use.n) / runsLeft);
+  return {
+    room: () => Math.max(0, perRun - (hostsNow() - startHosts)),
+    perRun,
+    close: () => { H.use.n += hostsNow() - startHosts; },
+  };
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Only a plain https address, on the host that kind of link should be on, and nothing with a login in it.
