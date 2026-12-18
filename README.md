@@ -73,3 +73,5 @@ Corrections to names, labels and registry entries are the easiest way to help: o
 MIT, see `LICENSE.md`.
 
 - **Haystack allowance.** Every request to api.hay.app (markets, pages, assets, links) counts toward one daily budget of 700 (the free key allows 1,000), spread over the runs left in the UTC day (`hayBudget` in `collect/haylinks.mjs`; the count lives in `haylinks.json.gz`). A 429 still pauses the step that got it (links 1 hour, pages and assets a day).
+
+- **Cooldowns.** Any host other than Nodely that answers 429 is left alone for at least an hour, and the hold is kept between runs (`state/cooldowns.json.gz`), so a later run never knocks on a host that just said no.

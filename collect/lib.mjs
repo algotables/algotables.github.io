@@ -64,6 +64,9 @@ export const spent = (reserveMs = 0) => budget.nodely >= budget.maxBytes || budg
 const HOST_GAP_MS = { 'data-api.binance.vision': 300, 'api.exchange.coinbase.com': 400, 'api.hay.app': 1000, 'api.coingecko.com': 3000, 'api.wise.com': 1500, 'api.nf.domains': 600, 'api.github.com': 600, 'mempool.space': 1000, 'api.llama.fi': 1000, 'stablecoins.llama.fi': 1000, 'api.pact.fi': 1000, 'mainnet.analytics.tinyman.org': 500, 'api.exchange.coinbase.com': 350, 'ethereum-rpc.publicnode.com': 1000 };
 const nextSlot = new Map();
 const coolingUntil = new Map();
+// A host that answered 429 is left alone for at least an hour, and the hold is kept between runs (state/cooldowns.json.gz).
+export const loadCooldowns = (o) => { for (const [h, t] of Object.entries(o ?? {})) if (t > Date.now()) coolingUntil.set(h, t); };
+export const cooldownsNow = () => Object.fromEntries([...coolingUntil].filter(([, t]) => t > Date.now()));
 const isNodelyHost = (h) => h.endsWith('.nodely.dev') || h.endsWith('.nodely.io');
 const hostKey = (url) => { const h = new URL(url).hostname; return isNodelyHost(h) ? 'nodely.dev' : h; };
 let keyRejected = false; // Nodely answered 403 invalid token: the rest of the run uses the free hosts instead of failing
@@ -106,7 +109,7 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, he
       if (res.status === 429) {
         const asked = Number(res.headers.get('retry-after'));
         const pause = Math.min(Number.isFinite(asked) && asked > 0 ? asked * 1000 : 60_000, 120_000);
-        if (!isNodely) { coolingUntil.set(host, Date.now() + pause); break; }
+        if (!isNodely) { coolingUntil.set(host, Date.now() + Math.max(pause, 3_600_000)); break; }
         await sleep(Math.min(pause, 30_000));
         continue;
       }
