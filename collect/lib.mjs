@@ -66,6 +66,12 @@ const nextSlot = new Map();
 const coolingUntil = new Map();
 // A host that answered 429 is left alone for at least an hour, and the hold is kept between runs (state/cooldowns.json.gz).
 export const loadCooldowns = (o) => { for (const [h, t] of Object.entries(o ?? {})) if (t > Date.now()) coolingUntil.set(h, t); };
+// A daily ceiling per host (UTC day), kept between runs: a host never gets more than this from us, whatever a step asks for.
+const DAILY_CAP = { 'api.coingecko.com': 300, 'data-api.binance.vision': 6000, 'api.exchange.coinbase.com': 4000, 'api.hay.app': 700, 'mainnet.analytics.tinyman.org': 1500, 'api.pact.fi': 500, 'api.lofty.ai': 300, 'platform.alphaarcade.com': 300, 'api.github.com': 1500, 'api.wise.com': 200, 'api.nf.domains': 2000, 'mempool.space': 1500, 'api.llama.fi': 300, 'stablecoins.llama.fi': 300, 'api.gateio.ws': 500, 'ethereum-rpc.publicnode.com': 300 };
+const DEFAULT_CAP = 1000;
+let used = { day: null, hosts: {} };
+export const loadUsage = (o) => { const day = new Date().toISOString().slice(0, 10); used = o?.day === day ? { day, hosts: { ...o.hosts } } : { day, hosts: {} }; };
+export const usageNow = () => used;
 export const cooldownsNow = () => Object.fromEntries([...coolingUntil].filter(([, t]) => t > Date.now()));
 const isNodelyHost = (h) => h.endsWith('.nodely.dev') || h.endsWith('.nodely.io');
 const hostKey = (url) => { const h = new URL(url).hostname; return isNodelyHost(h) ? 'nodely.dev' : h; };
@@ -82,6 +88,8 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, he
     const wait = (nextSlot.get(host) ?? 0) - Date.now();
     if (wait > 0) await sleep(wait);
     nextSlot.set(host, Date.now() + (HOST_GAP_MS[host] ?? GAP_MS));
+    if (!isNodely && (used.hosts[host] ?? 0) >= (DAILY_CAP[host] ?? DEFAULT_CAP)) throw new Error(`${host} has had its daily share of requests from us, so it is left alone until tomorrow`);
+    if (!isNodely) used.hosts[host] = (used.hosts[host] ?? 0) + 1;
     budget.requests++;
     budget.hosts[host] = (budget.hosts[host] ?? 0) + 1;
     try {

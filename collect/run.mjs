@@ -3,7 +3,7 @@
 // Usage: node collect/run.mjs <output dir>   (state lives in <dir>/state, the site in <dir>/site)
 import { importOwnDays } from './own.mjs';
 import { readFile, rm, appendFile } from 'node:fs/promises';
-import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance, dailyNodelyBytes, backfillCeiling, loadCooldowns, cooldownsNow } from './lib.mjs';
+import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance, dailyNodelyBytes, backfillCeiling, loadCooldowns, cooldownsNow, loadUsage, usageNow } from './lib.mjs';
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
 import { refreshAccounts, refreshNames, refreshPrice, backfillPrices, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
@@ -110,6 +110,7 @@ const Pn = (await readState(`${STATE}/positions.json.gz`, null)) ?? emptyPositio
 const Ha = (await readState(`${STATE}/hayassets.json.gz`, null)) ?? emptyHayAssets();
 const Hl = (await readState(`${STATE}/haylinks.json.gz`, null)) ?? emptyHayLinks();
 loadCooldowns(await readState(`${STATE}/cooldowns.json.gz`, {}));
+loadUsage(await readState(`${STATE}/hostuse.json.gz`, null));
 const hayBud = hayBudget(Hl, () => budget.hosts['api.hay.app'] ?? 0, nowSec); // markets, pages, assets and links share one daily allowance
 const Hp = (await readState(`${STATE}/poolholders.json.gz`, null)) ?? emptyHolders();
 const Cx = (await readState(`${STATE}/crosscheck.json.gz`, null)) ?? emptyCross();
@@ -349,6 +350,7 @@ await writeOut(`${STATE}/positions.json.gz`, Pn);
 await writeOut(`${STATE}/hayassets.json.gz`, Ha);
 await writeOut(`${STATE}/haylinks.json.gz`, Hl);
 await writeOut(`${STATE}/cooldowns.json.gz`, cooldownsNow());
+await writeOut(`${STATE}/hostuse.json.gz`, usageNow());
 await writeOut(`${STATE}/poolholders.json.gz`, Hp);
 await writeOut(`${STATE}/asset-names.json.gz`, An);
 await writeOut(`${STATE}/crosscheck.json.gz`, Cx);
