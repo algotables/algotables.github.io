@@ -78,6 +78,7 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "Tables as of $(date -u +%Y-%m-%dT%H:%MZ)"
           git push --quiet --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
       - name: Keep a daily copy of the state
+        id: backup
         # Only when the repository variable STATE_BACKUP (a folder on this machine) is set. One copy a day, the newest 14 kept;
         # STATE_BACKUP_TO (user@host:folder/) also sends it to a second machine.
         if: ${{ vars.STATE_BACKUP != '' }}
@@ -91,8 +92,19 @@ jobs:
           if [ ! -s "$f" ]; then
             tar -czf "$f.part" -C out --exclude=site --exclude=.git . && mv "$f.part" "$f"
             ls -1t "$STATE_BACKUP"/state-*.tgz | tail -n +15 | xargs -r rm -f
+            echo "new=$f" >> "$GITHUB_OUTPUT"
           fi
           if [ -n "$STATE_BACKUP_TO" ]; then rsync -t --timeout=60 -e "ssh -o BatchMode=yes -o ConnectTimeout=10" "$f" "$STATE_BACKUP_TO"; fi
+      - name: Keep that copy on GitHub too
+        # The first run of each day also uploads the new copy as an artifact, kept 90 days, so one copy lives away from the machines at home.
+        if: ${{ steps.backup.outputs.new != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-backup
+          path: ${{ steps.backup.outputs.new }}
+          retention-days: 90
+          compression-level: 0
       - name: Package the site for Pages
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
