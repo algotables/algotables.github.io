@@ -77,6 +77,22 @@ jobs:
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "Tables as of $(date -u +%Y-%m-%dT%H:%MZ)"
           git push --quiet --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+      - name: Keep a daily copy of the state
+        # Only when the repository variable STATE_BACKUP (a folder on this machine) is set. One copy a day, the newest 14 kept;
+        # STATE_BACKUP_TO (user@host:folder/) also sends it to a second machine.
+        if: ${{ vars.STATE_BACKUP != '' }}
+        continue-on-error: true
+        env:
+          STATE_BACKUP: ${{ vars.STATE_BACKUP }}
+          STATE_BACKUP_TO: ${{ vars.STATE_BACKUP_TO }}
+        run: |
+          mkdir -p "$STATE_BACKUP"
+          f="$STATE_BACKUP/state-$(date -u +%F).tgz"
+          if [ ! -s "$f" ]; then
+            tar -czf "$f.part" -C out --exclude=site --exclude=.git . && mv "$f.part" "$f"
+            ls -1t "$STATE_BACKUP"/state-*.tgz | tail -n +15 | xargs -r rm -f
+          fi
+          if [ -n "$STATE_BACKUP_TO" ]; then rsync -t --timeout=60 -e "ssh -o BatchMode=yes -o ConnectTimeout=10" "$f" "$STATE_BACKUP_TO"; fi
       - name: Package the site for Pages
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3

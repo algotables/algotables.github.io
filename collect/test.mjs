@@ -1317,3 +1317,11 @@ console.log('all checks passed; output in', dir);
   }
   assert(!missing.size, `every outside host has a daily ceiling; missing: ${[...missing].join(', ')}`);
 }
+
+// The repository is public and the collector may run on a self-hosted machine: the workflow must never start from a pull request or any event a stranger can trigger.
+{
+  const wf = await readFile(new URL('../.github/workflows/collect.yml', import.meta.url), 'utf8');
+  const on = wf.slice(wf.indexOf('\non:'), wf.indexOf('\npermissions:'));
+  assert(on.includes('schedule:') && on.includes('push:') && !/pull_request|issue_comment|issues:|fork:|watch:|workflow_run|repository_dispatch/.test(on), 'collect.yml starts only from the schedule, a push to our own branches and a manual run');
+  assert(wf.includes('STATE_BACKUP') && wf.includes('Keep a daily copy of the state'), 'the workflow keeps a daily copy of the state when STATE_BACKUP is set');
+}
