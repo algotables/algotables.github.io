@@ -3,7 +3,7 @@
 // Usage: node collect/run.mjs <output dir>   (state lives in <dir>/state, the site in <dir>/site)
 import { importOwnDays } from './own.mjs';
 import { readFile, rm, appendFile } from 'node:fs/promises';
-import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance, dailyNodelyBytes, backfillCeiling, loadCooldowns, cooldownsNow, loadUsage, usageNow } from './lib.mjs';
+import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance, dailyNodelyBytes, backfillCeiling, loadCooldowns, cooldownsNow, loadUsage, usageNow, usageRows } from './lib.mjs';
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
 import { refreshAccounts, refreshNames, refreshPrice, backfillPrices, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
@@ -327,6 +327,7 @@ const health = {
   generatedAt: meta.generatedAt,
   steps: Hs.steps,
   nodely: { usedBytes: U.bytes + budget.nodely, capBytes: dailyNodelyBytes(today), out: budget.quotaOut || U.out, resetsAt: (Math.floor(nowSec / 86400) + 1) * 86400, runBytes: budget.maxBytes },
+  hosts: usageRows(),
   chain: { round: S.fwd, tip: typeof tip === 'number' ? tip : null, lastTime: S.lastTime ?? null },
   progress: { historyProgress: meta.historyProgress, historyDone: meta.historyDone, tokenDaysMissing: tokenDaysMissing(T, today), appDaysMissing: appDaysMissing(A, today), tokenArchiveDone: tokenArchiveDone(T, today), appArchiveDone: appArchiveDone(A, today), quantumRoundsToGo: Qm.back != null && Qm.back > quantumStart ? Qm.back - quantumStart : 0 },
 };

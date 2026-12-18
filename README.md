@@ -77,3 +77,5 @@ MIT, see `LICENSE.md`.
 - **Cooldowns.** Any host other than Nodely that answers 429 is left alone for at least an hour, and the hold is kept between runs (`state/cooldowns.json.gz`), so a later run never knocks on a host that just said no.
 
 - **Daily ceilings.** `getJSON` keeps a per-host count for the UTC day (`state/hostuse.json.gz`, `DAILY_CAP` in `collect/lib.mjs`) and refuses further requests to that host once it is reached, whatever a step asks for. Nodely has its own byte allowance.
+
+- **Adding an API.** Before a new outside host is called: look up its published limit, add it to `DAILY_CAP` in `collect/lib.mjs` at well under that limit, and give it a gap in `HOST_GAP_MS` if the default is too fast. A test fails until every host called from `collect/` has a ceiling. `getJSON` also believes a host's own `X-RateLimit-*` / `Retry-After` answers (it stops at 80% of a stated limit and reads a wait out of a 429 body). The Status page lists each host's requests today against its ceiling.

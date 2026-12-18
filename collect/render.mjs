@@ -1193,6 +1193,9 @@ ${tile('Last run', esc(agoShort(Date.parse(health.generatedAt) / 1000, now)), es
 <h2>Each part of the collector</h2>
 ${table('status-steps', cols, rows, { sorted: { key: 'group', dir: 'ascending' }, sortable: false })}
 <p class="downloads">A run starts about every 15 minutes, sooner while history is filling. Failing means its latest attempt failed and it hasn't worked in the last hour; Retrying means it failed but worked within the hour; Stale means a part that should refresh every run hasn't worked in 3 hours; Paused means it reads from Nodely and today's quota is used up. For parts that read from Nodely, last read is when one last downloaded something, so a quiet part with nothing due keeps its older time. Download: <a href="../data/health.json">JSON</a> · <a href="../data/manifest.json">the last run's checks</a></p>
+${health.hosts?.length ? `<h2>Requests to other services today</h2>
+${table('status-hosts', [{ key: 'host', label: 'Service' }, { key: 'used', label: 'Requests today', num: true, fmt: n0 }, { key: 'cap', label: 'Our daily ceiling', num: true, fmt: n0 }, { key: 'share', label: 'Used', num: true, fmt: (v) => pct(v, 0) }], health.hosts.map((h) => ({ ...h, share: h.cap ? h.used / h.cap : 0 })), { sortable: false })}
+<p class="downloads">Each service gets no more than its ceiling from this site in a UTC day, counted across runs; one that answers "too many requests" is left alone for at least an hour.</p>` : ''}
 <h2>History still filling</h2>
 ${table('status-history', [{ key: 'what', label: 'Dataset' }, { key: 'state', label: 'Progress', num: true }], todo.map(([what, state]) => ({ what, state })), { sortable: false })}
 <p class="downloads">Older days fill in a little each run, within each run's allowance. Tables built on them say when their early days are still partial.</p>`;

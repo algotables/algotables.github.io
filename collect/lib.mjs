@@ -67,11 +67,12 @@ const coolingUntil = new Map();
 // A host that answered 429 is left alone for at least an hour, and the hold is kept between runs (state/cooldowns.json.gz).
 export const loadCooldowns = (o) => { for (const [h, t] of Object.entries(o ?? {})) if (t > Date.now()) coolingUntil.set(h, t); };
 // A daily ceiling per host (UTC day), kept between runs: a host never gets more than this from us, whatever a step asks for.
-const DAILY_CAP = { 'api.coingecko.com': 600, 'data-api.binance.vision': 6000, 'api.exchange.coinbase.com': 4000, 'api.hay.app': 700, 'mainnet.analytics.tinyman.org': 1500, 'api.pact.fi': 500, 'api.lofty.ai': 300, 'platform.alphaarcade.com': 300, 'api.github.com': 1500, 'api.wise.com': 200, 'api.nf.domains': 2000, 'mempool.space': 1500, 'api.llama.fi': 300, 'stablecoins.llama.fi': 300, 'api.gateio.ws': 500, 'ethereum-rpc.publicnode.com': 300 };
+export const DAILY_CAP = { 'api.coingecko.com': 600, 'data-api.binance.vision': 6000, 'api.exchange.coinbase.com': 4000, 'api.hay.app': 700, 'mainnet.analytics.tinyman.org': 1500, 'api.pact.fi': 500, 'api.lofty.ai': 300, 'platform.alphaarcade.com': 300, 'api.github.com': 1500, 'api.wise.com': 200, 'api.nf.domains': 2000, 'mempool.space': 1500, 'api.llama.fi': 300, 'stablecoins.llama.fi': 300, 'api.gateio.ws': 500, 'ethereum-rpc.publicnode.com': 300 };
 const DEFAULT_CAP = 1000;
 let used = { day: null, hosts: {} };
 export const loadUsage = (o) => { const day = new Date().toISOString().slice(0, 10); used = o?.day === day ? { day, hosts: { ...o.hosts } } : { day, hosts: {} }; };
 export const usageNow = () => used;
+export const usageRows = () => Object.entries(used.hosts).map(([host, n]) => ({ host, used: n, cap: DAILY_CAP[host] ?? DEFAULT_CAP })).sort((a, b) => b.used / b.cap - a.used / a.cap);
 export const cooldownsNow = () => Object.fromEntries([...coolingUntil].filter(([, t]) => t > Date.now()));
 const isNodelyHost = (h) => h.endsWith('.nodely.dev') || h.endsWith('.nodely.io');
 const hostKey = (url) => { const h = new URL(url).hostname; return isNodelyHost(h) ? 'nodely.dev' : h; };
@@ -111,11 +112,20 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, he
         budget.quotaOut = true;
         budget.quotaGB = Number(/([\d.]+) GB/.exec(text)?.[1]) || budget.quotaGB;
       }
+      if (!isNodely) { // a host that says how much it has left is believed: at 80% of its stated limit we stop for its reset time
+        const left = Number(res.headers.get('x-ratelimit-remaining') ?? res.headers.get('ratelimit-remaining'));
+        const limit = Number(res.headers.get('x-ratelimit-limit') ?? res.headers.get('ratelimit-limit'));
+        if (Number.isFinite(left) && Number.isFinite(limit) && limit > 0 && left <= limit * 0.2) {
+          const reset = Number(res.headers.get('x-ratelimit-reset') ?? res.headers.get('ratelimit-reset') ?? res.headers.get('retry-after'));
+          coolingUntil.set(host, Date.now() + Math.min(Math.max(Number.isFinite(reset) && reset > 0 && reset < 86_400 ? reset * 1000 : 60_000, 60_000), 3_600_000));
+        }
+      }
       if (res.ok) return JSON.parse(text);
       if (allow.includes(res.status)) return null;
       lastError = new Error(`HTTP ${res.status} ${text.slice(0, 160)}`);
       if (res.status === 429) {
-        const asked = Number(res.headers.get('retry-after'));
+        const said = Number(/"secsRemaining":\s*(\d+)/.exec(text)?.[1]); // some hosts put the wait in the body
+        const asked = Number(res.headers.get('retry-after')) || said;
         const pause = Math.min(Number.isFinite(asked) && asked > 0 ? asked * 1000 : 60_000, 120_000);
         if (!isNodely) { coolingUntil.set(host, Date.now() + Math.max(pause, 3_600_000)); break; }
         await sleep(Math.min(pause, 30_000));

@@ -1300,3 +1300,20 @@ console.log('all checks passed; output in', dir);
   const wl = await readFile(`${dir}/site/watchlist/index.html`, 'utf8');
   assert(about.includes('Where the numbers come from') && about.includes('href="../methodology/"') && wl.includes('id="watchlist-out"') && about.includes('href="../about/"'), 'the About and Watchlist pages exist and the footer links About');
 }
+
+// Every outside host the collector calls must have a deliberate daily ceiling (DAILY_CAP in lib.mjs); a new host fails here until one is set.
+{
+  const { DAILY_CAP } = await import('./lib.mjs');
+  const skip = new Set(['test.mjs', 'own.mjs', 'smoke.mjs', 'audit-currency.mjs', 'lib.mjs']);
+  const missing = new Set();
+  for (const f of (await readdir(new URL('.', import.meta.url))).filter((n) => n.endsWith('.mjs') && !skip.has(n))) {
+    for (const line of (await readFile(new URL(f, import.meta.url), 'utf8')).split('\n')) {
+      if (!/(getJSON|fetch)\(|^const [A-Z_0-9]+ = ['`]https:\/\//.test(line)) continue;
+      for (const [, host] of line.matchAll(/https:\/\/([a-z0-9.-]+\.[a-z]+)/g)) {
+        if (/nodely\.(io|dev)$|\.example$|example\.com$/.test(host) || ['github.com', 'hay.app', 'lora.algokit.io', 'algorand.co'].includes(host)) continue; // only links people click
+        if (!(host in DAILY_CAP)) missing.add(`${host} (${f})`);
+      }
+    }
+  }
+  assert(!missing.size, `every outside host has a daily ceiling; missing: ${[...missing].join(', ')}`);
+}
