@@ -1,0 +1,326 @@
+{
+ "_about": "Average and current rental yield shown on each Lofty property's own page, read by hand one page at a time (never by a timer or service) on the date below. The collector applies this file and makes no requests.",
+ "readOn": "2026-12-19",
+ "rows": {
+  "Tepuy-Juan-Dolio-102-B_Juan-Dolio-San Pedro de Macorís-21000": {
+   "avg": 4.62,
+   "cur": 0.06
+  },
+  "9-Country-Club-Ln-N_Briarcliff-Manor-NY-10510": {
+   "avg": 3.05,
+   "cur": 0
+  },
+  "1190-Ridgetop-Ave_Las-Cruces-NM-88001": {
+   "avg": 16.88,
+   "cur": 6.82
+  },
+  "4506-S-Fallwood-Ct_Columbia-MO-65203": {
+   "avg": 15.43,
+   "cur": 14.06
+  },
+  "5604-Brownfield-Dr-(32-Units)_Lubbock-TX-79414": {
+   "avg": 8.06,
+   "cur": 0
+  },
+  "86-Madison-Ave_Albany-NY-12202": {
+   "avg": 3.93,
+   "cur": 0
+  },
+  "84-Madison-Ave_Albany-NY-12202": {
+   "avg": 2.08,
+   "cur": 0
+  },
+  "2208-Murray-Ave_Atlantic-City-NJ-08401": {
+   "avg": 10.99,
+   "cur": 0
+  },
+  "6601-E-Hearn-Rd_Scottsdale-AZ-85254": {
+   "avg": 10.42,
+   "cur": 0.9
+  },
+  "1048-Hilton-Rd_Cinnaminson-NJ-08077": {
+   "avg": 7.32,
+   "cur": 6.48
+  },
+  "1317-South-Solano-Dr_Las-Cruces-NM-88001": {
+   "avg": 11.69,
+   "cur": 0
+  },
+  "222-57th-St_Pittsburgh-PA-15201": {
+   "avg": 17.34,
+   "cur": 10.24
+  },
+  "323-E-9th-St_Davenport-IA-52803": {
+   "avg": 8.74,
+   "cur": 0
+  },
+  "724-3rd-Ave_Watervliet-NY-12189": {
+   "avg": 6.35,
+   "cur": 0
+  },
+  "29172-Oakwood-St_Inkster-MI-48141": {
+   "avg": 5.46,
+   "cur": 0
+  },
+  "217-W-Stone-St_Gibsonburg-OH-43431": {
+   "avg": 12.68,
+   "cur": 6.16
+  },
+  "0-E-45Th-St_Jacksonville-FL-32208": {
+   "avg": 7.17,
+   "cur": 7.22
+  },
+  "581-San-Francisco-St_Las-Cruces-NM-88001": {
+   "avg": 14.6,
+   "cur": 3.57
+  },
+  "88-Madison-Ave_Albany-NY-12202": {
+   "avg": 11.49,
+   "cur": 0
+  },
+  "110-Gardengate-Dr_Harvest-AL-35749": {
+   "avg": 6.34,
+   "cur": 7.03
+  },
+  "723-12th-St_Moline-IL-61265": {
+   "avg": 6.08,
+   "cur": 7.74
+  },
+  "999-Canyon-Rd_Ogden-UT-84404": {
+   "avg": 9.17,
+   "cur": 5.85
+  },
+  "5333-Ponte-Tresa-Dr_Austin-TX-78738": {
+   "avg": 13.15,
+   "cur": 8.58
+  },
+  "503-Colorado-Street-Unit-4_Lawrence-KS-66044": {
+   "avg": 9.21,
+   "cur": 10.89
+  },
+  "3761-Jade-Ave_Las-Cruces-NM-88012": {
+   "avg": 18.33,
+   "cur": 5.35
+  },
+  "217-McClallen-Dr_Killington-VT-05751": {
+   "avg": 9.48,
+   "cur": 0
+  },
+  "333-Illinois-Ave_Lorain-Ohio-44052": {
+   "avg": 5.01,
+   "cur": 0
+  },
+  "1411-Clarke-Ave-SW_Roanoke-VA-24016": {
+   "avg": 4.98,
+   "cur": 0
+  },
+  "2221-E-Chase-St_Baltimore-MD-21213": {
+   "avg": 22,
+   "cur": 0
+  },
+  "3427-Sturdevant-St_Davenport-IA-52806": {
+   "avg": 6.92,
+   "cur": 0
+  },
+  "1821-Donetto-Dr_Leander-TX-78641": {
+   "avg": 12.77,
+   "cur": 0
+  },
+  "5541-S-Peoria-St_Chicago-IL-60621": {
+   "avg": 4.75,
+   "cur": 13.4
+  },
+  "172-OH-53_McCutchenville-OH-44844": {
+   "avg": 6.94,
+   "cur": 0
+  },
+  "395-Main-St_Tiffin-OH-44883": {
+   "avg": 11.7,
+   "cur": 0
+  },
+  "20-Sederholm-Path_Palm-Coast-FL-32164": {
+   "avg": 11.34,
+   "cur": 2
+  },
+  "2305-N-156th-Pl_Shoreline-WA-98133": {
+   "avg": 16.58,
+   "cur": 13.16
+  },
+  "8848-N-95th-St-K_Milwaukee-WI-53224": {
+   "avg": 12.93,
+   "cur": 6.04
+  },
+  "1415-Race-St_Cincinnati-OH-45202": {
+   "avg": 14.7,
+   "cur": 10.33
+  },
+  "800-Embassy-Drive-Unit-202_Austin-TX-78702": {
+   "avg": 6.32,
+   "cur": 6.41
+  },
+  "2820-Rucker-Ave_Everett-WA-98201": {
+   "avg": 6.88,
+   "cur": 3.94
+  },
+  "51-St-Clair-St_Tiffin-OH-44883": {
+   "avg": 3.74,
+   "cur": 0
+  },
+  "9901-E-Evans-Ave-Unit-4C_Aurora-CO-80247": {
+   "avg": 14.45,
+   "cur": 9.66
+  },
+  "13596-SW-Mapleview-Ln_Tigard-Oregon-97224": {
+   "avg": 10.3,
+   "cur": 6.72
+  },
+  "62-Liberty-St_Tiffin-OH-44883": {
+   "avg": 5.22,
+   "cur": 0
+  },
+  "12615-Jackson-Ave_Grandview-MO-64030": {
+   "avg": 12.73,
+   "cur": 1.26
+  },
+  "516-E-2nd-St_The-Dalles-OR-97058": {
+   "avg": 14.14,
+   "cur": 6.83
+  },
+  "326-332-S-Alcott-St_Denver-CO-80219": {
+   "avg": 8.71,
+   "cur": 2.22
+  },
+  "10828-Pluton-St_Norwalk-CA-90650": {
+   "avg": 9.15,
+   "cur": 7.09
+  },
+  "8201-Madison-Ave_Cleveland-Ohio-44102": {
+   "avg": 7.04,
+   "cur": 9.82
+  },
+  "8143-S-Sangamon-St_Chicago-IL-60620": {
+   "avg": 3.98,
+   "cur": 0
+  },
+  "Earl-DAO_--": {
+   "avg": 13.86,
+   "cur": 12.91
+  },
+  "566-Nash-St_Akron-OH-44306": {
+   "avg": 2.11,
+   "cur": 0
+  },
+  "7542-and-7656-S-Colfax-Ave_Chicago-IL-60649": {
+   "avg": 3.54,
+   "cur": 154.41
+  },
+  "Universal-Lending-DAO-(ULD)_Sheridan-Wyoming-82801": {
+   "avg": 6.74,
+   "cur": 11.82
+  },
+  "8202-Laurel-Ave_Raytown-MO-64138": {
+   "avg": 7.85,
+   "cur": 7.63
+  },
+  "14720-Ohio-Ave_Cleveland-OH-44128": {
+   "avg": 5.72,
+   "cur": 9.77
+  },
+  "3976-Stillwood-Dr_Memphis-TN-38128": {
+   "avg": 5.69,
+   "cur": 6.77
+  },
+  "1677-Walker-Ave_Memphis-TN-38114": {
+   "avg": 2.15,
+   "cur": 5.95
+  },
+  "428-Cross-St_Akron-OH-44311": {
+   "avg": 2.63,
+   "cur": 0
+  },
+  "1456-W-85th-St_Cleveland-OH-44102": {
+   "avg": 1.91,
+   "cur": 0
+  },
+  "85-104-Alawa-Pl_Waianae-HI-96792": {
+   "avg": 8.57,
+   "cur": 0
+  },
+  "15-Wilshire-Blvd_Lubbock-TX-79416": {
+   "avg": 9,
+   "cur": 0
+  },
+  "25-Circle-Dr_Dixmoor-IL-60426": {
+   "avg": 4.2,
+   "cur": 0
+  },
+  "432-W-Peebles-Rd_Memphis-TN-38109": {
+   "avg": 7.37,
+   "cur": 0
+  },
+  "3493-W-119th-St_Cleveland-OH-44111": {
+   "avg": 4.16,
+   "cur": 7.17
+  },
+  "Ohio-3-Property-Package_Akron-Ohio-44117": {
+   "avg": 2.97,
+   "cur": 0
+  },
+  "615-Rose-Ln_Davenport-IA-52802": {
+   "avg": 5.05,
+   "cur": 0
+  },
+  "9583-Pagewood-Ave_St.-Louis-MO-63114": {
+   "avg": 7.64,
+   "cur": 0
+  },
+  "3878-Windermere-Rd_Memphis-TN-38128": {
+   "avg": 2.38,
+   "cur": 0.93
+  },
+  "542-Sumner-St_Akron-OH-44304": {
+   "avg": 3.06,
+   "cur": 7.24
+  },
+  "14705-Fairland-Dr_Pflugerville-TX-78660": {
+   "avg": 9.13,
+   "cur": 0
+  },
+  "1278-E-187th-St_Cleveland-OH-44110": {
+   "avg": 4.58,
+   "cur": 0
+  },
+  "3514-W-123rd-St_Cleveland-OH-44111": {
+   "avg": 5.18,
+   "cur": 3.84
+  },
+  "755-Robinwood-Dr_Florissant-MO-63033": {
+   "avg": 1.82,
+   "cur": 0
+  },
+  "917-Pawnee-Ave_Memphis-TN-38109": {
+   "avg": 7.18,
+   "cur": 0
+  },
+  "61622-El-Reposo-St_Joshua-Tree-CA-92252": {
+   "avg": 11.46,
+   "cur": 0
+  },
+  "6422-Mount-Ave_St.-Louis-MO-63121": {
+   "avg": 5.3,
+   "cur": 0
+  },
+  "363-Goldenview-Dr_Battle-Creek-MI-49014": {
+   "avg": 11,
+   "cur": 11
+  },
+  "27-Pillar-Ln_Palm-Coast-FL-32164": {
+   "avg": 9.48,
+   "cur": 0
+  },
+  "1106-29th-Ave_Rock-Island-IL-61201": {
+   "avg": 7.58,
+   "cur": 7
+  }
+ }
+}

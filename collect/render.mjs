@@ -1638,6 +1638,7 @@ function propertiesPage({ l, meta }) {
     [cash(l.invested), 'Total investment', 'as Lofty lists it'],
     [cash(l.monthlyRent), 'Rent a month', 'as Lofty lists it'],
     l.medianYield > 0 ? [`${n1(l.medianYield)}%`, 'Median projected rental yield', "Lofty's projection"] : null,
+    l.medianAvgYield > 0 ? [`${n1(l.medianAvgYield)}%`, 'Median average rental yield', "Lofty's all-time average per property"] : null,
     l.rows.some((x) => x.zest > 0) ? [n0(l.rows.filter((x) => x.zest > 0).length), 'With a Zillow estimate', "not every property is on Zillow"] : null,
     l.poolUsd > 0 ? [cash(l.poolUsd), 'In trading pools', `${n0(l.pools)} pools`] : null,
   ].filter(Boolean);
@@ -1646,6 +1647,8 @@ function propertiesPage({ l, meta }) {
     { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'rent', label: 'Rent a month', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'yieldPct', label: 'Projected yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—') },
+    { key: 'avgYield', label: 'Average yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—') },
+    { key: 'curYield', label: 'Current yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—') },
     { key: 'gross', label: 'Gross rent yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—'), phone: false },
     { key: 'zest', label: 'Zillow estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'zrent', label: 'Zillow rent estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
@@ -1656,7 +1659,7 @@ ${pageHero('PROPERTIES · ON ALGORAND', 'Properties', 'Rental homes owned as Alg
 <label class="search-label" for="property-search">Find a property</label>
 <input id="property-search" class="search" type="search" placeholder="Address, city or state" data-filter="properties" autocomplete="off">
 ${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' }, star: (x) => `h:${x.id}` })}
-${howFold(`<p>Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Gross rent yield is a year of rent over the total investment, calculated here. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>.</p>`)}
+${howFold(`<p>Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Average yield and current yield are the two figures on each property's own Lofty page${l.yieldReadOn ? `, read on ${esc(l.yieldReadOn)}` : ''}: the average over its whole life, and the current one; a figure above 40% is left out. Gross rent yield is a year of rent over the total investment, calculated here. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>.</p>`)}
 <p class="downloads">Download: <a href="../data/properties.json">JSON</a></p>`;
   return page({ title: 'Properties · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Properties', body, meta });
 }
@@ -1669,6 +1672,8 @@ function propertyBits(x) {
     x.invested > 0 ? tile('Total investment', `$${compact(x.invested)}`, 'what Lofty raised for it') : null,
     x.rent > 0 ? tile('Rent a month', `$${n0(x.rent)}`, "Lofty's figure") : null,
     x.yieldPct > 0 ? tile('Projected rental yield', `${n1(x.yieldPct)}%`, 'a projection, a year') : null,
+    x.avgYield != null ? tile('Average rental yield', `${n1(x.avgYield)}%`, "Lofty's figure, its whole life") : null,
+    x.curYield != null ? tile('Current rental yield', `${n1(x.curYield)}%`, "Lofty's figure, current") : null,
     x.gross > 0 ? tile('Gross rent yield', `${n1(x.gross)}%`, "a year's rent ÷ total investment") : null,
     x.zmulti ? tile('Zillow estimate', '—', 'a multi-family building: Zillow has no single estimate') : null,
     x.zest > 0 ? tile('Zillow estimate', `$${compact(x.zest)}`, (x.znote ? `${x.znote}. ` : '') + (x.sale > 0 ? `Lofty's price $${compact(x.sale)}` : "Zillow's figure")) : null,

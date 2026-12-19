@@ -81,7 +81,16 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
 const median = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 
 // The rows and headline for the page, or null before the first read.
-export function buildLofty(L, Z = null) {
+// Lofty's own average and current yield for a property, read by hand from its page (registry/lofty-yields.json).
+// A current yield above 40% is a one-off, not a rate, so it is left out.
+const YIELD_MAX = 40;
+export function loftyYields(y) {
+  if (!y) return { avgYield: null, curYield: null };
+  const ok = (v) => (Number.isFinite(v) && v >= 0 && v <= YIELD_MAX ? v : null);
+  return { avgYield: ok(y.avg), curYield: ok(y.cur) };
+}
+
+export function buildLofty(L, Z = null, Y = null) {
   if (!L?.at || !L.props?.length) return null;
   const poolOf = new Map(L.pools.map((p) => [p.property, p]));
   const rows = L.props.map((p) => {
@@ -92,7 +101,7 @@ export function buildLofty(L, Z = null) {
     const multi = ok && /MULTI/i.test(z.type ?? '');
     const zz = multi ? { zmulti: true } : ok ? { zest: z.zest, zrent: z.rentZ, zurl: z.url, zat: z.at, znote: z.note ?? null } : {};
     const gross = p.rent > 0 && p.invested > 0 ? (p.rent * 12 * 100) / p.invested : null;
-    return { ...p, ...zz, gross, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
+    return { ...p, ...zz, ...loftyYields(Y?.rows?.[p.slug]), gross, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
   })
     .sort((a, b) => (b.invested ?? 0) - (a.invested ?? 0));
   const invested = rows.reduce((s, r) => s + (r.invested ?? 0), 0);
@@ -105,6 +114,8 @@ export function buildLofty(L, Z = null) {
     invested,
     monthlyRent: rent,
     medianYield: median(rows.map((r) => r.yieldPct)),
+    medianAvgYield: median(rows.map((r) => r.avgYield)),
+    yieldReadOn: Y?.readOn ?? null,
     pools: L.pools.length,
     poolUsd,
     withSales: holders,

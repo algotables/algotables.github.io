@@ -20,7 +20,7 @@ import { refreshZillo, emptyZillo } from './zillo.mjs';
 import { valueLoan, dropToLiquidation, refreshPositions, emptyPositions, aggregatePositions, LOAN_APPS } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
-import { refreshLofty, buildLofty } from './lofty.mjs';
+import { refreshLofty, buildLofty, loftyYields } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions, alphaSplit } from './defi.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
@@ -657,6 +657,9 @@ const loftyFixture = await (async () => {
   const b = buildLofty(L);
   assert(b.properties === 2 && b.invested === 70000 && b.monthlyRent === 500 && b.poolUsd === 500 && b.rows[0].pool === 500 && b.rows[1].pool === null, 'Lofty totals and the pool joined to its property');
   assert(Math.abs(b.rows[0].gross - 9.6) < 0.01 && b.rows[1].gross === null || Math.abs(b.rows[1].gross - 6) < 0.01, 'gross rent yield is a year of rent over the total investment');
+  const y = buildLofty(L, null, { readOn: '2026-12-19', rows: { [L.props[0].slug]: { avg: 8.06, cur: 0 }, [L.props[1].slug]: { avg: 3.54, cur: 154.41 } } });
+  assert(y.rows[0].avgYield === 8.06 && y.rows[0].curYield === 0 && y.rows[1].curYield === null && y.rows[1].avgYield === 3.54 && y.yieldReadOn === '2026-12-19' && y.medianAvgYield > 0, "Lofty's average and current yield are applied by slug, and a current yield above 40% is left out");
+  assert(buildLofty(L).rows[0].avgYield === null && loftyYields(undefined).curYield === null, 'without readings the yield columns stay empty');
   return b;
 })();
 assert(groupMarkets([{ id: 1, end: 9, title: 'Who wins? : A', usd: 5 }, { id: 2, end: 7, title: 'Who wins? : B', usd: 3.5 }, { id: 3, end: 8, title: 'Binary?', usd: 0.2 }]).length === 1 && groupMarkets([{ id: 1, end: 9, title: 'Who wins? : A', usd: 5 }, { id: 2, end: 7, title: 'Who wins? : B', usd: 3.5 }])[0].usd === 8.5, 'multi-choice markets are listed once, with their money added up and tiny markets left out');
