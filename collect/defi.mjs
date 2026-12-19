@@ -113,6 +113,20 @@ export function groupMarkets(open) {
   return [...by.values()].filter((g) => g.usd >= 1).sort((a, b) => b.usd - a.usd).slice(0, 100);
 }
 
+// A market that ended more than 2 days ago is read again about once a day (not every refresh), each at its own point in the
+// day (by app id) so they never all fall due together. Open and just-ended markets, and any never read, are read every time.
+const ALPHA_SETTLED = 2 * 86400;
+const ALPHA_AGAIN = 86400;
+export function alphaSplit(markets, nowSec) {
+  const due = [];
+  const kept = [];
+  for (const m of markets) {
+    const again = ALPHA_AGAIN + (m[0] % 8) * 3 * 3600;
+    if (m[4] === undefined || m[1] > nowSec - ALPHA_SETTLED || nowSec - m[4] >= again) due.push(m); else kept.push(m);
+  }
+  return { due, kept };
+}
+
 async function alphaTotal(D, nowSec, reserveMs) {
   await scanAlpha(D, nowSec, reserveMs);
   const A = D.alphaScan;
@@ -120,17 +134,23 @@ async function alphaTotal(D, nowSec, reserveMs) {
   A.markets = A.markets.filter(([, end]) => end > nowSec - KEEP_AFTER_END);
   let usd = 0, markets = 0;
   const open = [];
-  const todo = [...A.markets];
+  const add = ([id, end, title], amt) => {
+    if (amt > 0) { usd += amt / 1e6; markets++; if (end > nowSec && title) open.push({ id, end, title, usd: Math.round(amt / 1e4) / 100 }); }
+  };
+  const { due, kept } = alphaSplit(A.markets, nowSec);
+  for (const m of kept) add(m, m[3]);
+  const todo = [...due];
   await Promise.all(Array.from({ length: 8 }, async () => {
     while (todo.length) {
       if (spent(reserveMs)) throw new Error('incomplete');
-      const [id, end, title] = todo.pop();
-      const h = await getJSON(`${ALGOD}/v2/accounts/${appAddress(id)}/assets/${USDC_ID}`, { allow: [404] });
-      const amt = Number(h?.['asset-holding']?.amount) || 0;
-      if (amt > 0) { usd += amt / 1e6; markets++; if (end > nowSec && title) open.push({ id, end, title, usd: Math.round(amt / 1e4) / 100 }); }
+      const m = todo.pop();
+      const h = await getJSON(`${ALGOD}/v2/accounts/${appAddress(m[0])}/assets/${USDC_ID}`, { allow: [404] });
+      m[3] = Number(h?.['asset-holding']?.amount) || 0; // kept for the days it is not read again
+      m[4] = nowSec;
+      add(m, m[3]);
     }
   }));
-  return { usd, markets, open: groupMarkets(open), at: nowSec };
+  return { usd, markets, open: groupMarkets(open), at: nowSec, read: due.length, kept: kept.length };
 }
 
 // Tinyman publishes each pool's own rates (fees as a yearly rate, and the yearly rate of its staking programs, which is

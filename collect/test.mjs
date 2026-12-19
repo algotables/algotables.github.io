@@ -22,7 +22,7 @@ import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
 import { refreshLofty, buildLofty } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
-import { groupMarkets, buildPredictions } from './defi.mjs';
+import { groupMarkets, buildPredictions, alphaSplit } from './defi.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
 import { emptyHayLinks, refreshHayLinks, buildHayLinks, cleanLink, hayBudget } from './haylinks.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets, compactHayAsset } from './hayassets.mjs';
@@ -83,6 +83,18 @@ for (let d = 0; d <= 120; d++) {
 S.fwd = round - 1;
 const before = { fwd: null, back: null, days: 0 };
 verify({ S, before, budget: { requests: 0 } });
+{
+  const now = 1_800_000_000;
+  const { due, kept } = alphaSplit([
+    [1, now + 5 * 86400, 'open'],                         // open: always read
+    [2, now - 86400, 'just ended', 5, now - 60],           // ended a day ago: still read every time
+    [3, now - 10 * 86400, 'old, never read'],              // never read
+    [4, now - 10 * 86400, 'old, read an hour ago', 7, now - 3600], // settled and read lately: kept
+    [8, now - 10 * 86400, 'old, read 25 hours ago', 7, now - 25 * 3600], // id 8 falls due after 24 hours
+    [9, now - 10 * 86400, 'old, read 25 hours ago', 7, now - 25 * 3600], // id 9 waits 3 hours longer
+  ], now);
+  assert(due.map((m) => m[0]).join() === '1,2,3,8' && kept.map((m) => m[0]).join() === '4,9', 'Alpha markets: open, just-ended and unread are read every time, settled ones about once a day, spread by id');
+}
 {
   const tries = (b) => { try { verify({ S, before, budget: b }); return true; } catch { return false; } };
   assert(tries({ requests: 21_075, hosts: { 'nodely.dev': 20_900, 'data-api.binance.vision': 175 } }), 'a run with many Nodely requests (Alpha Arcade market checks) is allowed');
