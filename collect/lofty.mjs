@@ -82,11 +82,10 @@ const median = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); 
 
 // The rows and headline for the page, or null before the first read.
 // Lofty's own average and current yield for a property, read by hand from its page (registry/lofty-yields.json).
-// A current yield above 40% is a one-off, not a rate, so it is left out.
-const YIELD_MAX = 40;
+// Shown exactly as Lofty shows it.
 export function loftyYields(y) {
   if (!y) return { avgYield: null, curYield: null };
-  const ok = (v) => (Number.isFinite(v) && v >= 0 && v <= YIELD_MAX ? v : null);
+  const ok = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
   return { avgYield: ok(y.avg), curYield: ok(y.cur) };
 }
 
