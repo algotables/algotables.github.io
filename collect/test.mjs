@@ -83,6 +83,12 @@ for (let d = 0; d <= 120; d++) {
 S.fwd = round - 1;
 const before = { fwd: null, back: null, days: 0 };
 verify({ S, before, budget: { requests: 0 } });
+{
+  const tries = (b) => { try { verify({ S, before, budget: b }); return true; } catch { return false; } };
+  assert(tries({ requests: 21_075, hosts: { 'nodely.dev': 20_900, 'data-api.binance.vision': 175 } }), 'a run with many Nodely requests (Alpha Arcade market checks) is allowed');
+  assert(!tries({ requests: 6_000, hosts: { 'nodely.dev': 100, 'api.coingecko.com': 5_900 } }), 'thousands of requests to other services fail the run');
+  assert(!tries({ requests: 90_000, hosts: { 'nodely.dev': 90_000 } }), 'a runaway number of Nodely requests fails the run');
+}
 
 const samples = thinSamples([
   { t: nowSec - 1800, round: S.fwd - 600, online: 2_028_000_000e6, total: 9_822_000_000e6, sink: 8_900_000e6, flow: 0, fwd: S.fwd - 600 },
