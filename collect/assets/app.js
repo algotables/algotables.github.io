@@ -221,10 +221,21 @@ new MutationObserver((records) => {
   curFrame = requestAnimationFrame(() => { const scope = [...curQueue].filter((n) => n.isConnected); curQueue = new Set(); applyCurrency(scope); });
 }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
+let quietUntil = 0;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) quietUntil = Date.now() + 2500; });
 function flashPrice(el, price) {
   const base = Number(el.dataset.fp);
   const now = Date.now();
   if (!(base > 0)) {
+    el.dataset.fp = String(price);
+    el.dataset.ft = String(now);
+    el.dataset.fx = el.textContent;
+    return null;
+  }
+  // While the tab is hidden, and for a moment after it comes back, prices only take their new value: no flash is queued,
+  // so coming back doesn't replay the moves made while away (and the header and tables can't disagree about them).
+  if (document.hidden || now < quietUntil) {
+    el.classList.remove('flash-up', 'flash-down');
     el.dataset.fp = String(price);
     el.dataset.ft = String(now);
     el.dataset.fx = el.textContent;
