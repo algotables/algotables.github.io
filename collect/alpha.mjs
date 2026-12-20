@@ -32,7 +32,10 @@ export function compactMarket(m, nowSec) {
     slug: String(m.slug),
     end: Math.round(ends) || null,
     vol: Math.round(num(m.volume)),
-    options: opts.slice(0, 12).map((o) => ({ title: String(o.label ?? o.title ?? ''), p: chance(o) })).filter((o) => o.title),
+    // Raw order-book fields kept as Alpha lists them (best qualified Yes and No bids, midpoint, liquidity near it); units are read off a sample before any is shown.
+    vol24: Math.round(num(m.twentyFourHrVolume)),
+    fee: m.feeBasePercent ?? null,
+    options: opts.slice(0, 12).map((o) => ({ title: String(o.label ?? o.title ?? ''), p: chance(o), yb: o.strongestQualifiedYesBid ?? null, nb: o.strongestQualifiedNoBid ?? null, mid: o.midpoint ?? null, liq: o.currentMidpointLiquidity ?? null })).filter((o) => o.title),
     p: !opts.length ? chance(m) || null : null,
     usdcDay: Math.round(usdc * 100) / 100,
     alphaDay: Math.round(alpha),
@@ -41,7 +44,7 @@ export function compactMarket(m, nowSec) {
 
 export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   if (!key) return 'no key';
-  if (A.at && A.v === 3 && A.shape && nowSec - A.at < EVERY && A.markets?.length) return `fresh${A.shape}`;
+  if (A.at && A.v === 4 && A.shape && nowSec - A.at < EVERY && A.markets?.length) return `fresh${A.shape}`;
   const headers = { 'x-api-key': key };
   const out = [];
   let cursor;
@@ -57,8 +60,10 @@ export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   }
   if (!out.length) throw new Error('no markets read');
   A.markets = out;
+  const smp = out.find((m) => m.options.length > 1 && m.options.some((o) => o.yb != null)) ?? out[0];
+  shape += ` | sample: ${JSON.stringify({ t: smp.title.slice(0, 40), vol: smp.vol, vol24: smp.vol24, fee: smp.fee, o: smp.options.slice(0, 3) })}`;
   A.shape = shape || ' ';
-  A.v = 3;
+  A.v = 4;
   A.at = nowSec;
   return `${out.length} markets${shape}`;
 }
