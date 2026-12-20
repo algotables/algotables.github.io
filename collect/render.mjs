@@ -1791,7 +1791,6 @@ function predictionsPage({ p, meta }) {
     { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
     leftCol,
     { key: 'usd', label: 'USDC in it', num: true, fmt: (v) => `$${n0(v)}` },
-    { key: 'vol24', label: 'Traded 24h', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'go', label: '', html: go, sort: () => 0 },
   ];
   const body = `
