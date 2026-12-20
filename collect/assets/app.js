@@ -22,20 +22,23 @@ function snapNumbers(root) {
       const cells = [...tr.children];
       const name = cells.find((c) => /[A-Za-z]/.test(c.textContent))?.textContent.trim().slice(0, 60);
       if (!name) return;
-      cells.forEach((c, i) => { if (c.classList.contains('num')) out.set(`c:${id}:${name}:${i}`, [c, c.textContent.trim()]); });
+      cells.forEach((c, i) => { if (c.classList.contains('num')) out.set(`c:${id}:${name}:${i}`, [c, c.textContent.trim(), tb.tHead?.rows[0]?.cells[i]?.dataset.key ?? '']); });
     });
   });
   return out;
 }
 // Counts over the last hour or 24 hours roll: older activity leaves as new arrives, so a count can fall on an update.
+const PRICE_ONLY_FLASH = /^\/(markets|technicals)\//;
 const ROLLING_PAGE = /^\/(tokens|apps)\/(1h\/)?(index\.html)?$/;
 let fellInWindow = false;
 function flashChanges(before, root) {
   let n = 0;
   fellInWindow = false;
-  for (const [key, [el, text]] of snapNumbers(root)) {
+  for (const [key, [el, text, col]] of snapNumbers(root)) {
     const old = before.get(key)?.[1];
     if (old === undefined || old === text) continue;
+    // Markets and Technicals: only the price itself animates; the change columns just show their green or red and switch colour when the sign flips.
+    if (PRICE_ONLY_FLASH.test(location.pathname) && col !== undefined && col !== 'price') continue;
     const a = numeric(old);
     const b = numeric(text);
     el.classList.add(a != null && b != null && a !== b ? (b > a ? 'flash-up' : 'flash-down') : 'flash-chg');

@@ -516,6 +516,8 @@ td .sub, th .sub { display: block; font-size: 0.8rem; margin-top: 2px; }
 
 /* Every colour change eases: up and down tones when a figure turns, row and link hovers, buttons and fields. */
 td, th, .ticker .tk-change, .tile .big, .tile strong, .card tbody tr > *, .subnav a, .windows a, .foot-links a, .site-search .results a, button, .star, .show-all, .watch-filter, .all-cols, .leave-go, .updatebar button { transition: color 0.35s ease, background-color 0.25s ease, border-color 0.25s ease, opacity 0.25s ease; }
+/* A green or red change cell switches colour at once when its sign flips; only prices fade. */
+td.up, td.down, .card tbody tr > td.up, .card tbody tr > td.down { transition: background-color 0.25s ease; }
 a.buy { transition: transform 0.18s ease, filter 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease; }
 .site-search input { transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease; }
 @media (prefers-reduced-motion: reduce) { td, th, button, .star { transition: none; } }
