@@ -11,7 +11,7 @@ export const emptyLofty = () => ({ at: null, props: [], pools: [] });
 
 export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   if (!key) return 'no key';
-  if (L.at && L.poolsScaled === 2 && L.v === 5 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; sample: ${L.sample}`;
+  if (L.at && L.poolsScaled === 2 && L.v === 6 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; sample: ${L.sample}`;
   const headers = { Authorization: `Bearer ${key}` };
   const props = [];
   let shape = '';
@@ -52,13 +52,14 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
         flow: num(p.projected_annual_cash_flow),
         ret: num(p.projected_annual_return),
         occ: p.is_occupied ?? null,
-        issued: num(p.numIssued),
         loan: num(p.current_loan),
         loanPay: num(p.monthly_loan_repayment),
-        tBuy: num(p.trading?.buy),
-        tSell: num(p.trading?.sell),
-        tBuyTok: num(p.trading?.buyOrderTokens),
-        tSellTok: num(p.trading?.sellOrderTokens),
+        // The order book: lowest and highest asking price and how many tokens are for sale; highest bid and how many tokens are wanted.
+        ask: num(p.trading?.sell?.min),
+        askHi: num(p.trading?.sell?.max),
+        askTok: num(p.trading?.sellOrderTokens),
+        bid: num(p.trading?.buy?.max),
+        bidTok: num(p.trading?.buyOrderTokens),
       });
     }
     if (!j?.result?.meta?.next || !list.length) break;
@@ -80,7 +81,7 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   L.poolsScaled = 2;
   L.shape = shape;
   L.sample = sample;
-  L.v = 5;
+  L.v = 6;
   L.at = nowSec;
   return `${props.length} properties, ${pools.length} pools; sample: ${sample}`;
 }
