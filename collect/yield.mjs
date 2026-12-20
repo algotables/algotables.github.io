@@ -2,6 +2,7 @@
 // Staking is what the accounts were paid (the Stake page's measure), lending is the Folks Finance pool's own on-chain rate,
 // and a Pact pool is the fees it earned over 7 days as a yearly rate. Each row links to its own page on Haystack.
 const FLOOR = 10_000; // dollars in it: a tiny pool's rate isn't a way to earn
+const POOL_FLOOR = 5_000; // pools are listed from here (stake and lending keep the higher line)
 const HEADLINE_FLOOR = 100_000;
 import { HAY_ID, ALPHA_ID } from './defi.mjs';
 const HAY = 'https://hay.app';
@@ -36,17 +37,17 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFe
   const pools = [];
   for (const p of pact?.fees ?? []) {
     if (p.type === 'CLAMM') { // a concentrated pool's fees over its TVL isn't what a depositor earns: that depends on the range chosen
-      if (p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: 'concentrated: depends on the range chosen', fees: 0, farm: 0, rate: 0, usd: p.usd, addr: p.addr ?? null, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
+      if (p.usd >= POOL_FLOOR) pools.push({ kind: 'Pool', name: p.name, provider: 'Pact', how: 'concentrated: depends on the range chosen', fees: 0, farm: 0, rate: 0, usd: p.usd, addr: p.addr ?? null, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
       continue;
     }
     const fees = (p.fees7 * 365) / 7 / p.usd;
     const farm = pact?.farms?.[p.pid] ?? 0; // Pact's own published farm rate, where the pool has a live farm
     const rate = fees + farm;
-    if (p.usd >= FLOOR) pools.push({ kind: 'Pool', name: p.type === 'STBL' ? `${p.name} (stable)` : p.name, provider: 'Pact', how: rate <= 0 ? 'no fees earned this week' : farm > 0 ? `fees ${(fees * 100).toFixed(1)}% + farm ${(farm * 100).toFixed(1)}%` : '7-day fees, yearly', fees, farm, rate, usd: p.usd, addr: p.addr ?? null, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
+    if (p.usd >= POOL_FLOOR) pools.push({ kind: 'Pool', name: p.type === 'STBL' ? `${p.name} (stable)` : p.name, provider: 'Pact', how: rate <= 0 ? 'no fees earned this week' : farm > 0 ? `fees ${(fees * 100).toFixed(1)}% + farm ${(farm * 100).toFixed(1)}%` : '7-day fees, yearly', fees, farm, rate, usd: p.usd, addr: p.addr ?? null, url: p.addr ? `${HAY}/pools/pact/${p.addr}` : `${HAY}/pools` });
   }
   for (const [addr, t] of Object.entries(tinyRates?.pools ?? {})) {
     const rate = t.fees + t.farm;
-    if (t.usd >= FLOOR) pools.push({ kind: 'Pool', name: t.name, provider: 'Tinyman', how: rate <= 0 ? 'no fees earned' : t.farm > 0 ? `fees ${(t.fees * 100).toFixed(1)}% + farm ${(t.farm * 100).toFixed(1)}%` : 'fees, yearly (Tinyman)', fees: t.fees, farm: t.farm, rate, usd: t.usd, addr, url: `${HAY}/pools/tinyman/${addr}` });
+    if (t.usd >= POOL_FLOOR) pools.push({ kind: 'Pool', name: t.name, provider: 'Tinyman', how: rate <= 0 ? 'no fees earned' : t.farm > 0 ? `fees ${(t.fees * 100).toFixed(1)}% + farm ${(t.farm * 100).toFixed(1)}%` : 'fees, yearly (Tinyman)', fees: t.fees, farm: t.farm, rate, usd: t.usd, addr, url: `${HAY}/pools/tinyman/${addr}` });
   }
   // Lofty's own pools: the USD side of each property's pool, at Lofty's 30-day rate. Small pools are listed with their size.
   for (const r of lofty?.rows ?? []) {
