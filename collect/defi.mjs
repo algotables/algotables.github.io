@@ -407,7 +407,7 @@ export function poolIndex(D) {
 // The Predictions page: open Alpha Arcade markets with money in them, or null before the first read.
 export function buildPredictions(D, nowSec = Math.floor(Date.now() / 1000), api = null) {
   const by = new Map((api?.markets ?? []).map((m) => [alphaKey(m.title), m]));
-  const rows = (D?.alpha?.open ?? []).filter((m) => m.end > nowSec && m.end < nowSec + 10 * 365 * 86400 && !/^parlay pool$/i.test(String(m.title ?? '').trim())).map((m) => {
+  const rows = (D?.alpha?.open ?? []).filter((m) => m.end > nowSec && !(m.options > 1000) && !/^parlay pool$/i.test(String(m.title ?? '').trim())).map((m) => {
     const a = by.get(alphaKey(m.title));
     return a ? { ...m, slug: a.slug, vol: a.vol, vol24: a.vol24 ?? 0, choices: a.options, p: a.p, usdcDay: a.usdcDay, alphaDay: a.alphaDay } : m;
   });

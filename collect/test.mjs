@@ -783,8 +783,8 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   const pg = buildPredictions({ alpha: { at: 5, open: [] } }, 1000, null);
   globalThis.__hay = buildHayMarkets(H, 1500);
   assert(pg === null, 'no Alpha markets means no Alpha rows');
-  const pp = buildPredictions({ alpha: { at: 5, open: [{ title: 'PARLAY POOL', id: 9, end: 4_000_000_000, usd: 8000, options: 5401 }, { title: 'Far away', id: 8, end: 4_000_000_000_0, usd: 5, options: 1 }, { title: 'Real one', id: 7, end: 4_000_000_000, usd: 50, options: 2 }] } }, 1000, null);
-  assert(pp.rows.length === 1 && pp.rows[0].id === 7 && pp.usd === 50, 'the parlay pool and markets closing in the far future are left out');
+  const pp = buildPredictions({ alpha: { at: 5, open: [{ title: 'PARLAY POOL', id: 9, end: 4_000_000_000, usd: 8000, options: 5401 }, { title: 'Huge', id: 8, end: 4_000_000_000, usd: 5, options: 2000 }, { title: 'Real one', id: 7, end: 4_000_000_000, usd: 50, options: 2 }] } }, 1000, null);
+  assert(pp.rows.length === 1 && pp.rows[0].id === 7 && pp.usd === 50, 'the parlay pool and markets with thousands of options are left out');
 }
 const predictionsFixture = buildPredictions({ alpha: { at: 5, open: [{ title: 'Will it rain?', id: 1, end: 4_000_000_000, usd: 1234.5, options: 1 }, { title: 'Unlisted', id: 2, end: 4_000_000_000, usd: 10, options: 1 }] } }, 1000, alphaApi);
 assert(predictionsFixture.count === 2 && predictionsFixture.rows[0].slug === 'will-it-rain' && !predictionsFixture.rows[1].slug, 'predictions counts open markets');
