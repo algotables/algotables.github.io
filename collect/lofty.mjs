@@ -11,7 +11,7 @@ export const emptyLofty = () => ({ at: null, props: [], pools: [] });
 
 export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   if (!key) return 'no key';
-  if (L.at && L.poolsScaled === 2 && L.v === 4 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; sample: ${L.sample}`;
+  if (L.at && L.poolsScaled === 2 && L.v === 5 && L.shape && nowSec - L.at < EVERY && L.props?.length) return `fresh; sample: ${L.sample}`;
   const headers = { Authorization: `Bearer ${key}` };
   const props = [];
   let shape = '';
@@ -22,7 +22,7 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
     if (!shape && list[0]) shape = Object.keys(list[0]).join(',') + Object.entries(list[0]).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => ` | ${k}: ${Object.keys(v).join(',')}`).join('');
     for (const p of list) {
       if (!p?.id) continue;
-      if (!sample && /Sederholm/i.test(p.slug ?? '')) sample = ['sale_price', 'total_investment', 'monthly_rent', 'taxes', 'insurance', 'management_fees', 'utilities', 'curr_maintenance_reserve', 'cap_rate', 'coc', 'irr', 'cash_flow', 'projected_annual_cash_flow', 'projected_rental_yield', 'projected_annual_return', 'appreciation', 'tokens'].map((k) => `${k}=${p[k]}`).join(' ');
+      if (!sample && /Sederholm/i.test(p.slug ?? '')) sample = ['sale_price', 'total_investment', 'monthly_rent', 'taxes', 'insurance', 'management_fees', 'utilities', 'curr_maintenance_reserve', 'cap_rate', 'coc', 'irr', 'cash_flow', 'projected_annual_cash_flow', 'projected_rental_yield', 'projected_annual_return', 'appreciation', 'tokens', 'numIssued', 'num_sold', 'current_loan', 'monthly_loan_repayment'].map((k) => `${k}=${p[k]}`).join(' ') + ` trading=${JSON.stringify(p.trading)}`;
       props.push({
         id: p.id,
         slug: p.slug ?? null,
@@ -52,6 +52,13 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
         flow: num(p.projected_annual_cash_flow),
         ret: num(p.projected_annual_return),
         occ: p.is_occupied ?? null,
+        issued: num(p.numIssued),
+        loan: num(p.current_loan),
+        loanPay: num(p.monthly_loan_repayment),
+        tBuy: num(p.trading?.buy),
+        tSell: num(p.trading?.sell),
+        tBuyTok: num(p.trading?.buyOrderTokens),
+        tSellTok: num(p.trading?.sellOrderTokens),
       });
     }
     if (!j?.result?.meta?.next || !list.length) break;
@@ -73,7 +80,7 @@ export async function refreshLofty(L, nowSec, key = process.env.LOFTY_API_KEY) {
   L.poolsScaled = 2;
   L.shape = shape;
   L.sample = sample;
-  L.v = 4;
+  L.v = 5;
   L.at = nowSec;
   return `${props.length} properties, ${pools.length} pools; sample: ${sample}`;
 }
