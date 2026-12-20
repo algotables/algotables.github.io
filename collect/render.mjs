@@ -1791,6 +1791,7 @@ function predictionsPage({ p, meta }) {
     { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
     leftCol,
     { key: 'usd', label: 'USDC in it', num: true, fmt: (v) => `$${n0(v)}` },
+    { key: 'vol24', label: 'Traded 24h', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'go', label: '', html: go, sort: () => 0 },
   ];
   const body = `
@@ -1830,12 +1831,14 @@ function predictionPage({ x, meta }) {
   const tiles = [
     tile('USDC in it', `$${n0(x.usd)}`, 'held by the market, from the chain'),
     x.vol > 0 ? tile('Traded', `$${n0(x.vol)}`, "Alpha Arcade's figure") : '',
+    x.vol24 > 0 ? tile('Traded 24h', `$${n0(x.vol24)}`, "Alpha Arcade's figure") : '',
     x.end ? tile('Closes', utc(x.end).slice(0, 10)) : '',
     l ? tile('Leading', pct(l.p, 0), l.label) : '',
   ].join('');
   const optCols = [
     { key: 'title', label: 'Option', html: (o) => `<strong>${esc(o.title)}</strong>`, sort: (o) => o.title },
-    { key: 'p', label: 'Chance', num: true, fmt: (v) => (v > 0 ? pct(v, 0) : '—') },
+    { key: 'p', label: 'Chance', num: true, fmt: (v) => (v > 0 ? pct(v, v < 0.1 ? 1 : 0) : '—') },
+    { key: 'pays', label: 'Pays per $1 if right', num: true, value: (o) => (o.p >= 0.005 ? 1 / o.p : 0), fmt: (v) => (v > 0 ? `$${v < 10 ? v.toFixed(2) : n0(v)}` : '—') },
   ];
   const rewarded = x.usdcDay > 0 || x.alphaDay > 0;
   const body = `
@@ -1845,7 +1848,7 @@ function predictionPage({ x, meta }) {
 <div class="tiles">${tiles}</div>
 ${x.choices?.length ? `<h2>Options</h2>\n${table('prediction-options', optCols, x.choices, { sorted: { key: 'p', dir: 'descending' } })}` : ''}
 ${rewarded ? `<h2>Earn on it</h2>\n<p>Alpha Arcade pays for resting orders near this market's midpoint: ${x.usdcDay > 0 ? `a reward pool of $${n0(x.usdcDay)} USDC a day` : ''}${x.usdcDay > 0 && x.alphaDay > 0 ? ' and ' : ''}${x.alphaDay > 0 ? `${n0(x.alphaDay)} ALPHA a day` : ''}, shared by those who qualify. It is a pool, not a yearly rate. <a class="buy small" href="${esc(url)}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a></p>` : ''}
-${howFold(`<p>USDC held is read from the chain; links, odds and reward pools are Alpha Arcade's own. Odds are not a promise.</p>`)}`;
+${howFold(`<p>USDC held is read from the chain; links, odds, trading volume and reward pools are Alpha Arcade's own. \"Pays per $1 if right\" is a dollar divided by the listed chance: what a share bought at that chance pays out if the option wins, before any gap between the buying and selling price. A low chance pays a lot because it is less likely; nothing here says a price is too high or too low. Odds are not a promise.</p>`)}`;
   return page({ title: `${x.title} · ALGO Tables`, description: `${x.title}: an open prediction market on Algorand, with what is in it and where to trade it.`, depth: 2, active: 'Predictions', body, meta });
 }
 

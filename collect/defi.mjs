@@ -409,7 +409,7 @@ export function buildPredictions(D, nowSec = Math.floor(Date.now() / 1000), api 
   const by = new Map((api?.markets ?? []).map((m) => [alphaKey(m.title), m]));
   const rows = (D?.alpha?.open ?? []).filter((m) => m.end > nowSec).map((m) => {
     const a = by.get(alphaKey(m.title));
-    return a ? { ...m, slug: a.slug, vol: a.vol, choices: a.options, p: a.p, usdcDay: a.usdcDay, alphaDay: a.alphaDay } : m;
+    return a ? { ...m, slug: a.slug, vol: a.vol, vol24: a.vol24 ?? 0, choices: a.options, p: a.p, usdcDay: a.usdcDay, alphaDay: a.alphaDay } : m;
   });
   if (!rows.length) return null;
   return {
