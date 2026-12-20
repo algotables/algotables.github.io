@@ -1156,7 +1156,7 @@ function statusPage({ health, meta }) {
       // A part that should refresh every run but hasn't worked for 3 hours is flagged even if its last attempt didn't fail.
       const seen = chain ? rec?.read ?? rec?.ok : rec?.ok;
       if (status === 'Working' && FAST_STEPS.has(name) && seen && now - seen > 3 * 3600) status = 'Stale';
-      return { name: STEP_INFO[name][0], group: STEP_INFO[name][1], status, ok: chain ? rec.read ?? null : rec.ok ?? null, error: status === 'Paused' ? 'Waiting for the daily quota to reset' : status === 'Stale' ? 'Not updated for over 3 hours' : rec.error ?? null };
+      return { name: STEP_INFO[name][0], group: STEP_INFO[name][1], status, ok: chain ? rec.read ?? rec.ok ?? null : rec.ok ?? null, error: status === 'Paused' ? 'Waiting for the daily quota to reset' : status === 'Stale' ? 'Not updated for over 3 hours' : rec.error ?? null };
     });
   const failing = rows.filter((x) => x.status === 'Failing' || x.status === 'Stale').length;
   const n = health.nodely;
