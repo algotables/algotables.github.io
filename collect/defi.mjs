@@ -60,7 +60,7 @@ export async function alphaStakeTotal(nowSec) {
   const prices = await getJSON(TINYMAN_PRICES);
   const price = Number(prices?.[ALPHA_ID]?.price);
   if (!(alpha > 0) || !(price > 0)) throw new Error('no stake or price');
-  const after = new Date((nowSec - 7 * 86400) * 1000).toISOString();
+  const after = new Date((nowSec - 30 * 86400) * 1000).toISOString();
   const txns = [];
   let next = '';
   for (let page = 0; page < 4; page++) {
@@ -70,9 +70,9 @@ export async function alphaStakeTotal(nowSec) {
     next = `&next=${j['next-token']}`;
   }
   if (next !== null) throw new Error('incomplete');
-  const fees7 = tallyFeesIn(txns, ALPHA_STAKE);
+  const fees30 = tallyFeesIn(txns, ALPHA_STAKE);
   const usd = alpha * price;
-  return { alpha, usd, fees7, rate: (fees7 * STAKER_SHARE * 365) / 7 / usd, at: nowSec };
+  return { alpha, usd, fees30, d: 30, rate: (fees30 * STAKER_SHARE * 365) / 30 / usd, at: nowSec };
 }
 
 
@@ -255,7 +255,7 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
   const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact.all && D.pact?.farms !== undefined && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && D.alpha.open && nowSec - D.alpha.at < 24 * 3600);
-  const stakeDue = !(D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
+  const stakeDue = !(D.alphaStake?.d === 30 && D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
   const hayFeesDue = !(D.hayFees?.d === 30 && D.hayFees?.at && nowSec - D.hayFees.at < 24 * 3600);
   const feesDue = !tinyDue && D.tiny?.list && !(D.tinyRates?.at && D.tinyRates.v === 3 && nowSec - D.tinyRates.at < 20 * 3600);
   if (!smallDue && !tinyDue && !alphaDue && !stakeDue && !hayFeesDue && !feesDue) return 'fresh';
