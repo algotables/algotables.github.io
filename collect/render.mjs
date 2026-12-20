@@ -307,6 +307,20 @@ const capHtml = (caption) => {
   if (text.length < 90 || at < 20) return text;
   return `${text.slice(0, at + 1)}<details class="more"><summary>More</summary>${text.slice(at + 2)}</details>`;
 };
+// A day-by-day chart with range buttons: a range appears once there are more days of readings than it covers
+// (7d after a week, 30d after a month and so on); "All" is always there. With nothing shorter than All, just the chart.
+export function dayRanges(rows, draw, group) {
+  const figs = [[7, '7d'], [30, '30d'], [60, '60d'], [90, '90d'], [180, '180d'], [365, '1y']]
+    .filter(([n]) => rows.length > n)
+    .map(([n, label]) => [label, draw(rows.slice(-n))])
+    .filter(([, h]) => h);
+  const all = draw(rows);
+  if (!figs.length || !all) return all;
+  figs.push(['All', all]);
+  const buttons = figs.map(([label]) => `<button type="button" data-group="${group}" data-r="${label}"${label === 'All' ? ' aria-pressed="true"' : ''}>${label}</button>`).join('');
+  return `<div class="range-tabs" role="group" aria-label="Range">${buttons}</div>\n${figs.map(([label, h]) => `<div class="range" data-group="${group}" data-r="${label}"${label === 'All' ? '' : ' hidden'}>${h}</div>`).join('\n')}`;
+}
+
 export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = true, fmt = compact }) {
   const W = 720;
   const H = 260;
@@ -1519,7 +1533,7 @@ function defiPage({ d, meta }) {
   const mark = (x, i) => (x.day.endsWith('-01') || i === 0 ? dayLabel(x.day) : '');
   // A history is charted only when it ends higher than it began; otherwise the headline figure stands alone.
   const chart = (rows, aria, what, caption) => (rows.length >= 3 && rows[rows.length - 1].value >= rows[0].value
-    ? barChart({ rows, value: (x) => x.value, xLabel: mark, tip: (x) => `${dayLabel(x.day)}: ${cash(x.value)} ${what}`, aria, labelLast: true, fmt: cash, caption })
+    ? barChart({ rows, value: (x) => x.value, xLabel: rows.length <= 31 ? (x, i) => (i % 7 === 0 ? dayLabel(x.day) : '') : mark, tip: (x) => `${dayLabel(x.day)}: ${cash(x.value)} ${what}`, aria, labelLast: true, fmt: cash, caption })
     : '');
   const stats = [
     [d.tvl ? cash(d.tvl) : '—', 'Locked in DeFi', gr(d.tvlGrowth.d30) ? `${gr(d.tvlGrowth.d30)} in 30 days` : ''],
@@ -1532,7 +1546,7 @@ function defiPage({ d, meta }) {
     { key: 'category', label: 'Kind', fmt: (v) => (v ? esc(v) : '—'), phone: false },
     { key: 'tvl', label: 'Locked on Algorand', num: true, fmt: (v) => `$${n0(v)}` },
   ];
-  const tvlChart = chart(d.tvlSeries, 'Value locked in Algorand DeFi each day', 'locked in Algorand DeFi', 'Value locked in the protocols listed below, one reading a day since this page began.');
+  const tvlChart = dayRanges(d.tvlSeries ?? [], (rows) => chart(rows, 'Value locked in Algorand DeFi each day', 'locked in Algorand DeFi', `Value locked in the protocols listed below, one reading a day${rows === d.tvlSeries ? ' since this page began' : ''}.`), 'defi');
   const body = `
 ${pageHero('DEFI · VALUE LOCKED', 'DeFi', 'Real money working on Algorand: the value locked in its protocols, the dollars moving as stablecoins and the apps that hold them.', stats)}
 ${tvlChart ? `<h2>Value locked</h2>\n${tvlChart}` : ''}
@@ -1908,7 +1922,7 @@ function bonfirePage({ bl, meta }) {
   const burned30 = before && algoRow && algoRow[4] > before.algo ? algoRow[4] - before.algo : null;
   const chart = days.length >= 2
     ? `<h2>Over time</h2>
-${barChart({ rows: days, value: (d) => d.value, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, fmt: algoTick, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(days[0].day)}. It moves with prices and pool depth as well as with new burns.` })}`
+${dayRanges(days, (rows) => barChart({ rows, value: (d) => d.value, xLabel: (d, i) => (rows.length <= 31 ? (i % 7 === 0 ? dayLabel(d.day) : '') : mark(d, i)), tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, fmt: algoTick, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(rows[0].day)}. It moves with prices and pool depth as well as with new burns.` }), 'burn')}`
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
 ${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[mvAlgo(bl.valueAlgo, 'c'), 'Burned, all tokens', 'valued like holdings'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [mvAlgo(algoRow[4], 'c'), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} in pools`] : null, burned30 ? [mvAlgo(burned30, 'c'), 'ALGO burned, last 30 days', 'from the daily readings'] : null].filter(Boolean))}

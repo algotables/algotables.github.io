@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { emptyChain, addBlock, thinSamples, proposersSince, pruneTracking } from './chain.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { backfillCeiling } from './lib.mjs';
-import { renderSite, table, barChart, accountHref, stepStatus } from './render.mjs';
+import { renderSite, table, barChart, dayRanges, accountHref, stepStatus } from './render.mjs';
 import { verify } from './verify.mjs';
 import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, burnedOver, BURN } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
@@ -311,6 +311,17 @@ assert(table('k', [{ key: 'net', label: 'Net', num: true }], [{ net: 1 }]).inclu
   const svg = barChart({ rows, value: (r) => r.v, xLabel: () => '', tip: () => '', aria: 'a', caption: 'c' });
   const label = svg.match(/<text class="label" x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([^<]+)<\/text><\/svg>/);
   assert(label && label[3] === '21.16M' && Number(label[2]) <= 24 - 8 && Number(label[1]) + (6 * 7.4) / 2 <= 720 - 16 && /<line class="leader" [^>]+\/><text class="label"/.test(svg), `the chart's value label clears its neighbours, with a line to its column: ${label?.[0]}`);
+  {
+    // Range buttons appear only once there are more days than the range covers; "All" is always there with them.
+    const mk = (n) => Array.from({ length: n }, (_, k) => ({ v: k + 1 }));
+    const draw = (rows) => barChart({ rows, value: (r) => r.v, xLabel: () => '', tip: () => '', aria: `a${rows.length}`, caption: 'c' });
+    const r5 = dayRanges(mk(5), draw, 'g');
+    const r8 = dayRanges(mk(8), draw, 'g');
+    const r40 = dayRanges(mk(40), draw, 'g');
+    assert(!r5.includes('range-tabs') && r5.includes('aria-label="a5"'), 'five days of readings: just the chart, no range buttons');
+    assert(r8.includes('data-r="7d"') && r8.includes('data-r="All"') && !r8.includes('data-r="30d"') && r8.includes('aria-label="a7"') && r8.includes('aria-label="a8"'), 'eight days: 7d and All');
+    assert(r40.includes('data-r="30d"') && !r40.includes('data-r="60d"') && /data-r="All" aria-pressed="true"/.test(r40) && /data-r="7d" hidden/.test(r40), '40 days: 7d, 30d and All, All showing');
+  }
   const svgLone = barChart({ rows: [{ v: 3 }, { v: 9 }, { v: 1 }, { v: 2 }], value: (r) => r.v, xLabel: () => '', tip: () => '', aria: 'a', caption: 'c' });
   const lone = svgLone.match(/<text class="label" x="[\d.]+" y="([\d.]+)"/);
   assert(lone && Number(lone[1]) === 224 - 40 - 8 && !svgLone.includes('leader'), `with room, the label sits just over its own column: ${lone?.[0]}`);

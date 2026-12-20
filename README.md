@@ -14,7 +14,7 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Flows**: where ALGO and USDC moved, by window.
 - **Compare**: post-quantum status, cost and time to final on Algorand next to Bitcoin, Ethereum and Solana, and what banks and apps charge to send money abroad.
 - **Builders**: how many open-source projects tagged algorand were updated on GitHub this month, the teams shipping (Algorand, TxnLab, Pera, Akita Labs, Galaxy Pay, Folks Finance, GoPlausible, Tinyman) and their busiest projects.
-- **DeFi**: value locked on Algorand, counted from the protocols themselves (chain and each protocol's own API).
+- **DeFi**: value locked on Algorand, counted from the protocols themselves (chain and each protocol's own API). Its chart, like Bonfire's, gets range buttons (7d, 30d, 60d, 90d, 180d, 1y, All) that appear as the daily history grows past each range.
 - **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins. Candles come from Binance, or Coinbase for coins Binance doesn't list, with older days from Gate.io for coins their exchange listed recently (read once per coin).
 - **Earn**: staking, lending, pools (Pact, Tinyman, Lofty) and Alpha Arcade market making, each rate measured from the chain or Pact's fees, each row linking to the matching Haystack page. It also holds Folks Finance's full pool table (deposits, borrows, utilisation, rates), USDC supply and their daily history.
 - **Bonfire**: burn pools and burn lists.
