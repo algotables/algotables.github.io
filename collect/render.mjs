@@ -1644,17 +1644,17 @@ function propertiesPage({ l, meta }) {
   ].filter(Boolean);
   const columns = [
     { key: 'addr', label: 'Property', html: (x) => `${x.asset ? `<a class="tok" href="../token/${x.asset}/">${esc(x.addr ?? '—')}</a>` : `<strong>${esc(x.addr ?? '—')}</strong>`}<span class="muted sub">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.type ? ` · ${esc(x.type)}` : ''}</span>`, sort: (x) => x.addr ?? '' },
-    { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
-    { key: 'rent', label: 'Rent a month', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
-    { key: 'yieldPct', label: 'Projected yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—') },
-    { key: 'avgYield', label: 'Average yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
-    { key: 'curYield', label: 'Current yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
     { key: 'price', label: 'Token price', num: true, fmt: (v) => (v > 0 ? `$${n2(v)}` : '—') },
     { key: 'backZillow', label: 'Zillow value per $1', num: true, fmt: (v) => (v != null ? `$${n2(v)}` : '—') },
     { key: 'yieldAtPrice', label: 'Yield at price', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
     { key: 'askTok', label: 'Tokens for sale', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
+    { key: 'avgYield', label: 'Average yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
+    { key: 'curYield', label: 'Current yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—'), phone: false },
+    { key: 'yieldPct', label: 'Projected yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—'), phone: false },
     { key: 'gross', label: 'Gross rent yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—'), phone: false },
-    { key: 'zest', label: 'Zillow estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
+    { key: 'rent', label: 'Rent a month', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+    { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+    { key: 'zest', label: 'Zillow estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'zrent', label: 'Zillow rent estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'pool', label: 'Pool', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
   ];
