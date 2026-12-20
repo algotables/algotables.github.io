@@ -1649,6 +1649,10 @@ function propertiesPage({ l, meta }) {
     { key: 'yieldPct', label: 'Projected yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—') },
     { key: 'avgYield', label: 'Average yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
     { key: 'curYield', label: 'Current yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
+    { key: 'price', label: 'Token price', num: true, fmt: (v) => (v > 0 ? `$${n2(v)}` : '—') },
+    { key: 'backZillow', label: 'Zillow value per $1', num: true, fmt: (v) => (v != null ? `$${n2(v)}` : '—') },
+    { key: 'yieldAtPrice', label: 'Yield at price', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
+    { key: 'askTok', label: 'Tokens for sale', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
     { key: 'gross', label: 'Gross rent yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—'), phone: false },
     { key: 'zest', label: 'Zillow estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
     { key: 'zrent', label: 'Zillow rent estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
@@ -1659,7 +1663,7 @@ ${pageHero('PROPERTIES · ON ALGORAND', 'Properties', 'Rental homes owned as Alg
 <label class="search-label" for="property-search">Find a property</label>
 <input id="property-search" class="search" type="search" placeholder="Address, city or state" data-filter="properties" autocomplete="off">
 ${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' }, star: (x) => `h:${x.id}` })}
-${howFold(`<p>Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Average yield and current yield are the two figures on each property's own Lofty page${l.yieldReadOn ? `, read on ${esc(l.yieldReadOn)}` : ''}: the average over its whole life, and the current one, exactly as Lofty shows them. Gross rent yield is a year of rent over the total investment, calculated here. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>.</p>`)}
+${howFold(`<p>Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Average yield and current yield are the two figures on each property's own Lofty page${l.yieldReadOn ? `, read on ${esc(l.yieldReadOn)}` : ''}: the average over its whole life, and the current one, exactly as Lofty shows them. Gross rent yield is a year of rent over the total investment, calculated here. Token price is the lowest price anyone is asking right now (the price shown on Lofty's own page can be lower, because it follows trades). Tokens for sale counts every token on offer, at that price or higher. \"Value per $1\" is the home's value divided by its tokens, divided by that price: the value is Lofty's total investment or Zillow's estimate, and is not reduced for any loan on the property. Yield at price is Lofty's projected yearly cash flow per token over the price. A loan on a property adds risk, a Zillow estimate can be well off, and a low price on only a few tokens is not a deal you can size up. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>.</p>`)}
 <p class="downloads">Download: <a href="../data/properties.json">JSON</a></p>`;
   return page({ title: 'Properties · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Properties', body, meta });
 }
@@ -1674,6 +1678,12 @@ function propertyBits(x) {
     x.yieldPct > 0 ? tile('Projected rental yield', `${n1(x.yieldPct)}%`, 'a projection, a year') : null,
     x.avgYield != null ? tile('Average rental yield', `${n1(x.avgYield)}%`, "Lofty's figure, its whole life") : null,
     x.curYield != null ? tile('Current rental yield', `${n1(x.curYield)}%`, "Lofty's figure, current") : null,
+    x.price > 0 ? tile('Token price', `$${n2(x.price)}`, x.askTok > 0 ? `${n0(x.askTok)} tokens for sale${x.askHi > x.price ? `, asking $${n2(x.price)} to $${n2(x.askHi)}` : ''}${x.bid > 0 ? `; best bid $${n2(x.bid)}` : ''}` : "the lowest price asked") : null,
+    x.sharePct > 0 ? tile('One token is', `${Number(x.sharePct.toPrecision(2))}%`, 'of the property') : null,
+    x.backLofty != null ? tile('Lofty value per $1', `$${n2(x.backLofty)}`, `$${n2(x.valLofty)} of total investment a token, behind $1`) : null,
+    x.backZillow != null ? tile('Zillow value per $1', `$${n2(x.backZillow)}`, `$${n2(x.valZillow)} of Zillow estimate a token, behind $1`) : null,
+    x.yieldAtPrice != null ? tile('Yield at today’s price', `${n1(x.yieldAtPrice)}%`, "Lofty's projected cash flow per token ÷ price") : null,
+    x.rentVsZillow != null ? tile('Rent against Zillow', `${n0(x.rentVsZillow)}%`, "Lofty's rent ÷ Zillow's rent estimate") : null,
     x.gross > 0 ? tile('Gross rent yield', `${n1(x.gross)}%`, "a year's rent ÷ total investment") : null,
     x.zmulti ? tile('Zillow estimate', '—', 'a multi-family building: Zillow has no single estimate') : null,
     x.zest > 0 ? tile('Zillow estimate', `$${compact(x.zest)}`, (x.znote ? `${x.znote}. ` : '') + (x.sale > 0 ? `Lofty's price $${compact(x.sale)}` : "Zillow's figure")) : null,

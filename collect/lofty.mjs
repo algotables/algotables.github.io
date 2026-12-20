@@ -97,6 +97,26 @@ export function loftyYields(y) {
   return { avgYield: ok(y.avg), curYield: ok(y.cur) };
 }
 
+// What a token is backed by, from numbers anyone can check: the home's value divided by its tokens, against what a token costs now.
+// The value is Lofty's total investment or Zillow's estimate, and is not reduced for any loan. Nothing here is a forecast.
+export function tokenValue(p, zest = null) {
+  const tokens = p.tokens > 0 ? p.tokens : null;
+  const price = p.ask > 0 ? p.ask : null; // the lowest price anyone is asking for a token right now
+  const valLofty = tokens && p.invested > 0 ? p.invested / tokens : null;
+  const valZillow = tokens && zest > 0 ? zest / tokens : null;
+  const flowTok = tokens && p.flow != null ? p.flow / tokens : null;
+  return {
+    price,
+    sharePct: tokens ? 100 / tokens : null, // the share of the home one token is
+    valLofty,
+    valZillow,
+    backLofty: price && valLofty != null ? valLofty / price : null,
+    backZillow: price && valZillow != null ? valZillow / price : null,
+    flowTok,
+    yieldAtPrice: price && flowTok != null ? (flowTok / price) * 100 : null,
+  };
+}
+
 export function buildLofty(L, Z = null, Y = null) {
   if (!L?.at || !L.props?.length) return null;
   const poolOf = new Map(L.pools.map((p) => [p.property, p]));
@@ -108,7 +128,7 @@ export function buildLofty(L, Z = null, Y = null) {
     const multi = ok && /MULTI/i.test(z.type ?? '');
     const zz = multi ? { zmulti: true } : ok ? { zest: z.zest, zrent: z.rentZ, zurl: z.url, zat: z.at, znote: z.note ?? null } : {};
     const gross = p.rent > 0 && p.invested > 0 ? (p.rent * 12 * 100) / p.invested : null;
-    return { ...p, ...zz, ...loftyYields(Y?.rows?.[p.slug]), gross, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
+    return { ...p, ...zz, ...loftyYields(Y?.rows?.[p.slug]), ...tokenValue(p, zz.zest), rentVsZillow: p.rent > 0 && zz.zrent > 0 ? (p.rent / zz.zrent) * 100 : null, gross, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
   })
     .sort((a, b) => (b.invested ?? 0) - (a.invested ?? 0));
   const invested = rows.reduce((s, r) => s + (r.invested ?? 0), 0);
