@@ -1964,7 +1964,7 @@ if (first) {
               if (!(btc > 0 && baseBtc > 0)) continue;
               change = now / base / (btc / baseBtc) - 1;
             }
-            put(tr.cells[col[w]], change, signed(change, w === '1h' ? 2 : 1));
+            put(tr.cells[col[w]], change, signed(change, 2));
           }
         }
       }

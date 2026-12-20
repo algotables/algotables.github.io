@@ -1111,7 +1111,7 @@ function marketsPage({ mk, meta }) {
   const coinCell = (x) => `<span class="name">${esc(x.name)}</span><span class="muted sub">${esc(x.symbol)}</span>`;
   const price = (v) => (v >= 100 ? `$${n0(v)}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
   const phoneShown = new Set(['24h', '30d', '1y']);
-  const changeCols = (of) => mk.windows.map((w) => ({ key: w, label: w, num: true, fmt: arrowed(w === '1h' ? 2 : 1), tone: true, value: (x) => x[of][w], phone: phoneShown.has(w) }));
+  const changeCols = (of) => mk.windows.map((w) => ({ key: w, label: w, num: true, fmt: arrowed(2), tone: true, value: (x) => x[of][w], phone: phoneShown.has(w) }));
   const rows = mk.rows.map((x) => ({ ...x, mark: x.id === 'algorand' }));
   const usdCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, { key: 'price', label: 'Price', num: true, fmt: price, phone: false }, ...changeCols('usd')];
   const btcUsd = mk.rows.find((x) => x.id === 'bitcoin')?.price;
