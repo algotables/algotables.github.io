@@ -1172,7 +1172,8 @@ function statusPage({ health, meta }) {
     { key: 'name', label: 'Part' },
     { key: 'status', label: 'Status' },
     { key: 'ok', label: 'Last read', num: true, html: (x) => (x.ok ? `${esc(agoShort(x.ok, now))}<span class="muted sub">${esc(utc(x.ok))}</span>` : '—'), value: (x) => x.ok ?? 0 },
-    { key: 'error', label: 'Note', wrap: true, phone: false, html: (x) => (x.status === 'Working' ? '' : esc(x.error ?? '')) },
+    // The note column only appears when a part has something to say (not working, paused or stale).
+    ...(rows.some((x) => x.status !== 'Working' && x.error) ? [{ key: 'error', label: 'Note', wrap: true, phone: false, html: (x) => (x.status === 'Working' ? '' : esc(x.error ?? '')) }] : []),
   ];
   const p = health.progress;
   const todo = [
