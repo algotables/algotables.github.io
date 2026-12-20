@@ -3,8 +3,8 @@
 // way, and the time-window links carry it to the other windows.
 // Moving between the pages of one section (time windows, ALGO and USDC, Pools and Liquidations) swaps the new page's
 // content in and leaves the scroll where it is, instead of loading a whole new page.
-// A price's colour flash: green or red against the price at the last flash, fading to plain over about 6 seconds.
-const CYCLE = 15_000; // a price is redrawn once per cycle: flash and fade for about 6 seconds, then plain and still
+// A price's colour flash: green or red against the price at the last flash, fading to plain over about 3 seconds.
+const CYCLE = 15_000; // a price is redrawn once per cycle: flash and fade for about 3 seconds, then plain and still
 const FLASH_GAP = 10_000; // a guard so two flashes never overlap
 // The numbers on the page, keyed so they can be matched after a data swap: tiles and headline stats by their label,
 // table cells by table, row name and column. A changed number flashes green or red (up or down) like the ALGO price, or blue when it isn't a plain number.
@@ -313,7 +313,7 @@ function swapPage(doc, main, href, push, top) {
       const pe = ticker.querySelector('.tk-price');
       const gone = Date.now() - Number(pe?.dataset.ft);
       bar.append(ticker);
-      if (pe && (pe.classList.contains('flash-up') || pe.classList.contains('flash-down')) && gone >= 0 && gone < 6400) pe.style.animationDelay = `-${gone}ms`;
+      if (pe && (pe.classList.contains('flash-up') || pe.classList.contains('flash-down')) && gone >= 0 && gone < 3200) pe.style.animationDelay = `-${gone}ms`;
     }
     if (toggle && bar) bar.append(toggle);
     keepMenuPlace(menuAt);

@@ -213,15 +213,15 @@ tr.mark td.pin { background: color-mix(in srgb, var(--series-1) 9%, var(--surfac
 
 td.up { color: var(--up); --rest: var(--up); }
 td.down { color: var(--down); --rest: var(--down); }
-td.flash-up { animation: flash-up 6.4s linear; }
-td.flash-down { animation: flash-down 6.4s linear; }
-.tile .value.flash-up { animation: flash-up 6.4s linear; }
-.tile .value.flash-down { animation: flash-down 6.4s linear; }
-.tile .value.flash-chg, td.flash-chg { animation: flash-chg 6.4s linear; }
+td.flash-up { animation: flash-up 3.2s linear; }
+td.flash-down { animation: flash-down 3.2s linear; }
+.tile .value.flash-up { animation: flash-up 3.2s linear; }
+.tile .value.flash-down { animation: flash-down 3.2s linear; }
+.tile .value.flash-chg, td.flash-chg { animation: flash-chg 3.2s linear; }
 /* the headline figures are gradient text, so their flash is a glow rather than a colour */
-.ps .bv.flash-up { animation: glow-up 6.4s linear; }
-.ps .bv.flash-down { animation: glow-down 6.4s linear; }
-.ps .bv.flash-chg { animation: glow-chg 6.4s linear; }
+.ps .bv.flash-up { animation: glow-up 3.2s linear; }
+.ps .bv.flash-down { animation: glow-down 3.2s linear; }
+.ps .bv.flash-chg { animation: glow-chg 3.2s linear; }
 @keyframes glow-up { 0%, 100% { filter: none; } 8%, 35% { filter: drop-shadow(0 0 10px var(--up)); } }
 @keyframes glow-down { 0%, 100% { filter: none; } 8%, 35% { filter: drop-shadow(0 0 10px var(--down)); } }
 @keyframes glow-chg { 0%, 100% { filter: none; } 8%, 35% { filter: drop-shadow(0 0 10px #8ab4ff); } }
@@ -235,8 +235,8 @@ td.flash-down { animation: flash-down 6.4s linear; }
 .ticker .tk-price { padding: 1px 5px; border-radius: 5px; font-weight: 600; }
 .ticker .tk-change.up { color: var(--up); }
 .ticker .tk-change.down { color: var(--down); }
-.ticker .flash-up { animation: flash-up 6.4s linear; }
-.ticker .flash-down { animation: flash-down 6.4s linear; }
+.ticker .flash-up { animation: flash-up 3.2s linear; }
+.ticker .flash-down { animation: flash-down 3.2s linear; }
 @media (max-width: 520px) { .ticker { font-size: 0.85rem; } }
 .leave-veil { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(3px); }
 .leave-card { position: relative; width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 22px 22px 18px; text-align: center; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.4); }
