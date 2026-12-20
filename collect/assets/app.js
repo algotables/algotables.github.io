@@ -2183,6 +2183,8 @@ if (first) {
         by[r.id] = r;
         if (r.source === 'Binance') bySym[`${r.symbol}USDT`] = r.id;
       }
+      // ALGO takes the header's price straight away, so the row never shows the collector's older price while waiting for a beat.
+      paintCoin('algorand');
       const syms = Object.keys(bySym);
       if (!syms.length) return;
       let wait = 1000;
@@ -2197,7 +2199,9 @@ if (first) {
             const id = bySym[d?.s];
             const price = Number(d?.c);
             if (!id || !(price > 0) || (by[id].price > 0 && Math.abs(price / by[id].price - 1) > 0.5)) return;
+            const firstSeen = !(id in live);
             live[id] = price;
+            if (firstSeen) paintCoin(id); // a coin's first live price replaces the collector's at once
             if (Date.now() - lastPaint >= 2 * CYCLE) beat(); // fallback: the header's price beat normally drives this
           } catch { /* ignore a bad frame */ }
         };
