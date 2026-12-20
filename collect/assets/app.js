@@ -1989,7 +1989,7 @@ if (first) {
           for (const [w, k] of [['1h', 'price_change_percentage_1h_in_currency'], ['24h', 'price_change_percentage_24h_in_currency']]) if (typeof c[k] === 'number') ref[c.id][w] = c.current_price / (1 + c[k] / 100);
         }
         stamp = new Date().toLocaleTimeString();
-        if (Date.now() - lastApply >= CYCLE) apply();
+        if (Date.now() - lastApply >= 2 * CYCLE) apply(); // fallback: the header's price beat normally drives this
       } catch {
         // offline or rate limited: the next minute tries again
       }
@@ -2012,7 +2012,7 @@ if (first) {
           const id = bySym[d?.s];
           if (!id || !(price > 0)) return;
           fast[id] = price;
-          if (Date.now() - lastApply >= CYCLE) apply();
+          if (Date.now() - lastApply >= 2 * CYCLE) apply(); // fallback: the header's price beat normally drives this
         } catch { /* ignore a bad frame */ }
       };
       ws.onclose = () => {
@@ -2042,7 +2042,7 @@ if (first) {
         const bySymbol = Object.fromEntries((await res.json()).map((x) => [x.symbol, Number(x.price)]));
         for (const id of ids) if (bySymbol[pairs[id]] > 0) fast[id] = bySymbol[pairs[id]];
         stamp = new Date().toLocaleTimeString();
-        if (Date.now() - lastApply >= CYCLE) apply();
+        if (Date.now() - lastApply >= 2 * CYCLE) apply(); // fallback: the header's price beat normally drives this
       } catch {
         // blocked or offline: CoinGecko keeps the numbers moving
       }
@@ -2052,7 +2052,8 @@ if (first) {
       pullBinance();
     });
     const timers = [setInterval(pullGecko, 60_000), setInterval(pullBinance, 15_000)];
-    document.addEventListener('algo-price', () => { if (Date.now() - lastApply >= CYCLE) apply(); }, { signal: sig });
+    // The header's price beat redraws the table in the same moment, so the header and table prices flash together.
+    document.addEventListener('algo-price', () => apply(), { signal: sig });
     sig.addEventListener('abort', () => timers.forEach(clearInterval));
   }
 }
@@ -2135,6 +2136,13 @@ if (first) {
       if (all) set('fromAll', price / Math.max(all[0], price) - 1, arrow(price / Math.max(all[0], price) - 1));
     };
     let lastPaint = 0;
+    const beat = () => {
+      lastPaint = Date.now();
+      for (const k of Object.keys(live)) paintCoin(k);
+      resort();
+    };
+    // The header's price beat repaints the table in the same moment, so the header and table prices flash together.
+    document.addEventListener('algo-price', beat, { signal: sig });
     const resort = () => {
       const th = [...coinTable.tHead.rows[0].cells].find((h) => /^(ascending|descending)$/.test(h.getAttribute('aria-sort') ?? ''));
       if (th && th.dataset.key !== 'rank' && th.dataset.key !== 'name') sortTable(coinTable, th, th.getAttribute('aria-sort'));
@@ -2161,11 +2169,7 @@ if (first) {
             const price = Number(d?.c);
             if (!id || !(price > 0) || (by[id].price > 0 && Math.abs(price / by[id].price - 1) > 0.5)) return;
             live[id] = price;
-            if (Date.now() - lastPaint >= CYCLE) {
-              lastPaint = Date.now();
-              for (const k of Object.keys(live)) paintCoin(k);
-              resort();
-            }
+            if (Date.now() - lastPaint >= 2 * CYCLE) beat(); // fallback: the header's price beat normally drives this
           } catch { /* ignore a bad frame */ }
         };
         ws.onclose = () => { if (!sig.aborted) setTimeout(open, wait); wait = Math.min(wait * 2, 60_000); };
