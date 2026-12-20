@@ -211,8 +211,8 @@ tr.mark td.pin { background: color-mix(in srgb, var(--series-1) 9%, var(--surfac
 #lookup[data-address]:not(.ready) #lookup-out { min-height: 28rem; }
 
 
-td.up { color: var(--up); }
-td.down { color: var(--down); }
+td.up { color: var(--up); --rest: var(--up); }
+td.down { color: var(--down); --rest: var(--down); }
 td.flash-up { animation: flash-up 6.4s linear; }
 td.flash-down { animation: flash-down 6.4s linear; }
 .tile .value.flash-up { animation: flash-up 6.4s linear; }
@@ -225,11 +225,11 @@ td.flash-down { animation: flash-down 6.4s linear; }
 @keyframes glow-up { 0%, 100% { filter: none; } 8%, 35% { filter: drop-shadow(0 0 10px var(--up)); } }
 @keyframes glow-down { 0%, 100% { filter: none; } 8%, 35% { filter: drop-shadow(0 0 10px var(--down)); } }
 @keyframes glow-chg { 0%, 100% { filter: none; } 8%, 35% { filter: drop-shadow(0 0 10px #8ab4ff); } }
-@keyframes flash-chg { 0% { color: var(--ink); animation-timing-function: ease-out; } 8% { color: #8ab4ff; } 35% { color: #8ab4ff; animation-timing-function: ease-in-out; } 100% { color: var(--ink); } }
+@keyframes flash-chg { 0% { color: var(--rest, var(--ink)); animation-timing-function: ease-out; } 8% { color: #8ab4ff; } 35% { color: #8ab4ff; animation-timing-function: ease-in-out; } 100% { color: var(--rest, var(--ink)); } }
 /* The price flash is a colour change, not movement, so it stays on even when the system asks for less motion (Windows with animations off reports that). */
 /* A flash eases in over about half a second, holds, then eases out, so the colour never snaps. */
-@keyframes flash-up { 0% { color: var(--ink); animation-timing-function: ease-out; } 8% { color: var(--up); } 35% { color: var(--up); animation-timing-function: ease-in-out; } 100% { color: var(--ink); } }
-@keyframes flash-down { 0% { color: var(--ink); animation-timing-function: ease-out; } 8% { color: var(--down); } 35% { color: var(--down); animation-timing-function: ease-in-out; } 100% { color: var(--ink); } }
+@keyframes flash-up { 0% { color: var(--rest, var(--ink)); animation-timing-function: ease-out; } 8% { color: var(--up); } 35% { color: var(--up); animation-timing-function: ease-in-out; } 100% { color: var(--rest, var(--ink)); } }
+@keyframes flash-down { 0% { color: var(--rest, var(--ink)); animation-timing-function: ease-out; } 8% { color: var(--down); } 35% { color: var(--down); animation-timing-function: ease-in-out; } 100% { color: var(--rest, var(--ink)); } }
 .ticker { display: inline-flex; align-items: baseline; gap: 0.35em; font-size: 0.95rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ticker[hidden] { display: none; }
 .ticker .tk-price { padding: 1px 5px; border-radius: 5px; font-weight: 600; }
