@@ -113,6 +113,7 @@ export function tokenValue(p, zest = null) {
     backLofty: price && valLofty != null ? valLofty / price : null,
     backZillow: price && valZillow != null ? valZillow / price : null,
     flowTok,
+    flowMo: p.flow != null ? p.flow / 12 : null, // Lofty's projected yearly cash flow, as a month
     yieldAtPrice: price && flowTok != null ? (flowTok / price) * 100 : null,
   };
 }

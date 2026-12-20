@@ -662,7 +662,7 @@ const loftyFixture = await (async () => {
   assert(y.rows[0].avgYield === 8.06 && y.rows[0].curYield === 0 && y.rows[1].curYield === 154.41 && y.rows[1].avgYield === 3.54 && y.yieldReadOn === '2026-12-19' && y.medianAvgYield > 0, "Lofty's average and current yield are applied by slug, exactly as Lofty shows them");
   assert(buildLofty(L).rows[0].avgYield === null && loftyYields(undefined).curYield === null, 'without readings the yield columns stay empty');
   const tv = tokenValue({ tokens: 1000, invested: 100000, loan: 60000, flow: 5000, ask: 20, askTok: 50 }, 80000);
-  assert(tv.price === 20 && Math.abs(tv.sharePct - 0.1) < 1e-9 && tv.valLofty === 100 && tv.valZillow === 80 && tv.backLofty === 5 && tv.backZillow === 4 && Math.abs(tv.yieldAtPrice - 25) < 1e-9 , 'token value: share of the home after the loan against the price and yield at the price');
+  assert(tv.price === 20 && Math.abs(tv.sharePct - 0.1) < 1e-9 && tv.valLofty === 100 && tv.valZillow === 80 && tv.backLofty === 5 && tv.backZillow === 4 && Math.abs(tv.yieldAtPrice - 25) < 1e-9 && Math.abs(tv.flowMo - 5000 / 12) < 1e-9, 'token value: share of the home after the loan against the price and yield at the price');
   const tn = tokenValue({ tokens: 1000, invested: 100000, ask: 0 }, null);
   assert(tn.price === null && tn.backLofty === null && tn.backZillow === null && tn.yieldAtPrice === null, 'no price gives no value figure');
   return b;
