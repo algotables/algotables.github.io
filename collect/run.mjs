@@ -257,7 +257,7 @@ const cross = buildCross(Cx, {
   xalgo: ways.rows.find((r) => r.key === 'xalgo')?.staked && price.usd ? ways.rows.find((r) => r.key === 'xalgo').staked * price.usd : null,
   folks: lending?.totals ? lending.totals.deposits - lending.totals.borrowed : null,
 });
-const lofty = buildLofty(Lo, Zi, JSON.parse(await readFile(new URL('../registry/lofty-yields.json', import.meta.url), 'utf8').catch(() => 'null')));
+const lofty = buildLofty(Lo, Zi, JSON.parse(await readFile(new URL('../registry/lofty-yields.json', import.meta.url), 'utf8').catch(() => 'null')), JSON.parse(await readFile(new URL('../registry/lofty-cashflow.json', import.meta.url), 'utf8').catch(() => 'null')));
 const defi = buildDefi(Df, Mk, {
   lofty: lofty?.invested ?? null,
   reti: reti?.summary?.staked && price.usd ? reti.summary.staked * price.usd : null,

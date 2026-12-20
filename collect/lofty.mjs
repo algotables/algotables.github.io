@@ -99,12 +99,14 @@ export function loftyYields(y) {
 
 // What a token is backed by, from numbers anyone can check: the home's value divided by its tokens, against what a token costs now.
 // The value is Lofty's total investment or Zillow's estimate, and is not reduced for any loan. Nothing here is a forecast.
-export function tokenValue(p, zest = null) {
+export function tokenValue(p, zest = null, cash = null) {
   const tokens = p.tokens > 0 ? p.tokens : null;
   const price = p.ask > 0 ? p.ask : null; // the lowest price anyone is asking for a token right now
   const valLofty = tokens && p.invested > 0 ? p.invested / tokens : null;
   const valZillow = tokens && zest > 0 ? zest / tokens : null;
-  const flowTok = tokens && p.flow != null ? p.flow / tokens : null;
+  // Lofty's page: what it pays investors a month right now (its net monthly cash flow, or $0 when the home is not paying rent).
+  const payMo = cash && Number.isFinite(cash.pay) ? cash.pay : null;
+  const payTok = tokens && payMo != null ? (payMo * 12) / tokens : null;
   return {
     price,
     sharePct: tokens ? 100 / tokens : null, // the share of the home one token is
@@ -112,13 +114,13 @@ export function tokenValue(p, zest = null) {
     valZillow,
     backLofty: price && valLofty != null ? valLofty / price : null,
     backZillow: price && valZillow != null ? valZillow / price : null,
-    flowTok,
-    flowMo: p.flow != null ? p.flow / 12 : null, // Lofty's projected yearly cash flow, as a month
-    yieldAtPrice: price && flowTok != null ? (flowTok / price) * 100 : null,
+    payMo,
+    notPaying: cash ? Boolean(cash.notPaying) : null,
+    yieldAtPrice: price && payTok != null ? (payTok / price) * 100 : null,
   };
 }
 
-export function buildLofty(L, Z = null, Y = null) {
+export function buildLofty(L, Z = null, Y = null, C = null) {
   if (!L?.at || !L.props?.length) return null;
   const poolOf = new Map(L.pools.map((p) => [p.property, p]));
   const rows = L.props.map((p) => {
@@ -129,7 +131,7 @@ export function buildLofty(L, Z = null, Y = null) {
     const multi = ok && /MULTI/i.test(z.type ?? '');
     const zz = multi ? { zmulti: true } : ok ? { zest: z.zest, zrent: z.rentZ, zurl: z.url, zat: z.at, znote: z.note ?? null } : {};
     const gross = p.rent > 0 && p.invested > 0 ? (p.rent * 12 * 100) / p.invested : null;
-    return { ...p, ...zz, ...loftyYields(Y?.rows?.[p.slug]), ...tokenValue(p, zz.zest), rentVsZillow: p.rent > 0 && zz.zrent > 0 ? (p.rent / zz.zrent) * 100 : null, gross, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
+    return { ...p, ...zz, ...loftyYields(Y?.rows?.[p.slug]), ...tokenValue(p, zz.zest, C?.rows?.[p.slug]), rentVsZillow: p.rent > 0 && zz.zrent > 0 ? (p.rent / zz.zrent) * 100 : null, gross, pool: q?.usd ?? null, poolId: q?.id ?? null, usdSide: q?.usdSide ?? null, apyUsd: q && (q.apyUsd30 ?? q.apyUsd7) != null ? (q.apyUsd30 ?? q.apyUsd7) / 100 : null };
   })
     .sort((a, b) => (b.invested ?? 0) - (a.invested ?? 0));
   const invested = rows.reduce((s, r) => s + (r.invested ?? 0), 0);

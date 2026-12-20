@@ -1648,24 +1648,19 @@ function propertiesPage({ l, meta }) {
     { key: 'price', label: 'Token price', num: true, fmt: (v) => (v > 0 ? `$${n2(v)}` : '—') },
     { key: 'backZillow', label: 'Zillow value per $1', num: true, fmt: (v) => (v != null ? `$${n2(v)}` : '—') },
     { key: 'yieldAtPrice', label: 'Yield at price', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
-    { key: 'askTok', label: 'Tokens for sale', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
-    { key: 'avgYield', label: 'Average yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
+    { key: 'avgYield', label: 'Average yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') , phone: false },
     { key: 'curYield', label: 'Current yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—'), phone: false },
-    { key: 'yieldPct', label: 'Projected yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—'), phone: false },
-    { key: 'gross', label: 'Gross rent yield', num: true, fmt: (v) => (v > 0 ? `${n1(v)}%` : '—'), phone: false },
-    { key: 'flowMo', label: 'Cash flow a month', num: true, fmt: (v) => (v != null ? `${v < 0 ? '−' : ''}$${n0(Math.abs(v))}` : '—'), phone: false },
-    { key: 'rent', label: 'Rent a month', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+    { key: 'payMo', label: 'Cash flow a month', num: true, fmt: (v) => (v != null ? `$${n0(v)}` : '—'), phone: false },
+    { key: 'askTok', label: 'Tokens for sale', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
     { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
     { key: 'zest', label: 'Zillow estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
-    { key: 'zrent', label: 'Zillow rent estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
-    { key: 'pool', label: 'Pool', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
   ];
   const body = `
 ${pageHero('PROPERTIES · ON ALGORAND', 'Properties', 'Rental homes owned as Algorand tokens, each one paying its share of the rent.', stats)}
 <label class="search-label" for="property-search">Find a property</label>
 <input id="property-search" class="search" type="search" placeholder="Address, city or state" data-filter="properties" autocomplete="off">
 ${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' }, star: (x) => `h:${x.id}` })}
-${howFold(`<p>Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Average yield and current yield are the two figures on each property's own Lofty page${l.yieldReadOn ? `, read on ${esc(l.yieldReadOn)}` : ''}: the average over its whole life, and the current one, exactly as Lofty shows them. Gross rent yield is a year of rent over the total investment, calculated here. Token price is the lowest price anyone is asking right now (the price shown on Lofty's own page can be lower, because it follows trades). Tokens for sale counts every token on offer, at that price or higher. \"Value per $1\" is the home's value divided by its tokens, divided by that price: the value is Lofty's total investment or Zillow's estimate, and is not reduced for any loan on the property. Cash flow a month is Lofty's projected yearly cash flow divided by 12, after the costs it lists; Lofty's own page can differ by a small amount. Yield at price is Lofty's projected yearly cash flow per token over the price. A loan on a property adds risk, a Zillow estimate can be well off, and a low price on only a few tokens is not a deal you can size up. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>.</p>`)}
+${howFold(`<p>Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Average yield and current yield are the two figures on each property's own Lofty page${l.yieldReadOn ? `, read on ${esc(l.yieldReadOn)}` : ''}: the average over its whole life, and the current one, exactly as Lofty shows them. Gross rent yield is a year of rent over the total investment, calculated here. Token price is the lowest price anyone is asking right now (the price shown on Lofty's own page can be lower, because it follows trades). Tokens for sale counts every token on offer, at that price or higher. \"Value per $1\" is the home's value divided by its tokens, divided by that price: the value is Lofty's total investment or Zillow's estimate, and is not reduced for any loan on the property. Cash flow a month is what Lofty's own page shows under Financials, read by hand on the date above: its net monthly cash flow, or $0 when the home is not paying rent right now. Yield at price is that cash flow for a year, per token, over the token price. A loan on a property adds risk, a Zillow estimate can be well off, and a low price on only a few tokens is not a deal you can size up. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>.</p>`)}
 <p class="downloads">Download: <a href="../data/properties.json">JSON</a></p>`;
   return page({ title: 'Properties · ALGO Tables', description: 'Tokenised rental property on Algorand: every Lofty property with its total investment, monthly rent and projected yield.', depth: 1, active: 'Properties', body, meta });
 }
@@ -1677,7 +1672,7 @@ function propertyBits(x) {
   const tiles = [
     x.invested > 0 ? tile('Total investment', `$${compact(x.invested)}`, 'what Lofty raised for it') : null,
     x.rent > 0 ? tile('Rent a month', `$${n0(x.rent)}`, "Lofty's figure") : null,
-    x.flowMo != null ? tile('Cash flow a month', `${x.flowMo < 0 ? '−' : ''}$${n0(Math.abs(x.flowMo))}`, "Lofty's projected yearly cash flow ÷ 12, after its listed costs") : null,
+    x.payMo != null ? tile('Cash flow a month', `$${n0(x.payMo)}`, x.notPaying ? 'not paying rent right now, per Lofty' : "Lofty's net monthly cash flow") : null,
     x.yieldPct > 0 ? tile('Projected rental yield', `${n1(x.yieldPct)}%`, 'a projection, a year') : null,
     x.avgYield != null ? tile('Average rental yield', `${n1(x.avgYield)}%`, "Lofty's figure, its whole life") : null,
     x.curYield != null ? tile('Current rental yield', `${n1(x.curYield)}%`, "Lofty's figure, current") : null,

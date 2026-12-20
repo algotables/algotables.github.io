@@ -1,0 +1,474 @@
+{
+ "_about": "What each Lofty property's own page shows under Financials (monthly rent, monthly expenses, and the net cash flow, or $0 paid to investors when it is not paying rent right now), read by hand one page at a time on the date below. The collector applies this file and makes no requests.",
+ "readOn": "2026-12-19",
+ "rows": {
+  "Tepuy-Juan-Dolio-102-B_Juan-Dolio-San Pedro de Macorís-21000": {
+   "rent": 1348.24,
+   "exp": 1339.19,
+   "pay": 9.05,
+   "notPaying": false
+  },
+  "9-Country-Club-Ln-N_Briarcliff-Manor-NY-10510": {
+   "rent": 11125.65,
+   "exp": 11125.65,
+   "pay": 0,
+   "notPaying": true
+  },
+  "1190-Ridgetop-Ave_Las-Cruces-NM-88001": {
+   "rent": 1154.62,
+   "exp": 544.21,
+   "pay": 610.41,
+   "notPaying": false
+  },
+  "4506-S-Fallwood-Ct_Columbia-MO-65203": {
+   "rent": 2039.58,
+   "exp": 62.5,
+   "pay": 1977.08,
+   "notPaying": false
+  },
+  "86-Madison-Ave_Albany-NY-12202": {
+   "rent": 9491.26,
+   "exp": 9491.26,
+   "pay": 0,
+   "notPaying": true
+  },
+  "84-Madison-Ave_Albany-NY-12202": {
+   "rent": 4111.24,
+   "exp": 4111.24,
+   "pay": 0,
+   "notPaying": true
+  },
+  "2208-Murray-Ave_Atlantic-City-NJ-08401": {
+   "rent": 2791.52,
+   "exp": 2791.52,
+   "pay": 0,
+   "notPaying": true
+  },
+  "6601-E-Hearn-Rd_Scottsdale-AZ-85254": {
+   "rent": 10352.82,
+   "exp": 9668.54,
+   "pay": 684.28,
+   "notPaying": false
+  },
+  "1048-Hilton-Rd_Cinnaminson-NJ-08077": {
+   "rent": 1578,
+   "exp": 62.5,
+   "pay": 1515.5,
+   "notPaying": false
+  },
+  "1317-South-Solano-Dr_Las-Cruces-NM-88001": {
+   "rent": 3806.66,
+   "exp": 3806.66,
+   "pay": 0,
+   "notPaying": true
+  },
+  "222-57th-St_Pittsburgh-PA-15201": {
+   "rent": 5170.22,
+   "exp": 3782.07,
+   "pay": 1388.15,
+   "notPaying": false
+  },
+  "323-E-9th-St_Davenport-IA-52803": {
+   "rent": 1525,
+   "exp": 1525,
+   "pay": 0,
+   "notPaying": true
+  },
+  "724-3rd-Ave_Watervliet-NY-12189": {
+   "rent": 1914.72,
+   "exp": 1914.72,
+   "pay": 0,
+   "notPaying": true
+  },
+  "29172-Oakwood-St_Inkster-MI-48141": {
+   "rent": 1200,
+   "exp": 1200,
+   "pay": 0,
+   "notPaying": true
+  },
+  "217-W-Stone-St_Gibsonburg-OH-43431": {
+   "rent": 1300,
+   "exp": 558.54,
+   "pay": 741.46,
+   "notPaying": false
+  },
+  "0-E-45Th-St_Jacksonville-FL-32208": {
+   "rent": 814.42,
+   "exp": 62.5,
+   "pay": 751.92,
+   "notPaying": false
+  },
+  "581-San-Francisco-St_Las-Cruces-NM-88001": {
+   "rent": 3400.61,
+   "exp": 3153.85,
+   "pay": 246.76,
+   "notPaying": false
+  },
+  "88-Madison-Ave_Albany-NY-12202": {
+   "rent": 16481.78,
+   "exp": 16481.78,
+   "pay": 0,
+   "notPaying": true
+  },
+  "110-Gardengate-Dr_Harvest-AL-35749": {
+   "rent": 1829.95,
+   "exp": 661.48,
+   "pay": 1168.47,
+   "notPaying": false
+  },
+  "723-12th-St_Moline-IL-61265": {
+   "rent": 1575,
+   "exp": 802.46,
+   "pay": 772.54,
+   "notPaying": false
+  },
+  "999-Canyon-Rd_Ogden-UT-84404": {
+   "rent": 2250,
+   "exp": 912.5,
+   "pay": 1337.5,
+   "notPaying": false
+  },
+  "5333-Ponte-Tresa-Dr_Austin-TX-78738": {
+   "rent": 3600,
+   "exp": 1678.5,
+   "pay": 1921.5,
+   "notPaying": false
+  },
+  "503-Colorado-Street-Unit-4_Lawrence-KS-66044": {
+   "rent": 2250,
+   "exp": 1442.24,
+   "pay": 807.76,
+   "notPaying": false
+  },
+  "3761-Jade-Ave_Las-Cruces-NM-88012": {
+   "rent": 3741.71,
+   "exp": 3385.15,
+   "pay": 356.56,
+   "notPaying": false
+  },
+  "217-McClallen-Dr_Killington-VT-05751": {
+   "rent": 4504.98,
+   "exp": 4504.98,
+   "pay": 0,
+   "notPaying": true
+  },
+  "333-Illinois-Ave_Lorain-Ohio-44052": {
+   "rent": 1444,
+   "exp": 1444,
+   "pay": 0,
+   "notPaying": true
+  },
+  "1411-Clarke-Ave-SW_Roanoke-VA-24016": {
+   "rent": 2800,
+   "exp": 2800,
+   "pay": 0,
+   "notPaying": true
+  },
+  "2221-E-Chase-St_Baltimore-MD-21213": {
+   "rent": 0,
+   "exp": 0,
+   "pay": 0,
+   "notPaying": true
+  },
+  "3427-Sturdevant-St_Davenport-IA-52806": {
+   "rent": 1110,
+   "exp": 1110,
+   "pay": 0,
+   "notPaying": true
+  },
+  "1821-Donetto-Dr_Leander-TX-78641": {
+   "rent": 3370,
+   "exp": 3370,
+   "pay": 0,
+   "notPaying": true
+  },
+  "5541-S-Peoria-St_Chicago-IL-60621": {
+   "rent": 2700,
+   "exp": 844.52,
+   "pay": 1855.48,
+   "notPaying": false
+  },
+  "172-OH-53_McCutchenville-OH-44844": {
+   "rent": 1266.8,
+   "exp": 1266.8,
+   "pay": 0,
+   "notPaying": true
+  },
+  "395-Main-St_Tiffin-OH-44883": {
+   "rent": 1500,
+   "exp": 1500,
+   "pay": 0,
+   "notPaying": true
+  },
+  "20-Sederholm-Path_Palm-Coast-FL-32164": {
+   "rent": 2100,
+   "exp": 1900,
+   "pay": 200,
+   "notPaying": false
+  },
+  "2305-N-156th-Pl_Shoreline-WA-98133": {
+   "rent": 6944.79,
+   "exp": 62.5,
+   "pay": 6882.29,
+   "notPaying": false
+  },
+  "8848-N-95th-St-K_Milwaukee-WI-53224": {
+   "rent": 1350,
+   "exp": 688.47,
+   "pay": 661.53,
+   "notPaying": false
+  },
+  "1415-Race-St_Cincinnati-OH-45202": {
+   "rent": 3966,
+   "exp": 1538.04,
+   "pay": 2427.96,
+   "notPaying": false
+  },
+  "800-Embassy-Drive-Unit-202_Austin-TX-78702": {
+   "rent": 2948.39,
+   "exp": 1970.65,
+   "pay": 977.74,
+   "notPaying": false
+  },
+  "2820-Rucker-Ave_Everett-WA-98201": {
+   "rent": 12500,
+   "exp": 5000,
+   "pay": 7500,
+   "notPaying": false
+  },
+  "51-St-Clair-St_Tiffin-OH-44883": {
+   "rent": 0,
+   "exp": 0,
+   "pay": 0,
+   "notPaying": true
+  },
+  "9901-E-Evans-Ave-Unit-4C_Aurora-CO-80247": {
+   "rent": 1595,
+   "exp": 566.76,
+   "pay": 1028.24,
+   "notPaying": false
+  },
+  "13596-SW-Mapleview-Ln_Tigard-Oregon-97224": {
+   "rent": 4256.86,
+   "exp": 62.5,
+   "pay": 4194.36,
+   "notPaying": false
+  },
+  "62-Liberty-St_Tiffin-OH-44883": {
+   "rent": 250,
+   "exp": 250,
+   "pay": 0,
+   "notPaying": true
+  },
+  "12615-Jackson-Ave_Grandview-MO-64030": {
+   "rent": 11422,
+   "exp": 10917.53,
+   "pay": 504.47,
+   "notPaying": false
+  },
+  "516-E-2nd-St_The-Dalles-OR-97058": {
+   "rent": 2500,
+   "exp": 561.03,
+   "pay": 1938.97,
+   "notPaying": false
+  },
+  "326-332-S-Alcott-St_Denver-CO-80219": {
+   "rent": 6040,
+   "exp": 5612.46,
+   "pay": 427.54,
+   "notPaying": false
+  },
+  "10828-Pluton-St_Norwalk-CA-90650": {
+   "rent": 5000,
+   "exp": 568.33,
+   "pay": 4431.67,
+   "notPaying": false
+  },
+  "363-Goldenview-Dr_Battle-Creek-MI-49014": {
+   "rent": 1769.33,
+   "exp": 62.5,
+   "pay": 1706.83,
+   "notPaying": false
+  },
+  "5604-Brownfield-Dr-(32-Units)_Lubbock-TX-79414": {
+   "rent": 13592.2,
+   "exp": 13592.2,
+   "pay": 0,
+   "notPaying": true
+  },
+  "8201-Madison-Ave_Cleveland-Ohio-44102": {
+   "rent": 2945.09,
+   "exp": 62.5,
+   "pay": 2882.59,
+   "notPaying": false
+  },
+  "8143-S-Sangamon-St_Chicago-IL-60620": {
+   "rent": 2798.5,
+   "exp": 2798.5,
+   "pay": 0,
+   "notPaying": true
+  },
+  "566-Nash-St_Akron-OH-44306": {
+   "rent": 973,
+   "exp": 973,
+   "pay": 0,
+   "notPaying": true
+  },
+  "7542-and-7656-S-Colfax-Ave_Chicago-IL-60649": {
+   "rent": 52009.56,
+   "exp": 0,
+   "pay": 52009.56,
+   "notPaying": false
+  },
+  "8202-Laurel-Ave_Raytown-MO-64138": {
+   "rent": 1550,
+   "exp": 1013.73,
+   "pay": 536.27,
+   "notPaying": false
+  },
+  "14720-Ohio-Ave_Cleveland-OH-44128": {
+   "rent": 1325,
+   "exp": 649.42,
+   "pay": 675.58,
+   "notPaying": false
+  },
+  "3976-Stillwood-Dr_Memphis-TN-38128": {
+   "rent": 1135,
+   "exp": 649.21,
+   "pay": 485.79,
+   "notPaying": false
+  },
+  "1677-Walker-Ave_Memphis-TN-38114": {
+   "rent": 1430,
+   "exp": 802.63,
+   "pay": 627.37,
+   "notPaying": false
+  },
+  "428-Cross-St_Akron-OH-44311": {
+   "rent": 3012.13,
+   "exp": 3012.13,
+   "pay": 0,
+   "notPaying": true
+  },
+  "1456-W-85th-St_Cleveland-OH-44102": {
+   "rent": 2245.62,
+   "exp": 2245.62,
+   "pay": 0,
+   "notPaying": true
+  },
+  "85-104-Alawa-Pl_Waianae-HI-96792": {
+   "rent": 2660.69,
+   "exp": 2660.69,
+   "pay": 0,
+   "notPaying": true
+  },
+  "15-Wilshire-Blvd_Lubbock-TX-79416": {
+   "rent": 0,
+   "exp": 0,
+   "pay": 0,
+   "notPaying": true
+  },
+  "25-Circle-Dr_Dixmoor-IL-60426": {
+   "rent": 0,
+   "exp": 0,
+   "pay": 0,
+   "notPaying": true
+  },
+  "432-W-Peebles-Rd_Memphis-TN-38109": {
+   "rent": 0,
+   "exp": 0,
+   "pay": 0,
+   "notPaying": true
+  },
+  "3493-W-119th-St_Cleveland-OH-44111": {
+   "rent": 1240,
+   "exp": 704.62,
+   "pay": 535.38,
+   "notPaying": false
+  },
+  "Ohio-3-Property-Package_Akron-Ohio-44117": {
+   "rent": 0,
+   "exp": 0,
+   "pay": 0,
+   "notPaying": true
+  },
+  "615-Rose-Ln_Davenport-IA-52802": {
+   "rent": 1050,
+   "exp": 1050,
+   "pay": 0,
+   "notPaying": true
+  },
+  "9583-Pagewood-Ave_St.-Louis-MO-63114": {
+   "rent": 1275,
+   "exp": 1275,
+   "pay": 0,
+   "notPaying": true
+  },
+  "3878-Windermere-Rd_Memphis-TN-38128": {
+   "rent": 1125,
+   "exp": 1080.18,
+   "pay": 44.82,
+   "notPaying": false
+  },
+  "542-Sumner-St_Akron-OH-44304": {
+   "rent": 1095,
+   "exp": 443.42,
+   "pay": 651.58,
+   "notPaying": false
+  },
+  "14705-Fairland-Dr_Pflugerville-TX-78660": {
+   "rent": 2400,
+   "exp": 2400,
+   "pay": 0,
+   "notPaying": true
+  },
+  "1278-E-187th-St_Cleveland-OH-44110": {
+   "rent": 950,
+   "exp": 950,
+   "pay": 0,
+   "notPaying": true
+  },
+  "3514-W-123rd-St_Cleveland-OH-44111": {
+   "rent": 1702.4,
+   "exp": 1385.21,
+   "pay": 317.19,
+   "notPaying": false
+  },
+  "755-Robinwood-Dr_Florissant-MO-63033": {
+   "rent": 2400,
+   "exp": 2400,
+   "pay": 0,
+   "notPaying": true
+  },
+  "917-Pawnee-Ave_Memphis-TN-38109": {
+   "rent": 0,
+   "exp": 0,
+   "pay": 0,
+   "notPaying": true
+  },
+  "61622-El-Reposo-St_Joshua-Tree-CA-92252": {
+   "rent": 4246.68,
+   "exp": 4246.68,
+   "pay": 0,
+   "notPaying": true
+  },
+  "6422-Mount-Ave_St.-Louis-MO-63121": {
+   "rent": 1000,
+   "exp": 1000,
+   "pay": 0,
+   "notPaying": true
+  },
+  "27-Pillar-Ln_Palm-Coast-FL-32164": {
+   "rent": 2800,
+   "exp": 2800,
+   "pay": 0,
+   "notPaying": true
+  },
+  "1106-29th-Ave_Rock-Island-IL-61201": {
+   "rent": 1139,
+   "exp": 599.86,
+   "pay": 539.14,
+   "notPaying": false
+  }
+ }
+}

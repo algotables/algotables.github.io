@@ -661,10 +661,10 @@ const loftyFixture = await (async () => {
   const y = buildLofty(L, null, { readOn: '2026-12-19', rows: { [L.props[0].slug]: { avg: 8.06, cur: 0 }, [L.props[1].slug]: { avg: 3.54, cur: 154.41 } } });
   assert(y.rows[0].avgYield === 8.06 && y.rows[0].curYield === 0 && y.rows[1].curYield === 154.41 && y.rows[1].avgYield === 3.54 && y.yieldReadOn === '2026-12-19' && y.medianAvgYield > 0, "Lofty's average and current yield are applied by slug, exactly as Lofty shows them");
   assert(buildLofty(L).rows[0].avgYield === null && loftyYields(undefined).curYield === null, 'without readings the yield columns stay empty');
-  const tv = tokenValue({ tokens: 1000, invested: 100000, loan: 60000, flow: 5000, ask: 20, askTok: 50 }, 80000);
-  assert(tv.price === 20 && Math.abs(tv.sharePct - 0.1) < 1e-9 && tv.valLofty === 100 && tv.valZillow === 80 && tv.backLofty === 5 && tv.backZillow === 4 && Math.abs(tv.yieldAtPrice - 25) < 1e-9 && Math.abs(tv.flowMo - 5000 / 12) < 1e-9, 'token value: share of the home after the loan against the price and yield at the price');
+  const tv = tokenValue({ tokens: 1000, invested: 100000, loan: 60000, ask: 20, askTok: 50 }, 80000, { pay: 500, notPaying: false });
+  assert(tv.price === 20 && Math.abs(tv.sharePct - 0.1) < 1e-9 && tv.valLofty === 100 && tv.valZillow === 80 && tv.backLofty === 5 && tv.backZillow === 4 && Math.abs(tv.yieldAtPrice - 30) < 1e-9 && tv.payMo === 500 && tv.notPaying === false, 'token value: home value per token against the price, and yield at the price from what Lofty pays now');
   const tn = tokenValue({ tokens: 1000, invested: 100000, ask: 0 }, null);
-  assert(tn.price === null && tn.backLofty === null && tn.backZillow === null && tn.yieldAtPrice === null, 'no price gives no value figure');
+  assert(tn.yieldAtPrice === null && tokenValue({ tokens: 1000, ask: 20 }, null, { pay: 0, notPaying: true }).yieldAtPrice === 0 && tn.price === null && tn.backLofty === null && tn.backZillow === null && tn.yieldAtPrice === null, 'no price gives no value figure');
   return b;
 })();
 assert(groupMarkets([{ id: 1, end: 9, title: 'Who wins? : A', usd: 5 }, { id: 2, end: 7, title: 'Who wins? : B', usd: 3.5 }, { id: 3, end: 8, title: 'Binary?', usd: 0.2 }]).length === 1 && groupMarkets([{ id: 1, end: 9, title: 'Who wins? : A', usd: 5 }, { id: 2, end: 7, title: 'Who wins? : B', usd: 3.5 }])[0].usd === 8.5, 'multi-choice markets are listed once, with their money added up and tiny markets left out');
@@ -838,7 +838,7 @@ assert(token200.includes('<button class="buy" type="button" disabled') && token2
 {
   const re = await readFile(`${dir}/site/properties/index.html`, 'utf8');
   assert(re.includes('id="property-search"') && re.includes('data-filter="properties"') && re.includes('data-w="h:p1"'), 'Properties has a Find a property box and a watchlist star on each row');
-  assert(re.includes('Gross rent yield') && re.includes('Zillow estimate') && re.includes('Zillow rent estimate'), 'Properties shows gross rent yield and the Zillow estimates');
+  assert(re.includes('Cash flow a month') && re.includes('Zillow estimate') && !re.includes('Zillow rent estimate</th>'), 'Properties shows cash flow and the Zillow estimate, and keeps the table short');
   const prop = await readFile(`${dir}/site/token/5/index.html`, 'utf8');
   const pr = await readFile(`${dir}/site/predictions/index.html`, 'utf8');
   const home0 = await readFile(`${dir}/site/index.html`, 'utf8');
