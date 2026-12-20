@@ -5,7 +5,7 @@ import { importOwnDays } from './own.mjs';
 import { readFile, rm, appendFile } from 'node:fs/promises';
 import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance, dailyNodelyBytes, backfillCeiling, loadCooldowns, cooldownsNow, loadUsage, usageNow, usageRows } from './lib.mjs';
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
-import { refreshAccounts, refreshNames, refreshPrice, backfillPrices, emptyBalances, refreshBalances } from './sources.mjs';
+import { refreshAccounts, refreshNames, refreshPrice, backfillPrices, fillOlderDays, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
 import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing, tokenArchiveDone } from './tokens.mjs';
 import { emptyApps, appsForward, appsBackfill, appDaysMissing, appArchiveDone, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
@@ -167,6 +167,7 @@ await step('cross-checks', () => refreshCross(Cx, nowSec));
 await step('compare', () => refreshCompare(Cp, nowSec));
 await step('builders', () => refreshBuilders(Bu, nowSec));
 await step('markets', () => refreshMarkets(Mk, nowSec, 60_000));
+await step('older prices', async () => `${fillOlderDays(price, Mk.long?.algorand?.days)} older days added; ${Object.keys(price.days ?? {}).length} days kept`);
 await step('technicals', () => refreshTech(Tk, Mk, nowSec, 60_000));
 const quantumStart = PQ_START_ROUND;
 // From here on it is history filling: it stops at 80% of the day's quota, which keeps the last fifth for the live reads above.

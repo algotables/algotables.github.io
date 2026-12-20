@@ -39,7 +39,7 @@ import { isAlgoPool, readPoolState, buildBurnPools, VALIDATOR } from './burnpool
 import { cardHtml, cardSlug, makeCards, DEFAULT_CARD } from './cards.mjs';
 import { cardList, CARD_NAMES } from './render.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
-import { recordDay, mergeHistory } from './sources.mjs';
+import { recordDay, mergeHistory, fillOlderDays } from './sources.mjs';
 import { rsi, sma, indicators, buildTech, emptyTech, gateRows } from './technicals.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 
@@ -472,6 +472,7 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   const pr = {};
   recordDay(pr, 0.11, Date.parse('2026-12-08T10:00:00Z') / 1000);
   recordDay(pr, 0.12, Date.parse('2026-12-08T23:00:00Z') / 1000);
+  { const q = { days: { '2026-01-02': 0.5 } }; assert(fillOlderDays(q, { '2026-01-02': 9, '2025-01-02': 0.3, '2025-01-03': 0 }) === 1 && q.days['2026-01-02'] === 0.5 && q.days['2025-01-02'] === 0.3, 'older days are filled in without replacing a price'); }
   const added = mergeHistory(pr, [[Date.parse('2026-12-07T00:00:00Z'), 0.1], [Date.parse('2026-12-08T00:00:00Z'), 0.09], [0, -1]]);
   assert(pr.days['2026-12-08'] === 0.12 && pr.days['2026-12-07'] === 0.1 && added === 1 && Object.keys(pr.days).length === 2, `price days: ${JSON.stringify(pr.days)}`);
 }

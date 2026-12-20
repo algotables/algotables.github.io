@@ -68,6 +68,14 @@ export function recordDay(price, usd, nowSec) {
   price.days[new Date(nowSec * 1000).toISOString().slice(0, 10)] = usd;
 }
 
+// Days older than the last year from Coinbase's daily candles for ALGO (also each day's opening price), only for days with no price yet.
+export function fillOlderDays(price, days) {
+  price.days ??= {};
+  let added = 0;
+  for (const [day, usd] of Object.entries(days ?? {})) if (usd > 0 && !(day in price.days)) { price.days[day] = usd; added++; }
+  return added;
+}
+
 // CoinGecko's daily history for the last year, once, to fill the days before collecting began. Its daily points are
 // at 00:00 UTC, so each is the day's opening price, and a day this collector has recorded keeps its own close.
 export function mergeHistory(price, points) {
