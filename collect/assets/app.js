@@ -228,17 +228,34 @@ function flashPrice(el, price) {
     el.dataset.fp = String(price);
     el.dataset.ft = String(now);
     el.dataset.fx = el.textContent;
-    return;
+    return null;
   }
   // No flash unless the number on screen actually changed (a raw change hidden by rounding doesn't count).
-  if (price === base || el.textContent === el.dataset.fx || now - Number(el.dataset.ft) < FLASH_GAP) return;
+  if (price === base || el.textContent === el.dataset.fx || now - Number(el.dataset.ft) < FLASH_GAP) return null;
+  const dir = price > base ? 'up' : 'down';
   el.classList.remove('flash-up', 'flash-down');
   el.style.animationDelay = '';
   void el.offsetWidth;
-  el.classList.add(price > base ? 'flash-up' : 'flash-down');
+  el.classList.add(`flash-${dir}`);
   el.dataset.fp = String(price);
   el.dataset.ft = String(now);
   el.dataset.fx = el.textContent;
+  return dir;
+}
+// ALGO's price is shown in the header and in the tables. The header decides whether it flashes (and which way) on each
+// beat; the table's ALGO price copies that decision, so the two always flash together or not at all.
+const algoFlash = { at: 0, price: 0, dir: null };
+function flashAlgo(el, price) {
+  if (Date.now() - algoFlash.at < 3000 && price === algoFlash.price) {
+    el.classList.remove('flash-up', 'flash-down');
+    el.style.animationDelay = '';
+    if (algoFlash.dir) { void el.offsetWidth; el.classList.add(`flash-${algoFlash.dir}`); }
+    el.dataset.fp = String(price);
+    el.dataset.ft = String(algoFlash.at);
+    el.dataset.fx = el.textContent;
+    return;
+  }
+  flashPrice(el, price);
 }
 // The menu scrolls sideways on narrow screens. Moving between pages swaps the header, which would put the menu back
 // at its first item, so the scroll position is carried over, and the page you are on is brought to the middle if it
@@ -1904,10 +1921,10 @@ if (first) {
     };
     const inBtc = (v) => (v >= 1 ? v.toFixed(4) : v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v))))));
     // The price itself stays in the normal text color; when it moves it flashes green or red and fades back.
-    const putPrice = (cell, value, text) => {
+    const putPrice = (cell, value, text, algo = false) => {
       cell.textContent = text;
       cell.dataset.v = String(value);
-      flashPrice(cell, value);
+      (algo ? flashAlgo : flashPrice)(cell, value);
     };
     let ref = null;
     let rows = [];
@@ -1954,7 +1971,7 @@ if (first) {
           const id = tr.dataset.k;
           const now = priceOf(id);
           if (!(now > 0) || !ref[id]) continue;
-          if (!vsBtc && col.price != null) putPrice(tr.cells[col.price], now, dollars(now));
+          if (!vsBtc && col.price != null) putPrice(tr.cells[col.price], now, dollars(now), id === 'algorand');
           if (vsBtc && col.priceBtc != null && btc > 0) putPrice(tr.cells[col.priceBtc], now / btc, inBtc(now / btc));
           for (const [w, base] of Object.entries(ref[id])) {
             if (col[w] == null) continue;
@@ -2111,7 +2128,8 @@ if (first) {
     const live = {};
     const paintCoin = (id) => {
       const r = by[id];
-      const price = live[id];
+      // ALGO is the header's price, so the two always agree.
+      const price = id === 'algorand' && Number(document.documentElement.dataset.algo) > 0 ? Number(document.documentElement.dataset.algo) : live[id];
       const tr = coinTable.tBodies[0].querySelector(`tr[data-k="${id}"]`);
       if (!r || !tr || !(price > 0)) return;
       const c = tr.cells;
@@ -2120,7 +2138,7 @@ if (first) {
       if (cell) {
         cell.textContent = money(price);
         cell.dataset.v = String(price);
-        flashPrice(cell, price);
+        (id === 'algorand' ? flashAlgo : flashPrice)(cell, price);
       }
       const set = (key, v, text) => { if (idx[key] != null) { c[idx[key]].textContent = text; if (text !== '—') tone(c[idx[key]], v); } };
       if (d?.sma?.[50] > 0) set('vs50', price / d.sma[50] - 1, arrow(price / d.sma[50] - 1));
@@ -2261,7 +2279,10 @@ if (first) {
       changeEl.textContent = `${pct > 0 ? '▲ +' : pct < 0 ? '▼ −' : ''}${Math.abs(pct).toFixed(2)}%`;
       changeEl.className = `tk-change ${pct > 0 ? 'up' : pct < 0 ? 'down' : ''}`;
       box.hidden = false;
-      flashPrice(priceEl, price);
+      const dir = flashPrice(priceEl, price);
+      algoFlash.at = Date.now();
+      algoFlash.price = price;
+      algoFlash.dir = dir;
       last = price;
       document.documentElement.dataset.algo = String(price);
       document.documentElement.dataset.algoOpen = String(open > 0 ? open : price / (1 + pct / 100));
