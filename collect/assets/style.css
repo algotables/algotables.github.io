@@ -226,7 +226,7 @@ td.flash-down { animation: flash-down 6.4s linear; }
 @keyframes glow-down { 0%, 100% { filter: none; } 8%, 35% { filter: drop-shadow(0 0 10px var(--down)); } }
 @keyframes glow-chg { 0%, 100% { filter: none; } 8%, 35% { filter: drop-shadow(0 0 10px #8ab4ff); } }
 @keyframes flash-chg { 0% { color: var(--ink); animation-timing-function: ease-out; } 8% { color: #8ab4ff; } 35% { color: #8ab4ff; animation-timing-function: ease-in-out; } 100% { color: var(--ink); } }
-@media (prefers-reduced-motion: reduce) { .flash-up, .flash-down, .flash-chg { animation: none !important; } }
+/* The price flash is a colour change, not movement, so it stays on even when the system asks for less motion (Windows with animations off reports that). */
 /* A flash eases in over about half a second, holds, then eases out, so the colour never snaps. */
 @keyframes flash-up { 0% { color: var(--ink); animation-timing-function: ease-out; } 8% { color: var(--up); } 35% { color: var(--up); animation-timing-function: ease-in-out; } 100% { color: var(--ink); } }
 @keyframes flash-down { 0% { color: var(--ink); animation-timing-function: ease-out; } 8% { color: var(--down); } 35% { color: var(--down); animation-timing-function: ease-in-out; } 100% { color: var(--ink); } }
