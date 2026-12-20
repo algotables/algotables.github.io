@@ -18,9 +18,9 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFe
     if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALGO', provider: name, how: 'paid over 30 days, yearly, after fees', rate: w.net, usd, asset: 0, url: `${HAY}/asset/0` });
   }
   // Other tokens that pay holders for staking them.
-  if (hay?.staked > 0 && hay?.price > 0 && hayFees?.fees7 > 0) {
+  if (hay?.staked > 0 && hay?.price > 0 && hayFees?.fees30 > 0) {
     const usd = hay.staked * hay.price;
-    if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'HAY', provider: 'Haystack Staking', how: 'USDC fees paid in 7 days, yearly', rate: (hayFees.fees7 * 365) / 7 / usd, usd, asset: HAY_ID, url: `${HAY}/stake`, cta: 'Stake on Haystack' });
+    if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'HAY', provider: 'Haystack Staking', how: 'USDC fees paid over 30 days, yearly', rate: (hayFees.fees30 * 365) / 30 / usd, usd, asset: HAY_ID, url: `${HAY}/stake`, cta: 'Stake on Haystack' });
   }
   if (alphaStake?.rate > 0 && alphaStake.usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALPHA', provider: 'Alpha Arcade Staking', how: "stakers' 70% of USDC fees, 7 days, yearly", rate: alphaStake.rate, usd: alphaStake.usd, asset: ALPHA_ID, url: 'https://www.alphaarcade.com/stake', cta: 'Stake on Alpha Arcade' });
   // Folks Finance has a main pool and an isolated pool for some assets: the biggest pool of an asset is the main one.

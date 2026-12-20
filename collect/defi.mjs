@@ -40,9 +40,9 @@ export function tallyFeesIn(txns, address) {
   return usd;
 }
 // Haystack staking: the HAY escrow takes in USDC from one Haystack fee account and that is what stakers share; the yearly
-// rate is 7 days of it scaled, over the staked HAY at Tinyman's price.
+// rate is 30 days of it scaled (fees arrive in lumps, so a week swings), over the staked HAY at Tinyman's price.
 export async function hayFeesTotal(nowSec) {
-  const after = new Date((nowSec - 7 * 86400) * 1000).toISOString();
+  const after = new Date((nowSec - 30 * 86400) * 1000).toISOString();
   const txns = [];
   let next = '';
   for (let page = 0; page < 4; page++) {
@@ -52,7 +52,7 @@ export async function hayFeesTotal(nowSec) {
     next = `&next=${j['next-token']}`;
   }
   if (next !== null) throw new Error('incomplete');
-  return { fees7: tallyFeesIn(txns, HAY_ESCROW), at: nowSec };
+  return { fees30: tallyFeesIn(txns, HAY_ESCROW), d: 30, at: nowSec };
 }
 export async function alphaStakeTotal(nowSec) {
   const held = await getJSON(`${ALGOD}/v2/accounts/${ALPHA_STAKE}/assets/${ALPHA_ID}`, { allow: [404] });
@@ -256,7 +256,7 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && D.alpha.open && nowSec - D.alpha.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
-  const hayFeesDue = !(D.hayFees?.at && nowSec - D.hayFees.at < 24 * 3600);
+  const hayFeesDue = !(D.hayFees?.d === 30 && D.hayFees?.at && nowSec - D.hayFees.at < 24 * 3600);
   const feesDue = !tinyDue && D.tiny?.list && !(D.tinyRates?.at && D.tinyRates.v === 3 && nowSec - D.tinyRates.at < 20 * 3600);
   if (!smallDue && !tinyDue && !alphaDue && !stakeDue && !hayFeesDue && !feesDue) return 'fresh';
   const got = [];
