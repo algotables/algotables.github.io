@@ -1382,6 +1382,17 @@ function technicalsPage({ tk, meta }) {
     { name: 'Width of the Bollinger bands', h: sh.bbWidth, d: sd.bbWidth, f: (v) => (v == null ? '—' : pct(v, 1)) },
     { name: 'Typical candle travel (ATR 14)', h: sh.atr, d: sd.atr, f: (v) => (v == null ? '—' : pct(v, 2)) },
   ];
+  const rd = algo.read ?? {};
+  const readRows = [
+    { name: 'Trend', h: rd.h?.trend, d: rd.d?.trend },
+    { name: 'Momentum', h: rd.h?.mom, d: rd.d?.mom },
+    { name: 'Stretch', h: rd.h?.stretch, d: rd.d?.stretch },
+  ];
+  const readCols = [
+    { key: 'name', label: 'Reading' },
+    { key: 'h', label: '1 hour', html: (x) => esc(x.h ?? '—') },
+    { key: 'd', label: '1 day', html: (x) => esc(x.d ?? '—') },
+  ];
   const moveCols = [
     { key: 'name', label: 'Reading' },
     { key: 'h', label: '1 hour', num: true, html: (x) => (x.h == null ? '—' : esc(x.f(x.h))), value: (x) => x.h },
@@ -1411,13 +1422,16 @@ function technicalsPage({ tk, meta }) {
   const peer = tk.rows.map((x) => {
     const y = techRange(x, '1y');
     const a = techRange(x, 'All');
-    return { ...x, rsiH: x.ind.h?.rsi ?? null, rsiD: x.ind.d?.rsi ?? null, vs50: x.ind.d?.sma?.[50] > 0 ? x.price / x.ind.d.sma[50] - 1 : null, vs200: x.ind.d?.sma?.[200] > 0 ? x.price / x.ind.d.sma[200] - 1 : null, from1y: y.fromHigh, pos1y: y.pos, volRatio: x.vol?.ratio ?? null, fromAll: a.fromHigh, mark: x.id === 'algorand' };
+    return { ...x, rsiH: x.ind.h?.rsi ?? null, rsiD: x.ind.d?.rsi ?? null, vs50: x.ind.d?.sma?.[50] > 0 ? x.price / x.ind.d.sma[50] - 1 : null, vs200: x.ind.d?.sma?.[200] > 0 ? x.price / x.ind.d.sma[200] - 1 : null, from1y: y.fromHigh, pos1y: y.pos, volRatio: x.vol?.ratio ?? null, trendD: x.read?.d?.trend ?? null, momD: x.read?.d?.mom ?? null, strD: x.read?.d?.stretch ?? null, fromAll: a.fromHigh, mark: x.id === 'algorand' };
   });
   const peerCols = [
     { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name },
     { key: 'price', label: 'Price', num: true, fmt: techPrice, phone: false },
     { key: 'rsiD', label: 'RSI 1d', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)) },
+    { key: 'trendD', label: 'Trend', sort: (x) => x.trendD ?? '', html: (x) => esc(x.trendD ?? '—') },
+    { key: 'momD', label: 'Momentum', sort: (x) => x.momD ?? '', html: (x) => esc(x.momD ?? '—'), phone: false },
+    { key: 'strD', label: 'Stretch', sort: (x) => x.strD ?? '', html: (x) => esc(x.strD ?? '—'), phone: false },
     { key: 'vs50', label: 'vs 50-day avg', num: true, fmt: arrowed(1), tone: true },
     { key: 'vs200', label: 'vs 200-day avg', num: true, fmt: arrowed(1), tone: true, phone: false },
     { key: 'from1y', label: 'From 1-year high', num: true, fmt: arrowed(1), tone: true },
@@ -1435,6 +1449,8 @@ ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
 <h2>ALGO's indicators</h2>
 ${table('tech-indicators', indCols, indRows, { sortable: false })}
+<h2>In plain words</h2>
+${table('tech-read', readCols, readRows, { sortable: false })}
 <h2>Momentum and volatility</h2>
 ${table('tech-moves', moveCols, moveRows, { sortable: false })}
 ${vsRows.length ? `<h2>ALGO against Bitcoin</h2>
@@ -1446,6 +1462,7 @@ ${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' 
 </div>
 ${howFold(`<p>Where ALGO's price sits in its range, from the last hour to all time, with RSI, moving averages, MACD, Bollinger bands (20 closes, 2 standard deviations), ATR (14) and volume. Measurements, not signals. RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
 <p>Candles from Binance, or Coinbase for coins Binance doesn't list (with older days from Gate.io where the exchange listed the coin more recently). ALGO's history starts ${esc(algo.since)}${algo.complete ? '' : ' (older candles are still being read)'}.</p>`)}
+<p>Plain words describe conditions, not what to do. Trend: Up when the price is above both its 50 and 200 averages, Down when below both, Mixed otherwise. Momentum: Rising or Falling by whether MACD is above or below its signal line, Flat when the gap is under a tenth of a typical candle's travel (ATR). Stretch: Overbought at RSI 70 or more or above the upper Bollinger band, Oversold at 30 or less or below the lower band. Activity: Busy at 1.5 times the 30-day volume average or more, Quiet at 0.6 or less. The words in the all-coins table use daily candles and refresh every 15 minutes.</p>
 <p>Volume is dollars traded on the exchange the candles come from, the last 24 hours against the average of the 30 days before. The funding rate and open interest are OKX's, for ALGO's USDT perpetual: funding is what longs pay shorts (or the reverse) every 8 hours, and open interest is the dollar value of open contracts. Both are read about every 15 minutes.</p>
 <p class="downloads">Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
   return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows from the last hour to all time, with RSI and moving averages.", depth: 1, active: 'Technicals', body, meta });

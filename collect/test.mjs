@@ -40,7 +40,7 @@ import { cardHtml, cardSlug, makeCards, DEFAULT_CARD } from './cards.mjs';
 import { cardList, CARD_NAMES } from './render.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory, fillOlderDays } from './sources.mjs';
-import { rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
+import { readTf, readActivity, rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 
 const assert = (cond, message) => {
@@ -585,6 +585,8 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   const tad = ta.ind.d;
   assert(tad.macd && tad.macd.hist > -1 && tad.atr > 0 && tad.bb.up > tad.bb.mid && tad.bb.mid > tad.bb.lo && ta.vol.ratio === null && tk.versus.length === 4 && tk.versus[0].days === 7 && Math.abs(tk.versus[0].rel - ((1 + tk.versus[0].algo) / (1 + tk.versus[0].btc) - 1)) < 1e-4, 'technicals: MACD, ATR, Bollinger, ALGO against Bitcoin');
   assert(macd([1, 2, 3]) === null && atr([1], [2], [1.5]) === null && bollinger([1, 2]) === null && Math.abs(atr([9, 9, 9], [11, 11, 11], [10, 10, 10], 2) - 2) < 1e-9 && bollinger(Array(20).fill(5)).up === 5, 'technicals: short series give nothing, flat series give flat bands');
+  const rt = readTf({ sma: { 50: 5, 200: 4 }, macd: { hist: 1 }, atr: 2, rsi: 75 }, 6);
+  assert(rt.trend === 'Up' && rt.mom === 'Rising' && rt.stretch === 'Overbought' && readTf({ sma: { 50: 5, 200: 7 }, macd: { hist: 0.1 }, atr: 2, rsi: 20 }, 6).trend === 'Mixed' && readTf({ sma: { 50: 5, 200: 7 }, macd: { hist: 0.1 }, atr: 2, rsi: 20 }, 6).mom === 'Flat' && readTf({ sma: { 50: 5, 200: 7 }, macd: { hist: -1 }, atr: 2, rsi: 20 }, 4).trend === 'Down' && readActivity(2) === 'Busy' && readActivity(0.5) === 'Quiet' && readActivity(1) === 'Normal' && readActivity(null) === null && readTf(null, 1) === null && ta.read.d.trend && ta.read.d.mom, 'technicals: plain-word readings');
   const dT = { deriv: { at: nowT, rate: 0.0001, next: null, oiUsd: 2e6, oiAlgo: 1e7, hist: [[nowT - 86400, 1e6], [nowT - 60, 1.9e6]] } };
   const dr = derivRow(dT, nowT);
   assert(dr.oiChange === 1 && Math.abs(dr.yearly - 0.1095) < 1e-6 && derivRow(dT, nowT + 7 * 3600) === null && derivRow({}, nowT) === null && (await refreshDeriv(dT, nowT)) === 'fresh', 'technicals: futures readings');

@@ -242,6 +242,23 @@ export function bollinger(closes, n = 20, k = 2) {
 export const extras = (lows, highs, closes) => ({ macd: macd(closes), atr: atr(lows, highs, closes), bb: bollinger(closes) });
 
 // What the page shows: per coin, the high and low over each window and the indicators on hourly and daily candles.
+// Plain-word readings of one timeframe's indicators (conditions, not advice). Trend: price against its 50 and 200 averages.
+// Momentum: MACD against its signal line, flat when the gap is under a tenth of a typical candle's travel. Stretch: RSI at
+// 70 or more (or price above the upper band) or 30 or less (or below the lower band).
+export function readTf(ind, price) {
+  if (!ind || !(price > 0)) return null;
+  const a50 = ind.sma?.[50];
+  const a200 = ind.sma?.[200];
+  const trend = a50 > 0 && a200 > 0 ? (price > a50 && price > a200 ? 'Up' : price < a50 && price < a200 ? 'Down' : 'Mixed') : null;
+  const m = ind.macd;
+  const mom = m ? (ind.atr > 0 && Math.abs(m.hist) < 0.1 * ind.atr ? 'Flat' : m.hist > 0 ? 'Rising' : 'Falling') : null;
+  const r = ind.rsi;
+  const b = ind.bb;
+  const stretch = r == null ? null : r >= 70 || (b && price > b.up) ? 'Overbought' : r <= 30 || (b && price < b.lo) ? 'Oversold' : 'Neutral';
+  return { trend, mom, stretch };
+}
+export const readActivity = (ratio) => (ratio == null ? null : ratio >= 1.5 ? 'Busy' : ratio <= 0.6 ? 'Quiet' : 'Normal');
+
 // Dollars traded in the last 24 hours, and against the average of the 30 full days before today (null without 10 of them).
 function volumeRow(e, day) {
   const v = (e.d.v ?? []).slice(-31, -1).filter((x) => x != null);
@@ -280,9 +297,10 @@ export function buildTech(T, M, nowSec) {
     for (const k of Object.keys(win)) if (win[k]) win[k] = [Math.max(win[k][0], price), Math.min(win[k][1], price)].map(sig);
     rows.push({
       id: c.id, symbol: c.symbol.toUpperCase(), name: c.name, rank: c.rank, price: sig(price), source: e.src.kind === 'binance' ? 'Binance' : 'Coinbase',
-      since: new Date(t0 * DAY * 1000).toISOString().slice(0, 10), complete: Boolean(e.done), win, ind: { h: e.intra.h, d: closes.length >= 30 ? { ...indicators(closes), ...extras(lows, highs, closes) } : null }, vol: volumeRow(e, e.intra.vol),
+      since: new Date(t0 * DAY * 1000).toISOString().slice(0, 10), complete: Boolean(e.done), win, ind: { h: e.intra.h, d: closes.length >= 30 ? { ...indicators(closes), ...extras(lows, highs, closes) } : null }, vol: volumeRow(e, e.intra.vol), read: null,
     });
   }
+  for (const r of rows) r.read = { h: readTf(r.ind.h, r.price), d: readTf(r.ind.d, r.price), act: readActivity(r.vol?.ratio ?? null) };
   if (!rows.some((r) => r.id === 'algorand')) return null;
   // Daily closes for the charts: ALGO's whole history with its 50 and 200 day averages, and Bitcoin and Ethereum for comparison.
   const daily = (id) => {
