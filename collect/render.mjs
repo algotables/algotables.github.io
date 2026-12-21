@@ -1,5 +1,5 @@
 // Static HTML for every page, plus the data files. No framework: plain strings, escaped.
-import { cp, writeFile } from 'node:fs/promises';
+import { cp, writeFile, readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeOut, toCSV, SITE } from './lib.mjs';
@@ -3219,4 +3219,26 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
     await writeOut(`${dir}/data/accounts.csv`, toCSV(largest.rows.map((r) => ({ ...r, what: whatText(r.what) })), ['rank', 'address', 'name', 'algo', 'share', 'status', 'eligible', 'rekeyed', 'what']));
   }
   await writeOut(`${dir}/data/manifest.json`, JSON.stringify(manifest, null, 2));
+  await addSeoFiles(dir, meta.generatedAt);
 }
+
+// Search-engine basics, added once every page is written: each page names its own address (so a sorted view like ?sort=...
+// counts as the same page), a sitemap lists the pages worth finding, and robots.txt points to it.
+const NOT_LISTED = /^(watchlist|lookup|token\/live|tokens\/compare)\//;
+async function addSeoFiles(dir, generatedAt) {
+  const files = (await readdir(dir, { recursive: true })).map((f) => f.split('\\').join('/'));
+  const pages = files.filter((f) => f === 'index.html' || f.endsWith('/index.html'));
+  const urls = [];
+  for (const f of pages) {
+    const path = f.replace(/index\.html$/, '');
+    const url = `${SITE}/${path}`;
+    const html = await readFile(`${dir}/${f}`, 'utf8');
+    if (!html.includes('rel="canonical"')) await writeFile(`${dir}/${f}`, html.replace('<meta name="description"', `<link rel="canonical" href="${esc(url)}">\n<meta name="description"`));
+    if (!NOT_LISTED.test(path)) urls.push(url);
+  }
+  const day = String(generatedAt ?? '').slice(0, 10);
+  const lastmod = /^\d{4}-\d{2}-\d{2}$/.test(day) ? `<lastmod>${day}</lastmod>` : '';
+  await writeFile(`${dir}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.sort().map((u) => `<url><loc>${esc(u)}</loc>${lastmod}</url>`).join('\n')}\n</urlset>\n`);
+  await writeFile(`${dir}/robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+}
+

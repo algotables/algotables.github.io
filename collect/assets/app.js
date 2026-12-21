@@ -221,6 +221,17 @@ new MutationObserver((records) => {
   curFrame = requestAnimationFrame(() => { const scope = [...curQueue].filter((n) => n.isConnected); curQueue = new Set(); applyCurrency(scope); });
 }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
+// Every request gives up after 30 seconds, so a connection that hangs ends in the page's own "couldn't load" path
+// instead of waiting forever. A caller that passes its own signal keeps it.
+{
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    if (init.signal || typeof AbortController === 'undefined') return nativeFetch(input, init);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30_000);
+    return nativeFetch(input, { ...init, signal: ctl.signal }).finally(() => clearTimeout(timer));
+  };
+}
 let quietUntil = 0;
 let titlePrefix = ''; // the live "ALGO $0.1079 ▲ +4.35% · " in front of the page name in the tab title
 document.addEventListener('visibilitychange', () => { if (!document.hidden) quietUntil = Date.now() + 2500; });

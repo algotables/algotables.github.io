@@ -1193,6 +1193,14 @@ assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as
   const llms = await readFile(`${dir}/site/llms.txt`, 'utf8');
   assert(llms.startsWith('# ALGO Tables'), 'llms.txt names the site first');
   assert(llms.includes('https://algotables.github.io/stake/'), 'llms.txt lists the pages');
+  {
+    const sm = await readFile(`${dir}/site/sitemap.xml`, 'utf8');
+    const robots = await readFile(`${dir}/site/robots.txt`, 'utf8');
+    assert(sm.includes('<loc>https://algotables.github.io/stake/</loc>') && !sm.includes('/watchlist/') && !sm.includes('404'), 'sitemap lists the pages worth finding and leaves out utility pages');
+    assert(robots.includes('Sitemap: https://algotables.github.io/sitemap.xml'), 'robots.txt points to the sitemap');
+    const stakeHtml = await readFile(`${dir}/site/stake/index.html`, 'utf8');
+    assert(stakeHtml.includes('<link rel="canonical" href="https://algotables.github.io/stake/">'), 'pages name their own canonical address');
+  }
   assert(llms.includes('https://algotables.github.io/data/'), 'llms.txt points at the data files');
   assert(!/undefined|NaN/.test(llms), 'llms.txt has no undefined or NaN');
 }
