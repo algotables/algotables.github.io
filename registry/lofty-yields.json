@@ -1,6 +1,6 @@
 {
  "_about": "Average and current rental yield shown on each Lofty property's own page, read by hand one page at a time (never by a timer or service) on the date below. The collector applies this file and makes no requests.",
- "readOn": "2026-12-19",
+ "readOn": "2026-12-21",
  "rows": {
   "Tepuy-Juan-Dolio-102-B_Juan-Dolio-San Pedro de Macorís-21000": {
    "avg": 4.62,
@@ -12,11 +12,11 @@
   },
   "1190-Ridgetop-Ave_Las-Cruces-NM-88001": {
    "avg": 16.88,
-   "cur": 6.82
+   "cur": 6.83
   },
   "4506-S-Fallwood-Ct_Columbia-MO-65203": {
    "avg": 15.43,
-   "cur": 14.06
+   "cur": 13.95
   },
   "5604-Brownfield-Dr-(32-Units)_Lubbock-TX-79414": {
    "avg": 8.06,
@@ -144,7 +144,7 @@
   },
   "2305-N-156th-Pl_Shoreline-WA-98133": {
    "avg": 16.58,
-   "cur": 13.16
+   "cur": 11.37
   },
   "8848-N-95th-St-K_Milwaukee-WI-53224": {
    "avg": 12.93,
@@ -168,7 +168,7 @@
   },
   "9901-E-Evans-Ave-Unit-4C_Aurora-CO-80247": {
    "avg": 14.45,
-   "cur": 9.66
+   "cur": 9.7
   },
   "13596-SW-Mapleview-Ln_Tigard-Oregon-97224": {
    "avg": 10.3,
@@ -188,7 +188,7 @@
   },
   "326-332-S-Alcott-St_Denver-CO-80219": {
    "avg": 8.71,
-   "cur": 2.22
+   "cur": 2.47
   },
   "10828-Pluton-St_Norwalk-CA-90650": {
    "avg": 9.15,
@@ -204,7 +204,7 @@
   },
   "Earl-DAO_--": {
    "avg": 13.86,
-   "cur": 12.91
+   "cur": 13.08
   },
   "566-Nash-St_Akron-OH-44306": {
    "avg": 2.11,
@@ -224,11 +224,11 @@
   },
   "14720-Ohio-Ave_Cleveland-OH-44128": {
    "avg": 5.72,
-   "cur": 9.77
+   "cur": 8.52
   },
   "3976-Stillwood-Dr_Memphis-TN-38128": {
    "avg": 5.69,
-   "cur": 6.77
+   "cur": 6.15
   },
   "1677-Walker-Ave_Memphis-TN-38114": {
    "avg": 2.15,
