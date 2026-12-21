@@ -61,13 +61,13 @@ export const spent = (reserveMs = 0) => budget.nodely >= budget.maxBytes || budg
 
 // Each host gets its own pace: Nodely's 5 a second, the free public APIs much slower. A host that answers 429 (too many requests)
 // is left alone for as long as it asks, or a minute, and anything else wanting it in this run fails at once rather than queueing up.
-const HOST_GAP_MS = { 'data-api.binance.vision': 300, 'api.exchange.coinbase.com': 400, 'api.hay.app': 1000, 'api.coingecko.com': 10000, 'api.wise.com': 1500, 'api.nf.domains': 600, 'api.github.com': 600, 'mempool.space': 1000, 'api.llama.fi': 1000, 'stablecoins.llama.fi': 1000, 'api.pact.fi': 1000, 'mainnet.analytics.tinyman.org': 500, 'api.exchange.coinbase.com': 350, 'ethereum-rpc.publicnode.com': 1000 };
+const HOST_GAP_MS = { 'data-api.binance.vision': 300, 'api.exchange.coinbase.com': 400, 'api.hay.app': 1000, 'api.coingecko.com': 10000, 'api.wise.com': 1500, 'api.nf.domains': 600, 'api.github.com': 600, 'mempool.space': 1000, 'api.llama.fi': 1000, 'stablecoins.llama.fi': 1000, 'api.pact.fi': 1000, 'mainnet.analytics.tinyman.org': 500, 'api.exchange.coinbase.com': 350, 'ethereum-rpc.publicnode.com': 1000, 'www.okx.com': 1000 };
 const nextSlot = new Map();
 const coolingUntil = new Map();
 // A host that answered 429 is left alone for at least an hour, and the hold is kept between runs (state/cooldowns.json.gz).
 export const loadCooldowns = (o) => { for (const [h, t] of Object.entries(o ?? {})) if (t > Date.now()) coolingUntil.set(h, t); };
 // A daily ceiling per host (UTC day), kept between runs: a host never gets more than this from us, whatever a step asks for.
-export const DAILY_CAP = { 'api.coingecko.com': 600, 'data-api.binance.vision': 9000, 'api.exchange.coinbase.com': 4000, 'api.hay.app': 700, 'mainnet.analytics.tinyman.org': 1500, 'api.pact.fi': 500, 'api.lofty.ai': 300, 'platform.alphaarcade.com': 300, 'api.github.com': 1500, 'api.wise.com': 200, 'api.nf.domains': 2000, 'mempool.space': 1500, 'api.llama.fi': 300, 'stablecoins.llama.fi': 300, 'api.gateio.ws': 500, 'ethereum-rpc.publicnode.com': 300 };
+export const DAILY_CAP = { 'api.coingecko.com': 600, 'data-api.binance.vision': 9000, 'api.exchange.coinbase.com': 4000, 'api.hay.app': 700, 'mainnet.analytics.tinyman.org': 1500, 'api.pact.fi': 500, 'api.lofty.ai': 300, 'platform.alphaarcade.com': 300, 'api.github.com': 1500, 'api.wise.com': 200, 'api.nf.domains': 2000, 'mempool.space': 1500, 'api.llama.fi': 300, 'stablecoins.llama.fi': 300, 'api.gateio.ws': 500, 'ethereum-rpc.publicnode.com': 300, 'www.okx.com': 300 };
 const DEFAULT_CAP = 1000;
 let used = { day: null, hosts: {} };
 export const loadUsage = (o) => { const day = new Date().toISOString().slice(0, 10); used = o?.day === day ? { day, hosts: { ...o.hosts } } : { day, hosts: {} }; };

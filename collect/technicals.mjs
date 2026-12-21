@@ -15,14 +15,14 @@ export const emptyTech = () => ({ v: 1, coins: {} });
 const ok = (x) => Number.isFinite(x) && x > 0;
 const sig = (x) => (x == null || !Number.isFinite(x) ? null : Number(x.toPrecision(6)));
 
-// Candles as [time in seconds, low, high, close], oldest first.
+// Candles as [time in seconds, low, high, close, dollars traded], oldest first.
 export async function candles(src, interval, { limit = 300, before = null, from = null } = {}) {
   const rows = [];
   if (src.kind === 'binance') {
     const i = { '5m': '5m', '1h': '1h', '1d': '1d' }[interval];
     const url = `${BN}/klines?symbol=${src.sym}&interval=${i}&limit=${Math.min(limit, 1000)}${before ? `&endTime=${before * 1000 - 1}` : ''}${from ? `&startTime=${from * 1000}` : ''}`;
     const got = await getJSON(url, { allow: [400, 404] });
-    for (const r of Array.isArray(got) ? got : []) rows.push([Math.floor(r[0] / 1000), Number(r[3]), Number(r[2]), Number(r[4])]);
+    for (const r of Array.isArray(got) ? got : []) rows.push([Math.floor(r[0] / 1000), Number(r[3]), Number(r[2]), Number(r[4]), Number(r[7])]);
   } else {
     const g = { '5m': 300, '1h': 3600, '1d': DAY }[interval];
     const n = Math.min(limit, 300);
@@ -30,35 +30,40 @@ export async function candles(src, interval, { limit = 300, before = null, from 
     const start = from ?? end - n * g;
     const iso = (s) => new Date(s * 1000).toISOString().slice(0, 19) + 'Z';
     const got = await getJSON(`${CB}/products/${src.sym}/candles?granularity=${g}&start=${iso(start)}&end=${iso(Math.min(end, start + n * g))}`, { allow: [400, 404] });
-    for (const r of Array.isArray(got) ? got : []) rows.push([r[0], r[1], r[2], r[4]]);
+    for (const r of Array.isArray(got) ? got : []) rows.push([r[0], r[1], r[2], r[4], Number(r[5]) * Number(r[4])]);
     rows.sort((a, b) => a[0] - b[0]);
   }
   return rows.filter((r) => ok(r[1]) && ok(r[2]) && ok(r[3]));
 }
 
-// Daily candles live in arrays from the first day we have: t0 is that day's number.
+// Daily candles live in arrays from the first day we have: t0 is that day's number. v is dollars traded that day (null
+// where the candle came without it, which includes days read before volume was kept).
 function mergeDaily(d, rows) {
   const by = new Map();
-  if (d) for (let i = 0; i < d.c.length; i++) if (d.c[i] != null) by.set(d.t0 + i, [d.l[i], d.h[i], d.c[i]]);
-  for (const r of rows) by.set(Math.floor(r[0] / DAY), [r[1], r[2], r[3]]);
+  if (d) for (let i = 0; i < d.c.length; i++) if (d.c[i] != null) by.set(d.t0 + i, [d.l[i], d.h[i], d.c[i], d.v?.[i] ?? null]);
+  for (const r of rows) {
+    const t = Math.floor(r[0] / DAY);
+    by.set(t, [r[1], r[2], r[3], ok(r[4]) ? r[4] : by.get(t)?.[3] ?? null]);
+  }
   if (!by.size) return d;
   const days = [...by.keys()];
   const t0 = Math.min(...days);
   const t1 = Math.max(...days);
-  const out = { t0, l: [], h: [], c: [] };
+  const out = { t0, l: [], h: [], c: [], v: [] };
   for (let t = t0; t <= t1; t++) {
     const v = by.get(t);
     out.l.push(v ? sig(v[0]) : null);
     out.h.push(v ? sig(v[1]) : null);
     out.c.push(v ? sig(v[2]) : null);
+    out.v.push(v && v[3] != null ? sig(v[3]) : null);
   }
   return out;
 }
 
 const hiLo = (rows) => (rows.length ? [Math.max(...rows.map((r) => r[2])), Math.min(...rows.map((r) => r[1]))] : null);
 
-// Gate.io's daily candles ([time, quote volume, close, high, low, open, …]) as [time, low, high, close], oldest first.
-export const gateRows = (got) => (Array.isArray(got) ? got : []).map((r) => [Number(r[0]), Number(r[4]), Number(r[3]), Number(r[2])]).filter((r) => ok(r[1]) && ok(r[2]) && ok(r[3])).sort((a, b) => a[0] - b[0]);
+// Gate.io's daily candles ([time, quote volume, close, high, low, open, …]) as [time, low, high, close, dollars traded], oldest first.
+export const gateRows = (got) => (Array.isArray(got) ? got : []).map((r) => [Number(r[0]), Number(r[4]), Number(r[3]), Number(r[2]), Number(r[1])]).filter((r) => ok(r[1]) && ok(r[2]) && ok(r[3])).sort((a, b) => a[0] - b[0]);
 
 // A coin its exchange lists only recently has a short history there. Gate.io (public, no key) has the older days, so they are
 // added once, if its prices agree with the ones already read (a symbol can belong to two coins). Returns the days added.
@@ -150,7 +155,7 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
       const m5 = await candles(src, '5m', { limit: 300 });
       const h1 = slow ? await candles(src, '1h', { limit: 300 }) : null;
       if (h1) {
-        e.keep = { w7: h1.length >= 168 ? hiLo(h1.slice(-168)) : null, h: h1.length >= 30 ? indicators(h1.map((r) => r[3])) : null };
+        e.keep = { w7: h1.length >= 168 ? hiLo(h1.slice(-168)) : null, h: h1.length >= 30 ? { ...indicators(h1.map((r) => r[3])), ...extras(h1.map((r) => r[1]), h1.map((r) => r[2]), h1.map((r) => r[3])) } : null };
         e.slowAt = nowSec;
       }
       const last = m5.at(-1)?.[3] ?? h1?.at(-1)?.[3] ?? e.intra?.price;
@@ -161,6 +166,8 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
         price: sig(last),
         w: { '1h': hiLo(m5.slice(-12))?.map(sig) ?? null, '24h': recent?.map(sig) ?? null, '7d': w7?.map(sig) ?? null },
         h: e.keep.h,
+        // Dollars traded in the last 24 hours (288 five-minute candles); kept from the last read when this one is short.
+        vol: m5.length >= 280 ? sig(m5.slice(-288).reduce((a, r) => a + (r[4] > 0 ? r[4] : 0), 0)) : (e.intra?.vol ?? null),
       };
       e.at = nowSec;
       served++;
@@ -198,7 +205,49 @@ export function indicators(closes) {
   return { rsi: sig(rsi(closes)), sma: Object.fromEntries([20, 50, 100, 200].map((n) => [n, sig(sma(closes, n))])) };
 }
 
+// Exponential average of a series, seeded with its first value.
+const ema = (xs, n) => {
+  const k = 2 / (n + 1);
+  const out = [xs[0]];
+  for (let i = 1; i < xs.length; i++) out.push(xs[i] * k + out[i - 1] * (1 - k));
+  return out;
+};
+// MACD (12, 26, 9): the 12 and 26 close averages' gap, its 9-step average, and the difference between the two.
+export function macd(closes) {
+  if (closes.length < 35) return null;
+  const e12 = ema(closes, 12);
+  const e26 = ema(closes, 26);
+  const line = e12.map((v, i) => v - e26[i]);
+  const signal = ema(line, 9);
+  const i = line.length - 1;
+  return { line: sig(line[i]), signal: sig(signal[i]), hist: sig(line[i] - signal[i]) };
+}
+// Average true range (14, Wilder): the typical size of one candle's travel, in price units.
+export function atr(lows, highs, closes, n = 14) {
+  if (closes.length < n + 1) return null;
+  const tr = [];
+  for (let i = 1; i < closes.length; i++) tr.push(Math.max(highs[i] - lows[i], Math.abs(highs[i] - closes[i - 1]), Math.abs(lows[i] - closes[i - 1])));
+  let a = tr.slice(0, n).reduce((x, y) => x + y, 0) / n;
+  for (let i = n; i < tr.length; i++) a = (a * (n - 1) + tr[i]) / n;
+  return sig(a);
+}
+// Bollinger bands (20 closes, 2 standard deviations).
+export function bollinger(closes, n = 20, k = 2) {
+  if (closes.length < n) return null;
+  const xs = closes.slice(-n);
+  const mid = xs.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mid) ** 2, 0) / n);
+  return { mid: sig(mid), up: sig(mid + k * sd), lo: sig(mid - k * sd) };
+}
+export const extras = (lows, highs, closes) => ({ macd: macd(closes), atr: atr(lows, highs, closes), bb: bollinger(closes) });
+
 // What the page shows: per coin, the high and low over each window and the indicators on hourly and daily candles.
+// Dollars traded in the last 24 hours, and against the average of the 30 full days before today (null without 10 of them).
+function volumeRow(e, day) {
+  const v = (e.d.v ?? []).slice(-31, -1).filter((x) => x != null);
+  const avg = v.length >= 10 ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  return { day: day ?? null, ratio: day > 0 && avg ? sig(day / avg) : null };
+}
 export function buildTech(T, M, nowSec) {
   if (!T?.coins || !M?.coins?.length) return null;
   const rows = [];
@@ -208,7 +257,10 @@ export function buildTech(T, M, nowSec) {
     const price = e.intra.price ?? e.d.c.findLast((x) => x != null);
     if (!(price > 0)) continue;
     const { t0, l, h } = e.d;
-    const closes = e.d.c.filter((x) => x != null);
+    const idx = e.d.c.map((x, i) => (x != null ? i : -1)).filter((i) => i >= 0);
+    const closes = idx.map((i) => e.d.c[i]);
+    const lows = idx.map((i) => e.d.l[i]);
+    const highs = idx.map((i) => e.d.h[i]);
     closes[closes.length - 1] = price; // today's candle is still open: its last price is the current one
     const today = Math.floor(nowSec / DAY);
     const win = { ...e.intra.w };
@@ -228,7 +280,7 @@ export function buildTech(T, M, nowSec) {
     for (const k of Object.keys(win)) if (win[k]) win[k] = [Math.max(win[k][0], price), Math.min(win[k][1], price)].map(sig);
     rows.push({
       id: c.id, symbol: c.symbol.toUpperCase(), name: c.name, rank: c.rank, price: sig(price), source: e.src.kind === 'binance' ? 'Binance' : 'Coinbase',
-      since: new Date(t0 * DAY * 1000).toISOString().slice(0, 10), complete: Boolean(e.done), win, ind: { h: e.intra.h, d: closes.length >= 30 ? indicators(closes) : null },
+      since: new Date(t0 * DAY * 1000).toISOString().slice(0, 10), complete: Boolean(e.done), win, ind: { h: e.intra.h, d: closes.length >= 30 ? { ...indicators(closes), ...extras(lows, highs, closes) } : null }, vol: volumeRow(e, e.intra.vol),
     });
   }
   if (!rows.some((r) => r.id === 'algorand')) return null;
@@ -241,7 +293,19 @@ export function buildTech(T, M, nowSec) {
     c[c.length - 1] = row.price;
     return { t0: e.d.t0, c };
   };
+  // ALGO against Bitcoin: each one's change over the same days, from daily closes (today's being the live price).
+  const change = (d, n) => {
+    if (!d) return null;
+    const i = d.c.length - 1 - n;
+    return i >= 0 && d.c[i] > 0 && d.c.at(-1) > 0 ? d.c.at(-1) / d.c[i] - 1 : null;
+  };
   const algoD = daily('algorand');
+  const btcD = daily('bitcoin');
+  const versus = [7, 30, 90, 365].map((n) => {
+    const a = change(algoD, n);
+    const b = change(btcD, n);
+    return a == null || b == null ? null : { days: n, algo: sig(a), btc: sig(b), rel: sig((1 + a) / (1 + b) - 1) };
+  }).filter(Boolean);
   const avg = (c, n) => c.map((_, i) => {
     if (i < n - 1) return null;
     let s = 0;
@@ -252,5 +316,34 @@ export function buildTech(T, M, nowSec) {
     return sig(s / n);
   });
   const charts = { algo: { ...algoD, sma50: avg(algoD.c, 50), sma200: avg(algoD.c, 200) }, peers: Object.fromEntries(['bitcoin', 'ethereum', 'solana'].map((id) => [id, daily(id)]).filter(([, v]) => v)) };
-  return { asOf: Math.max(...Object.values(T.coins).map((x) => x.at ?? 0)), windows: TECH_WINDOWS, rows, charts };
+  return { asOf: Math.max(...Object.values(T.coins).map((x) => x.at ?? 0)), windows: TECH_WINDOWS, rows, charts, versus, deriv: derivRow(T, nowSec) };
+}
+
+// Futures readings for ALGO from OKX's public market data (no key): the funding rate and the open interest of its
+// USDT perpetual. OKX limits these to 10 and 20 requests per 2 seconds per address; this makes 2 requests about every
+// 15 minutes (under 200 a day, capped at 300 in lib.mjs, one second apart). The open interest is kept hourly for a
+// day-on-day change. Readings, not signals; a failed read keeps the last one.
+const OKX = 'https://www.okx.com/api/v5/public';
+export async function refreshDeriv(T, nowSec) {
+  const prev = T.deriv;
+  if (prev && nowSec - prev.at < 14 * 60) return 'fresh';
+  const inst = 'ALGO-USDT-SWAP';
+  const f = await getJSON(`${OKX}/funding-rate?instId=${inst}`, { allow: [400, 404] });
+  const o = await getJSON(`${OKX}/open-interest?instId=${inst}`, { allow: [400, 404] });
+  const fr = f?.data?.[0];
+  const oi = o?.data?.[0];
+  const rate = Number(fr?.fundingRate);
+  const usd = Number(oi?.oiUsd);
+  if (!Number.isFinite(rate) || !ok(usd)) return 'OKX sent nothing usable';
+  const hist = (prev?.hist ?? []).slice();
+  if (!hist.length || nowSec - hist.at(-1)[0] >= 3600) hist.push([nowSec, sig(usd)]);
+  T.deriv = { at: nowSec, rate: sig(rate), next: Number.isFinite(Number(fr.nextFundingRate)) && fr.nextFundingRate !== '' ? sig(Number(fr.nextFundingRate)) : null, oiUsd: sig(usd), oiAlgo: sig(Number(oi.oiCcy)), hist: hist.slice(-200) };
+  return `funding ${(rate * 100).toFixed(4)}%, open interest $${Math.round(usd)}`;
+}
+// What the page shows: funding rate (per 8 hours, and yearly), open interest and its change over the last day.
+export function derivRow(T, nowSec) {
+  const d = T?.deriv;
+  if (!d || nowSec - d.at > 6 * 3600) return null;
+  const day = d.hist.filter((x) => x[0] <= nowSec - 23 * 3600).at(-1);
+  return { rate: d.rate, yearly: sig(d.rate * 3 * 365), next: d.next, oiUsd: d.oiUsd, oiAlgo: d.oiAlgo, oiChange: day && day[1] > 0 ? sig(d.oiUsd / day[1] - 1) : null, at: d.at };
 }

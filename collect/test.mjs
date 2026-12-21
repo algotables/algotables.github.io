@@ -40,7 +40,7 @@ import { cardHtml, cardSlug, makeCards, DEFAULT_CARD } from './cards.mjs';
 import { cardList, CARD_NAMES } from './render.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory, fillOlderDays } from './sources.mjs';
-import { rsi, sma, indicators, buildTech, emptyTech, gateRows } from './technicals.mjs';
+import { rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 
 const assert = (cond, message) => {
@@ -570,8 +570,8 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   const nowT = Math.floor(Date.now() / 1000);
   const todayN = Math.floor(nowT / 86400);
   const n = 800;
-  const d = { t0: todayN - n + 1, l: [], h: [], c: [] };
-  for (let i = 0; i < n; i++) { const p = 1 + i * 0.01; d.l.push(p * 0.95); d.h.push(p * 1.05); d.c.push(p); }
+  const d = { t0: todayN - n + 1, l: [], h: [], c: [], v: [] };
+  for (let i = 0; i < n; i++) { const p = 1 + i * 0.01; d.l.push(p * 0.95); d.h.push(p * 1.05); d.c.push(p); d.v.push(1000); }
   d.h[100] = 50; // an old peak
   const T = { v: 1, coins: { algorand: { at: nowT, src: { kind: 'binance', sym: 'ALGOUSDT' }, done: true, d, intra: { at: nowT, price: 8, w: { '1h': [8.1, 7.9], '24h': [8.5, 7.5], '7d': null }, h: indicators(Array.from({ length: 300 }, (_, i) => 7 + i * 0.001)) } } } };
   const clone = (price) => ({ at: nowT, src: { kind: 'binance', sym: 'X' }, done: true, d: { ...d, c: d.c.map((v) => v * price / 8), l: d.l.map((v) => v * price / 8), h: d.h.map((v) => v * price / 8) }, intra: { at: nowT, price, w: { '1h': [price, price * 0.99], '24h': [price * 1.02, price * 0.97], '7d': null }, h: null } });
@@ -582,6 +582,12 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   const ta = tk?.rows[0];
   assert(tk.rows.length === 3 && tk.charts.algo.c.at(-1) === 8 && tk.charts.algo.sma200.at(-1) > 0 && tk.charts.algo.sma50[10] === null && Object.keys(tk.charts.peers).length === 2 && ta.price === 8 && ta.win['1h'][0] === 8.1 && ta.win['7d'] === null && ta.win['5y'] === null && ta.win.All[0] === 50 && ta.win['1y'][1] < 8 && ta.win['30d'][0] >= 8, `technicals windows: ${JSON.stringify(ta?.win)}`);
   assert(ta.ind.d.sma[200] > 0 && ta.ind.d.rsi > 0 && ta.ind.d.rsi < 100 && ta.ind.h.rsi != null && buildTech(emptyTech(), M2, nowT) === null, 'technicals indicators');
+  const tad = ta.ind.d;
+  assert(tad.macd && tad.macd.hist > -1 && tad.atr > 0 && tad.bb.up > tad.bb.mid && tad.bb.mid > tad.bb.lo && ta.vol.ratio === null && tk.versus.length === 4 && tk.versus[0].days === 7 && Math.abs(tk.versus[0].rel - ((1 + tk.versus[0].algo) / (1 + tk.versus[0].btc) - 1)) < 1e-4, 'technicals: MACD, ATR, Bollinger, ALGO against Bitcoin');
+  assert(macd([1, 2, 3]) === null && atr([1], [2], [1.5]) === null && bollinger([1, 2]) === null && Math.abs(atr([9, 9, 9], [11, 11, 11], [10, 10, 10], 2) - 2) < 1e-9 && bollinger(Array(20).fill(5)).up === 5, 'technicals: short series give nothing, flat series give flat bands');
+  const dT = { deriv: { at: nowT, rate: 0.0001, next: null, oiUsd: 2e6, oiAlgo: 1e7, hist: [[nowT - 86400, 1e6], [nowT - 60, 1.9e6]] } };
+  const dr = derivRow(dT, nowT);
+  assert(dr.oiChange === 1 && Math.abs(dr.yearly - 0.1095) < 1e-6 && derivRow(dT, nowT + 7 * 3600) === null && derivRow({}, nowT) === null && (await refreshDeriv(dT, nowT)) === 'fresh', 'technicals: futures readings');
   globalThis.__tk = tk;
 }
 {
@@ -1226,7 +1232,7 @@ assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as
   assert(cmp.includes('id="tcompare"') && cmp.includes('Compare tokens') && tp.includes('tokens/compare/?a=100') && (await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('tokens/compare/'), 'the token compare page exists and the Tokens page and token pages link to it');
 }
 assert(token100.includes('held at the burn address'), 'a token page says what is held at the burn address (and what is inside burned liquidity tokens, when there are any)');
-assert(JSON.stringify(gateRows([['200', '9', '1.5', '2', '1', '1.2', '5', true], ['100', '9', '1.1', '1.3', '1.0', '1.0', '5', true], ['300', '9', '0', '0', '0', '0', '0', true]])) === JSON.stringify([[100, 1.0, 1.3, 1.1], [200, 1, 2, 1.5]]) && gateRows({ label: 'INVALID_CURRENCY_PAIR' }).length === 0, "Gate.io's daily candles become [time, low, high, close], oldest first, and an error body gives none");
+assert(JSON.stringify(gateRows([['200', '9', '1.5', '2', '1', '1.2', '5', true], ['100', '9', '1.1', '1.3', '1.0', '1.0', '5', true], ['300', '9', '0', '0', '0', '0', '0', true]])) === JSON.stringify([[100, 1.0, 1.3, 1.1, 9], [200, 1, 2, 1.5, 9]]) && gateRows({ label: 'INVALID_CURRENCY_PAIR' }).length === 0, "Gate.io's daily candles become [time, low, high, close], oldest first, and an error body gives none");
 readerChecks(assert);
 await ownChecks(assert);
 console.log('all checks passed; output in', dir);

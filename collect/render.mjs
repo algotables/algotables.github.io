@@ -1368,27 +1368,65 @@ function technicalsPage({ tk, meta }) {
     { key: 'd', label: '1 day', num: true, fmt: (v, x) => (v == null ? '—' : x.rsi ? v.toFixed(1) : techPrice(v)) },
     { key: 'dv', label: 'Price against it', num: true, fmt: arrowed(1), tone: true, phone: false },
   ];
+  const px = algo.price;
+  const side = (d) => {
+    if (!d) return { macd: null, bbPos: null, bbWidth: null, atr: null };
+    const b = d.bb;
+    return { macd: d.macd ? d.macd.hist / px : null, bbPos: b && b.up > b.lo ? (px - b.lo) / (b.up - b.lo) : null, bbWidth: b && b.mid > 0 ? (b.up - b.lo) / b.mid : null, atr: d.atr > 0 ? d.atr / px : null };
+  };
+  const sh = side(algo.ind.h);
+  const sd = side(algo.ind.d);
+  const moveRows = [
+    { name: 'MACD against its signal line', h: sh.macd, d: sd.macd, f: arrowed(2), tone: true },
+    { name: 'Position in the Bollinger bands', h: sh.bbPos, d: sd.bbPos, f: (v) => (v == null ? '—' : pct(v, 0)) },
+    { name: 'Width of the Bollinger bands', h: sh.bbWidth, d: sd.bbWidth, f: (v) => (v == null ? '—' : pct(v, 1)) },
+    { name: 'Typical candle travel (ATR 14)', h: sh.atr, d: sd.atr, f: (v) => (v == null ? '—' : pct(v, 2)) },
+  ];
+  const moveCols = [
+    { key: 'name', label: 'Reading' },
+    { key: 'h', label: '1 hour', num: true, html: (x) => (x.h == null ? '—' : esc(x.f(x.h))), value: (x) => x.h },
+    { key: 'd', label: '1 day', num: true, html: (x) => (x.d == null ? '—' : esc(x.f(x.d))), value: (x) => x.d },
+  ];
+  const vsRows = (tk.versus ?? []).map((v) => ({ ...v, label: v.days === 365 ? '1 year' : `${v.days} days` }));
+  const vsCols = [
+    { key: 'label', label: 'Over', sort: (x) => x.days },
+    { key: 'algo', label: 'ALGO', num: true, fmt: arrowed(1), tone: true },
+    { key: 'btc', label: 'Bitcoin', num: true, fmt: arrowed(1), tone: true },
+    { key: 'rel', label: 'ALGO against Bitcoin', num: true, fmt: arrowed(1), tone: true },
+  ];
+  const dv = tk.deriv;
+  const futRows = dv ? [
+    { name: 'Funding rate, per 8 hours', v: `${dv.rate >= 0 ? '+' : '−'}${Math.abs(dv.rate * 100).toFixed(4)}%` },
+    { name: 'Funding rate, yearly', v: `${dv.yearly >= 0 ? '+' : '−'}${Math.abs(dv.yearly * 100).toFixed(1)}%` },
+    { name: 'Open interest', v: `$${n0(dv.oiUsd)}` },
+    { name: 'Open interest, 24 hours', v: dv.oiChange == null ? '—' : arrowed(1)(dv.oiChange) },
+  ] : [];
+  const volRow = algo.vol?.day ? [
+    { name: 'Traded in 24 hours', v: `$${n0(algo.vol.day)}` },
+    { name: 'Against the 30-day average', v: algo.vol.ratio == null ? '—' : `${algo.vol.ratio.toFixed(2)}×` },
+  ] : [];
+  const actRows = [...volRow, ...futRows];
+  const actCols = [{ key: 'name', label: 'Reading' }, { key: 'v', label: 'Now', num: true, html: (x) => esc(x.v) }];
   const coinCell = (x) => `<span class="name">${esc(x.name)}</span><span class="muted sub">${esc(x.symbol)}</span>`;
   const peer = tk.rows.map((x) => {
     const y = techRange(x, '1y');
     const a = techRange(x, 'All');
-    return { ...x, rsiH: x.ind.h?.rsi ?? null, rsiD: x.ind.d?.rsi ?? null, vs50: x.ind.d?.sma?.[50] > 0 ? x.price / x.ind.d.sma[50] - 1 : null, vs200: x.ind.d?.sma?.[200] > 0 ? x.price / x.ind.d.sma[200] - 1 : null, from1y: y.fromHigh, pos1y: y.pos, fromAll: a.fromHigh, mark: x.id === 'algorand' };
+    return { ...x, rsiH: x.ind.h?.rsi ?? null, rsiD: x.ind.d?.rsi ?? null, vs50: x.ind.d?.sma?.[50] > 0 ? x.price / x.ind.d.sma[50] - 1 : null, vs200: x.ind.d?.sma?.[200] > 0 ? x.price / x.ind.d.sma[200] - 1 : null, from1y: y.fromHigh, pos1y: y.pos, volRatio: x.vol?.ratio ?? null, fromAll: a.fromHigh, mark: x.id === 'algorand' };
   });
   const peerCols = [
     { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name },
     { key: 'price', label: 'Price', num: true, fmt: techPrice, phone: false },
-    { key: 'rsiH', label: 'RSI 1h', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)), phone: false },
     { key: 'rsiD', label: 'RSI 1d', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)) },
     { key: 'vs50', label: 'vs 50-day avg', num: true, fmt: arrowed(1), tone: true },
     { key: 'vs200', label: 'vs 200-day avg', num: true, fmt: arrowed(1), tone: true, phone: false },
     { key: 'from1y', label: 'From 1-year high', num: true, fmt: arrowed(1), tone: true },
-    { key: 'pos1y', label: '1-year range position', num: true, fmt: (v) => (v == null ? '—' : pct(v, 0)), phone: false },
+    { key: 'volRatio', label: 'Volume vs 30-day avg', num: true, fmt: (v) => (v == null ? '—' : `${v.toFixed(1)}×`), phone: false },
     { key: 'fromAll', label: 'From all-time high', num: true, fmt: arrowed(1), tone: true, phone: false },
   ];
   const y = techRange(algo, '1y');
   const body = `
-${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI and moving averages for ALGO, plainly read.", [])}
+${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI, moving averages, MACD, Bollinger bands, volume and futures for ALGO, plainly read.", [])}
 <p class="curnote">Prices on this page stay in dollars: it measures ALGO's own price, the rate every other value converts at.</p>
 <div class="nc">
 <p class="muted" id="technicals-live">Ranges and the all-coins table follow the live price once it loads; the rest updates every 15 minutes.</p>
@@ -1397,11 +1435,18 @@ ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
 <h2>ALGO's indicators</h2>
 ${table('tech-indicators', indCols, indRows, { sortable: false })}
+<h2>Momentum and volatility</h2>
+${table('tech-moves', moveCols, moveRows, { sortable: false })}
+${vsRows.length ? `<h2>ALGO against Bitcoin</h2>
+${table('tech-versus', vsCols, vsRows, { sortable: false })}` : ''}
+${actRows.length ? `<h2>Activity</h2>
+${table('tech-activity', actCols, actRows, { sortable: false })}` : ''}
 <h2>Every coin</h2>
 ${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' }, rowKey: (x) => x.id, star: (x) => `m:${x.id}` })}
 </div>
-${howFold(`<p>Where ALGO's price sits in its range, from the last hour to all time, with RSI and moving averages. Measurements, not signals. RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
+${howFold(`<p>Where ALGO's price sits in its range, from the last hour to all time, with RSI, moving averages, MACD, Bollinger bands (20 closes, 2 standard deviations), ATR (14) and volume. Measurements, not signals. RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
 <p>Candles from Binance, or Coinbase for coins Binance doesn't list (with older days from Gate.io where the exchange listed the coin more recently). ALGO's history starts ${esc(algo.since)}${algo.complete ? '' : ' (older candles are still being read)'}.</p>`)}
+<p>Volume is dollars traded on the exchange the candles come from, the last 24 hours against the average of the 30 days before. The funding rate and open interest are OKX's, for ALGO's USDT perpetual: funding is what longs pay shorts (or the reverse) every 8 hours, and open interest is the dollar value of open contracts. Both are read about every 15 minutes.</p>
 <p class="downloads">Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
   return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows from the last hour to all time, with RSI and moving averages.", depth: 1, active: 'Technicals', body, meta });
 }

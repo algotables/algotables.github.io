@@ -29,7 +29,7 @@ import { emptyHayAssets, refreshHayAssets, buildHayAssets } from './hayassets.mj
 import { emptyHayLinks, refreshHayLinks, buildHayLinks, hayBudget } from './haylinks.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
-import { emptyTech, refreshTech, buildTech } from './technicals.mjs';
+import { emptyTech, refreshTech, refreshDeriv, buildTech } from './technicals.mjs';
 import { emptyBurnPools, refreshBurnPools, buildBurnPools } from './burnpools.mjs';
 import { emptyDexPrices, refreshDexPrices, mergedPrices, portfolioData } from './dexprices.mjs';
 import { emptyBurnList, refreshBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
@@ -169,6 +169,7 @@ await step('builders', () => refreshBuilders(Bu, nowSec));
 await step('markets', () => refreshMarkets(Mk, nowSec, 60_000));
 await step('older prices', async () => `${fillOlderDays(price, Mk.long?.algorand?.days)} older days added; ${Object.keys(price.days ?? {}).length} days kept`);
 await step('technicals', () => refreshTech(Tk, Mk, nowSec, 60_000));
+await step('futures readings', () => refreshDeriv(Tk, nowSec));
 const quantumStart = PQ_START_ROUND;
 // From here on it is history filling: it stops at 80% of the day's quota, which keeps the last fifth for the live reads above.
 budget.maxBytes = backfillCeiling(U, today, budget.nodely, budget.maxBytes);
