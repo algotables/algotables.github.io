@@ -222,6 +222,7 @@ new MutationObserver((records) => {
 }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
 let quietUntil = 0;
+let titlePrefix = ''; // the live "ALGO $0.1079 ▲ +4.35% · " in front of the page name in the tab title
 document.addEventListener('visibilitychange', () => { if (!document.hidden) quietUntil = Date.now() + 2500; });
 function flashPrice(el, price) {
   const base = Number(el.dataset.fp);
@@ -326,7 +327,7 @@ function swapPage(doc, main, href, push, top) {
   document.querySelector('main').replaceWith(document.adoptNode(main));
   const foot = doc.querySelector('footer');
   if (foot) document.querySelector('footer')?.replaceWith(document.adoptNode(foot));
-  document.title = doc.title;
+  document.title = titlePrefix + doc.title; // the live price stays in the title; only the page name changes
   // The header's links are relative to the page they came from, so it is swapped too (the theme button carried over).
   const head = doc.querySelector('header.top');
   const toggle = document.querySelector('.theme-toggle');
@@ -2286,7 +2287,7 @@ if (first) {
     const paintTitle = () => {
       const t = document.title;
       const base = prefix && t.startsWith(prefix) ? t.slice(prefix.length) : t;
-      document.title = (prefix = box.hidden ? '' : `ALGO ${priceEl.textContent} ${changeEl.textContent} · `) + base;
+      document.title = (prefix = titlePrefix = box.hidden ? '' : `ALGO ${priceEl.textContent} ${changeEl.textContent} · `) + base;
     };
     let shownAt = 0;
     const show = (price, pct, open) => {
