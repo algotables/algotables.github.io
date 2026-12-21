@@ -1388,13 +1388,20 @@ function technicalsPage({ tk, meta }) {
     { name: 'Momentum', h: rd.h?.mom, d: rd.d?.mom },
     { name: 'Stretch', h: rd.h?.stretch, d: rd.d?.stretch },
   ];
+  const READ_HELP = { Trend: 'Whether the price is above or below its 50 and 200 averages.', Momentum: 'Whether the price is gaining or losing speed (MACD).', Stretch: 'Whether the price has run unusually far up or down (RSI and Bollinger bands).' };
   const readCols = [
-    { key: 'name', label: 'Reading' },
+    { key: 'name', label: 'Reading', html: (x) => `<abbr title="${esc(READ_HELP[x.name] ?? '')}">${esc(x.name)}</abbr>`, sort: (x) => x.name },
     { key: 'h', label: '1 hour', html: (x) => esc(x.h ?? '—') },
     { key: 'd', label: '1 day', html: (x) => esc(x.d ?? '—') },
   ];
+  const HELP = {
+    'MACD against its signal line': 'MACD is the gap between a fast and a slow average of the closes. Above its own average means momentum is building.',
+    'Position in the Bollinger bands': 'Bollinger bands sit two standard deviations either side of the 20-close average. 0% is the lower band, 100% the upper.',
+    'Width of the Bollinger bands': 'How wide the bands are against the average. Wide means the price has been swinging a lot.',
+    'Typical candle travel (ATR 14)': 'ATR is the average distance the price travels in one candle, over 14 candles, as a share of the price.',
+  };
   const moveCols = [
-    { key: 'name', label: 'Reading' },
+    { key: 'name', label: 'Reading', html: (x) => `<abbr title="${esc(HELP[x.name] ?? '')}">${esc(x.name)}</abbr>`, sort: (x) => x.name },
     { key: 'h', label: '1 hour', num: true, html: (x) => (x.h == null ? '—' : esc(x.f(x.h))), value: (x) => x.h },
     { key: 'd', label: '1 day', num: true, html: (x) => (x.d == null ? '—' : esc(x.f(x.d))), value: (x) => x.d },
   ];
@@ -1432,11 +1439,8 @@ function technicalsPage({ tk, meta }) {
     { key: 'trendD', label: 'Trend', sort: (x) => x.trendD ?? '', html: (x) => esc(x.trendD ?? '—') },
     { key: 'momD', label: 'Momentum', sort: (x) => x.momD ?? '', html: (x) => esc(x.momD ?? '—'), phone: false },
     { key: 'strD', label: 'Stretch', sort: (x) => x.strD ?? '', html: (x) => esc(x.strD ?? '—'), phone: false },
-    { key: 'vs50', label: 'vs 50-day avg', num: true, fmt: arrowed(1), tone: true },
-    { key: 'vs200', label: 'vs 200-day avg', num: true, fmt: arrowed(1), tone: true, phone: false },
     { key: 'from1y', label: 'From 1-year high', num: true, fmt: arrowed(1), tone: true },
     { key: 'volRatio', label: 'Volume vs 30-day avg', num: true, fmt: (v) => (v == null ? '—' : `${v.toFixed(1)}×`), phone: false },
-    { key: 'fromAll', label: 'From all-time high', num: true, fmt: arrowed(1), tone: true, phone: false },
   ];
   const y = techRange(algo, '1y');
   const body = `
@@ -1444,15 +1448,17 @@ ${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI, movi
 <p class="curnote">Prices on this page stay in dollars: it measures ALGO's own price, the rate every other value converts at.</p>
 <div class="nc">
 <p class="muted" id="technicals-live">Ranges and the all-coins table follow the live price once it loads; the rest updates every 15 minutes.</p>
+<h2>In plain words</h2>
+${table('tech-read', readCols, readRows, { sortable: false })}
 ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
+<details class="fold"><summary>The numbers behind it</summary>
 <h2>ALGO's range</h2>
 ${table('tech-windows', winCols, winRows, { sortable: false, rowKey: (x) => x.window })}
 <h2>ALGO's indicators</h2>
 ${table('tech-indicators', indCols, indRows, { sortable: false })}
-<h2>In plain words</h2>
-${table('tech-read', readCols, readRows, { sortable: false })}
 <h2>Momentum and volatility</h2>
 ${table('tech-moves', moveCols, moveRows, { sortable: false })}
+</details>
 ${vsRows.length ? `<h2>ALGO against Bitcoin</h2>
 ${table('tech-versus', vsCols, vsRows, { sortable: false })}` : ''}
 ${actRows.length ? `<h2>Activity</h2>
