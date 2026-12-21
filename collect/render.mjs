@@ -1388,15 +1388,15 @@ function technicalsPage({ tk, meta }) {
     { name: 'Trend', h: rd.h?.trend, d: rd.d?.trend, w: rd.w?.trend },
     { name: 'Momentum', h: rd.h?.mom, d: rd.d?.mom, w: rd.w?.mom },
     { name: 'Stretch', h: rd.h?.stretch, d: rd.d?.stretch, w: rd.w?.stretch },
-    { name: 'Bitcoin, lined up', all: tk.rows.find((x) => x.id === 'bitcoin')?.read?.lined ? (tk.rows.find((x) => x.id === 'bitcoin').read.lined === 'Split' ? 'Split' : `All ${tk.rows.find((x) => x.id === 'bitcoin').read.lined.toLowerCase()}`) : '—' },
-    { name: 'Lined up', all: rd.lined ? (rd.lined === 'Split' ? 'Split' : `All ${rd.lined.toLowerCase()}`) : '—' },
   ];
   const READ_HELP = { 'Lined up': 'All up when every timeframe is in an uptrend with rising momentum, all down for the reverse, split otherwise.', Trend: 'Whether the price is above or below its 50 and 200 averages.', Momentum: 'Whether the price is gaining or losing speed (MACD).', Stretch: 'Whether the price has run unusually far up or down (RSI and Bollinger bands).' };
+  const sayLined = (v) => (v ? (v === 'Split' ? 'Split' : `All ${v.toLowerCase()}`) : '—');
+  const btcLined = tk.rows.find((x) => x.id === 'bitcoin')?.read?.lined ?? null;
   const readCols = [
     { key: 'name', label: 'Reading', html: (x) => `<abbr title="${esc(READ_HELP[x.name] ?? '')}">${esc(x.name)}</abbr>`, sort: (x) => x.name },
-    { key: 'h', label: '1 hour', html: (x) => esc(x.all ?? x.h ?? '—') },
-    { key: 'd', label: '1 day', html: (x) => (x.all ? '' : esc(x.d ?? '—')) },
-    { key: 'w', label: '1 week', html: (x) => (x.all ? '' : esc(x.w ?? '—')) },
+    { key: 'h', label: '1 hour', html: (x) => esc(x.h ?? '—') },
+    { key: 'd', label: '1 day', html: (x) => esc(x.d ?? '—') },
+    { key: 'w', label: '1 week', html: (x) => esc(x.w ?? '—') },
   ];
   const HELP = {
     'MACD against its signal line': 'MACD is the gap between a fast and a slow average of the closes. Above its own average means momentum is building.',
@@ -1458,6 +1458,7 @@ ${pageHero('TECHNICALS · THE PRICE, MEASURED', 'Technicals', "Ranges, RSI, movi
 <p class="muted" id="technicals-live">Ranges and the all-coins table follow the live price once it loads; the rest updates every 15 minutes.</p>
 <h2>In plain words</h2>
 ${table('tech-read', readCols, readRows, { sortable: false })}
+<p class="muted">Hour, day and week lined up: ALGO <strong>${esc(sayLined(rd.lined))}</strong> · Bitcoin <strong>${esc(sayLined(btcLined))}</strong></p>
 ${tk.charts ? technicalsCharts(tk.charts, meta.now) : ''}
 <details class="fold"><summary>The numbers behind it</summary>
 <h2>ALGO's range</h2>
