@@ -53,11 +53,32 @@ export function buildLargest({ B, total, feeSink = null, appIds = new Map(), app
     summary: { accounts: rows.length, held: sum(rows), top10: sum(rows.slice(0, 10)), top100: sum(rows.slice(0, 100)), online: online.length, onlineAlgo: sum(online), eligible: rows.filter((r) => r.eligible).length, rekeyed: rows.filter((r) => r.rekeyed).length, exchanges: labelled('exchange'), foundation: labelled('foundation') },
     rows,
     changes: buildChanges(B, rows),
+    exchangeFlow: exchangeFlow(B, rows),
   };
 }
 
 // What changed in the largest accounts over a day, week and month: today's balances against the newest daily
 // snapshot at least that old. Accounts not in that snapshot had crossed the threshold since, so they're counted, not ranked.
+// Net ALGO into (or out of) the labelled exchange accounts: today's balances against the newest daily snapshot at least
+// 1, 7 and 30 days old, counting only accounts present in both so one crossing the size threshold doesn't look like a flow.
+// Moves between the labelled accounts cancel out in the sum.
+export function exchangeFlow(B, rows) {
+  const ex = rows.filter((r) => r.what?.kind === 'label' && r.what.of === 'exchange');
+  const days = Object.keys(B?.history ?? {}).sort();
+  if (!B?.at || !days.length || !ex.length) return null;
+  const dayOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
+  const today = dayOf(B.at);
+  const out = [];
+  for (const [window, n] of CHANGE_WINDOWS) {
+    const from = [...days].reverse().find((d) => d <= dayOf(B.at - n * 86400) && d < today);
+    if (!from) continue;
+    const then = B.history[from];
+    const both = ex.filter((r) => r.address in then);
+    if (both.length < Math.ceil(ex.length * 0.8)) continue;
+    out.push({ window, from, accounts: both.length, of: ex.length, change: both.reduce((a, r) => a + (r.algo - then[r.address]), 0), held: both.reduce((a, r) => a + r.algo, 0) });
+  }
+  return out.length ? out : null;
+}
 export const CHANGE_WINDOWS = [['24h', 1], ['7d', 7], ['30d', 30]];
 export const MIN_CHANGE = 1000; // ALGO
 export function buildChanges(B, rows, shown = 10) {

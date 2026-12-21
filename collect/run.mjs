@@ -245,6 +245,7 @@ const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
 const markets = buildMarkets(Mk, nowSec);
 const technicals = buildTech(Tk, Mk, nowSec);
+if (technicals) technicals.exchangeFlow = largest?.exchangeFlow ?? null;
 const builders = buildBuilders(Bu);
 const compare = buildCompare(Cp, markets, sb.headline.blockTime);
 const quantum = buildQuantum(Qm, today, nowSec, quantumStart, Object.fromEntries(sb.daily.map((d) => [d.date, d.txns])));
