@@ -41,7 +41,7 @@ import { cardList, CARD_NAMES } from './render.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory, fillOlderDays } from './sources.mjs';
 import { exchangeFlow } from './accounts.mjs';
-import { readTf, readActivity, weekly, lined, rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
+import { depthWithin, readTf, readActivity, weekly, lined, rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 
 const assert = (cond, message) => {
@@ -600,6 +600,8 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
     const fl = exchangeFlow(B, rows);
     assert(fl.length === 2 && fl[0].window === '24h' && fl[0].change === 70 && fl[1].window === '7d' && fl[1].change === 20 && exchangeFlow({ at: 1, history: {} }, rows) === null, 'technicals: exchange flow sums labeled exchanges only');
   }
+  const dp = depthWithin([['0.99', '100'], ['0.985', '200'], ['0.97', '1000']], [['1.01', '100'], ['1.015', '50'], ['1.03', '1000']]);
+  assert(dp['1'].bid === 99 && dp['1'].ask === 101 && dp['2'].bid === Math.round(99 + 0.985 * 200) && dp['2'].ask === Math.round(101 + 1.015 * 50) && depthWithin([['1', '1']], [['1.001', '1']])['1'] === null && depthWithin([], []) === null, 'technicals: order book depth');
   const dT = { deriv: { at: nowT, rate: 0.0001, next: null, oiUsd: 2e6, oiAlgo: 1e7, hist: [[nowT - 86400, 1e6], [nowT - 60, 1.9e6]], liq: [[nowT - 100, 'l', 500, 500], [nowT - 90, 's', 200, 200], [nowT - 80, 'l', 50, 50]], liqFrom: nowT - 5 * 3600 - 10, ls: 1.5 } };
   const dr = derivRow(dT, nowT);
   assert(dr.liqLong === 550 && dr.liqShort === 200 && dr.liqHours === 5 && dr.ls === 1.5 && dr.oiChange === 1 && Math.abs(dr.yearly - 0.1095) < 1e-6 && derivRow(dT, nowT + 7 * 3600) === null && derivRow({}, nowT) === null && (await refreshDeriv(dT, nowT)) === 'fresh', 'technicals: futures readings');

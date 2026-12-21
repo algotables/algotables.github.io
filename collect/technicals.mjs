@@ -369,7 +369,7 @@ export function buildTech(T, M, nowSec) {
     return sig(s / n);
   });
   const charts = { algo: { ...algoD, sma50: avg(algoD.c, 50), sma200: avg(algoD.c, 200) }, peers: Object.fromEntries(['bitcoin', 'ethereum', 'solana'].map((id) => [id, daily(id)]).filter(([, v]) => v)) };
-  return { asOf: Math.max(...Object.values(T.coins).map((x) => x.at ?? 0)), windows: TECH_WINDOWS, rows, charts, versus, deriv: derivRow(T, nowSec) };
+  return { asOf: Math.max(...Object.values(T.coins).map((x) => x.at ?? 0)), windows: TECH_WINDOWS, rows, charts, versus, depth: depthRow(T, nowSec), deriv: derivRow(T, nowSec) };
 }
 
 // Futures readings for ALGO from OKX's public market data (no key): the funding rate and the open interest of its
@@ -431,3 +431,39 @@ export function derivRow(T, nowSec) {
     liqLong: (d.liq ?? []).filter((x) => x[1] === 'l').reduce((a, x) => a + x[2], 0), liqShort: (d.liq ?? []).filter((x) => x[1] === 's').reduce((a, x) => a + x[2], 0), liqHours: Math.min(24, Math.floor((nowSec - (d.liqFrom ?? nowSec)) / 3600)),
     ls: d.ls ?? null };
 }
+
+// Order book depth for ALGO: the dollars resting within 1% and 2% of the middle price, buy side and sell side, on Binance and
+// on OKX (each one public request about every 30 minutes; Binance's depth call with 100 levels weighs 5 of its 6,000 a minute).
+// Both books are measured, not modelled. A failed read keeps the last one.
+export function depthWithin(bids, asks, pcts = [0.01, 0.02]) {
+  const b = bids.map((r) => [Number(r[0]), Number(r[1])]).filter((r) => ok(r[0]) && ok(r[1]));
+  const a = asks.map((r) => [Number(r[0]), Number(r[1])]).filter((r) => ok(r[0]) && ok(r[1]));
+  if (!b.length || !a.length) return null;
+  const mid = (Math.max(...b.map((r) => r[0])) + Math.min(...a.map((r) => r[0]))) / 2;
+  const sum = (list, ok2) => Math.round(list.filter(ok2).reduce((x, r) => x + r[0] * r[1], 0));
+  // The book must reach the widest band, or its total would be short.
+  const reachB = Math.min(...b.map((r) => r[0]));
+  const reachA = Math.max(...a.map((r) => r[0]));
+  return Object.fromEntries(pcts.map((p) => [String(p * 100), reachB <= mid * (1 - p) && reachA >= mid * (1 + p) ? { bid: sum(b, (r) => r[0] >= mid * (1 - p)), ask: sum(a, (r) => r[0] <= mid * (1 + p)) } : null]));
+}
+export async function refreshDepth(T, nowSec) {
+  const prev = T.depth;
+  if (prev && nowSec - prev.at < 29 * 60) return 'fresh';
+  const out = { at: nowSec, binance: prev?.binance ?? null, okx: prev?.okx ?? null };
+  try {
+    const got = await getJSON(`${BN}/depth?symbol=ALGOUSDT&limit=100`, { allow: [400, 404] });
+    if (Array.isArray(got?.bids)) out.binance = depthWithin(got.bids, got.asks);
+  } catch (error) {
+    console.log(`  Binance depth: ${error.message}`);
+  }
+  try {
+    const got = await getJSON('https://www.okx.com/api/v5/market/books?instId=ALGO-USDT&sz=100', { allow: [400, 404] });
+    const bk = got?.data?.[0];
+    if (Array.isArray(bk?.bids)) out.okx = depthWithin(bk.bids, bk.asks);
+  } catch (error) {
+    console.log(`  OKX depth: ${error.message}`);
+  }
+  T.depth = out;
+  return `Binance ${out.binance?.['1'] ? `$${out.binance['1'].bid} bids / $${out.binance['1'].ask} asks within 1%` : 'none'}`;
+}
+export const depthRow = (T, nowSec) => (T?.depth && nowSec - T.depth.at < 6 * 3600 && (T.depth.binance || T.depth.okx) ? { binance: T.depth.binance, okx: T.depth.okx, at: T.depth.at } : null);
