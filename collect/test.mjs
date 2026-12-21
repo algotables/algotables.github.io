@@ -41,7 +41,7 @@ import { cardList, CARD_NAMES } from './render.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory, fillOlderDays } from './sources.mjs';
 import { exchangeFlow } from './accounts.mjs';
-import { depthWithin, readTf, readActivity, weekly, lined, rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
+import { pastReads, heldFor, trendLevels, depthWithin, readTf, readActivity, weekly, lined, rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 
 const assert = (cond, message) => {
@@ -602,6 +602,15 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   }
   const dp = depthWithin([['0.99', '100'], ['0.985', '200'], ['0.97', '1000']], [['1.01', '100'], ['1.015', '50'], ['1.03', '1000']]);
   assert(dp['1'].bid === 99 && dp['1'].ask === 101 && dp['2'].bid === Math.round(99 + 0.985 * 200) && dp['2'].ask === Math.round(101 + 1.015 * 50) && depthWithin([['1', '1']], [['1.001', '1']])['1'] === null && depthWithin([], []) === null, 'technicals: order book depth');
+  {
+    const up = Array.from({ length: 260 }, (_, i) => 1 + i * 0.01);
+    const past = pastReads(up.map((p) => p * 0.99), up.map((p) => p * 1.01), up);
+    const held = heldFor({ trend: 'Up', mom: 'Falling', stretch: null }, past);
+    assert(past.length === 60 && held.trend.n === 61 && held.trend.more && held.mom.n === 1 && !held.mom.more && held.stretch === null && heldFor(null, past) === null && heldFor({ trend: 'Up' }, []) === null, 'technicals: how long each word has held');
+    const lv = trendLevels({ sma: { 50: 10, 200: 8 } }, 12);
+    assert(Math.abs(lv[1] - (10 * 50 - 12) / 49) < 1e-4 && Math.abs(lv[0] - (8 * 200 - 12) / 199) < 1e-4 && trendLevels({ sma: { 50: 10 } }, 12) === null, 'technicals: where trend changes');
+    assert(ta.held.d.trend.n >= 1 && ta.levels.d.length === 2, 'technicals: held and levels on the ALGO row');
+  }
   const dT = { deriv: { at: nowT, rate: 0.0001, next: null, oiUsd: 2e6, oiAlgo: 1e7, hist: [[nowT - 86400, 1e6], [nowT - 60, 1.9e6]], liq: [[nowT - 100, 'l', 500, 500], [nowT - 90, 's', 200, 200], [nowT - 80, 'l', 50, 50]], liqFrom: nowT - 5 * 3600 - 10, ls: 1.5 } };
   const dr = derivRow(dT, nowT);
   assert(dr.liqLong === 550 && dr.liqShort === 200 && dr.liqHours === 5 && dr.ls === 1.5 && dr.oiChange === 1 && Math.abs(dr.yearly - 0.1095) < 1e-6 && derivRow(dT, nowT + 7 * 3600) === null && derivRow({}, nowT) === null && (await refreshDeriv(dT, nowT)) === 'fresh', 'technicals: futures readings');

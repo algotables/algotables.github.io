@@ -212,6 +212,8 @@ tr.mark td.pin { background: color-mix(in srgb, var(--series-1) 9%, var(--surfac
 
 
 td.up { color: var(--up); --rest: var(--up); }
+.rd-up { color: var(--up); }
+.rd-down { color: var(--down); }
 td.down { color: var(--down); --rest: var(--down); }
 td.flash-up { animation: flash-up 3.2s linear; }
 td.flash-down { animation: flash-down 3.2s linear; }

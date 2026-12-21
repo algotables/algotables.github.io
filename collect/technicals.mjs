@@ -155,7 +155,7 @@ export async function refreshTech(T, M, nowSec, reserveMs) {
       const m5 = await candles(src, '5m', { limit: 300 });
       const h1 = slow ? await candles(src, '1h', { limit: 300 }) : null;
       if (h1) {
-        e.keep = { w7: h1.length >= 168 ? hiLo(h1.slice(-168)) : null, h: h1.length >= 30 ? { ...indicators(h1.map((r) => r[3])), ...extras(h1.map((r) => r[1]), h1.map((r) => r[2]), h1.map((r) => r[3])) } : null };
+        e.keep = { w7: h1.length >= 168 ? hiLo(h1.slice(-168)) : null, h: h1.length >= 30 ? { ...indicators(h1.map((r) => r[3])), ...extras(h1.map((r) => r[1]), h1.map((r) => r[2]), h1.map((r) => r[3])), ...(c.id === 'algorand' ? { last: h1.at(-1)[3], past: pastReads(h1.map((r) => r[1]), h1.map((r) => r[2]), h1.map((r) => r[3])) } : {}) } : null };
         e.slowAt = nowSec;
       }
       const last = m5.at(-1)?.[3] ?? h1?.at(-1)?.[3] ?? e.intra?.price;
@@ -284,6 +284,34 @@ export function lined(read) {
   if (tfs.length < 2) return null;
   return tfs.every((r) => r.trend === 'Up' && r.mom === 'Rising') ? 'Up' : tfs.every((r) => r.trend === 'Down' && r.mom === 'Falling') ? 'Down' : 'Split';
 }
+// The plain words as they stood 1, 2, 3… candles ago (each from only the candles up to then), newest first. It stops
+// where there is no longer enough history for every word, so a count that reaches the end is "at least".
+export function pastReads(lows, highs, closes, max = 200) {
+  const out = [];
+  for (let n = closes.length - 1; n >= 35 && out.length < max; n--) {
+    const c = closes.slice(0, n);
+    const r = readTf({ ...indicators(c), ...extras(lows.slice(0, n), highs.slice(0, n), c) }, c[n - 1]);
+    if (!r?.trend) break;
+    out.push([r.trend, r.mom, r.stretch]);
+  }
+  return out;
+}
+// How many candles in a row (counting the current one) each word has held. `more`: it held as far back as we can see.
+export function heldFor(now, past) {
+  if (!now || !past?.length) return null;
+  return Object.fromEntries(['trend', 'mom', 'stretch'].map((k, i) => {
+    if (now[k] == null) return [k, null];
+    let n = 0;
+    while (n < past.length && past[n][i] === now[k]) n++;
+    return [k, { n: n + 1, more: n === past.length }];
+  }));
+}
+// The prices where the price crosses its 50 and 200 averages, low then high: with the newest candle being the price
+// itself, price > average exactly when price > the mean of the candles before it.
+export function trendLevels(ind, last) {
+  const lv = [50, 200].map((n) => (ind?.sma?.[n] > 0 && last > 0 ? (ind.sma[n] * n - last) / (n - 1) : null));
+  return lv.every((x) => x > 0) ? [sig(Math.min(...lv)), sig(Math.max(...lv))] : null;
+}
 export const readActivity = (ratio) => (ratio == null ? null : ratio >= 1.5 ? 'Busy' : ratio <= 0.6 ? 'Quiet' : 'Normal');
 
 // Dollars traded in the last 24 hours, and against the average of the 30 full days before today (null without 10 of them).
@@ -336,7 +364,25 @@ export function buildTech(T, M, nowSec) {
   }
   for (const r of rows) r.read = { h: readTf(r.ind.h, r.price), w: readTf(r.ind.w, r.price), d: readTf(r.ind.d, r.price), act: readActivity(r.vol?.ratio ?? null) };
   for (const r of rows) r.read.lined = lined(r.read);
-  if (!rows.some((r) => r.id === 'algorand')) return null;
+  const algoRow = rows.find((r) => r.id === 'algorand');
+  if (!algoRow) return null;
+  // ALGO only: how long each word has held and where Trend would change, per timeframe.
+  {
+    const e = T.coins.algorand;
+    const at = e.d.c.map((x, i) => (x != null ? i : -1)).filter((i) => i >= 0);
+    const c = at.map((i) => e.d.c[i]);
+    c[c.length - 1] = algoRow.price;
+    const l = at.map((i) => e.d.l[i]);
+    const h = at.map((i) => e.d.h[i]);
+    const full = e.d.c.slice();
+    full[full.length - 1] = algoRow.price;
+    const w = weekly(full, e.d.l, e.d.h);
+    const past = { h: e.intra.h?.past, d: pastReads(l, h, c), w: pastReads(w.l, w.h, w.c) };
+    algoRow.held = Object.fromEntries(['h', 'd', 'w'].map((k) => [k, heldFor(algoRow.read[k], past[k])]));
+    algoRow.levels = { h: trendLevels(algoRow.ind.h, e.intra.h?.last), d: trendLevels(algoRow.ind.d, algoRow.price), w: trendLevels(algoRow.ind.w, algoRow.price) };
+    // The hourly history is working data, not something for the published file.
+    if (algoRow.ind.h) { const { past: _p, last: _l, ...rest } = algoRow.ind.h; algoRow.ind.h = rest; }
+  }
   // Daily closes for the charts: ALGO's whole history with its 50 and 200 day averages, and Bitcoin and Ethereum for comparison.
   const daily = (id) => {
     const e = T.coins[id];

@@ -1385,18 +1385,29 @@ function technicalsPage({ tk, meta }) {
   ];
   const rd = algo.read ?? {};
   const readRows = [
-    { name: 'Trend', h: rd.h?.trend, d: rd.d?.trend, w: rd.w?.trend },
-    { name: 'Momentum', h: rd.h?.mom, d: rd.d?.mom, w: rd.w?.mom },
-    { name: 'Stretch', h: rd.h?.stretch, d: rd.d?.stretch, w: rd.w?.stretch },
+    { name: 'Trend', key: 'trend', h: rd.h?.trend, d: rd.d?.trend, w: rd.w?.trend },
+    { name: 'Momentum', key: 'mom', h: rd.h?.mom, d: rd.d?.mom, w: rd.w?.mom },
+    { name: 'Stretch', key: 'stretch', h: rd.h?.stretch, d: rd.d?.stretch, w: rd.w?.stretch },
   ];
   const READ_HELP = { 'Lined up': 'All up when every timeframe is in an uptrend with rising momentum, all down for the reverse, split otherwise.', Trend: 'Whether the price is above or below its 50 and 200 averages.', Momentum: 'Whether the price is gaining or losing speed (MACD).', Stretch: 'Whether the price has run unusually far up or down (RSI and Bollinger bands).' };
   const sayLined = (v) => (v ? (v === 'Split' ? 'Split' : `All ${v.toLowerCase()}`) : '—');
   const btcLined = tk.rows.find((x) => x.id === 'bitcoin')?.read?.lined ?? null;
+  const word = (v) => (v == null ? '—' : `<span class="${v === 'Up' || v === 'Rising' ? 'rd-up' : v === 'Down' || v === 'Falling' ? 'rd-down' : ''}">${esc(v)}</span>`);
+  const UNIT = { h: 'hour', d: 'day', w: 'week' };
+  const readCell = (row, tf) => {
+    const v = row[tf];
+    if (v == null) return '—';
+    const held = algo.held?.[tf]?.[row.key];
+    const lv = row.key === 'trend' ? algo.levels?.[tf] : null;
+    const flips = !lv ? [] : v === 'Up' ? [`Mixed below ${techPrice(lv[1])}`] : v === 'Down' ? [`Mixed above ${techPrice(lv[0])}`] : [`Up above ${techPrice(lv[1])}`, `Down below ${techPrice(lv[0])}`];
+    const lines = [held ? `${held.n}${held.more ? '+' : ''} ${UNIT[tf]}${held.n === 1 && !held.more ? '' : 's'}` : null, ...flips].filter(Boolean);
+    return `${word(v)}${lines.map((t) => `<span class="muted sub">${esc(t)}</span>`).join('')}`;
+  };
   const readCols = [
     { key: 'name', label: 'Reading', html: (x) => `<abbr title="${esc(READ_HELP[x.name] ?? '')}">${esc(x.name)}</abbr>`, sort: (x) => x.name },
-    { key: 'h', label: '1 hour', html: (x) => esc(x.h ?? '—') },
-    { key: 'd', label: '1 day', html: (x) => esc(x.d ?? '—') },
-    { key: 'w', label: '1 week', html: (x) => esc(x.w ?? '—') },
+    { key: 'h', label: '1 hour', html: (x) => readCell(x, 'h') },
+    { key: 'd', label: '1 day', html: (x) => readCell(x, 'd') },
+    { key: 'w', label: '1 week', html: (x) => readCell(x, 'w') },
   ];
   const HELP = {
     'MACD against its signal line': 'MACD is the gap between a fast and a slow average of the closes. Above its own average means momentum is building.',
@@ -1446,8 +1457,8 @@ function technicalsPage({ tk, meta }) {
     { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name },
     { key: 'price', label: 'Price', num: true, fmt: techPrice, phone: false },
     { key: 'rsiD', label: 'RSI 1d', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)) },
-    { key: 'trendD', label: 'Trend', sort: (x) => x.trendD ?? '', html: (x) => esc(x.trendD ?? '—') },
-    { key: 'momD', label: 'Momentum', sort: (x) => x.momD ?? '', html: (x) => esc(x.momD ?? '—'), phone: false },
+    { key: 'trendD', label: 'Trend', sort: (x) => x.trendD ?? '', html: (x) => word(x.trendD) },
+    { key: 'momD', label: 'Momentum', sort: (x) => x.momD ?? '', html: (x) => word(x.momD), phone: false },
     { key: 'linedD', label: 'Lined up', sort: (x) => x.linedD ?? '', html: (x) => esc(x.linedD ? (x.linedD === 'Split' ? 'Split' : `All ${x.linedD.toLowerCase()}`) : '—') },
     { key: 'strD', label: 'Stretch', sort: (x) => x.strD ?? '', html: (x) => esc(x.strD ?? '—'), phone: false },
     { key: 'from1y', label: 'From 1-year high', num: true, fmt: arrowed(1), tone: true },
@@ -3065,7 +3076,7 @@ ${table('cross-checks', [
 <li><strong>Apps:</strong> a call is any application call, including apps calling each other. Wallets are the accounts that signed the transactions behind the calls. A project is every app one account deployed, directly or through apps it made, named when its team publishes the app's ID.</li>
 <li><strong>Technicals:</strong> RSI is Wilder's 14-period reading from 0 to 100 on closing prices. An average is the plain mean of the last 20, 50, 100 or 200 closes. "Price against it" is how far the price is above (▲) or below (▼) that average. Candles come from Binance (USDT treated as a dollar) or, for coins it doesn't list, Coinbase.</li>
 <li><strong>Technicals, more readings:</strong> MACD is the gap between 12- and 26-close averages of the closes against its own 9-close average. Bollinger bands sit 2 standard deviations either side of the 20-close average, and ATR is the average distance the price travels in one candle over 14 candles. Weekly readings use 7-day candles ending today.</li>
-<li><strong>Technicals, plain words:</strong> they describe conditions, not what to do. Trend is Up above both the 50 and 200 averages, Down below both, Mixed otherwise. Momentum is Flat when MACD is within a tenth of ATR of its signal line, else Rising or Falling. Stretch is Overbought at RSI 70 or more (or above the upper band) and Oversold at 30 or less (or below the lower band). Activity is Busy at 1.5 times the 30-day average volume or more, Quiet at 0.6 or less. Lined up is All up when the hour, day and week are each Up with Rising momentum, All down when each is Down and Falling, and Split otherwise. The all-coins table uses daily candles.</li>
+<li><strong>Technicals, plain words:</strong> they describe conditions, not what to do. Under each of ALGO's words is how many candles in a row it has held (hours, days or weeks; + means at least that many), and under Trend the price where it would change, from the current 50 and 200 averages, which move as new candles arrive. Trend is Up above both the 50 and 200 averages, Down below both, Mixed otherwise. Momentum is Flat when MACD is within a tenth of ATR of its signal line, else Rising or Falling. Stretch is Overbought at RSI 70 or more (or above the upper band) and Oversold at 30 or less (or below the lower band). Activity is Busy at 1.5 times the 30-day average volume or more, Quiet at 0.6 or less. Lined up is All up when the hour, day and week are each Up with Rising momentum, All down when each is Down and Falling, and Split otherwise. The all-coins table uses daily candles.</li>
 <li><strong>Technicals, volume, depth, futures and exchange wallets:</strong> order book depth is the dollars of resting buy orders (bids) and sell orders (asks) within 1% and 2% of the middle price on Binance and OKX, read about every 30 minutes; it shows how much it would take to move the price, and orders can be pulled at any time. Volume is dollars traded on the exchange the candles come from, the last 24 hours against the average of the 30 days before. Funding rate, open interest, liquidations and the long/short ratio are OKX's, for ALGO's USDT perpetual, read about every 15 minutes: funding is what longs pay shorts (or the reverse) every 8 hours, open interest is the dollar value of open contracts, liquidations are the forced closes OKX lists, added up over a rolling day from when the site began watching, and accounts long is OKX's hourly share of accounts with a long position. Change in ALGO held on labeled exchange wallets is the net change in what the labeled exchange accounts on the Accounts page hold, against the daily snapshot that many days back (accounts present in both only); it covers those accounts, not every exchange wallet, and moves between them cancel out.</li>
 <li><strong>Circulating supply:</strong> the total minus what the issuer's reserve holds (and for USDC, Circle's pre-mint reserve accounts) and what has been burned. Exchange accounts count as circulating. Only USDC and USDt are counted among stablecoins.</li>
 <li><strong>Flows:</strong> every payment of 100,000 ALGO or more and every transfer of 100,000 USDC or more, read from the chain, including the ones apps make and accounts closed out to another. Exchanges and Algorand are named from cited labels, staking contracts and apps from the chain, and other accounts by their own NFD. An exchange moving funds between its own accounts shows up too, so a payment to or from an exchange isn't necessarily a customer's. USDC leaving the reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token's own settings. Payments between accounts with the same label are left out of the labelled-account totals.</li>
