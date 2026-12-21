@@ -76,7 +76,12 @@ jobs:
           echo 'site/' > .gitignore
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "Tables as of $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push --quiet --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+          # A dropped connection should not lose a whole run: try up to 3 times, a few seconds apart.
+          for try in 1 2 3; do
+            git push --quiet --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site && break
+            [ "$try" = 3 ] && exit 1
+            echo "push failed (try $try), retrying"; sleep $((try * 8))
+          done
       - name: Keep a daily copy of the state
         id: backup
         # Only when the repository variable STATE_BACKUP (a folder on this machine) is set. One copy a day, the newest 14 kept;
