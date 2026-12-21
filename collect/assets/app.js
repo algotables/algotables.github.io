@@ -340,8 +340,11 @@ function swapPage(doc, main, href, push, top) {
       // Resume it where it was instead.
       const pe = ticker.querySelector('.tk-price');
       const gone = Date.now() - Number(pe?.dataset.ft);
+      const flashing = pe && (pe.classList.contains('flash-up') || pe.classList.contains('flash-down'));
+      // A flash that has already finished keeps its class until the next update; moving the element would play it again.
+      if (flashing && !(gone >= 0 && gone < 3200)) pe.classList.remove('flash-up', 'flash-down');
       bar.append(ticker);
-      if (pe && (pe.classList.contains('flash-up') || pe.classList.contains('flash-down')) && gone >= 0 && gone < 3200) pe.style.animationDelay = `-${gone}ms`;
+      if (flashing && gone >= 0 && gone < 3200) pe.style.animationDelay = `-${gone}ms`;
     }
     if (toggle && bar) bar.append(toggle);
     keepMenuPlace(menuAt);
