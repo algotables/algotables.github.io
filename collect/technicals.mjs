@@ -239,6 +239,26 @@ export function bollinger(closes, n = 20, k = 2) {
   const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mid) ** 2, 0) / n);
   return { mid: sig(mid), up: sig(mid + k * sd), lo: sig(mid - k * sd) };
 }
+// Weekly candles from the daily ones: 7-day blocks ending today, so the newest week is the one still open.
+export function weekly(c, l, h) {
+  const out = { c: [], l: [], h: [] };
+  for (let end = c.length; end > 0; end -= 7) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    let close = null;
+    for (let i = Math.max(0, end - 7); i < end; i++) {
+      if (c[i] == null) continue;
+      close = c[i];
+      lo = Math.min(lo, l[i]);
+      hi = Math.max(hi, h[i]);
+    }
+    if (close == null) continue;
+    out.c.unshift(close);
+    out.l.unshift(lo);
+    out.h.unshift(hi);
+  }
+  return out;
+}
 export const extras = (lows, highs, closes) => ({ macd: macd(closes), atr: atr(lows, highs, closes), bb: bollinger(closes) });
 
 // What the page shows: per coin, the high and low over each window and the indicators on hourly and daily candles.
@@ -264,6 +284,13 @@ function volumeRow(e, day) {
   const v = (e.d.v ?? []).slice(-31, -1).filter((x) => x != null);
   const avg = v.length >= 10 ? v.reduce((a, b) => a + b, 0) / v.length : null;
   return { day: day ?? null, ratio: day > 0 && avg ? sig(day / avg) : null };
+}
+// The weekly readings need about 35 weeks (MACD) of candles; the averages show only once there are enough weeks.
+function wk(e, price) {
+  const c = e.d.c.slice();
+  c[c.length - 1] = price;
+  const w = weekly(c, e.d.l, e.d.h);
+  return w.c.length >= 35 ? { ...indicators(w.c), ...extras(w.l, w.h, w.c) } : null;
 }
 export function buildTech(T, M, nowSec) {
   if (!T?.coins || !M?.coins?.length) return null;
@@ -297,10 +324,10 @@ export function buildTech(T, M, nowSec) {
     for (const k of Object.keys(win)) if (win[k]) win[k] = [Math.max(win[k][0], price), Math.min(win[k][1], price)].map(sig);
     rows.push({
       id: c.id, symbol: c.symbol.toUpperCase(), name: c.name, rank: c.rank, price: sig(price), source: e.src.kind === 'binance' ? 'Binance' : 'Coinbase',
-      since: new Date(t0 * DAY * 1000).toISOString().slice(0, 10), complete: Boolean(e.done), win, ind: { h: e.intra.h, d: closes.length >= 30 ? { ...indicators(closes), ...extras(lows, highs, closes) } : null }, vol: volumeRow(e, e.intra.vol), read: null,
+      since: new Date(t0 * DAY * 1000).toISOString().slice(0, 10), complete: Boolean(e.done), win, ind: { h: e.intra.h, d: closes.length >= 30 ? { ...indicators(closes), ...extras(lows, highs, closes) } : null, w: wk(e, price) }, vol: volumeRow(e, e.intra.vol), read: null,
     });
   }
-  for (const r of rows) r.read = { h: readTf(r.ind.h, r.price), d: readTf(r.ind.d, r.price), act: readActivity(r.vol?.ratio ?? null) };
+  for (const r of rows) r.read = { h: readTf(r.ind.h, r.price), w: readTf(r.ind.w, r.price), d: readTf(r.ind.d, r.price), act: readActivity(r.vol?.ratio ?? null) };
   if (!rows.some((r) => r.id === 'algorand')) return null;
   // Daily closes for the charts: ALGO's whole history with its 50 and 200 day averages, and Bitcoin and Ethereum for comparison.
   const daily = (id) => {

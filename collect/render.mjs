@@ -1376,23 +1376,25 @@ function technicalsPage({ tk, meta }) {
   };
   const sh = side(algo.ind.h);
   const sd = side(algo.ind.d);
+  const sw = side(algo.ind.w);
   const moveRows = [
-    { name: 'MACD against its signal line', h: sh.macd, d: sd.macd, f: arrowed(2), tone: true },
-    { name: 'Position in the Bollinger bands', h: sh.bbPos, d: sd.bbPos, f: (v) => (v == null ? '—' : pct(v, 0)) },
-    { name: 'Width of the Bollinger bands', h: sh.bbWidth, d: sd.bbWidth, f: (v) => (v == null ? '—' : pct(v, 1)) },
-    { name: 'Typical candle travel (ATR 14)', h: sh.atr, d: sd.atr, f: (v) => (v == null ? '—' : pct(v, 2)) },
+    { name: 'MACD against its signal line', h: sh.macd, d: sd.macd, w: sw.macd, f: arrowed(2), tone: true },
+    { name: 'Position in the Bollinger bands', h: sh.bbPos, d: sd.bbPos, w: sw.bbPos, f: (v) => (v == null ? '—' : pct(v, 0)) },
+    { name: 'Width of the Bollinger bands', h: sh.bbWidth, d: sd.bbWidth, w: sw.bbWidth, f: (v) => (v == null ? '—' : pct(v, 1)) },
+    { name: 'Typical candle travel (ATR 14)', h: sh.atr, d: sd.atr, w: sw.atr, f: (v) => (v == null ? '—' : pct(v, 2)) },
   ];
   const rd = algo.read ?? {};
   const readRows = [
-    { name: 'Trend', h: rd.h?.trend, d: rd.d?.trend },
-    { name: 'Momentum', h: rd.h?.mom, d: rd.d?.mom },
-    { name: 'Stretch', h: rd.h?.stretch, d: rd.d?.stretch },
+    { name: 'Trend', h: rd.h?.trend, d: rd.d?.trend, w: rd.w?.trend },
+    { name: 'Momentum', h: rd.h?.mom, d: rd.d?.mom, w: rd.w?.mom },
+    { name: 'Stretch', h: rd.h?.stretch, d: rd.d?.stretch, w: rd.w?.stretch },
   ];
   const READ_HELP = { Trend: 'Whether the price is above or below its 50 and 200 averages.', Momentum: 'Whether the price is gaining or losing speed (MACD).', Stretch: 'Whether the price has run unusually far up or down (RSI and Bollinger bands).' };
   const readCols = [
     { key: 'name', label: 'Reading', html: (x) => `<abbr title="${esc(READ_HELP[x.name] ?? '')}">${esc(x.name)}</abbr>`, sort: (x) => x.name },
     { key: 'h', label: '1 hour', html: (x) => esc(x.h ?? '—') },
     { key: 'd', label: '1 day', html: (x) => esc(x.d ?? '—') },
+    { key: 'w', label: '1 week', html: (x) => esc(x.w ?? '—') },
   ];
   const HELP = {
     'MACD against its signal line': 'MACD is the gap between a fast and a slow average of the closes. Above its own average means momentum is building.',
@@ -1404,6 +1406,7 @@ function technicalsPage({ tk, meta }) {
     { key: 'name', label: 'Reading', html: (x) => `<abbr title="${esc(HELP[x.name] ?? '')}">${esc(x.name)}</abbr>`, sort: (x) => x.name },
     { key: 'h', label: '1 hour', num: true, html: (x) => (x.h == null ? '—' : esc(x.f(x.h))), value: (x) => x.h },
     { key: 'd', label: '1 day', num: true, html: (x) => (x.d == null ? '—' : esc(x.f(x.d))), value: (x) => x.d },
+    { key: 'w', label: '1 week', num: true, html: (x) => (x.w == null ? '—' : esc(x.f(x.w))), value: (x) => x.w },
   ];
   const vsRows = (tk.versus ?? []).map((v) => ({ ...v, label: v.days === 365 ? '1 year' : `${v.days} days` }));
   const vsCols = [
@@ -1468,7 +1471,7 @@ ${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' 
 </div>
 ${howFold(`<p>Where ALGO's price sits in its range, from the last hour to all time, with RSI, moving averages, MACD, Bollinger bands (20 closes, 2 standard deviations), ATR (14) and volume. Measurements, not signals. RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
 <p>Candles from Binance, or Coinbase for coins Binance doesn't list (with older days from Gate.io where the exchange listed the coin more recently). ALGO's history starts ${esc(algo.since)}${algo.complete ? '' : ' (older candles are still being read)'}.</p>`)}
-<p>Plain words describe conditions, not what to do. Trend is Up above both the 50 and 200 averages, Down below both, Mixed otherwise. Momentum is Flat when MACD is within a tenth of ATR of its signal line. Stretch is Overbought at RSI 70 or more (or above the upper band) and Oversold at 30 or less (or below the lower band). Activity is Busy at 1.5 times the 30-day average volume or more, Quiet at 0.6 or less. All-coins words use daily candles.</p>
+<p>Plain words describe conditions, not what to do. Trend is Up above both the 50 and 200 averages, Down below both, Mixed otherwise. Momentum is Flat when MACD is within a tenth of ATR of its signal line. Stretch is Overbought at RSI 70 or more (or above the upper band) and Oversold at 30 or less (or below the lower band). Activity is Busy at 1.5 times the 30-day average volume or more, Quiet at 0.6 or less. Weekly readings use 7-day candles ending today. All-coins words use daily candles.</p>
 <p>Volume is dollars traded on the exchange the candles come from, the last 24 hours against the average of the 30 days before. The funding rate and open interest are OKX's, for ALGO's USDT perpetual: funding is what longs pay shorts (or the reverse) every 8 hours, and open interest is the dollar value of open contracts. Both are read about every 15 minutes.</p>
 <p class="downloads">Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
   return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows from the last hour to all time, with RSI and moving averages.", depth: 1, active: 'Technicals', body, meta });
