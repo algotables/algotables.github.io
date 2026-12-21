@@ -390,7 +390,35 @@ export async function refreshDeriv(T, nowSec) {
   if (!Number.isFinite(rate) || !ok(usd)) return 'OKX sent nothing usable';
   const hist = (prev?.hist ?? []).slice();
   if (!hist.length || nowSec - hist.at(-1)[0] >= 3600) hist.push([nowSec, sig(usd)]);
-  T.deriv = { at: nowSec, rate: sig(rate), next: Number.isFinite(Number(fr.nextFundingRate)) && fr.nextFundingRate !== '' ? sig(Number(fr.nextFundingRate)) : null, oiUsd: sig(usd), oiAlgo: sig(Number(oi.oiCcy)), hist: hist.slice(-200) };
+  // Liquidations: OKX lists only the latest forced closes, so each read is added to a rolling day (de-duplicated by time and size).
+  // A contract is worth oiCcy / oi coins. A failed read of either extra leaves the other readings alone.
+  const coinsPer = Number(oi.oiCcy) / Number(oi.oi);
+  const liq = (prev?.liq ?? []).filter((x) => x[0] > nowSec - 86400);
+  let liqFrom = prev?.liqFrom ?? nowSec;
+  try {
+    const got = await getJSON(`${OKX}/liquidation-orders?instType=SWAP&uly=ALGO-USDT&state=filled`, { allow: [400, 404] });
+    const seen = new Set(liq.map((x) => `${x[0]}:${x[3]}`));
+    for (const d of got?.data?.[0]?.details ?? []) {
+      const t = Math.floor(Number(d.ts) / 1000);
+      const usd = Number(d.sz) * coinsPer * Number(d.bkPx);
+      if (!(t > nowSec - 86400) || !ok(usd) || seen.has(`${t}:${sig(usd)}`)) continue;
+      const long = d.posSide === 'long' || (d.posSide === 'net' && d.side === 'sell');
+      liq.push([t, long ? 'l' : 's', Math.round(usd), sig(usd)]);
+      seen.add(`${t}:${sig(usd)}`);
+    }
+    if (!prev?.liq) liqFrom = nowSec;
+  } catch (error) {
+    console.log(`  OKX liquidations: ${error.message}`);
+  }
+  let ls = prev?.ls ?? null;
+  try {
+    const got = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=ALGO&period=1H`, { allow: [400, 404] });
+    const r = Number(got?.data?.[0]?.[1]);
+    if (ok(r)) ls = sig(r);
+  } catch (error) {
+    console.log(`  OKX long/short ratio: ${error.message}`);
+  }
+  T.deriv = { liq, liqFrom, ls, at: nowSec, rate: sig(rate), next: Number.isFinite(Number(fr.nextFundingRate)) && fr.nextFundingRate !== '' ? sig(Number(fr.nextFundingRate)) : null, oiUsd: sig(usd), oiAlgo: sig(Number(oi.oiCcy)), hist: hist.slice(-200) };
   return `funding ${(rate * 100).toFixed(4)}%, open interest $${Math.round(usd)}`;
 }
 // What the page shows: funding rate (per 8 hours, and yearly), open interest and its change over the last day.
@@ -398,5 +426,8 @@ export function derivRow(T, nowSec) {
   const d = T?.deriv;
   if (!d || nowSec - d.at > 6 * 3600) return null;
   const day = d.hist.filter((x) => x[0] <= nowSec - 23 * 3600).at(-1);
-  return { rate: d.rate, yearly: sig(d.rate * 3 * 365), next: d.next, oiUsd: d.oiUsd, oiAlgo: d.oiAlgo, oiChange: day && day[1] > 0 ? sig(d.oiUsd / day[1] - 1) : null, at: d.at };
+  return { rate: d.rate, yearly: sig(d.rate * 3 * 365), next: d.next, oiUsd: d.oiUsd, oiAlgo: d.oiAlgo, oiChange: day && day[1] > 0 ? sig(d.oiUsd / day[1] - 1) : null, at: d.at,
+    // Longs and shorts liquidated in the day, with the hours the watch has covered (up to 24); long/short is the share of accounts long.
+    liqLong: (d.liq ?? []).filter((x) => x[1] === 'l').reduce((a, x) => a + x[2], 0), liqShort: (d.liq ?? []).filter((x) => x[1] === 's').reduce((a, x) => a + x[2], 0), liqHours: Math.min(24, Math.floor((nowSec - (d.liqFrom ?? nowSec)) / 3600)),
+    ls: d.ls ?? null };
 }

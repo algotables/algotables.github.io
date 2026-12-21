@@ -592,9 +592,9 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   const U = { trend: 'Up', mom: 'Rising' };
   const Dn = { trend: 'Down', mom: 'Falling' };
   assert(lined({ h: U, d: U, w: U }) === 'Up' && lined({ h: Dn, d: Dn, w: null }) === 'Down' && lined({ h: U, d: Dn, w: U }) === 'Split' && lined({ h: U, d: { trend: 'Up', mom: 'Flat' } }) === 'Split' && lined({ d: U }) === null && lined(null) === null, 'technicals: lined up');
-  const dT = { deriv: { at: nowT, rate: 0.0001, next: null, oiUsd: 2e6, oiAlgo: 1e7, hist: [[nowT - 86400, 1e6], [nowT - 60, 1.9e6]] } };
+  const dT = { deriv: { at: nowT, rate: 0.0001, next: null, oiUsd: 2e6, oiAlgo: 1e7, hist: [[nowT - 86400, 1e6], [nowT - 60, 1.9e6]], liq: [[nowT - 100, 'l', 500, 500], [nowT - 90, 's', 200, 200], [nowT - 80, 'l', 50, 50]], liqFrom: nowT - 5 * 3600 - 10, ls: 1.5 } };
   const dr = derivRow(dT, nowT);
-  assert(dr.oiChange === 1 && Math.abs(dr.yearly - 0.1095) < 1e-6 && derivRow(dT, nowT + 7 * 3600) === null && derivRow({}, nowT) === null && (await refreshDeriv(dT, nowT)) === 'fresh', 'technicals: futures readings');
+  assert(dr.liqLong === 550 && dr.liqShort === 200 && dr.liqHours === 5 && dr.ls === 1.5 && dr.oiChange === 1 && Math.abs(dr.yearly - 0.1095) < 1e-6 && derivRow(dT, nowT + 7 * 3600) === null && derivRow({}, nowT) === null && (await refreshDeriv(dT, nowT)) === 'fresh', 'technicals: futures readings');
   globalThis.__tk = tk;
 }
 {

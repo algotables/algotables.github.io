@@ -67,7 +67,7 @@ const coolingUntil = new Map();
 // A host that answered 429 is left alone for at least an hour, and the hold is kept between runs (state/cooldowns.json.gz).
 export const loadCooldowns = (o) => { for (const [h, t] of Object.entries(o ?? {})) if (t > Date.now()) coolingUntil.set(h, t); };
 // A daily ceiling per host (UTC day), kept between runs: a host never gets more than this from us, whatever a step asks for.
-export const DAILY_CAP = { 'api.coingecko.com': 600, 'data-api.binance.vision': 9000, 'api.exchange.coinbase.com': 4000, 'api.hay.app': 700, 'mainnet.analytics.tinyman.org': 1500, 'api.pact.fi': 500, 'api.lofty.ai': 300, 'platform.alphaarcade.com': 300, 'api.github.com': 1500, 'api.wise.com': 200, 'api.nf.domains': 2000, 'mempool.space': 1500, 'api.llama.fi': 300, 'stablecoins.llama.fi': 300, 'api.gateio.ws': 500, 'ethereum-rpc.publicnode.com': 300, 'www.okx.com': 300 };
+export const DAILY_CAP = { 'api.coingecko.com': 600, 'data-api.binance.vision': 9000, 'api.exchange.coinbase.com': 4000, 'api.hay.app': 700, 'mainnet.analytics.tinyman.org': 1500, 'api.pact.fi': 500, 'api.lofty.ai': 300, 'platform.alphaarcade.com': 300, 'api.github.com': 1500, 'api.wise.com': 200, 'api.nf.domains': 2000, 'mempool.space': 1500, 'api.llama.fi': 300, 'stablecoins.llama.fi': 300, 'api.gateio.ws': 500, 'ethereum-rpc.publicnode.com': 300, 'www.okx.com': 600 };
 const DEFAULT_CAP = 1000;
 let used = { day: null, hosts: {} };
 export const loadUsage = (o) => { const day = new Date().toISOString().slice(0, 10); used = o?.day === day ? { day, hosts: { ...o.hosts } } : { day, hosts: {} }; };

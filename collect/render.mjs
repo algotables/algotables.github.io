@@ -1388,6 +1388,7 @@ function technicalsPage({ tk, meta }) {
     { name: 'Trend', h: rd.h?.trend, d: rd.d?.trend, w: rd.w?.trend },
     { name: 'Momentum', h: rd.h?.mom, d: rd.d?.mom, w: rd.w?.mom },
     { name: 'Stretch', h: rd.h?.stretch, d: rd.d?.stretch, w: rd.w?.stretch },
+    { name: 'Bitcoin, lined up', all: tk.rows.find((x) => x.id === 'bitcoin')?.read?.lined ? (tk.rows.find((x) => x.id === 'bitcoin').read.lined === 'Split' ? 'Split' : `All ${tk.rows.find((x) => x.id === 'bitcoin').read.lined.toLowerCase()}`) : '—' },
     { name: 'Lined up', all: rd.lined ? (rd.lined === 'Split' ? 'Split' : `All ${rd.lined.toLowerCase()}`) : '—' },
   ];
   const READ_HELP = { 'Lined up': 'All up when every timeframe is in an uptrend with rising momentum, all down for the reverse, split otherwise.', Trend: 'Whether the price is above or below its 50 and 200 averages.', Momentum: 'Whether the price is gaining or losing speed (MACD).', Stretch: 'Whether the price has run unusually far up or down (RSI and Bollinger bands).' };
@@ -1422,6 +1423,8 @@ function technicalsPage({ tk, meta }) {
     { name: 'Funding rate, yearly', v: `${dv.yearly >= 0 ? '+' : '−'}${Math.abs(dv.yearly * 100).toFixed(1)}%` },
     { name: 'Open interest', v: `$${n0(dv.oiUsd)}` },
     { name: 'Open interest, 24 hours', v: dv.oiChange == null ? '—' : arrowed(1)(dv.oiChange) },
+    ...(dv.ls ? [{ name: 'Accounts long, of all with a position', v: pct(dv.ls / (1 + dv.ls), 0) }] : []),
+    ...(dv.liqHours >= 1 ? [{ name: `Liquidated in the last ${dv.liqHours < 24 ? `${dv.liqHours} hours` : '24 hours'}: longs`, v: `$${n0(dv.liqLong)}` }, { name: 'Liquidated, shorts', v: `$${n0(dv.liqShort)}` }] : []),
   ] : [];
   const volRow = algo.vol?.day ? [
     { name: 'Traded in 24 hours', v: `$${n0(algo.vol.day)}` },
@@ -1474,6 +1477,7 @@ ${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' 
 ${howFold(`<p>Where ALGO's price sits in its range, from the last hour to all time, with RSI, moving averages, MACD, Bollinger bands (20 closes, 2 standard deviations), ATR (14) and volume. Measurements, not signals. RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
 <p>Candles from Binance, or Coinbase for coins Binance doesn't list (with older days from Gate.io where the exchange listed the coin more recently). ALGO's history starts ${esc(algo.since)}${algo.complete ? '' : ' (older candles are still being read)'}.</p>`)}
 <p>Plain words describe conditions, not what to do. Trend is Up above both the 50 and 200 averages, Down below both, Mixed otherwise. Momentum is Flat when MACD is within a tenth of ATR of its signal line. Stretch is Overbought at RSI 70 or more (or above the upper band) and Oversold at 30 or less (or below the lower band). Activity is Busy at 1.5 times the 30-day average volume or more, Quiet at 0.6 or less. Lined up is All up when the hour, day and week are each Up with Rising momentum, All down when each is Down and Falling, and Split otherwise. Weekly readings use 7-day candles ending today. All-coins words use daily candles.</p>
+<p>Long and short liquidations are the forced closes OKX lists for ALGO's perpetual, added up over a rolling day from when this page began watching. Accounts long is OKX's hourly ratio of accounts with a long position to those with a short one, turned into a share.</p>
 <p>Volume is dollars traded on the exchange the candles come from, the last 24 hours against the average of the 30 days before. The funding rate and open interest are OKX's, for ALGO's USDT perpetual: funding is what longs pay shorts (or the reverse) every 8 hours, and open interest is the dollar value of open contracts. Both are read about every 15 minutes.</p>
 <p class="downloads">Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
   return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows from the last hour to all time, with RSI and moving averages.", depth: 1, active: 'Technicals', body, meta });
