@@ -1388,13 +1388,14 @@ function technicalsPage({ tk, meta }) {
     { name: 'Trend', h: rd.h?.trend, d: rd.d?.trend, w: rd.w?.trend },
     { name: 'Momentum', h: rd.h?.mom, d: rd.d?.mom, w: rd.w?.mom },
     { name: 'Stretch', h: rd.h?.stretch, d: rd.d?.stretch, w: rd.w?.stretch },
+    { name: 'Lined up', all: rd.lined ? (rd.lined === 'Split' ? 'Split' : `All ${rd.lined.toLowerCase()}`) : '—' },
   ];
-  const READ_HELP = { Trend: 'Whether the price is above or below its 50 and 200 averages.', Momentum: 'Whether the price is gaining or losing speed (MACD).', Stretch: 'Whether the price has run unusually far up or down (RSI and Bollinger bands).' };
+  const READ_HELP = { 'Lined up': 'All up when every timeframe is in an uptrend with rising momentum, all down for the reverse, split otherwise.', Trend: 'Whether the price is above or below its 50 and 200 averages.', Momentum: 'Whether the price is gaining or losing speed (MACD).', Stretch: 'Whether the price has run unusually far up or down (RSI and Bollinger bands).' };
   const readCols = [
     { key: 'name', label: 'Reading', html: (x) => `<abbr title="${esc(READ_HELP[x.name] ?? '')}">${esc(x.name)}</abbr>`, sort: (x) => x.name },
-    { key: 'h', label: '1 hour', html: (x) => esc(x.h ?? '—') },
-    { key: 'd', label: '1 day', html: (x) => esc(x.d ?? '—') },
-    { key: 'w', label: '1 week', html: (x) => esc(x.w ?? '—') },
+    { key: 'h', label: '1 hour', html: (x) => esc(x.all ?? x.h ?? '—') },
+    { key: 'd', label: '1 day', html: (x) => (x.all ? '' : esc(x.d ?? '—')) },
+    { key: 'w', label: '1 week', html: (x) => (x.all ? '' : esc(x.w ?? '—')) },
   ];
   const HELP = {
     'MACD against its signal line': 'MACD is the gap between a fast and a slow average of the closes. Above its own average means momentum is building.',
@@ -1432,7 +1433,7 @@ function technicalsPage({ tk, meta }) {
   const peer = tk.rows.map((x) => {
     const y = techRange(x, '1y');
     const a = techRange(x, 'All');
-    return { ...x, rsiH: x.ind.h?.rsi ?? null, rsiD: x.ind.d?.rsi ?? null, vs50: x.ind.d?.sma?.[50] > 0 ? x.price / x.ind.d.sma[50] - 1 : null, vs200: x.ind.d?.sma?.[200] > 0 ? x.price / x.ind.d.sma[200] - 1 : null, from1y: y.fromHigh, pos1y: y.pos, volRatio: x.vol?.ratio ?? null, trendD: x.read?.d?.trend ?? null, momD: x.read?.d?.mom ?? null, strD: x.read?.d?.stretch ?? null, fromAll: a.fromHigh, mark: x.id === 'algorand' };
+    return { ...x, rsiH: x.ind.h?.rsi ?? null, rsiD: x.ind.d?.rsi ?? null, vs50: x.ind.d?.sma?.[50] > 0 ? x.price / x.ind.d.sma[50] - 1 : null, vs200: x.ind.d?.sma?.[200] > 0 ? x.price / x.ind.d.sma[200] - 1 : null, from1y: y.fromHigh, pos1y: y.pos, volRatio: x.vol?.ratio ?? null, trendD: x.read?.d?.trend ?? null, momD: x.read?.d?.mom ?? null, strD: x.read?.d?.stretch ?? null, linedD: x.read?.lined ?? null, fromAll: a.fromHigh, mark: x.id === 'algorand' };
   });
   const peerCols = [
     { key: 'rank', label: '#', num: true, fmt: n0 },
@@ -1441,6 +1442,7 @@ function technicalsPage({ tk, meta }) {
     { key: 'rsiD', label: 'RSI 1d', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)) },
     { key: 'trendD', label: 'Trend', sort: (x) => x.trendD ?? '', html: (x) => esc(x.trendD ?? '—') },
     { key: 'momD', label: 'Momentum', sort: (x) => x.momD ?? '', html: (x) => esc(x.momD ?? '—'), phone: false },
+    { key: 'linedD', label: 'Lined up', sort: (x) => x.linedD ?? '', html: (x) => esc(x.linedD ? (x.linedD === 'Split' ? 'Split' : `All ${x.linedD.toLowerCase()}`) : '—') },
     { key: 'strD', label: 'Stretch', sort: (x) => x.strD ?? '', html: (x) => esc(x.strD ?? '—'), phone: false },
     { key: 'from1y', label: 'From 1-year high', num: true, fmt: arrowed(1), tone: true },
     { key: 'volRatio', label: 'Volume vs 30-day avg', num: true, fmt: (v) => (v == null ? '—' : `${v.toFixed(1)}×`), phone: false },
@@ -1471,7 +1473,7 @@ ${table('tech-coins', peerCols, peer, { sorted: { key: 'rank', dir: 'ascending' 
 </div>
 ${howFold(`<p>Where ALGO's price sits in its range, from the last hour to all time, with RSI, moving averages, MACD, Bollinger bands (20 closes, 2 standard deviations), ATR (14) and volume. Measurements, not signals. RSI and moving averages are explained on <a href="../methodology/index.html">Method</a>.</p>
 <p>Candles from Binance, or Coinbase for coins Binance doesn't list (with older days from Gate.io where the exchange listed the coin more recently). ALGO's history starts ${esc(algo.since)}${algo.complete ? '' : ' (older candles are still being read)'}.</p>`)}
-<p>Plain words describe conditions, not what to do. Trend is Up above both the 50 and 200 averages, Down below both, Mixed otherwise. Momentum is Flat when MACD is within a tenth of ATR of its signal line. Stretch is Overbought at RSI 70 or more (or above the upper band) and Oversold at 30 or less (or below the lower band). Activity is Busy at 1.5 times the 30-day average volume or more, Quiet at 0.6 or less. Weekly readings use 7-day candles ending today. All-coins words use daily candles.</p>
+<p>Plain words describe conditions, not what to do. Trend is Up above both the 50 and 200 averages, Down below both, Mixed otherwise. Momentum is Flat when MACD is within a tenth of ATR of its signal line. Stretch is Overbought at RSI 70 or more (or above the upper band) and Oversold at 30 or less (or below the lower band). Activity is Busy at 1.5 times the 30-day average volume or more, Quiet at 0.6 or less. Lined up is All up when the hour, day and week are each Up with Rising momentum, All down when each is Down and Falling, and Split otherwise. Weekly readings use 7-day candles ending today. All-coins words use daily candles.</p>
 <p>Volume is dollars traded on the exchange the candles come from, the last 24 hours against the average of the 30 days before. The funding rate and open interest are OKX's, for ALGO's USDT perpetual: funding is what longs pay shorts (or the reverse) every 8 hours, and open interest is the dollar value of open contracts. Both are read about every 15 minutes.</p>
 <p class="downloads">Download: <a href="../data/technicals.json">JSON</a>${tk.charts ? ' · <a href="../data/technicals-charts.json">chart data (JSON)</a>' : ''}</p>`;
   return page({ title: 'Technicals · ALGO Tables', description: "ALGO's price against its highs and lows from the last hour to all time, with RSI and moving averages.", depth: 1, active: 'Technicals', body, meta });

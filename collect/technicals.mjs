@@ -277,6 +277,13 @@ export function readTf(ind, price) {
   const stretch = r == null ? null : r >= 70 || (b && price > b.up) ? 'Overbought' : r <= 30 || (b && price < b.lo) ? 'Oversold' : 'Neutral';
   return { trend, mom, stretch };
 }
+// Whether the timeframes agree: every one with a reading has trend Up and momentum Rising ('Up'), or Down and Falling ('Down');
+// anything else is 'Split'. Needs at least two timeframes.
+export function lined(read) {
+  const tfs = ['h', 'd', 'w'].map((k) => read?.[k]).filter((r) => r?.trend && r?.mom);
+  if (tfs.length < 2) return null;
+  return tfs.every((r) => r.trend === 'Up' && r.mom === 'Rising') ? 'Up' : tfs.every((r) => r.trend === 'Down' && r.mom === 'Falling') ? 'Down' : 'Split';
+}
 export const readActivity = (ratio) => (ratio == null ? null : ratio >= 1.5 ? 'Busy' : ratio <= 0.6 ? 'Quiet' : 'Normal');
 
 // Dollars traded in the last 24 hours, and against the average of the 30 full days before today (null without 10 of them).
@@ -328,6 +335,7 @@ export function buildTech(T, M, nowSec) {
     });
   }
   for (const r of rows) r.read = { h: readTf(r.ind.h, r.price), w: readTf(r.ind.w, r.price), d: readTf(r.ind.d, r.price), act: readActivity(r.vol?.ratio ?? null) };
+  for (const r of rows) r.read.lined = lined(r.read);
   if (!rows.some((r) => r.id === 'algorand')) return null;
   // Daily closes for the charts: ALGO's whole history with its 50 and 200 day averages, and Bitcoin and Ethereum for comparison.
   const daily = (id) => {

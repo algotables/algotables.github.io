@@ -40,7 +40,7 @@ import { cardHtml, cardSlug, makeCards, DEFAULT_CARD } from './cards.mjs';
 import { cardList, CARD_NAMES } from './render.mjs';
 import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory, fillOlderDays } from './sources.mjs';
-import { readTf, readActivity, weekly, rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
+import { readTf, readActivity, weekly, lined, rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
 import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
 
 const assert = (cond, message) => {
@@ -589,6 +589,9 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   assert(rt.trend === 'Up' && rt.mom === 'Rising' && rt.stretch === 'Overbought' && readTf({ sma: { 50: 5, 200: 7 }, macd: { hist: 0.1 }, atr: 2, rsi: 20 }, 6).trend === 'Mixed' && readTf({ sma: { 50: 5, 200: 7 }, macd: { hist: 0.1 }, atr: 2, rsi: 20 }, 6).mom === 'Flat' && readTf({ sma: { 50: 5, 200: 7 }, macd: { hist: -1 }, atr: 2, rsi: 20 }, 4).trend === 'Down' && readActivity(2) === 'Busy' && readActivity(0.5) === 'Quiet' && readActivity(1) === 'Normal' && readActivity(null) === null && readTf(null, 1) === null && ta.read.d.trend && ta.read.d.mom, 'technicals: plain-word readings');
   const wkc = weekly([1, 2, 3, 4, 5, 6, 7, 8, null, 10], [0.5, 1, 2, 3, 4, 5, 6, 7, null, 9], [1.5, 2, 3, 4, 5, 6, 7, 8, null, 11]);
   assert(JSON.stringify(wkc.c) === '[3,10]' && JSON.stringify(wkc.l) === '[0.5,3]' && JSON.stringify(wkc.h) === '[3,11]' && ta.ind.w.macd && ta.ind.w.sma[50] > 0 && ta.ind.w.sma[200] == null && ta.read.w.trend === null && ta.read.w.mom, 'technicals: weekly candles end today');
+  const U = { trend: 'Up', mom: 'Rising' };
+  const Dn = { trend: 'Down', mom: 'Falling' };
+  assert(lined({ h: U, d: U, w: U }) === 'Up' && lined({ h: Dn, d: Dn, w: null }) === 'Down' && lined({ h: U, d: Dn, w: U }) === 'Split' && lined({ h: U, d: { trend: 'Up', mom: 'Flat' } }) === 'Split' && lined({ d: U }) === null && lined(null) === null, 'technicals: lined up');
   const dT = { deriv: { at: nowT, rate: 0.0001, next: null, oiUsd: 2e6, oiAlgo: 1e7, hist: [[nowT - 86400, 1e6], [nowT - 60, 1.9e6]] } };
   const dr = derivRow(dT, nowT);
   assert(dr.oiChange === 1 && Math.abs(dr.yearly - 0.1095) < 1e-6 && derivRow(dT, nowT + 7 * 3600) === null && derivRow({}, nowT) === null && (await refreshDeriv(dT, nowT)) === 'fresh', 'technicals: futures readings');
