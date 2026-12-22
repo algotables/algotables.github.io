@@ -206,6 +206,8 @@ tr.mark td.pin { background: color-mix(in srgb, var(--series-1) 9%, var(--surfac
 .subnav a[aria-current="page"] { background: var(--surface); color: var(--ink); border: 1px solid var(--rule); font-weight: 600; padding: 4px 11px; }
 
 .card.scroll { max-height: 34rem; overflow: auto; }
+/* These cards scroll inside themselves, so their header sticks to the card's own top, not below the site header. */
+.card.scroll thead th, .card.scroll.fits thead th { top: 0; }
 
 /* An account page's live panel fills in after the page loads; hold its space so the content below doesn't jump. */
 #lookup[data-address]:not(.ready) #lookup-out { min-height: 28rem; }
