@@ -23,6 +23,7 @@ import { buildCross } from './crosscheck.mjs';
 import { refreshLofty, buildLofty, loftyYields, tokenValue } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions, alphaSplit } from './defi.mjs';
+import { emptyGovernance, refreshGovernance, buildGovernance, EVENT, FARM_APP, PROPOSAL_APP } from './governance.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
 import { withStakes, buildHayStake, HAY_STAKING_ADDRESS } from './haystake.mjs';
 import { emptyHayLinks, refreshHayLinks, buildHayLinks, cleanLink, hayBudget } from './haylinks.mjs';
@@ -832,7 +833,46 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
 }
 const predictionsFixture = buildPredictions({ alpha: { at: 5, open: [{ title: 'Will it rain?', id: 1, end: 4_000_000_000, usd: 1234.5, options: 1 }, { title: 'Unlisted', id: 2, end: 4_000_000_000, usd: 10, options: 1 }] } }, 1000, alphaApi);
 assert(predictionsFixture.count === 2 && predictionsFixture.rows[0].slug === 'will-it-rain' && !predictionsFixture.rows[1].slug, 'predictions counts open markets');
-await renderSite(`${dir}/site`, { hayLinks: { by: { 100: { w: 'https://tok.example/', x: 'https://x.com/tok' } } }, hayAssets: { by: { 100: { v: 'verified', s: null }, 200: { v: 'suspicious', s: 'warning' } } }, lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+// Governance: ballots come from the cast_vote log, tallies add up pool by pool, and a finished vote is read once.
+let govFixture;
+{
+  const now = Math.floor(Date.now() / 1000);
+  const u = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); return b; };
+  const id = (c) => `bafkrei${c.repeat(52)}`;
+  const box = (...nums) => (flags) => Buffer.concat([...nums.map(u), Buffer.from(flags)]).toString('base64');
+  const farmBox = (idx, start, end, count) => box(idx, start - 100, start, end, 300e6, count)([0]);
+  const propBox = Buffer.concat([...[0, now - 9000, now - 8000, now - 4000, 100e6, 1, 2e6, 0, 5e6, 0].map(u), Buffer.from([128, 0, 0, 128]), Buffer.alloc(98)]).toString('base64');
+  const key = Buffer.alloc(32, 7);
+  const voter = encodeAddress(key);
+  const ev = (name, ...parts) => Buffer.concat([Buffer.from(EVENT[name], 'hex'), ...parts]).toString('base64');
+  const farmTx = (pid, time, lp) => ({ 'round-time': time, 'application-transaction': { 'application-id': FARM_APP }, logs: [ev('farmPool', u(lp), u(3e6), u(75)), ev('farmPool', u(9002), u(1e6), u(25)), ev('farmCast', key, Buffer.from(pid), u(4e6))] });
+  const boxes = { [id('a')]: farmBox(0, now - 30000, now - 20000, 1), [id('b')]: farmBox(1, now - 10000, now + 10000, 1), [id('c')]: propBox };
+  const seen = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const at = new URL(url);
+    seen.push(url);
+    let body = {};
+    if (/\/boxes$/.test(at.pathname)) body = { boxes: (at.pathname.includes(String(FARM_APP)) ? ['a', 'b'] : ['c']).map((c) => ({ name: Buffer.from(`p${id(c)}`).toString('base64') })) };
+    else if (/\/box$/.test(at.pathname)) body = { value: boxes[Buffer.from(at.searchParams.get('name').slice(4), 'base64').toString().slice(1)] };
+    else if (at.pathname.includes('/assets/')) body = { asset: { params: { name: at.pathname.endsWith('9001') ? 'TinymanPool2.0 TOK-ALGO' : 'TinymanPool2.0 TWO-ALGO', creator: at.pathname.endsWith('9001') ? A : 'ZZZ' } } };
+    else if (at.searchParams.get('application-id') === String(FARM_APP)) body = { transactions: [farmTx(id('a'), now - 25000, 9002), farmTx(id('b'), now - 5000, 9001)] };
+    else body = { transactions: [{ 'round-time': now - 5000, 'application-transaction': { 'application-id': PROPOSAL_APP }, logs: [ev('propCast', key, Buffer.from(id('c')), u(1), u(5e6))] }] };
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const G = emptyGovernance();
+  await refreshGovernance(G, now, 0);
+  const first = seen.length;
+  await refreshGovernance(G, now + 60, 0);
+  globalThis.fetch = realFetch;
+  assert(G.farm[id('a')].done && G.proposals[id('c')].done && !G.farm[id('b')].done && seen.length - first === 2, `finished votes are read once: ${seen.length - first} reads on the second run`);
+  govFixture = buildGovernance(G, now, { pools: { [A]: ['Pact', 100, 0, 5000] }, titles: { [id('c')]: 'A <title>' } });
+  const [open, old] = govFixture.farm;
+  assert(open.cycle === 2 && open.open && !old.open && open.rows[0].name === 'TOK / ALGO' && open.rows[0].share === 0.75 && open.rows[0].usd === 5000 && open.total === 4, `farm cycle tallies: ${JSON.stringify(open)}`);
+  assert(govFixture.proposals[0].state === 'Passed' && govFixture.proposals[0].for === 5 && govFixture.voters[voter].proposals[0][3] === 'For' && govFixture.voters[voter].farm.length === 2, 'proposal result and one account\'s ballots');
+}
+
+await renderSite(`${dir}/site`, { governance: govFixture, hayLinks: { by: { 100: { w: 'https://tok.example/', x: 'https://x.com/tok' } } }, hayAssets: { by: { 100: { v: 'verified', s: null }, 200: { v: 'suspicious', s: 'warning' } } }, lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
@@ -939,7 +979,12 @@ assert(!token200.includes('class="buy"') && !token200.includes('No liquidity poo
   globalThis.fetch = realFetch;
   assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
-assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){8}<\/div>/.test(token100), 'the menu has a More list holding the eight quieter pages, Watchlist last');
+assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){9}<\/div>/.test(token100), 'the menu has a More list holding the nine quieter pages, Watchlist last');
+{
+  const gov = await readFile(`${dir}/site/governance/index.html`, 'utf8');
+  assert(gov.includes('cycle 2') && gov.includes('TOK / ALGO') && gov.includes('75.00%') && gov.includes(`pool/${A}/`) && gov.includes('A &lt;title&gt;') && gov.includes('id="vote-search"') && gov.includes('href="../governance/cycle/1/"'), 'the Governance page: farm table, proposals, search and earlier cycles');
+  assert((await readFile(`${dir}/site/governance/cycle/1/index.html`, 'utf8')).includes('cycle 1') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="governance/"'), 'an earlier cycle has its page and the homepage its card');
+}
 assert(!(await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('hay.app/asset'), 'the Tokens table has no Haystack buttons: they live on each token page');
 assert(token100.includes('href="https://hay.app/pools/pact/') || token100.includes('href="https://hay.app/pools/tinyman/'), "a token page's liquidity pools link to each pool on Haystack");
 {
@@ -1391,7 +1436,7 @@ console.log('all checks passed; output in', dir);
     for (const line of (await readFile(new URL(f, import.meta.url), 'utf8')).split('\n')) {
       if (!/(getJSON|fetch)\(|^const [A-Z_0-9]+ = ['`]https:\/\//.test(line)) continue;
       for (const [, host] of line.matchAll(/https:\/\/([a-z0-9.-]+\.[a-z]+)/g)) {
-        if (/nodely\.(io|dev)$|\.example$|example\.com$/.test(host) || ['github.com', 'hay.app', 'lora.algokit.io', 'algorand.co'].includes(host)) continue; // only links people click
+        if (/nodely\.(io|dev)$|\.example$|example\.com$/.test(host) || ['github.com', 'hay.app', 'app.tinyman.org', 'lora.algokit.io', 'algorand.co'].includes(host)) continue; // only links people click
         if (!(host in DAILY_CAP)) missing.add(`${host} (${f})`);
       }
     }

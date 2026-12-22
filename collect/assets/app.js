@@ -504,6 +504,41 @@ for (const button of document.querySelectorAll('.show-all')) {
 }
 fit();
 
+// Governance: one account's ballots, by address or NFD name, from data/governance.json (loaded on first use).
+const voteBox = document.getElementById('vote-search');
+if (voteBox) {
+  const out = document.getElementById('vote-result');
+  let file = null;
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  const show = async () => {
+    const q = voteBox.value.trim().toLowerCase();
+    if (q.length < 4) return out.replaceChildren();
+    file ??= fetch(`${voteBox.dataset.root}data/governance.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const data = await file;
+    if (q !== voteBox.value.trim().toLowerCase()) return;
+    if (!data) { file = null; return out.replaceChildren(el('p', 'The votes could not be loaded just now.', 'muted')); }
+    const all = Object.entries(data.voters);
+    const hit = all.find(([a, x]) => a.toLowerCase() === q || x.name === q || x.name === `${q}.algo`) ?? all.find(([a, x]) => a.toLowerCase().startsWith(q) || x.name?.startsWith(q));
+    if (!hit) return out.replaceChildren(el('p', 'No ballot from that account here. Names are looked up for recent voters; the full address always works.', 'muted'));
+    const [address, x] = hit;
+    const list = el('ul');
+    const day = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+    for (const [n, time, power, choice] of x.proposals) list.append(el('li', `Proposal ${n} · ${day(time)} · ${choice} · ${power.toLocaleString('en-US')} TINY Power`));
+    for (const [cycle, time, power, pools] of x.farm) list.append(el('li', `Farm cycle ${cycle} · ${day(time)} · ${power.toLocaleString('en-US')} TINY Power · ${pools.map(([name, p]) => `${name} ${p}%`).join(', ')}`));
+    const link = el('a', x.name ?? `${address.slice(0, 5)}…${address.slice(-4)}`, 'tok');
+    link.href = `${voteBox.dataset.root}lookup/?address=${address}`;
+    const head = el('p');
+    head.append(link);
+    out.replaceChildren(head, list);
+  };
+  voteBox.addEventListener('input', show);
+}
+
 for (const input of document.querySelectorAll('input[data-filter]')) {
   const table = document.getElementById(input.dataset.filter);
   if (!table) continue;

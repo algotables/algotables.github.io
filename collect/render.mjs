@@ -176,6 +176,7 @@ function page({ title, description, depth, active, body, meta, root, card = acti
   const MORE = [
     ...(HAS.properties ? [['properties/index.html', 'Properties']] : []),
     ...(HAS.predictions ? [['predictions/index.html', 'Predictions']] : []),
+    ...(HAS.governance ? [['governance/index.html', 'Governance']] : []),
     ['builders/index.html', 'Builders'],
     ['flows/index.html', 'Flows'],
     ['bonfire/index.html', 'Bonfire'],
@@ -241,7 +242,7 @@ const pageHero = (kicker, title, tagline, stats = []) => {
   return `<section class="phero"><p class="kicker">${esc(kicker)}</p><h1>${title}</h1>${list.length ? '' : `<p class="tagline">${tagline}</p>`}${list.length ? `<div class="pstats">${list.map(([v, l, n]) => `<div class="ps"><span class="bv">${v}</span><span class="bl">${esc(l)}</span>${n ? `<span class="bn">${esc(n)}</span>` : ''}</div>`).join('')}</div>` : ''}</section>`;
 };
 // The cards chat apps show under a link: one per main page, drawn from what the home page's cards say (see cards.mjs).
-export const CARD_NAMES = ['Quantum', 'Compare', 'Validation', 'Stake', 'Tokens', 'Builders', 'Apps', 'DeFi', 'Earn', 'Properties', 'Predictions', 'Flows', 'Bonfire', 'Accounts', 'Markets', 'Technicals', 'Method', 'Data', 'Compare tokens'];
+export const CARD_NAMES = ['Quantum', 'Compare', 'Validation', 'Stake', 'Tokens', 'Builders', 'Apps', 'DeFi', 'Earn', 'Properties', 'Predictions', 'Flows', 'Bonfire', 'Accounts', 'Markets', 'Technicals', 'Method', 'Data', 'Compare tokens', 'Governance'];
 const SITE_URL = `${SITE}/`;
 let CARD_LIST = [];
 export const cardList = () => CARD_LIST;
@@ -513,7 +514,7 @@ function coverageNote(meta) {
   return `<p class="chip">History is still filling in: data starts ${esc(meta.oldestDay)}, ${pct(meta.historyProgress, 0)} of the way back to January 2025</p>`;
 }
 
-function homePage({ lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
+function homePage({ governance, lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }) {
   const h = sb.headline;
   const s = stake.summary;
   // Each kind of large move over a window: how many, and how much moved.
@@ -562,6 +563,7 @@ ${xcard('💎', 'DeFi', 'defi/', 'Value locked and the protocols behind it.', de
 ${yields ? xcard('🌱', 'Earn', 'earn/', 'Staking, lending and pools, every rate measured.', `${n0(yields.ways)} ways to earn`) : ''}
 ${lofty ? xcard('🏠', 'Properties', 'properties/', 'Rental homes owned as Algorand tokens.', `${n0(lofty.properties)} properties, ${usd(lofty.monthlyRent)} rent a month`) : ''}
 ${predictions ? xcard('🔮', 'Predictions', 'predictions/', 'Open markets on what happens next.', `${n0((predictions.count || 0) + (predictions.hay?.count || 0))} open markets on ${predictions.hay && predictions.count ? 'Haystack and Alpha Arcade' : predictions.hay ? 'Haystack' : 'Alpha Arcade'}`) : ''}
+${governance?.farm.length ? xcard('🗳️', 'Governance', 'governance/', 'How Tinyman holders are voting, pool by pool.', `Cycle ${governance.farm[0].cycle}: ${n0(governance.farm[0].voters)} voters`) : ''}
 ${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', largest?.summary?.accounts ? `${n0(largest.summary.accounts)} accounts hold over ${compact(largest.min)} ALGO` : '')}
@@ -582,6 +584,7 @@ ${todayBand}
 
 // Every file under /data, by the page it comes from. The tests check this list against what a build writes.
 export const DATA_FILES = [
+  { page: 'Governance', href: 'governance/', what: "Tinyman's farm reward votes and yes/no proposals, read from the chain, with each account's ballot.", files: ['governance.json'] },
   { page: 'Properties', href: 'properties/', what: "Lofty's tokenised rental properties: total investment, monthly rent, projected yield and pool size.", files: ['properties.json'] },
   { page: 'Predictions', href: 'predictions/', what: 'Open Haystack and Alpha Arcade markets.', files: ['predictions.json'] },
   { page: 'Earn', href: 'earn/', what: 'Measured ways to earn that Haystack can do: Folks Finance lending and Pact pools, with the yearly rate and what is in each.', files: ['earn.json', 'pool-holders.json'] },
@@ -3014,6 +3017,12 @@ ${table('cross-checks', [
   { key: 'theirs', label: 'DefiLlama', num: true, fmt: (v) => (v > 0 ? `$${compact(v)}` : '—') },
   { key: 'diff', label: 'Difference', num: true, fmt: (v) => (ok(v) ? `${v >= 0 ? '▲' : '▼'} ${Math.abs(v * 100).toFixed(1)}%` : '—') },
 ], cross.rows, { sortable: false })}` : ''}
+<h2>Governance</h2>
+<ul>
+<li><strong>Read from the chain only.</strong> Tinyman's farm reward vote (app 2200609638) and yes/no proposals (app 2200608887): each vote's box gives its times and, for proposals, the tally; each account's ballot is in the log of its call, which also adds up to the farm totals pool by pool. Folks Finance's votes are not on Algorand, so they are not here.</li>
+<li><strong>Vote %</strong> is a pool's share of the TINY Power cast in that cycle, and <strong>Change</strong> is the difference in that share from the cycle before, in percentage points. A proposal passes when quorum (votes for plus abstentions) is met and more is cast for than against.</li>
+<li><strong>Proposal titles are not on the chain.</strong> A few are added by hand; the rest show their number.</li>
+</ul>
 <h2>Flows</h2>
 <ul>
 <li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
@@ -3104,7 +3113,69 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolHolders = null, hayStakes = null, alphaStakes = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+// Tinyman governance: the farm reward vote pool by pool, the yes/no proposals, and each account's ballot.
+const VOTE_URL = 'https://app.tinyman.org/governance';
+const day = (t) => utc(t).slice(0, 10);
+function farmTable(v, before, r, id) {
+  const was = new Map((before?.rows ?? []).map((x) => [x.lp, x.share]));
+  const rows = v.rows.map((x, i) => ({ ...x, rank: i + 1, change: before ? (x.share - (was.get(x.lp) ?? 0)) * 100 : null }));
+  const name = (x) => (x.pool && (EARN_POOLS.has(x.pool) || POOLS.pools[x.pool]) ? `<a class="tok" href="${r}pool/${x.pool}/index.html">${esc(x.name)}</a>` : `<strong>${esc(x.name)}</strong>`);
+  return table(id, [
+    { key: 'rank', label: '#', num: true },
+    { key: 'name', label: 'Pool', html: name, sort: (x) => x.name },
+    { key: 'power', label: 'Votes', num: true, fmt: n0, phone: false },
+    { key: 'share', label: 'Vote %', num: true, fmt: (s) => `${(s * 100).toFixed(2)}%` },
+    ...(before ? [{ key: 'change', label: 'Change', num: true, tone: true, fmt: (c) => (Math.abs(c) < 0.005 ? '0.00' : `${c > 0 ? '+' : '−'}${Math.abs(c).toFixed(2)}`) }] : []),
+    { key: 'usd', label: 'TVL', num: true, fmt: (u) => (ok(u) ? usd(u) : '—') },
+  ], rows, { sorted: { key: 'power', dir: 'descending' } });
+}
+const cycleTiles = (v) => `<div class="tiles">
+${tile(v.open ? 'Voting closes' : 'Closed', day(v.end), `${utc(v.end).slice(11)}`)}
+${tile('TINY Power voted', compact(v.total), v.snapshot ? `${n1((v.total / v.snapshot) * 100)}% of all TINY Power` : '')}
+${tile('Voters', n0(v.voters), `${n0(v.rows.length)} pools voted for`)}
+</div>`;
+const cycleLinks = (farm, here, r) => `<details class="fold"><summary>Other cycles</summary>\n<p class="cycles">${farm.map((v) => (v.cycle === here ? `<strong>${v.cycle}</strong>` : `<a href="${r}governance/${v.cycle === farm[0].cycle ? '' : `cycle/${v.cycle}/`}index.html">${v.cycle}</a>`)).join(' ')}</p>\n</details>`;
+const whoLink = (address, names, r) => `<a class="tok" href="${accountHref(address, r)}">${esc(names[address]?.name ?? `${address.slice(0, 5)}…${address.slice(-4)}`)}</a>`;
+
+function governancePage({ g, meta, cycle = null }) {
+  const at = cycle ? g.farm.findIndex((v) => v.cycle === cycle) : 0;
+  const v = g.farm[at];
+  const r = cycle ? '../../../' : '../';
+  const latest = !cycle && v ? Object.entries(g.voters).flatMap(([address, x]) => x.farm.filter((f) => f[0] === v.cycle).map((f) => ({ address, time: f[1], power: f[2], pools: f[3] }))).sort((a, b) => b.time - a.time).slice(0, 25) : [];
+  const names = g.voters;
+  const body = `
+<div class="title-row"><h1>Governance</h1><a class="buy" href="${VOTE_URL}" rel="noopener" target="_blank">Vote on Tinyman<span aria-hidden="true">↗</span></a></div>
+<p class="lede">Tinyman's votes, read from the chain.</p>
+${v ? `<h2>Farm reward vote, cycle ${v.cycle}${v.open ? ' <span class="muted">(open)</span>' : ''}</h2>
+${cycleTiles(v)}
+<input type="search" class="search" data-filter="farm-table" placeholder="Find a pool" aria-label="Find a pool">
+${farmTable(v, g.farm[at + 1], r, 'farm-table')}
+${cycleLinks(g.farm, v.cycle, r)}` : ''}
+${cycle ? `<p><a href="${r}governance/index.html">Back to the current cycle</a></p>` : `
+<h2>How did an account vote?</h2>
+<input type="search" class="search" id="vote-search" data-root="${r}" placeholder="Address or NFD name" aria-label="Address or NFD name" autocomplete="off" spellcheck="false">
+<div id="vote-result" aria-live="polite"></div>
+${latest.length ? `<h2>Latest votes</h2>\n${table('votes-table', [
+    { key: 'time', label: 'When (UTC)', num: true, fmt: (t) => utc(t).slice(5, 16) },
+    { key: 'address', label: 'Account', html: (x) => whoLink(x.address, names, r), sort: (x) => names[x.address]?.name ?? x.address },
+    { key: 'power', label: 'TINY Power', num: true, fmt: n0 },
+    { key: 'pools', label: 'Voted for', wrap: true, html: (x) => x.pools.map(([n, p]) => `${esc(n)} ${p}%`).join(', '), sort: (x) => x.pools.length },
+  ], latest, { sorted: { key: 'time', dir: 'descending' } })}` : ''}
+${g.proposals.length ? `<h2>Proposals</h2>\n${table('proposals-table', [
+    { key: 'n', label: '#', num: true },
+    { key: 'title', label: 'Proposal', html: (x) => `<strong>${esc(x.title ?? `Proposal ${x.n}`)}</strong>${x.end ? `<span class="muted sub">${x.state === 'Open' ? 'closes' : x.state === 'Upcoming' ? `opens ${day(x.start)}, closes` : 'closed'} ${day(x.end)}</span>` : ''}`, sort: (x) => x.n },
+    { key: 'state', label: 'Result' },
+    { key: 'for', label: 'For', num: true, fmt: compact },
+    { key: 'against', label: 'Against', num: true, fmt: compact },
+    { key: 'abstain', label: 'Abstain', num: true, fmt: compact, phone: false },
+    { key: 'voters', label: 'Voters', num: true, fmt: n0, phone: false },
+    { key: 'turnout', label: 'Turnout', num: true, value: (x) => (x.snapshot ? (x.for + x.against + x.abstain) / x.snapshot : null), fmt: (t) => (ok(t) ? `${n1(t * 100)}%` : '—') },
+  ], g.proposals, { sorted: { key: 'n', dir: 'descending' } })}` : ''}`}
+${howFold('<p>Everything here comes from Tinyman\'s two voting apps on Algorand. Vote % is a pool\'s share of the TINY Power cast in the cycle; Change compares that share with the cycle before. Proposal titles are not on the chain, so most show their number.</p>')}`;
+  return page({ title: cycle ? `Tinyman farm vote, cycle ${cycle} · ALGO Tables` : 'Tinyman governance · ALGO Tables', description: "Tinyman's farm reward vote pool by pool, proposals and how each account voted, read from the Algorand chain.", depth: cycle ? 3 : 1, active: 'Governance', body, meta });
+}
+
+export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolHolders = null, hayStakes = null, alphaStakes = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, governance = null, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
   HAYA = hayAssets?.by ?? {};
@@ -3118,7 +3189,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   LP_OF = poolHolders?.lps ?? {};
   EARN_WAYS = new Map();
   for (const r of [...(yields?.stake ?? []), ...(yields?.lending ?? [])]) if (r.asset != null) EARN_WAYS.set(String(r.asset), [...(EARN_WAYS.get(String(r.asset)) ?? []), r]);
-  HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
+  HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions), governance: Boolean(governance) };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
   STAKERS = new Map(Object.entries(ways?.named ?? {}));
@@ -3139,7 +3210,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   await writeOut(`${dir}/token/0/index.html`, algoPage({ mk: markets, yields, meta }));
   const loftyByAsset = new Map((lofty?.rows ?? []).filter((x) => x.asset).map((x) => [Number(x.asset), x]));
   CARD_LIST = [];
-  await writeOut(`${dir}/index.html`, homePage({ lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
+  await writeOut(`${dir}/index.html`, homePage({ governance, lofty, predictions, yields, builders, compare, defi, sb, stake, tokens, apps, largest, reti, ways, flows, lending, markets, technicals, health, quantum, burnList, meta }));
   await writeOut(`${dir}/accounts/index.html`, largest ? accountsPage({ largest, meta }) : accountsPendingPage({ meta }));
   await writeOut(`${dir}/validation/index.html`, securityPage({ sb, meta }));
   // The page used to live at /security-budget/; anyone with the old link lands on the new one.
@@ -3245,6 +3316,17 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
     }
   } else {
     await writeOut(`${dir}/tokens/index.html`, tokensPendingPage({ meta }));
+  }
+  if (governance) {
+    // Before the pool pages below, so a voted pool without an Earn row still gets one of its own.
+    for (const x of governance.farm.flatMap((v) => v.rows)) if (x.pool && POOLS.pools[x.pool] && !EARN_POOLS.has(x.pool) && !POOL_LINKED.has(x.pool)) {
+      const info = POOLS.pools[x.pool];
+      await writeOut(`${dir}/pool/${x.pool}/index.html`, poolPage({ x: { addr: x.pool, name: pairOf(info), provider: info[0], usd: info[3], rate: null, how: '', url: `https://hay.app/pools/${info[0].toLowerCase()}/${x.pool}`, cta: 'Earn on Haystack' }, pages: pageSet(tokens ?? { pages: [] }), meta }));
+      POOL_LINKED.add(x.pool);
+    }
+    await writeOut(`${dir}/governance/index.html`, governancePage({ g: governance, meta }));
+    for (const v of governance.farm.slice(1)) await writeOut(`${dir}/governance/cycle/${v.cycle}/index.html`, governancePage({ g: governance, meta, cycle: v.cycle }));
+    await writeOut(`${dir}/data/governance.json`, { generatedAt: meta.generatedAt, ...governance });
   }
   // Liquidity token -> pool account, for the pools that have a page here: lets an account page link the pools it is in.
   await writeOut(`${dir}/data/pool-lps.json`, { generatedAt: meta.generatedAt, note: 'Liquidity token id to the pool account that issued it, for pools with a page on this site (/pool/ACCOUNT/).', pools: Object.fromEntries(Object.entries(LP_OF).filter(([, addr]) => EARN_POOLS.has(addr) || POOL_LINKED.has(addr))) });
