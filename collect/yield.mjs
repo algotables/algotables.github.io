@@ -22,7 +22,7 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFe
     const usd = hay.staked * hay.price;
     if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'HAY', provider: 'Haystack Staking', how: 'USDC fees paid over 30 days, yearly', rate: (hayFees.fees30 * 365) / 30 / usd, usd, asset: HAY_ID, url: `${HAY}/stake`, cta: 'Stake on Haystack' });
   }
-  if (alphaStake?.rate > 0 && alphaStake.usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALPHA', provider: 'Alpha Arcade Staking', how: "stakers' 70% of USDC fees, 30 days, yearly", rate: alphaStake.rate, usd: alphaStake.usd, asset: ALPHA_ID, url: 'https://www.alphaarcade.com/stake', cta: 'Stake on Alpha Arcade' });
+  if (alphaStake?.rate > 0 && alphaStake.usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALPHA', provider: 'Alpha Arcade Staking', how: "stakers' 70% of USDC fees, 30 days, yearly", rate: alphaStake.rate, usd: alphaStake.usd, asset: ALPHA_ID, url: `${HAY}/asset/${ALPHA_ID}`, cta: 'Stake on Haystack' });
   // Pact's farms for a single token: Pact's own rate. Smaller than the rest, so listed from $1K.
   for (const [asset, unit, rate, usd, paidIn] of pact?.single ?? []) {
     if (usd >= 1000 && unit) stake.push({ kind: 'Stake', name: unit, provider: 'Pact farm', how: `paid in ${paidIn || unit} · Pact's published rate`, rate, usd, asset, url: `${HAY}/asset/${asset}`, cta: 'Stake on Haystack' });
