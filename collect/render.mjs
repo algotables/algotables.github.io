@@ -2553,13 +2553,11 @@ function poolsSection(p) {
 ${table('token-pools', poolColumns('../../'), rows, { sorted: { key: 'usd', dir: 'descending' } })}
 <p class="muted sub">The biggest pools ${esc(p.unit || p.name || 'this token')} is in, on Tinyman and Pact. TVL is at each exchange's own prices; a yearly rate is shown where it is measured, as on Earn.</p>`;
 }
-// "Buy or earn yield on Haystack": a link when the token has a page on hay.app, a greyed-out button saying why not when it doesn't.
+// "Buy or earn yield on Haystack": a link when the token has a page on hay.app, nothing when it doesn't.
 // Haystack's own API says which tokens have a page; if that wasn't read, a token in a Tinyman or Pact pool counts as having one.
 const hayHas = (id) => (id in (POOLS.hay ?? {}) ? POOLS.hay[id] === 1 : Object.values(POOLS.pools).some((x) => Number(x[1]) === id || Number(x[2]) === id));
 function haystackButton(p) {
-  return hayHas(p.id)
-    ? { button: `<a class="buy" href="https://hay.app/asset/${p.id}" rel="noopener" target="_blank">Buy or earn yield on Haystack<span aria-hidden="true">↗</span></a>`, note: '' }
-    : { button: `<button class="buy" type="button" disabled aria-describedby="buy-note">Buy or earn yield on Haystack</button>`, note: `<p class="buy-note" id="buy-note">No liquidity pools on Pact or Tinyman for this token.</p>` };
+  return hayHas(p.id) ? `<a class="buy" href="https://hay.app/asset/${p.id}" rel="noopener" target="_blank">Buy or earn yield on Haystack<span aria-hidden="true">↗</span></a>` : '';
 }
 function holdersSection(p) {
   const i = p.info;
@@ -2645,7 +2643,7 @@ function tokenPage({ p, tokens, meta, property = null }) {
   const r = '../../';
   const pb = property ? propertyBits(property) : null;
   const name = property?.addr ?? tokenName(p);
-  const buy = pb ? { button: pb.buy, note: '' } : haystackButton(p);
+  const buy = pb ? pb.buy : haystackButton(p);
   const best = ['24h', '7d', '30d', '60d', '90d', '1h'].find((w) => p.windows[w].transfers > 0 && p.windows[w].rank);
   const B = best && p.windows[best];
   const walletsText = best ? (isRolling(best) ? `${n0(B.wallets)} active wallets` : `about ${walletFmt(best)(B.wallets)} active wallets a day`) : '';
@@ -2669,8 +2667,7 @@ function tokenPage({ p, tokens, meta, property = null }) {
   ];
   const body = `
 <p class="crumbs">${pb ? `<a href="${r}properties/">All properties</a>` : `<a href="${r}tokens/index.html">All tokens</a>`}</p>
-<div class="title-row"><h1>${esc(name)}${hayBadge(p.id)}</h1>${buy.button}</div>
-${buy.note}
+<div class="title-row"><h1>${esc(name)}${hayBadge(p.id)}</h1>${buy}</div>
 ${HAYA[p.id]?.s ? `<p class="notice">${WARN_TEXT[HAYA[p.id].s]} <span class="muted">From Haystack.</span></p>` : ''}
 <p class="subhead muted">${pb ? `${pb.sub} · ` : ''}${!pb && p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>${pb ? `${pb.facts ? `<p class="muted">${pb.facts}</p>` : ''}<p class="lede">${pb.intro}</p><div class="tiles">${pb.tiles}</div>` : ''}
 <p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.${hayLinkLine(p.id)}${pb ? '' : ` <a href="${r}tokens/compare/?a=${p.id}">Compare with another token</a>.`}</p>
@@ -2973,7 +2970,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Holder activity</strong>: for the 10 largest holders of each token with a page, the indexer's transfers of that token over the last 7 days are tallied each week: how many, and how much the account sent and received (DEX swaps included), net being received minus sent. An account too busy to read in two indexer pages is left blank rather than estimated.</li>
 <li>Pools have the same table on Earn and on a token's page (pool, exchange, yearly rate, TVL, button), and each Pact or Tinyman pool on Earn has its own page at /pool/ with its rate split into fees and farm. Lofty pools open the property's token page. Liquidhog's LP receipts are left out of the Tokens list, as other exchanges' pool tokens are, and are not listed on Earn.</li>
 <li><strong>ALGO</strong> has a page like every token's, at /token/0/: its price, where to stake and earn it, and its pools.</li>
-<li><strong>Buy or earn yield on Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). When there is no Haystack page the button is greyed out and says there are no pools on Pact or Tinyman for the token. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
+<li><strong>Buy or earn yield on Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). A token without a Haystack page, usually one with no pool on Pact or Tinyman, shows no button. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
 <li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>

@@ -869,7 +869,7 @@ assert(plainPool.includes("TOK/200") && !plainPool.includes("Yearly rate") && pl
 assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;<span class="vbadge') && token100.includes('bob&lt;i&gt;.<wbr>algo') && !token100.includes('<i>.algo'), 'token page names are escaped');
 assert(token100.includes('can move this token out of any account') && token100.includes("no one can freeze holders' balances") && token100.includes('<svg viewBox'), 'settings and chart on the page');
 assert(token100.includes('<a class="buy" href="https://hay.app/asset/100"') && token100.includes('Buy or earn yield on Haystack'), 'a token in a pool gets a live Buy or earn yield on Haystack link');
-assert(token200.includes('<button class="buy" type="button" disabled') && token200.includes('No liquidity pools on Pact or Tinyman for this token') && !token200.includes('hay.app/asset/200'), 'a token Haystack has no page for gets a greyed-out button and the reason');
+assert(!token200.includes('class="buy"') && !token200.includes('No liquidity pools on Pact') && !token200.includes('hay.app/asset/200'), 'a token Haystack has no page for shows no button and no note');
 {
   const ty = buildYield({ tinyRates: { pools: { TADDR: { name: 'ALGO/USDC', fees: 0.27, farm: 0.004, usd: 50_000 }, SMALL: { name: 'A/B', fees: 0.5, farm: 0, usd: 500 } } }, algoUsd: 0.1 });
   assert(ty?.rows.length === 1 && ty.rows[0].name === 'ALGO/USDC' && ty.rows[0].provider === 'Tinyman' && Math.abs(ty.rows[0].rate - 0.274) < 1e-9 && ty.rows[0].url === 'https://hay.app/pools/tinyman/TADDR', 'a Tinyman pool shows fees plus farm from Tinyman\'s own rates, linked to its own Haystack page; tiny pools stay out');

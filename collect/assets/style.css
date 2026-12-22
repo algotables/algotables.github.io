@@ -477,8 +477,6 @@ body:has(.update-toast) .to-top { bottom: 104px; }
 a.buy:hover { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12) inset, 0 8px 28px rgb(79 140 255 / 0.3); }
 a.buy:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .buy span { font-size: 0.9em; opacity: 0.8; }
-button.buy:disabled { cursor: not-allowed; color: var(--ink-2); background: var(--surface-2); border-color: var(--rule-2); box-shadow: none; opacity: 0.8; }
-.buy-note { margin: 6px 0 0; color: var(--ink-2); font-size: 0.88rem; }
 @media (max-width: 520px) { .title-row { margin-top: 32px; gap: 8px 14px; } .buy { padding: 8px 16px; font-size: 0.88rem; } }
 
 /* "More" in the header menu */
