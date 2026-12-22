@@ -15,6 +15,7 @@ export const EVENT = {
   farmPool: selector('vote(uint64,uint64,uint64)'),
   propCast: selector('cast_vote(address,byte[59],uint64,uint64)'),
 };
+const CHOICES = ['Against', 'For', 'Abstain'];
 export const emptyGovernance = () => ({ at: 0, farm: {}, proposals: {}, lps: {}, names: {} });
 const u64 = (b, at) => Number(b.readBigUInt64BE(at));
 
@@ -138,6 +139,7 @@ export function buildGovernance(G, nowSec, { titles = {}, pools = {}, names = {}
   const proposals = Object.entries(G.proposals).filter(([, v]) => v.idx != null).sort((a, b) => b[1].idx - a[1].idx).map(([id, v]) => ({
     n: v.idx + 1, id, title: titles[id] ?? null, state: proposalState(v, nowSec), start: v.start || null, end: v.end || null,
     for: tp(v.for), against: tp(v.against), abstain: tp(v.abstain), quorum: tp(v.quorum), quorumMet: v.quorumMet, voters: v.count, snapshot: tp(v.snapshot),
+    ballots: Object.entries(v.votes).map(([address, [time, power, choice]]) => [address, time, tp(power), CHOICES[choice] ?? '—']).sort((a, b) => b[2] - a[2]),
   }));
   if (!farm.length && !proposals.length) return null;
   const voters = {};
@@ -146,7 +148,7 @@ export function buildGovernance(G, nowSec, { titles = {}, pools = {}, names = {}
     for (const [address, [time, power, list]] of Object.entries(v.votes)) of(address).farm.push([v.idx + 1, time, Math.round(tp(power)), list.map(([lp, x]) => [G.lps[lp]?.name ?? `Asset ${lp}`, power ? Math.round((x / power) * 100) : 0])]);
   }
   for (const v of Object.values(G.proposals).filter((x) => x.idx != null).sort((a, b) => b.idx - a.idx)) {
-    for (const [address, [time, power, choice]] of Object.entries(v.votes)) of(address).proposals.push([v.idx + 1, time, Math.round(tp(power)), ['Against', 'For', 'Abstain'][choice] ?? '—']);
+    for (const [address, [time, power, choice]] of Object.entries(v.votes)) of(address).proposals.push([v.idx + 1, time, Math.round(tp(power)), CHOICES[choice] ?? '—']);
   }
   return { asOf: G.at, farm, proposals, voters };
 }

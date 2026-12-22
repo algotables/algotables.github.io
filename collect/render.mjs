@@ -3163,7 +3163,7 @@ ${latest.length ? `<h2>Latest votes</h2>\n${table('votes-table', [
   ], latest, { sorted: { key: 'time', dir: 'descending' } })}` : ''}
 ${g.proposals.length ? `<h2>Proposals</h2>\n${table('proposals-table', [
     { key: 'n', label: '#', num: true },
-    { key: 'title', label: 'Proposal', html: (x) => `<strong>${esc(x.title ?? `Proposal ${x.n}`)}</strong>${x.end ? `<span class="muted sub">${x.state === 'Open' ? 'closes' : x.state === 'Upcoming' ? `opens ${day(x.start)}, closes` : 'closed'} ${day(x.end)}</span>` : ''}`, sort: (x) => x.n },
+    { key: 'title', label: 'Proposal', html: (x) => `<a class="tok" href="${r}governance/proposal/${x.n}/index.html">${esc(x.title ?? `Proposal ${x.n}`)}</a>${x.end ? `<span class="muted sub">${x.state === 'Open' ? 'closes' : x.state === 'Upcoming' ? `opens ${day(x.start)}, closes` : 'closed'} ${day(x.end)}</span>` : ''}`, sort: (x) => x.n },
     { key: 'state', label: 'Result' },
     { key: 'for', label: 'For', num: true, fmt: compact },
     { key: 'against', label: 'Against', num: true, fmt: compact },
@@ -3173,6 +3173,39 @@ ${g.proposals.length ? `<h2>Proposals</h2>\n${table('proposals-table', [
   ], g.proposals, { sorted: { key: 'n', dir: 'descending' } })}` : ''}`}
 ${howFold('<p>Everything here comes from Tinyman\'s two voting apps on Algorand. Vote % is a pool\'s share of the TINY Power cast in the cycle; Change compares that share with the cycle before. Proposal titles are not on the chain; they are added by hand.</p>')}`;
   return page({ title: cycle ? `Tinyman farm vote, cycle ${cycle} · ALGO Tables` : 'Tinyman governance · ALGO Tables', description: "Tinyman's farm reward vote pool by pool, proposals and how each account voted, read from the Algorand chain.", depth: cycle ? 3 : 1, active: 'Governance', body, meta });
+}
+
+// One proposal: the result, then every account's ballot, largest first. Its text is not on chain, so it is linked.
+function proposalPage({ x, names, meta }) {
+  const r = '../../../';
+  const cast = x.for + x.against + x.abstain;
+  const share = (v) => (cast ? `${n1((v / cast) * 100)}%` : '—');
+  const title = x.title ?? `Proposal ${x.n}`;
+  const rows = x.ballots.map(([address, time, power, choice], i) => ({ rank: i + 1, address, time, power, choice, of: cast ? power / cast : 0 }));
+  const top = rows.slice(0, 5).reduce((t, b) => t + b.of, 0);
+  const body = `
+<div class="title-row"><h1>${esc(title)}</h1><a class="buy" href="https://app.tinyman.org/governance/proposals/${x.id}" rel="noopener" target="_blank">Read it on Tinyman<span aria-hidden="true">↗</span></a></div>
+<p class="lede">Proposal ${x.n} · ${esc(x.state)}${x.start && x.end ? ` · voting ${day(x.start)} to ${day(x.end)}` : ''}</p>
+<div class="tiles">
+${tile('For', compact(x.for), share(x.for))}
+${tile('Against', compact(x.against), share(x.against))}
+${tile('Abstain', compact(x.abstain), share(x.abstain))}
+${tile('Voters', n0(x.voters), rows.length > 5 ? `the 5 largest cast ${n1(top * 100)}%` : '')}
+${tile('Turnout', x.snapshot ? `${n1((cast / x.snapshot) * 100)}%` : '—', 'of all TINY Power')}
+${tile('Quorum', x.quorumMet ? 'Met' : 'Not met', `${compact(x.quorum)} for or abstain`)}
+</div>
+${rows.length ? `<h2>Who voted</h2>
+<input type="search" class="search" data-filter="ballots-table" placeholder="Address or NFD name" aria-label="Find an account">
+${table('ballots-table', [
+    { key: 'rank', label: '#', num: true },
+    { key: 'address', label: 'Account', html: (b) => whoLink(b.address, names, r), sort: (b) => names[b.address]?.name ?? b.address },
+    { key: 'choice', label: 'Vote' },
+    { key: 'power', label: 'TINY Power', num: true, fmt: n0 },
+    { key: 'of', label: 'Share', num: true, fmt: (s) => `${(s * 100).toFixed(2)}%` },
+    { key: 'time', label: 'When (UTC)', num: true, fmt: (t) => utc(t).slice(5, 16), phone: false },
+  ], rows, { sorted: { key: 'power', dir: 'descending' } })}` : ''}
+<p><a href="${r}governance/index.html">All Tinyman votes</a></p>`;
+  return page({ title: `${title} · Tinyman proposal ${x.n} · ALGO Tables`, description: `How Tinyman holders voted on proposal ${x.n}, read from the Algorand chain.`, depth: 3, active: 'Governance', body, meta });
 }
 
 export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolHolders = null, hayStakes = null, alphaStakes = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, governance = null, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
@@ -3326,6 +3359,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
     }
     await writeOut(`${dir}/governance/index.html`, governancePage({ g: governance, meta }));
     for (const v of governance.farm.slice(1)) await writeOut(`${dir}/governance/cycle/${v.cycle}/index.html`, governancePage({ g: governance, meta, cycle: v.cycle }));
+    for (const x of governance.proposals) await writeOut(`${dir}/governance/proposal/${x.n}/index.html`, proposalPage({ x, names: governance.voters, meta }));
     await writeOut(`${dir}/data/governance.json`, { generatedAt: meta.generatedAt, ...governance });
   }
   // Liquidity token -> pool account, for the pools that have a page here: lets an account page link the pools it is in.

@@ -984,6 +984,10 @@ assert(/<details class="more">/.test(token100) && token100.includes('<summary>Mo
   const gov = await readFile(`${dir}/site/governance/index.html`, 'utf8');
   assert(gov.includes('cycle 2') && gov.includes('TOK / ALGO') && gov.includes('75.00%') && gov.includes(`pool/${A}/`) && gov.includes('A &lt;title&gt;') && gov.includes('id="vote-search"') && gov.includes('href="../governance/cycle/1/"'), 'the Governance page: farm table, proposals, search and earlier cycles');
   assert((await readFile(`${dir}/site/governance/cycle/1/index.html`, 'utf8')).includes('cycle 1') && (await readFile(`${dir}/site/index.html`, 'utf8')).includes('href="governance/"'), 'an earlier cycle has its page and the homepage its card');
+  const one = await readFile(`${dir}/site/governance/proposal/1/index.html`, 'utf8');
+  assert(gov.includes('href="../governance/proposal/1/"') && one.includes('A &lt;title&gt;') && one.includes('Who voted') && one.includes('100.00%') && one.includes('app.tinyman.org/governance/proposals/bafkreicc'), 'each proposal has its page with every ballot');
+  const titles = JSON.parse(await readFile(new URL('../registry/governance-titles.json', import.meta.url), 'utf8'));
+  assert(Object.keys(titles).every((k) => /^bafkrei[a-z2-7]{52}$/.test(k)), 'proposal titles are keyed by the 59-character id, without the box prefix');
 }
 assert(!(await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('hay.app/asset'), 'the Tokens table has no Haystack buttons: they live on each token page');
 assert(token100.includes('href="https://hay.app/pools/pact/') || token100.includes('href="https://hay.app/pools/tinyman/'), "a token page's liquidity pools link to each pool on Haystack");
