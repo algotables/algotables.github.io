@@ -3139,7 +3139,7 @@ const whoLink = (address, names, r) => `<a class="tok" href="${accountHref(addre
 
 // What is open, scheduled or expected. Only the farm vote has a rhythm; proposals appear once they are on chain.
 function scheduleTable(g, r) {
-  const rows = g.schedule.map((s) => ({ what: `Farm reward vote, cycle ${s.cycle}`, state: s.state, opens: s.state === 'Expected' ? `about ${day(s.start)}` : utc(s.start), closes: s.state === 'Expected' ? `about ${day(s.end)}` : utc(s.end), note: s.state === 'Expected' ? `recent cycles opened between the ${ordinal(s.earliest)} and ${ordinal(s.latest)}` : '' }));
+  const rows = g.schedule.map((s) => ({ what: `Farm reward vote, cycle ${s.cycle}`, state: s.state, opens: s.state === 'Expected' ? `about ${day(s.start)}` : utc(s.start), closes: s.state === 'Expected' ? `about ${day(s.end)}` : utc(s.end), note: s.state === 'Expected' ? `Tinyman’s docs say the 20th; recent cycles opened between the ${ordinal(s.earliest)} and ${ordinal(s.latest)}` : '' }));
   const live = g.proposals.filter((x) => ['Open', 'Upcoming', 'Awaiting approval'].includes(x.state));
   for (const x of live) rows.push({ what: x.title ?? `Proposal ${x.n}`, href: `${r}governance/proposal/${x.n}/index.html`, state: x.state === 'Upcoming' ? 'Scheduled' : x.state, opens: x.start ? utc(x.start) : '—', closes: x.end ? utc(x.end) : '—' });
   return `${table('schedule-table', [

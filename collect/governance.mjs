@@ -123,7 +123,8 @@ export const recentVoters = (G) => [...new Set([
 ].flatMap((v) => Object.keys(v.votes)))];
 
 // What is open or coming in the farm vote. A cycle already created on chain has exact times. Otherwise, with enough
-// history, the next is expected the month after the last one, on the usual day (past cycles have run monthly).
+// history, the next is expected on the 20th of the month after the last one, the day Tinyman's docs give
+// (docs.tinyman.org, TINY farming). Real openings have varied by a few days, so the page shows that range too.
 export function farmSchedule(votes, now) {
   const byStart = [...votes].sort((a, b) => a.start - b.start);
   const rows = byStart.filter((v) => v.end > now).map((v) => ({ cycle: v.idx + 1, start: v.start, end: v.end, state: v.start <= now ? 'Open' : 'Scheduled' }));
@@ -132,7 +133,7 @@ export function farmSchedule(votes, now) {
   if (last && recent.length >= 6 && !rows.some((r) => r.state === 'Scheduled')) {
     const days = recent.map((v) => new Date(v.start * 1000).getUTCDate()).sort((a, b) => a - b);
     const from = new Date(last.start * 1000);
-    const usual = Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, days[Math.floor(days.length / 2)]) / 1000;
+    const usual = Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 20) / 1000;
     // Late with no new cycle on chain: say nothing rather than a date that has passed.
     if (usual > now) rows.push({ cycle: last.idx + 2, start: usual, end: usual + (last.end - last.start), state: 'Expected', earliest: days[0], latest: days.at(-1) });
   }

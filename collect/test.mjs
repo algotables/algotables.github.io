@@ -869,7 +869,7 @@ let govFixture;
   const at = (y, m, d) => Date.UTC(y, m, d) / 1000;
   const cycles = [0, 1, 2, 3, 4, 5].map((i) => ({ idx: i, start: at(2026, i, 19), end: at(2026, i, 26) }));
   const next = farmSchedule(cycles, at(2026, 5, 22));
-  assert(next.map((r) => `${r.cycle} ${r.state}`).join() === '6 Open,7 Expected' && next[1].start === at(2026, 6, 19) && farmSchedule(cycles, at(2026, 8, 1)).length === 0, `farm vote schedule: ${JSON.stringify(next)}`);
+  assert(next.map((r) => `${r.cycle} ${r.state}`).join() === '6 Open,7 Expected' && next[1].start === at(2026, 6, 20) && farmSchedule(cycles, at(2026, 8, 1)).length === 0, `farm vote schedule: ${JSON.stringify(next)}`);
   assert(farmSchedule([...cycles, { idx: 6, start: at(2026, 6, 20), end: at(2026, 6, 27) }], at(2026, 6, 18)).map((r) => r.state).join() === 'Scheduled', 'a cycle created on chain is scheduled, not expected');
   govFixture = buildGovernance(G, now, { pools: { [A]: ['Pact', 100, 0, 5000] }, titles: { [id('c')]: 'A <title>' } });
   const [open, old] = govFixture.farm;
