@@ -460,6 +460,11 @@ function dailyChart(daily, monthly) {
   const days = daily.filter((r) => ok(r.transfers)).length;
   if (days < 2) return '';
   const ranges = [['7', '7 days', 7], ['30', '30 days', 30], ['60', '60 days', 60], ['90', '90 days', 90], ['180', '180 days', 180], ['365', '1 year', 365], ['all', 'All', null]];
+  const monthName = (r) => `${MONTHS[Number(r.month.slice(5)) - 1]} ${r.month.slice(0, 4)}`;
+  const yearLabel = (r) => (r.month.endsWith('-01') && (monthly.length <= 48 || r.month.slice(5) === '01') ? r.month.slice(0, 4) : '');
+  const dayTick = (n) => (r, i) => (n <= 7 ? dayLabel(r.day) : n <= 31 ? (i % 7 === 0 ? dayLabel(r.day) : '') : r.day.endsWith('-01') || (n <= 60 && r.day.endsWith('-15')) ? dayLabel(r.day) : '');
+  // Active wallets under the transfers, for the same range.
+  const wallets = (opts) => `\n<h3>Active wallets</h3>\n${barChart({ labelLast: false, ...opts })}`;
   const draw = ([key, , n]) => {
     if (n == null) {
       if ((monthly ?? []).length < 2) return '';
@@ -467,11 +472,18 @@ function dailyChart(daily, monthly) {
       return barChart({
         rows: monthly,
         value: (r) => r.n,
-        xLabel: (r) => (r.month.endsWith('-01') && (monthly.length <= 48 || r.month.slice(5) === '01') ? r.month.slice(0, 4) : ''),
-        tip: (r) => `${MONTHS[Number(r.month.slice(5)) - 1]} ${r.month.slice(0, 4)}${r.month === last ? ' so far' : ''}: ${n0(r.n)} transfers`,
+        xLabel: yearLabel,
+        tip: (r) => `${monthName(r)}${r.month === last ? ' so far' : ''}: ${n0(r.n)} transfers`,
         aria: 'Transfers each month',
         labelLast: false,
         caption: 'Transfers each month since the first one collected. A month with days not collected yet adds up only the days collected so far. Hover a column for its number.',
+      }) + wallets({
+        rows: monthly,
+        value: (r) => r.w,
+        xLabel: yearLabel,
+        tip: (r) => `${monthName(r)}${r.month === last ? ' so far' : ''}: ${ok(r.w) ? `${r.w < 10 ? n1(r.w) : n0(r.w)} active wallets on an average day` : 'not collected yet'}`,
+        aria: 'Average daily active wallets each month',
+        caption: 'Average daily active wallets in each month: addresses that sent or received the token in a day, averaged over the days collected.',
       });
     }
     const rows = daily.slice(-(n + (daily.at(-1)?.partial ? 1 : 0)));
@@ -479,11 +491,18 @@ function dailyChart(daily, monthly) {
     return barChart({
       rows,
       value: (r) => r.transfers,
-      xLabel: (r, i) => (n <= 7 ? dayLabel(r.day) : n <= 31 ? (i % 7 === 0 ? dayLabel(r.day) : '') : r.day.endsWith('-01') || (n <= 60 && r.day.endsWith('-15')) ? dayLabel(r.day) : ''),
-      tip: (r) => (ok(r.transfers) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.transfers)} transfers, ${n0(r.wallets)} active wallets` : `${dayLabel(r.day)}: not collected yet`),
+      xLabel: dayTick(n),
+      tip: (r) => (ok(r.transfers) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.transfers)} transfers` : `${dayLabel(r.day)}: not collected yet`),
       aria: `Transfers each day, last ${n} days`,
       labelLast: false, // its label would sit against today's column
-      caption: `Transfers each UTC day for the last ${n} days. The lighter column is today so far; hover a column for its active wallets. Days not collected yet are blank.`,
+      caption: `Transfers each UTC day for the last ${n} days. The lighter column is today so far; hover a column for its number. Days not collected yet are blank.`,
+    }) + wallets({
+      rows,
+      value: (r) => r.wallets,
+      xLabel: dayTick(n),
+      tip: (r) => (ok(r.wallets) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.wallets)} active wallets` : `${dayLabel(r.day)}: not collected yet`),
+      aria: `Active wallets each day, last ${n} days`,
+      caption: 'Addresses that sent or received the token each UTC day. The lighter column is today so far.',
     });
   };
   const figs = ranges.map((x) => [x, draw(x)]).filter(([, h]) => h);

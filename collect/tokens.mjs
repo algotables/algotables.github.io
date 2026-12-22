@@ -370,10 +370,17 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
     });
     if (T.cur === today) daily.push({ day: today, transfers: T.curCount[id] ?? 0, wallets: walletsSince(id, today), partial: true });
     // Older months from the archive, the last year's days added up by month: a token the archive trimmed out of a month counts 0 there.
+    // w: the month's average daily active wallets (wallet-days over the days collected), not distinct wallets for the month.
     const months = {};
-    for (const [m, M] of archMonths) months[m] = M.c[id]?.[0] ?? 0;
-    for (const [day, items] of Object.entries(T.days)) months[day.slice(0, 7)] = (months[day.slice(0, 7)] ?? 0) + (items[id]?.[0] ?? 0);
-    const monthly = Object.entries(months).sort(([a], [b]) => (a < b ? -1 : 1)).map(([month, n]) => ({ month, n }));
+    const add = (m, n, wallets, days) => {
+      const x = (months[m] ??= { n: 0, wd: 0, days: 0 });
+      x.n += n;
+      x.wd += wallets;
+      x.days += days;
+    };
+    for (const [m, M] of archMonths) add(m, M.c[id]?.[0] ?? 0, M.c[id]?.[1] ?? 0, M.m.toString(2).replace(/0/g, '').length);
+    for (const [day, items] of Object.entries(T.days)) add(day.slice(0, 7), items[id]?.[0] ?? 0, items[id]?.[1] ?? 0, 1);
+    const monthly = Object.entries(months).sort(([a], [b]) => (a < b ? -1 : 1)).map(([month, x]) => ({ month, n: x.n, w: x.days ? Number((x.wd / x.days).toFixed(2)) : null }));
     const e = T.pages?.[id];
     return {
       id: Number(id),

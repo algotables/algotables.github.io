@@ -1255,6 +1255,7 @@ assert(token100.includes('rel="noopener sponsored"'), 'promo links are marked as
 {
   const cmp = await readFile(`${dir}/site/tokens/compare/index.html`, 'utf8').catch(() => '');
   const tp = await readFile(`${dir}/site/token/100/index.html`, 'utf8');
+  assert(tp.includes('<h3>Active wallets</h3>') && /aria-label="Active wallets each day, last \d+ days"/.test(tp), 'a token page charts active wallets under its transfers');
   assert(cmp.includes('id="tcompare"') && cmp.includes('Compare tokens') && tp.includes('tokens/compare/?a=100') && (await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('tokens/compare/'), 'the token compare page exists and the Tokens page and token pages link to it');
 }
 assert(token100.includes('held at the burn address'), 'a token page says what is held at the burn address (and what is inside burned liquidity tokens, when there are any)');
