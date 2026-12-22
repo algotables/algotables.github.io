@@ -11,6 +11,7 @@ import { LOAN_APPS } from './positions.mjs';
 import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
 import { XALGO_APP, TALGO_APP, USDC as USDC_ID, TARDLY_POOL, TARDLY_APP } from './staking.mjs';
 import { FLOW_ASSETS } from './flows.mjs';
+import { MIN_WORTH, MIN_DEPTH } from './tokenflows.mjs';
 import { PQ_SOURCE as PQ_SOURCE_URL } from './compare.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
@@ -565,7 +566,7 @@ ${yields ? xcard('🌱', 'Earn', 'earn/', 'Staking, lending and pools, every rat
 ${lofty ? xcard('🏠', 'Properties', 'properties/', 'Rental homes owned as Algorand tokens.', `${n0(lofty.properties)} properties, ${usd(lofty.monthlyRent)} rent a month`) : ''}
 ${predictions ? xcard('🔮', 'Predictions', 'predictions/', 'Open markets on what happens next.', `${n0((predictions.count || 0) + (predictions.hay?.count || 0))} open markets on ${predictions.hay && predictions.count ? 'Haystack and Alpha Arcade' : predictions.hay ? 'Haystack' : 'Alpha Arcade'}`) : ''}
 ${governance?.farm.length ? xcard('🗳️', 'Governance', 'governance/', 'How Tinyman holders are voting, pool by pool.', `Cycle ${governance.farm[0].cycle}: ${n0(governance.farm[0].voters)} voters`) : ''}
-${xcard('🌊', 'Flows', 'flows/', 'Large ALGO and USDC payments, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
+${xcard('🌊', 'Flows', 'flows/', 'Large ALGO, USDC and token transfers, with names on them.', flows ? `${n0(flows.algo.windows['24h'].moves)} large payments today` : '')}
 ${xcard('🔥', 'Bonfire', 'bonfire/', 'Burned for good at the ARC-54 address.', burnList ? `${n0(burnList.valueAlgo)} ALGO burned` : '')}
 ${xcard('🐋', 'Accounts', 'accounts/', 'The biggest ALGO balances, and how much is online.', largest?.summary?.accounts ? `${n0(largest.summary.accounts)} accounts hold over ${compact(largest.min)} ALGO` : '')}
 ${xcard('📈', 'Markets', 'markets/', "ALGO's price against the biggest coins.", markets?.rows?.length ? `${n0(markets.rows.length)} coins, live prices` : '')}
@@ -602,6 +603,7 @@ export const DATA_FILES = [
   { page: 'DeFi', href: 'defi/', what: "Value locked in Algorand DeFi, counted from the protocols' own contracts and APIs, and the USDC in circulation.", files: ['defi.json'] },
   { page: 'Flows: ALGO', href: 'flows/', what: 'Payments of 100,000 ALGO or more, with who sent and received them, and the totals for each window.', files: ['flows.json', 'flows.csv'] },
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
+  { page: 'Flows: other tokens', href: 'flows/other/', what: 'Transfers of other tokens worth 100,000 ALGO or more, for tokens with real money in their pools.', files: ['flows-other.json'] },
   { page: 'Data status', href: 'status/', what: 'Whether each part of the collector is working, when it last did, how much of Nodely\'s daily quota is used, and how much history is still filling.', files: ['health.json'] },
   { page: 'Technicals', href: 'technicals/', what: "ALGO's high and low over each window from the last hour to all time, RSI and moving averages, and the same for the other coins.", files: ['technicals.json', 'technicals-charts.json'] },
   { page: 'Markets', href: 'markets/', what: "ALGO's price change against the largest coins over 24h to 5y, in dollars and against BTC.", files: ['markets.json'] },
@@ -944,7 +946,7 @@ ${howFold(`<p>Every way to stake on <a href="${FOUNDATION_STAKING}">Algorand's l
 const FLOW_GROUPS = { exchange: 'Exchanges', foundation: 'Algorand', issuer: 'Issuer', staking: 'Staking contracts', app: 'Apps', protocol: 'Protocol', other: 'Unlabelled' };
 // Flows reach back a year, past the 90 days of Tokens and Apps.
 const FLOW_WINDOWS = WINDOWS;
-const flowPath = (unit, w = '24h') => `flows/${unit === 'USDC' ? 'usdc/' : ''}${w === '24h' ? '' : `${w}/`}index.html`;
+const flowPath = (unit, w = '24h') => `flows/${unit === 'USDC' ? 'usdc/' : unit === 'OTHER' ? 'other/' : ''}${w === '24h' ? '' : `${w}/`}index.html`;
 const FLOW_PATH = { ALGO: flowPath('ALGO'), USDC: flowPath('USDC') };
 const plural = (n, noun) => `${noun}${n === 1 ? '' : 's'}`;
 function flowSide(m, side, root) {
@@ -1018,9 +1020,49 @@ function windowChart({ w, recent, daily, monthly, meta, toNow = false, aria, tip
   return barChart({ rows, value: (r) => r.n, xLabel, tip: (r) => `${r.label}${r.partial ? ' so far' : ''}: ${tip(r)}`, aria, fmt, caption: `${what} ${span}${lighter}. Hover a column for its numbers.` });
 }
 // The two kinds side by side, as the window switcher on Tokens and Apps does it.
-const flowSwitcher = (unit, root, w = '24h') => `<nav class="windows" aria-label="Asset">${['ALGO', 'USDC'].map((u) => `<a href="${root}${flowPath(u, w)}"${u === unit ? ' aria-current="page"' : ''}>${u}</a>`).join('')}</nav>`;
+const OTHER_WINDOWS = ['1h', '24h', '7d', '30d', '60d', '90d'];
+const flowSwitcher = (unit, root, w = '24h') => `<nav class="windows" aria-label="Asset">${['ALGO', 'USDC', 'OTHER'].map((u) => `<a href="${root}${flowPath(u, u === 'OTHER' && !OTHER_WINDOWS.includes(w) ? '90d' : w)}"${u === unit ? ' aria-current="page"' : ''}>${u === 'OTHER' ? 'Other tokens' : u}</a>`).join('')}</nav>`;
 // What the Flows pages cover, for their lede and description: both kinds of move, whichever one is shown.
 const FLOWS_WHAT = 'Every payment of 100,000 ALGO or more and every transfer of 100,000 USDC or more, read from the chain, including the ones apps make and accounts closed out to another';
+
+// Every other token, valued in ALGO at today's pool price. Rows carry their own token, so it has its own page shape.
+function otherFlowsPage({ f, w, meta, pages }) {
+  const depth = w === '24h' ? 2 : 3;
+  const r = '../'.repeat(depth);
+  const W = f?.windows[w];
+  const phrase = WINDOW_PHRASE[w];
+  const label = WINDOW_LABEL[w].toLowerCase();
+  const link = (x) => `<a class="tok" href="${pages.has(x.id) ? `${r}token/${x.id}/index.html` : lora.asset(x.id)}">${esc(x.unit)}</a>${x.name && x.name !== x.unit ? `<span class="muted sub">${esc(x.name)}</span>` : ''}`;
+  const moveColumns = [
+    { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v, false), sort: (m) => m.time },
+    { key: 'unit', label: 'Token', html: link },
+    { key: 'amount', label: 'Amount', num: true, fmt: amount, phone: false },
+    { key: 'worth', label: 'Worth today', num: true, html: (m) => mvAlgo(m.worth) },
+    { key: 'from', label: 'From', html: (m) => flowSide(m, 'from', r), wrap: true },
+    { key: 'to', label: 'To', html: (m) => flowSide(m, 'to', r), wrap: true },
+  ];
+  const tokenCols = [
+    { key: 'unit', label: 'Token', html: link },
+    { key: 'moves', label: 'Transfers', num: true, fmt: n0 },
+    { key: 'amount', label: 'Amount', num: true, fmt: amount, phone: false },
+    { key: 'worth', label: 'Worth today', num: true, html: (x) => mvAlgo(x.worth) },
+  ];
+  const none = '<p class="muted">None.</p>';
+  const body = `
+${pageHero('OTHER TOKENS · REAL MONEY MOVING', 'Flows', 'Large transfers of the other tokens on Algorand.', W?.moves ? [[n0(W.moves), 'Large transfers', phrase], [mvAlgo(W.worth, 'c'), 'Moved, at today’s prices', phrase], [n0(W.accountCount), 'Accounts involved']] : [])}
+${flowSwitcher('OTHER', r, w)}
+<nav class="windows" aria-label="Time window">${OTHER_WINDOWS.map((x) => `<a href="${r}${flowPath('OTHER', x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>
+${!f ? '<p class="lede">The first transfers come in with the next collector run.</p>' : `${f.complete ? '' : '<p class="chip">Older transfers are still being added</p>'}
+<h2>By token, ${label}</h2>
+${W.tokens.length ? table('flows-tokens', tokenCols, W.tokens, { sorted: { key: 'worth', dir: 'descending' } }) : none}
+<h2>Largest, ${label}</h2>
+${W.top.length ? table('flows-largest', moveColumns, W.top, { sorted: { key: 'worth', dir: 'descending' } }) : none}
+<h2>Latest, ${label}</h2>
+${W.latest.length ? table('flows-recent', moveColumns, W.latest, { sortable: false }) : none}
+${howFold(`<p>Transfers worth ${n0(MIN_WORTH)} ALGO or more at today's price on Tinyman and Pact, for ${n0(f.tokens)} tokens whose pools hold at least ${n0(MIN_DEPTH)} ALGO on one side. USDC and ALGO have their own pages; pool tokens are left out.</p>`)}
+<p class="downloads">Download: <a href="${r}data/flows-other.json">JSON</a></p>`}`;
+  return page({ title: `Flows, other tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `Large transfers of Algorand tokens other than ALGO and USDC ${phrase}.`, depth, active: 'Flows', body, meta });
+}
 
 function flowsPage({ f, w, meta }) {
   const usdc = f.unit === 'USDC';
@@ -1167,7 +1209,7 @@ const STEP_INFO = {
   'burn address tokens': ['Burn address tokens', 'Bonfire'], 'burn address pools': ['Burned liquidity pools', 'Bonfire'], history: ['Block history', 'Chain'], 'token history': ['Token history', 'Tokens'], 'token names': ['Token names', 'Tokens'], 'token pages': ['Token holders', 'Tokens'], 'token checks': ['Token checks', 'Tokens'],
   'own history': ['History from our own node', 'Method'], 'falcon transactions': ['Falcon transactions', 'Quantum'], 'cross-checks': ['Cross-checks', 'Method'], defi: ['DeFi', 'DeFi'], 'haystack pages': ['Haystack token pages', 'Tokens'], compare: ['Cost comparison', 'Compare'], builders: ['GitHub projects', 'Builders'], 'app calls': ['App calls', 'Apps'], 'app names': ['App names', 'Apps'], 'app history': ['App history', 'Apps'], 'app checks': ['App checks', 'Apps'],
 };
-const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'folks loans', 'asset names', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'app calls', 'app names', 'app history']);
+const NODELY_STEPS = new Set(['chain tip', 'new blocks', 'token transfers', 'network sample', 'accounts', 'largest accounts', 'reti', 'ways to stake', 'flows', 'token flows', 'folks loans', 'asset names', 'lending pools', 'stablecoins', 'burn address tokens', 'burn address pools', 'history', 'token history', 'token names', 'token pages', 'falcon transactions', 'app calls', 'app names', 'app history']);
 const FAST_STEPS = new Set(['chain tip', 'new blocks', 'price', 'markets', 'dex prices', 'flows', 'technicals']);
 const agoShort = (sec, now) => {
   const d = Math.max(0, now - sec);
@@ -3132,7 +3174,7 @@ ${table('cross-checks', [
 <li><strong>Technicals, plain words:</strong> they describe conditions, not what to do. Under each of ALGO's words is how many candles in a row it has held (hours, days or weeks; + means at least that many), and under Trend the price where it would change, from the current 50 and 200 averages, which move as new candles arrive. Trend is Up above both the 50 and 200 averages, Down below both, Mixed otherwise. Momentum is Flat when MACD is within a tenth of ATR of its signal line, else Rising or Falling. Stretch is Overbought at RSI 70 or more (or above the upper band) and Oversold at 30 or less (or below the lower band). Activity is Busy at 1.5 times the 30-day average volume or more, Quiet at 0.6 or less. Lined up is All up when the hour, day and week are each Up with Rising momentum, All down when each is Down and Falling, and Split otherwise. The all-coins table uses daily candles.</li>
 <li><strong>Technicals, volume, depth, futures and exchange wallets:</strong> order book depth is the dollars of resting buy orders (bids) and sell orders (asks) within 1% and 2% of the middle price on Binance and OKX, read about every 30 minutes; it shows how much it would take to move the price, and orders can be pulled at any time. Volume is dollars traded on the exchange the candles come from, the last 24 hours against the average of the 30 days before. Funding rate, open interest, liquidations and the long/short ratio are OKX's, for ALGO's USDT perpetual, read about every 15 minutes: funding is what longs pay shorts (or the reverse) every 8 hours, open interest is the dollar value of open contracts, liquidations are the forced closes OKX lists, added up over a rolling day from when the site began watching, and accounts long is OKX's hourly share of accounts with a long position. Change in ALGO held on labeled exchange wallets is the net change in what the labeled exchange accounts on the Accounts page hold, against the daily snapshot that many days back (accounts present in both only); it covers those accounts, not every exchange wallet, and moves between them cancel out.</li>
 <li><strong>Circulating supply:</strong> the total minus what the issuer's reserve holds (and for USDC, Circle's pre-mint reserve accounts) and what has been burned. Exchange accounts count as circulating. Only USDC and USDt are counted among stablecoins.</li>
-<li><strong>Flows:</strong> every payment of 100,000 ALGO or more and every transfer of 100,000 USDC or more, read from the chain, including the ones apps make and accounts closed out to another. Exchanges and Algorand are named from cited labels, staking contracts and apps from the chain, and other accounts by their own NFD. An exchange moving funds between its own accounts shows up too, so a payment to or from an exchange isn't necessarily a customer's. USDC leaving the reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token's own settings. Payments between accounts with the same label are left out of the labelled-account totals.</li>
+<li><strong>Flows:</strong> every payment of 100,000 ALGO or more and every transfer of 100,000 USDC or more, read from the chain, including the ones apps make and accounts closed out to another. <a href="../flows/other/index.html">Other tokens</a>: transfers worth 100,000 ALGO or more at today's pool price, for tokens whose pools hold at least 100,000 ALGO on one side. A transfer valued at over 100 times what the pools hold is left out, since it could not be sold for that. Exchanges and Algorand are named from cited labels, staking contracts and apps from the chain, and other accounts by their own NFD. An exchange moving funds between its own accounts shows up too, so a payment to or from an exchange isn't necessarily a customer's. USDC leaving the reserve account is newly in circulation, and USDC sent back to it leaves circulation; the reserve is named from the token's own settings. Payments between accounts with the same label are left out of the labelled-account totals.</li>
 <li><strong>Accounts:</strong> names are the NFDs accounts set for themselves. The chain names protocol accounts and apps' own accounts; exchanges and Algorand are labelled from Haystack's holders list, since the chain can't name them. Labels only cover the largest ALGO accounts, so an exchange's smaller accounts count as unlabelled.</li>
 <li><strong>Staking options:</strong> fees and accounts are read from each option's own contracts: Réti's registry, Folks Finance's xALGO app, Tinyman's tALGO app, the dualSTAKE contracts Myth Finance deployed, Valar's delegator contracts and Tardly's app, which stakes in one Réti pool already counted in Réti's total. Pact's pools holding 30,000 ALGO or more take part in consensus; Pact pays their rewards through its own program, so what an LP gets depends on that.</li>
 </ul>
@@ -3256,7 +3298,7 @@ ${table('ballots-table', [
   return page({ title: `${title} · Tinyman proposal ${x.n} · ALGO Tables`, description: `How Tinyman holders voted on proposal ${x.n}, read from the Algorand chain.`, depth: 3, active: 'Governance', body, meta });
 }
 
-export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolHolders = null, hayStakes = null, alphaStakes = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, governance = null, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks = null, poolHolders = null, hayStakes = null, alphaStakes = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, governance = null, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
   HAYA = hayAssets?.by ?? {};
@@ -3309,6 +3351,8 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   }
   if (!flows) await writeOut(`${dir}/flows/index.html`, flowsPendingPage({ meta }));
   if (!flows?.usdc) await writeOut(`${dir}/flows/usdc/index.html`, flowsPendingPage({ meta, unit: 'USDC' }));
+  for (const w of OTHER_WINDOWS) if (tokenFlows || w === '24h') await writeOut(`${dir}/${flowPath('OTHER', w)}`, otherFlowsPage({ f: tokenFlows, w, meta, pages: pageSet(tokens ?? { pages: [] }) }));
+  if (tokenFlows) await writeOut(`${dir}/data/flows-other.json`, { generatedAt: meta.generatedAt, ...tokenFlows });
   await writeOut(`${dir}/markets/index.html`, markets ? marketsPage({ mk: markets, meta }) : marketsPendingPage({ meta }));
   if (markets) await writeOut(`${dir}/data/markets.json`, { generatedAt: meta.generatedAt, source: 'CoinGecko', ...markets });
   if (health) {

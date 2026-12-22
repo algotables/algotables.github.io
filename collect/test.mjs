@@ -23,6 +23,7 @@ import { buildCross } from './crosscheck.mjs';
 import { refreshLofty, buildLofty, loftyYields, tokenValue } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions, alphaSplit } from './defi.mjs';
+import { emptyTokenFlows, refreshTokenFlows, buildTokenFlows, flowTokens } from './tokenflows.mjs';
 import { emptyGovernance, refreshGovernance, buildGovernance, farmSchedule, EVENT, FARM_APP, PROPOSAL_APP } from './governance.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
 import { withStakes, buildHayStake, HAY_STAKING_ADDRESS } from './haystake.mjs';
@@ -906,7 +907,30 @@ let govFixture;
   assert(govFixture.proposals[0].state === 'Passed' && govFixture.proposals[0].for === 5 && govFixture.voters[voter].proposals[0][3] === 'For' && govFixture.voters[voter].farm.length === 2, 'proposal result and one account\'s ballots');
 }
 
-await renderSite(`${dir}/site`, { governance: govFixture, hayLinks: { by: { 100: { w: 'https://tok.example/', x: 'https://x.com/tok' } } }, hayAssets: { by: { 100: { v: 'verified', s: null }, 200: { v: 'suspicious', s: 'warning' } } }, lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
+let tfFixture;
+{
+  const now = Math.floor(Date.now() / 1000);
+  const port = { 0: [1, 9e9, 6, 'ALGO'], 31566704: [10, 9e9, 6, 'USDC'], 500: [2, 200_000, 6, 'BIG'], 600: [2, 50, 6, 'THIN'], 700: [1, 1e6, 0, 'TMPOOL2'] };
+  assert(flowTokens(port).map(([x]) => x).join() === '500', 'only tokens with real money in their pools count');
+  const asked = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    asked.push(url);
+    const move = (amount) => ({ 'confirmed-round': 990, 'round-time': now - 100, sender: 'S'.repeat(58), 'asset-transfer-transaction': { 'asset-id': 500, amount, receiver: 'R'.repeat(58) } });
+    const body = { transactions: [{ sender: 'APP', 'confirmed-round': 990, 'round-time': now - 100, 'inner-txns': [move(60_000e6)] }, move(30_000e6), move(5e13)] };
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const Tf = emptyTokenFlows();
+  await refreshTokenFlows(Tf, port, 1000, 100, now, 0);
+  const first = asked.length;
+  await refreshTokenFlows(Tf, port, 1000, 100, now + 60, 0);
+  globalThis.fetch = realFetch;
+  assert(asked.length === first && first === 1 && asked[0].includes('currency-greater-than=24999999999'), `one query a token, then nothing for an hour: ${asked}`);
+  tfFixture = buildTokenFlows(Tf, { port, meta: { 500: { n: 'Big Token', u: 'BIG' } }, who: () => ({ group: 'other', name: null }), nowSec: now });
+  const W = tfFixture.windows['24h'];
+  assert(W.moves === 1 && W.worth === 120_000 && W.tokens[0].unit === 'BIG' && tfFixture.complete, `moves under the bar, or priced far past the pools, are left out: ${JSON.stringify(W.tokens)}`);
+}
+await renderSite(`${dir}/site`, { tokenFlows: tfFixture, governance: govFixture, hayLinks: { by: { 100: { w: 'https://tok.example/', x: 'https://x.com/tok' } } }, hayAssets: { by: { 100: { v: 'verified', s: null }, 200: { v: 'suspicious', s: 'warning' } } }, lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
 assert(accountHref(OTHER, '../') === `../account/${OTHER}/index.html` && accountHref(pad('NOPAGE'), '../../') === `../../lookup/index.html?address=${pad('NOPAGE')}`, 'accounts without a page open the live lookup');
 for (const file of ['index.html', 'validation/index.html', 'stake/index.html', 'tokens/index.html', 'tokens/1h/index.html', 'tokens/90d/index.html', 'token/100/index.html', 'token/200/index.html', 'apps/index.html', 'apps/7d/index.html', 'project/test-dex/index.html', `project/${D2}/index.html`, 'data/project/test-dex.json', 'data/apps.json', 'data/apps.csv', 'data/app-projects.csv', 'methodology/index.html', '404.html', 'data/stake.csv', 'data/tokens.csv', 'data/token/100.json', 'data/validation-monthly.csv', 'assets/app.js']) {
@@ -1208,6 +1232,10 @@ const otherHtml = await readFile(`${dir}/site/account/${OTHER}/index.html`, 'utf
 assert(otherHtml.includes('<h1>other&lt;i&gt;.<wbr>algo</h1>') && otherHtml.includes('sent 150K ALGO and received 2.5M ALGO in payments of 100,000 ALGO or more') && otherHtml.includes('<h2>Large payments</h2>') && (await readFile(`${dir}/site/account/${WHALE}/index.html`, 'utf8')).includes('<h2>Large payments</h2>'), 'big movers get a page, and pages list large payments');
 assert((await readFile(`${dir}/site/data/flows.csv`, 'utf8')).startsWith('time,round,algo,from,from_group') && JSON.parse(await readFile(`${dir}/site/data/flows.json`, 'utf8')).windows['24h'].moves === 2, 'flows downloads');
 const usdcHtml = await readFile(`${dir}/site/flows/usdc/7d/index.html`, 'utf8');
+{
+  const other = await readFile(`${dir}/site/flows/other/7d/index.html`, 'utf8');
+  assert(other.includes('aria-current="page">Other tokens</a>') && other.includes('id="flows-tokens"') && other.includes('BIG') && usdcHtml.includes('href="../../../flows/other/7d/">Other tokens</a>'), 'the other tokens page, and the switch to it');
+}
 assert((await readFile(`${dir}/site/flows/usdc/index.html`, 'utf8')).includes('<h1>Flows</h1>') && (await readFile(`${dir}/site/flows/1h/index.html`, 'utf8')).includes('<h2>Who sent the most, last hour</h2>') && usdcHtml.includes('aria-current="page">USDC</a>') && usdcHtml.includes('href="../../../flows/7d/">ALGO</a>') && usdcHtml.includes('>Issuer</td>') && usdcHtml.includes('USDC reserve') && usdcHtml.includes('href="../../../data/flows-usdc.csv"') && flowsHtml.includes('aria-current="page">ALGO</a>'), 'the USDC page, with the reserve named and a switch between the two');
 assert(otherHtml.includes('<h2>Large USDC transfers</h2>') && otherHtml.includes('large USDC transfer') && (await readFile(`${dir}/site/data/flows-usdc.csv`, 'utf8')).startsWith('time,round,usdc,from') && (await readFile(`${dir}/site/account/${RESERVE}/index.html`, 'utf8')).includes('sent 2M USDC in transfers of 100,000 USDC or more'), 'account pages list large USDC transfers; USDC downloads');
 assert((await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('<h2>Ways to stake</h2>') && (await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('app (1134695678)'), 'the method explains the ways to stake');

@@ -11,7 +11,7 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Stake**: every account that proposed a block, with its blocks against what its stake predicts, plus staking pools and liquid staking.
 - **Tokens** and **Apps**: activity per asset and per project, with daily charts and window tables.
 - **Accounts**: look up any address for balances, tokens, block proposals, Folks Finance loans, Haystack staking, Tardly lottery entries and the liquidity pools they are in, read live in your browser.
-- **Flows**: where ALGO and USDC moved, by window.
+- **Flows**: where ALGO and USDC moved, by window. **Other tokens** (`collect/tokenflows.mjs`, state `tokenflows.json.gz`, page `/flows/other/`): transfers worth 100,000 ALGO or more of tokens with 100,000 ALGO or more of pool depth, one indexer query a token about hourly.
 - **Compare**: post-quantum status, cost and time to final on Algorand next to Bitcoin, Ethereum and Solana, and what banks and apps charge to send money abroad.
 - **Builders**: how many open-source projects tagged algorand were updated on GitHub this month, the teams shipping (Algorand, TxnLab, Pera, Akita Labs, Galaxy Pay, Folks Finance, GoPlausible, Tinyman) and their busiest projects.
 - **DeFi**: value locked on Algorand, counted from the protocols themselves (chain and each protocol's own API). Its chart, like Bonfire's, gets range buttons (7d, 30d, 60d, 90d, 180d, 1y, All) that appear as the daily history grows past each range.

@@ -24,6 +24,7 @@ import { emptyBuilders, refreshBuilders, buildBuilders } from './builders.mjs';
 import { emptyCompare, refreshCompare, buildCompare } from './compare.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
 import { emptyFlows, refreshFlows, buildFlows, flowWho, FLOW_DAYS } from './flows.mjs';
+import { emptyTokenFlows, refreshTokenFlows, tokenFlowAccounts, buildTokenFlows } from './tokenflows.mjs';
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets } from './hayassets.mjs';
 import { emptyHayLinks, refreshHayLinks, buildHayLinks, hayBudget } from './haylinks.mjs';
@@ -85,6 +86,7 @@ const B = (await readState(`${STATE}/balances.json.gz`, null)) ?? emptyBalances(
 const R = (await readState(`${STATE}/reti.json.gz`, null)) ?? emptyReti();
 const St = (await readState(`${STATE}/staking.json.gz`, null)) ?? emptyStaking();
 const F = (await readState(`${STATE}/flows.json.gz`, null)) ?? emptyFlows();
+const Tf = (await readState(`${STATE}/tokenflows.json.gz`, null)) ?? emptyTokenFlows();
 const Lg = (await readState(`${STATE}/lending.json.gz`, null)) ?? emptyLending();
 // Asset names carried over from the retired liquidations state, then kept up to date on their own.
 const AnSaved = await readState(`${STATE}/asset-names.json.gz`, null);
@@ -164,6 +166,8 @@ await step('flows', () => refreshFlows(F, S.fwd, S.days[addDays(today, -(FLOW_DA
 await step('lending pools', () => refreshLending(Lg, nowSec, 60_000));
 await step('stablecoins', () => refreshStables(Lg, nowSec, 60_000));
 await step('dex prices', () => refreshDexPrices(Dp, nowSec, 30_000, new Set(Object.keys(Bl.amounts))));
+await step('token flows', () => refreshTokenFlows(Tf, portfolioData(Dp)?.tokens, S.fwd, S.days[addDays(today, -(FLOW_DAYS - 1))]?.first ?? null, nowSec, 60_000));
+await step('token flow names', () => refreshNames(Tf.names, tokenFlowAccounts(Tf), nowSec, 5, 60_000));
 await step('burn address tokens', () => refreshBurnList(Bl, nowSec, 45_000));
 await step('burn address pools', () => refreshBurnPools(Bp, Bl, nowSec, 45_000));
 await step('daily holder lists', () => refreshDailyPages(T, nowSec, 60_000));
@@ -259,6 +263,7 @@ const pools = retiPools(R);
 const usdcReserve = T.pages?.[USDC]?.r;
 const reserves = usdcReserve ? { [usdcReserve]: 'USDC reserve' } : {};
 const flows = buildFlows({ F, nowSec, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }) });
+const tokenFlows = buildTokenFlows(Tf, { port: portfolioData(Dp)?.tokens, meta: T.meta, who: flowWho({ feeSink: S.feeSink, appIds, apps, retiPools: pools, named: ways.named, reserves }), nowSec });
 const markets = buildMarkets(Mk, nowSec);
 const technicals = buildTech(Tk, Mk, nowSec);
 if (technicals) technicals.exchangeFlow = largest?.exchangeFlow ?? null;
@@ -357,7 +362,7 @@ const yields = buildYield({ ways, lending, pact: Df.pact, tinyRates: Df.tinyRate
 const governance = buildGovernance(Gv, nowSec, { titles: JSON.parse(await readFile(new URL('../registry/governance-titles.json', import.meta.url), 'utf8')), pools: poolIndex(Df).pools, names: Gv.names });
 const poolIdx = poolIndex(Df);
 for (const [, a, b] of Object.values(poolIdx.pools)) for (const id of [a, b]) if (!poolIdx.units[id] && T.meta[id]) poolIdx.units[id] = T.meta[id].u || T.meta[id].n;
-await renderSite(`${OUT}/site`, { governance, hayAssets: buildHayAssets(Ha, nowSec), hayLinks: buildHayLinks(Hl, buildHayAssets(Ha, nowSec)), poolHolders: buildHolders(Hp), hayStakes: buildHayStake(Hk), alphaStakes: buildAlphaStakers(As), lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+await renderSite(`${OUT}/site`, { tokenFlows, governance, hayAssets: buildHayAssets(Ha, nowSec), hayLinks: buildHayLinks(Hl, buildHayAssets(Ha, nowSec)), poolHolders: buildHolders(Hp), hayStakes: buildHayStake(Hk), alphaStakes: buildAlphaStakers(As), lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
 try { log('share cards:', makeCards(`${OUT}/site`, cardList(), { names: CARD_NAMES })); } catch (e) { log('share cards failed:', e.message); }
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
@@ -367,6 +372,7 @@ await writeOut(`${STATE}/balances.json.gz`, B);
 await writeOut(`${STATE}/reti.json.gz`, R);
 await writeOut(`${STATE}/staking.json.gz`, St);
 await writeOut(`${STATE}/flows.json.gz`, F);
+await writeOut(`${STATE}/tokenflows.json.gz`, Tf);
 await writeOut(`${STATE}/positions.json.gz`, Pn);
 await writeOut(`${STATE}/hayassets.json.gz`, Ha);
 await writeOut(`${STATE}/haylinks.json.gz`, Hl);
