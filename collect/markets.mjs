@@ -186,6 +186,7 @@ export async function refreshLongMore(M, nowSec, reserveMs) {
   const due = M.coins.filter((c) => {
     const have = M.long[c.id];
     if (have?.more || have?.days?.[oldest]) return false;
+    if (have?.failedAt > nowSec - 86400) return false; // an exchange that refused or failed isn't asked again for a day
     if (!have && onCoinbase.has(c.symbol.toUpperCase())) return false;
     return Object.keys(M.series[c.id]?.days ?? {}).some((d) => d <= dayOf(nowSec - 355 * 86400));
   });
@@ -204,7 +205,8 @@ export async function refreshLongMore(M, nowSec, reserveMs) {
       }
     } catch (error) {
       console.log(`  ${c.id}, older days: ${error.message}`);
-      continue; // tried again next run
+      M.long[c.id] = { ...entry, failedAt: nowSec };
+      continue;
     }
     read++;
     M.long[c.id] = { at: entry.at, days: entry.days, more: true, ...(Object.keys(entry.days).length ? {} : { none: true }) };

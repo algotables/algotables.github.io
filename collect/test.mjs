@@ -542,6 +542,13 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
     await refreshLongMore(L, nowSec, 0);
     const first = asked.length;
     await refreshLongMore(L, nowSec, 0);
+    let refused = 0;
+    globalThis.fetch = async () => { refused++; return { ok: false, status: 403, headers: { get: () => null }, json: async () => ({}), text: async () => 'no' }; };
+    const R2 = { coins: [L.coins[0]], series: L.series, cb: { bases: [] } };
+    await refreshLongMore(R2, nowSec, 0);
+    const once = refused;
+    await refreshLongMore(R2, nowSec + 900, 0);
+    assert(once > 0 && refused === once, `an exchange that refuses is left alone for a day: ${once} then ${refused}`);
     globalThis.fetch = realFetch;
     assert(L.long.monero.days[d(730)] === 50 && L.long.monero.days[d(360)] === 101 && !L.long.young && asked.length === first && asked.some((u) => u.includes('XMR-USDT')), `older days from another exchange, only where the price agrees: ${JSON.stringify(L.long)}`);
   }
