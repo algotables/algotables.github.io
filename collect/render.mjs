@@ -3137,6 +3137,19 @@ ${tile('Voters', n0(v.voters), `${n0(v.rows.length)} pools voted for`)}
 const cycleLinks = (farm, here, r) => `<details class="fold"><summary>Other cycles</summary>\n<p class="cycles">${farm.map((v) => (v.cycle === here ? `<strong>${v.cycle}</strong>` : `<a href="${r}governance/${v.cycle === farm[0].cycle ? '' : `cycle/${v.cycle}/`}index.html">${v.cycle}</a>`)).join(' ')}</p>\n</details>`;
 const whoLink = (address, names, r) => `<a class="tok" href="${accountHref(address, r)}">${esc(names[address]?.name ?? `${address.slice(0, 5)}…${address.slice(-4)}`)}</a>`;
 
+// What is open, scheduled or expected. Only the farm vote has a rhythm; proposals appear once they are on chain.
+function scheduleTable(g, r) {
+  const rows = g.schedule.map((s) => ({ what: `Farm reward vote, cycle ${s.cycle}`, state: s.state, opens: s.state === 'Expected' ? `about ${day(s.start)}` : utc(s.start), closes: s.state === 'Expected' ? `about ${day(s.end)}` : utc(s.end), note: s.state === 'Expected' ? `recent cycles opened between the ${ordinal(s.earliest)} and ${ordinal(s.latest)}` : '' }));
+  const live = g.proposals.filter((x) => ['Open', 'Upcoming', 'Awaiting approval'].includes(x.state));
+  for (const x of live) rows.push({ what: x.title ?? `Proposal ${x.n}`, href: `${r}governance/proposal/${x.n}/index.html`, state: x.state === 'Upcoming' ? 'Scheduled' : x.state, opens: x.start ? utc(x.start) : '—', closes: x.end ? utc(x.end) : '—' });
+  return `${table('schedule-table', [
+    { key: 'what', label: 'Vote', wrap: true, html: (x) => `${x.href ? `<a class="tok" href="${x.href}">${esc(x.what)}</a>` : `<strong>${esc(x.what)}</strong>`}${x.note ? `<span class="muted sub">${x.note}</span>` : ''}` },
+    { key: 'state', label: 'Status' },
+    { key: 'opens', label: 'Opens (UTC)' },
+    { key: 'closes', label: 'Closes (UTC)' },
+  ], rows, { sortable: false })}${live.length ? '' : '\n<p class="muted">No proposal is open or scheduled.</p>'}`;
+}
+
 function governancePage({ g, meta, cycle = null }) {
   const at = cycle ? g.farm.findIndex((v) => v.cycle === cycle) : 0;
   const v = g.farm[at];
@@ -3146,6 +3159,7 @@ function governancePage({ g, meta, cycle = null }) {
   const body = `
 <div class="title-row"><h1>Governance</h1><a class="buy" href="${VOTE_URL}" rel="noopener" target="_blank">Vote on Tinyman<span aria-hidden="true">↗</span></a></div>
 <p class="lede">Tinyman's votes, read from the chain.</p>
+${cycle ? '' : `<h2>Schedule</h2>\n${scheduleTable(g, r)}`}
 ${v ? `<h2>Farm reward vote, cycle ${v.cycle}${v.open ? ' <span class="muted">(open)</span>' : ''}</h2>
 ${cycleTiles(v)}
 <input type="search" class="search" data-filter="farm-table" placeholder="Find a pool" aria-label="Find a pool">

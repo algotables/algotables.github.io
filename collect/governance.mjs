@@ -122,6 +122,23 @@ export const recentVoters = (G) => [...new Set([
   ...Object.values(G.proposals),
 ].flatMap((v) => Object.keys(v.votes)))];
 
+// What is open or coming in the farm vote. A cycle already created on chain has exact times. Otherwise, with enough
+// history, the next is expected the month after the last one, on the usual day (past cycles have run monthly).
+export function farmSchedule(votes, now) {
+  const byStart = [...votes].sort((a, b) => a.start - b.start);
+  const rows = byStart.filter((v) => v.end > now).map((v) => ({ cycle: v.idx + 1, start: v.start, end: v.end, state: v.start <= now ? 'Open' : 'Scheduled' }));
+  const recent = byStart.slice(-12);
+  const last = recent.at(-1);
+  if (last && recent.length >= 6 && !rows.some((r) => r.state === 'Scheduled')) {
+    const days = recent.map((v) => new Date(v.start * 1000).getUTCDate()).sort((a, b) => a - b);
+    const from = new Date(last.start * 1000);
+    const usual = Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, days[Math.floor(days.length / 2)]) / 1000;
+    // Late with no new cycle on chain: say nothing rather than a date that has passed.
+    if (usual > now) rows.push({ cycle: last.idx + 2, start: usual, end: usual + (last.end - last.start), state: 'Expected', earliest: days[0], latest: days.at(-1) });
+  }
+  return rows;
+}
+
 // For the pages: farm cycles and proposals, newest first, amounts in TINY Power. `titles` is registry/governance-titles.json.
 export function buildGovernance(G, nowSec, { titles = {}, pools = {}, names = {} } = {}) {
   const tp = (x) => x / 1e6;
@@ -142,6 +159,7 @@ export function buildGovernance(G, nowSec, { titles = {}, pools = {}, names = {}
     ballots: Object.entries(v.votes).map(([address, [time, power, choice]]) => [address, time, tp(power), CHOICES[choice] ?? '—']).sort((a, b) => b[2] - a[2]),
   }));
   if (!farm.length && !proposals.length) return null;
+  const schedule = farmSchedule(Object.values(G.farm).filter((v) => v.start && !v.cancelled), nowSec);
   const voters = {};
   const of = (address) => (voters[address] ??= { name: names[address]?.name ?? null, farm: [], proposals: [] });
   for (const v of Object.values(G.farm).filter(ready).sort((a, b) => b.idx - a.idx)) {
@@ -150,5 +168,5 @@ export function buildGovernance(G, nowSec, { titles = {}, pools = {}, names = {}
   for (const v of Object.values(G.proposals).filter((x) => x.idx != null).sort((a, b) => b.idx - a.idx)) {
     for (const [address, [time, power, choice]] of Object.entries(v.votes)) of(address).proposals.push([v.idx + 1, time, Math.round(tp(power)), CHOICES[choice] ?? '—']);
   }
-  return { asOf: G.at, farm, proposals, voters };
+  return { asOf: G.at, schedule, farm, proposals, voters };
 }
