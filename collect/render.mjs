@@ -3171,7 +3171,7 @@ ${g.proposals.length ? `<h2>Proposals</h2>\n${table('proposals-table', [
     { key: 'voters', label: 'Voters', num: true, fmt: n0, phone: false },
     { key: 'turnout', label: 'Turnout', num: true, value: (x) => (x.snapshot ? (x.for + x.against + x.abstain) / x.snapshot : null), fmt: (t) => (ok(t) ? `${n1(t * 100)}%` : '—') },
   ], g.proposals, { sorted: { key: 'n', dir: 'descending' } })}` : ''}`}
-${howFold('<p>Everything here comes from Tinyman\'s two voting apps on Algorand. Vote % is a pool\'s share of the TINY Power cast in the cycle; Change compares that share with the cycle before. Proposal titles are not on the chain, so most show their number.</p>')}`;
+${howFold('<p>Everything here comes from Tinyman\'s two voting apps on Algorand. Vote % is a pool\'s share of the TINY Power cast in the cycle; Change compares that share with the cycle before. Proposal titles are not on the chain; they are added by hand.</p>')}`;
   return page({ title: cycle ? `Tinyman farm vote, cycle ${cycle} · ALGO Tables` : 'Tinyman governance · ALGO Tables', description: "Tinyman's farm reward vote pool by pool, proposals and how each account voted, read from the Algorand chain.", depth: cycle ? 3 : 1, active: 'Governance', body, meta });
 }
 
