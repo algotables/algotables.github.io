@@ -1420,5 +1420,5 @@ console.log('all checks passed; output in', dir);
 // Pact's single-token farms are ways to earn too, from $1K.
 {
   const y = buildYield({ pact: { single: [[5, 'POW', 0.2, 5000, 'POW'], [6, 'TINY', 0.9, 500, 'ALGO']] } });
-  assert(y.stake.length === 1 && y.stake[0].name === 'POW' && y.stake[0].cta === 'Stake on Haystack' && y.stake[0].url === 'https://hay.app/yield', `Pact single farms: ${JSON.stringify(y.stake)}`);
+  assert(y.stake.length === 1 && y.stake[0].name === 'POW' && y.stake[0].cta === 'Stake on Haystack' && y.stake[0].url === 'https://hay.app/asset/5', `Pact single farms: ${JSON.stringify(y.stake)}`);
 }

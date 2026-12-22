@@ -25,7 +25,7 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFe
   if (alphaStake?.rate > 0 && alphaStake.usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALPHA', provider: 'Alpha Arcade Staking', how: "stakers' 70% of USDC fees, 30 days, yearly", rate: alphaStake.rate, usd: alphaStake.usd, asset: ALPHA_ID, url: 'https://www.alphaarcade.com/stake', cta: 'Stake on Alpha Arcade' });
   // Pact's farms for a single token: Pact's own rate. Smaller than the rest, so listed from $1K.
   for (const [asset, unit, rate, usd, paidIn] of pact?.single ?? []) {
-    if (usd >= 1000 && unit) stake.push({ kind: 'Stake', name: unit, provider: 'Pact farm', how: `paid in ${paidIn || unit} · Pact's published rate`, rate, usd, asset, url: `${HAY}/yield`, cta: 'Stake on Haystack' });
+    if (usd >= 1000 && unit) stake.push({ kind: 'Stake', name: unit, provider: 'Pact farm', how: `paid in ${paidIn || unit} · Pact's published rate`, rate, usd, asset, url: `${HAY}/asset/${asset}`, cta: 'Stake on Haystack' });
   }
   // Folks Finance has a main pool and an isolated pool for some assets: the biggest pool of an asset is the main one.
   const lend = [];
