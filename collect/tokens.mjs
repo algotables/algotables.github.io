@@ -8,8 +8,9 @@ import { WINDOWS, NEAR_WINDOWS, GENESIS, foldDay, isFolded, monthlySeries, older
 export { WINDOWS, NEAR_WINDOWS, firstRoundOn };
 export const TOKEN_DAYS = DAYS;
 const WEEK = 7 * 86_400;
-// HAY and ALPHA: their stakes are read often, so the wallet balances they are added to mustn't be a week old.
-const DAILY_PAGES = new Set([3160000000, 2726252423]);
+// Holder lists read daily instead of weekly. HAY and ALPHA: their stakes are read often, so the wallet balances they are
+// added to mustn't be a week old. USDC, USDt, xALGO and tALGO: busy tokens whose big holders move a lot in a week.
+export const DAILY_PAGES = new Set([3160000000, 2726252423, 31566704, 312769, 1134696561, 2537013734]);
 export const PAGE_TOP = 500; // every token on the leaderboards (the top 500 of any window) gets a page
 export const HOLDER_PAGES_TOP = 100; // and one in the top 100 of any window gives its largest holders a page too
 const ZERO = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY5HFKQ';
