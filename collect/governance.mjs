@@ -104,7 +104,9 @@ export async function refreshGovernance(G, nowSec, reserveMs, { maxPast = 6, max
     }
   }
   if (listDue) G.at = nowSec;
-  // A pool token's name says which pair it is ("TinymanPool2.0 A-B") and its creator is the pool.
+  // A pool token's name says which pair it is ("TinymanPool2.0 A-B") and its reserve address is the pool
+  // (every one is created by Tinyman's own app, so the creator says nothing).
+  if (G.lpv !== 2) Object.assign(G, { lps: {}, lpv: 2 }); // names read before this was right are read again
   // Newest cycles first. A ballot can name any number as a pool, so one that can't be looked up must not stop the rest.
   const newest = Object.values(G.farm).sort((a, b) => (b.start ?? 0) - (a.start ?? 0));
   const unknown = [...new Set(newest.flatMap((v) => Object.values(v.votes).flatMap((x) => x[2].map((p) => p[0]))))].filter((id) => !G.lps[id]);
@@ -123,9 +125,9 @@ export async function refreshGovernance(G, nowSec, reserveMs, { maxPast = 6, max
       failed++;
       continue;
     }
-    const p = j?.asset?.params;
+    const p = j?.params;
     const pair = /^TinymanPool\S* (.+)$/.exec(p?.name ?? '')?.[1];
-    G.lps[id] = { name: pair ? pair.replace('-', ' / ') : (p?.name ?? `Asset ${id}`), pool: p?.creator ?? null };
+    G.lps[id] = { name: pair ? pair.replace('-', ' / ') : (p?.name ?? `Asset ${id}`), pool: p?.reserve ?? null };
   }
   return `${Object.keys(G.farm).length} farm cycles and ${Object.keys(G.proposals).length} proposals, ${read} read, ${waiting} waiting, ${unknown.filter((id) => !G.lps[id]).length} pools to name`;
 }

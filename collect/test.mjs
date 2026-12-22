@@ -855,7 +855,7 @@ let govFixture;
     let body = {};
     if (/\/boxes$/.test(at.pathname)) body = { boxes: (at.pathname.includes(String(FARM_APP)) ? ['a', 'b'] : ['c']).map((c) => ({ name: Buffer.from(`p${id(c)}`).toString('base64') })) };
     else if (/\/box$/.test(at.pathname)) body = { value: boxes[Buffer.from(at.searchParams.get('name').slice(4), 'base64').toString().slice(1)] };
-    else if (at.pathname.includes('/assets/')) body = { asset: { params: { name: at.pathname.endsWith('9001') ? 'TinymanPool2.0 TOK-ALGO' : 'TinymanPool2.0 TWO-ALGO', creator: at.pathname.endsWith('9001') ? A : 'ZZZ' } } };
+    else if (at.pathname.includes('/assets/')) body = { index: 1, params: { name: at.pathname.endsWith('9001') ? 'TinymanPool2.0 TOK-ALGO' : 'TinymanPool2.0 TWO-ALGO', creator: 'THEAPP', reserve: at.pathname.endsWith('9001') ? A : 'ZZZ' } }; // the shape the node answers with
     else if (at.searchParams.get('application-id') === String(FARM_APP)) body = { transactions: [farmTx(id('a'), now - 25000, 9002), farmTx(id('b'), now - 5000, 9001)] };
     else body = { transactions: [{ 'round-time': now - 5000, 'application-transaction': { 'application-id': PROPOSAL_APP }, logs: [ev('propCast', key, Buffer.from(id('c')), u(1), u(5e6))] }] };
     return { ok: true, status: 200, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
