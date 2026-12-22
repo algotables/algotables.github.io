@@ -241,18 +241,21 @@ async function pactTotal() {
   if (!(total > 0) || seen < count) throw new Error('incomplete');
   // Farms: Pact's own farm list gives each live farm's yearly rate on what is staked in it; a pool's farm rate is the sum over its live farms.
   let farms = null;
+  let single = []; // farms that take one token on its own, not a pool's liquidity token
   try {
     const j = await getJSON('https://api.pact.fi/api/v1/factory-farms?chain=algorand-mainnet');
     if (Array.isArray(j?.data) && j.data.length) {
       farms = {};
+      single = j.data.filter((f) => f.status === 'live' && !f.pool?.poolId && f.inputs?.length === 1 && f.aprFraction > 0 && f.tvlUsd > 0)
+        .map((f) => [Number(f.inputs[0].assetId), String(f.inputs[0].symbol ?? '').slice(0, 16), f.aprFraction, f.tvlUsd, (f.outputs ?? []).map((o) => String(o.symbol ?? '').slice(0, 16)).filter(Boolean).join(' + ')]);
       for (const f of j.data) if (f.status === 'live' && f.pool?.poolId && f.aprFraction > 0) farms[f.pool.poolId] = (farms[f.pool.poolId] ?? 0) + f.aprFraction;
     }
-  } catch { farms = null; }
-  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units, fees, farms, all: true };
+  } catch { farms = null; single = []; }
+  return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units, fees, farms, single, all: true };
 }
 
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
-  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact.all && D.pact?.farms !== undefined && D.tardly && nowSec - D.at < EVERY);
+  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact.all && D.pact?.farms !== undefined && D.pact.single && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const alphaDue = !(D.alpha?.at && D.alpha.open && nowSec - D.alpha.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.d === 30 && D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);

@@ -1416,3 +1416,9 @@ console.log('all checks passed; output in', dir);
   assert(withStakes(info, { C: 300 }).holders.find((h) => h.address === HAY_STAKING_ADDRESS).amount === 200 && withStakes(info, null) === info, 'the staking app keeps what is nobody\'s stake; nothing changes until stakers are read');
   assert(buildHayStake({ ready: false, by: { A: [1, 1] } }) === null, 'no stakes shown until every staker has been read');
 }
+
+// Pact's single-token farms are ways to earn too, from $1K.
+{
+  const y = buildYield({ pact: { single: [[5, 'POW', 0.2, 5000, 'POW'], [6, 'TINY', 0.9, 500, 'ALGO']] } });
+  assert(y.stake.length === 1 && y.stake[0].name === 'POW' && y.stake[0].cta === 'Stake on Pact', `Pact single farms: ${JSON.stringify(y.stake)}`);
+}
