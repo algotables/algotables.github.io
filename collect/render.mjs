@@ -891,7 +891,7 @@ function waysPage({ ways, meta }) {
   const columns = [
     { key: 'name', label: 'Way to stake', html: (w) => `${w.page ? `<a class="name" href="${w.page.replace('reti/', '../reti/')}">${esc(w.name)}</a>` : w.url ? `<a class="name" href="${esc(w.url)}">${esc(w.name)}</a>` : `<span class="name">${esc(w.name)}</span>`}<span class="muted sub">${esc([w.provider && w.provider !== w.name.replace(/ pools$/, '') ? w.provider : null, w.kind].filter(Boolean).join(' · '))}</span>` },
     { key: 'net', label: 'Paid a year, after fees', num: true, html: (w) => withNote(ok(w.net) ? yearlyFmt(w.net) : '—', w.netNote ?? (w.key === 'node' ? 'before running costs' : null)) },
-    { key: 'staked', label: 'Staked (ALGO)', num: true, money: 'algo', html: (w) => (w.staked ? withNote(`<span class="mv" data-a="${w.staked}" data-k="n" data-bare="1">${n0(w.staked)}</span>`, `${share(w.share)} of online stake`) : '—'), phone: false },
+    { key: 'staked', label: 'Staked (ALGO)', num: true, money: 'algo', html: (w) => (w.staked ? `<span class="mv" data-a="${w.staked}" data-k="n" data-bare="1">${n0(w.staked)}</span><span class="muted sub">${share(w.share)} of online stake</span>` : '—'), phone: false },
     { key: 'fee', label: 'Fee', html: (w) => withNote(w.fee, w.feeNote), phone: false },
     { key: 'custody', label: 'Who holds your ALGO', html: (w) => withNote(w.custody, w.custodyNote), phone: false },
     { key: 'minimum', label: 'Minimum', html: (w) => withNote(w.minimum, w.minimumNote), wrap: true },

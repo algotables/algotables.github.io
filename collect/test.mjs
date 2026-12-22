@@ -1096,6 +1096,7 @@ const searchJson = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'ut
 assert(JSON.stringify(searchJson.validators) === JSON.stringify([[1, 'pool<x>.algo'], [2, 'Validator 2']]) && searchJson.accounts.some(([a, n]) => a === proposers[5] && n === 'pool<x>.algo Réti pool 1'), 'search finds validators and their pools');
 assert((await readFile(`${dir}/site/methodology/index.html`, 'utf8')).includes('<h2>Réti validators</h2>'), 'the method explains Réti');
 const waysHtml = await readFile(`${dir}/site/stake/ways/index.html`, 'utf8');
+assert(!waysHtml.includes('&lt;span') && /<span class="mv" data-a="[\d.]+"/.test(waysHtml), 'ways to stake shows its staked amounts, not their code');
 assert(waysHtml.includes('<h1>Ways to stake</h1>') && waysHtml.includes('href="../reti/">Réti pools</a>') && waysHtml.includes('Not measured here') && waysHtml.includes('P2P.org') && waysHtml.includes("goes to Pact&#39;s rewards program") && !/style="/.test(waysHtml), 'the ways page compares every way and lists the ones not measured');
 assert(stakeHtmlReti.includes('href="ways/">Compare the ways to stake</a>') && stakeHtmlReti.includes('>xALGO</a><span class="addr muted sub">') && stakeHtmlReti.includes(' · Folks Finance proposer 1</span>'), 'Stake names staking contracts');
 const delegatorHtml = await readFile(`${dir}/site/account/${proposers[13]}/index.html`, 'utf8');
