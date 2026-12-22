@@ -1,11 +1,11 @@
-// Flows of other tokens: transfers of any other token worth 100,000 ALGO or more over the last 90 days.
+// Flows of other tokens: transfers of any other token worth 50,000 ALGO or more over the last 90 days.
 // Only tokens whose pools hold real money count, or a made-up price would fill the table with made-up billions.
 import { IDX, getJSON, spent } from './lib.mjs';
 import { USDC } from './staking.mjs';
 
 const DAY = 86_400;
 export const TF_DAYS = 90;
-export const MIN_WORTH = 100_000; // ALGO, the same bar as ALGO's own payments
+export const MIN_WORTH = 50_000; // ALGO
 export const MIN_DEPTH = 100_000; // ALGO on one side of the token's pools
 const DEPTH_MULTIPLE = 100; // a transfer "worth" more than this many times what the pools hold isn't worth that
 const EVERY = 3600;
@@ -14,10 +14,13 @@ const KEEP = 4000; // newest moves a token
 const POOL_UNIT = /^TMPOOL|PACT LP|-LH-LP-|^BLP$/i;
 const SPANS = { '1h': 3600, '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '60d': 60 * DAY, '90d': 90 * DAY };
 
-export const emptyTokenFlows = () => ({ at: 0, tokens: {}, names: {} });
+const VERSION = 2; // the bar came down to 50,000: history is read again at the lower one
+export const emptyTokenFlows = () => ({ v: VERSION, at: 0, tokens: {}, names: {} });
+// Folks Finance's deposit receipts move in and out of its loans and would crowd out everything else.
+const RECEIPT = /^Folks V2 /i;
 
 // The tokens that count, from the DEX prices: { id: [priceAlgo, depthAlgo, decimals, unit] }.
-export const flowTokens = (port) => Object.entries(port ?? {}).filter(([id, [price, depth, decimals, unit]]) => id !== '0' && Number(id) !== USDC && price > 0 && depth >= MIN_DEPTH && decimals != null && !POOL_UNIT.test(unit ?? ''));
+export const flowTokens = (port, meta = {}) => Object.entries(port ?? {}).filter(([id, [price, depth, decimals, unit]]) => !RECEIPT.test(meta[id]?.n ?? '') && id !== '0' && Number(id) !== USDC && price > 0 && depth >= MIN_DEPTH && decimals != null && !POOL_UNIT.test(unit ?? ''));
 
 export function transfersOf(t, id, min, out, round = t['confirmed-round'], time = t['round-time']) {
   const a = t['asset-transfer-transaction'];
@@ -41,9 +44,10 @@ async function read(id, min, from, to) {
 }
 
 // New rounds about hourly, then back to floorRound (90 days ago), for each token.
-export async function refreshTokenFlows(Tf, port, tip, floorRound, nowSec, reserveMs) {
+export async function refreshTokenFlows(Tf, port, tip, floorRound, nowSec, reserveMs, meta = {}) {
   if (tip == null) return 'no chain tip';
-  const list = flowTokens(port);
+  if (Tf.v !== VERSION) Object.assign(Tf, emptyTokenFlows());
+  const list = flowTokens(port, meta);
   const due = list.map(([id, v]) => [id, v, Tf.tokens[id]]).filter(([, , s]) => !s || !(nowSec - s.failedAt < EVERY)).filter(([, , s]) => !s || nowSec - s.at >= EVERY || (floorRound != null && s.back > floorRound))
     .sort((a, b) => (a[2]?.at ?? 0) - (b[2]?.at ?? 0));
   let done = 0;
@@ -96,7 +100,7 @@ export const tokenFlowAccounts = (Tf) => [...new Set(Object.values(Tf.tokens).fl
 export function buildTokenFlows(Tf, { port, meta = {}, who, nowSec }) {
   const moves = [];
   let tokens = 0, whole = 0;
-  for (const [id, [price, depth, decimals, unit]] of flowTokens(port)) {
+  for (const [id, [price, depth, decimals, unit]] of flowTokens(port, meta)) {
     const s = Tf.tokens[id];
     if (!s) continue;
     tokens++;

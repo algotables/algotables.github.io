@@ -911,13 +911,13 @@ let tfFixture;
 {
   const now = Math.floor(Date.now() / 1000);
   const port = { 0: [1, 9e9, 6, 'ALGO'], 31566704: [10, 9e9, 6, 'USDC'], 500: [2, 200_000, 6, 'BIG'], 600: [2, 50, 6, 'THIN'], 700: [1, 1e6, 0, 'TMPOOL2'] };
-  assert(flowTokens(port).map(([x]) => x).join() === '500', 'only tokens with real money in their pools count');
+  assert(flowTokens(port).map(([x]) => x).join() === '500' && !flowTokens(port, { 500: { n: 'Folks V2 Algo' } }).length, 'only tokens with real money in their pools count, and no deposit receipts');
   const asked = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     asked.push(url);
     const move = (amount) => ({ 'confirmed-round': 990, 'round-time': now - 100, sender: 'S'.repeat(58), 'asset-transfer-transaction': { 'asset-id': 500, amount, receiver: 'R'.repeat(58) } });
-    const body = { transactions: [{ sender: 'APP', 'confirmed-round': 990, 'round-time': now - 100, 'inner-txns': [move(60_000e6)] }, move(30_000e6), move(5e13)] };
+    const body = { transactions: [{ sender: 'APP', 'confirmed-round': 990, 'round-time': now - 100, 'inner-txns': [move(60_000e6)] }, move(30_000e6), move(20_000e6), move(5e13)] };
     return { ok: true, status: 200, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
   };
   const Tf = emptyTokenFlows();
@@ -925,10 +925,10 @@ let tfFixture;
   const first = asked.length;
   await refreshTokenFlows(Tf, port, 1000, 100, now + 60, 0);
   globalThis.fetch = realFetch;
-  assert(asked.length === first && first === 1 && asked[0].includes('currency-greater-than=24999999999'), `one query a token, then nothing for an hour: ${asked}`);
+  assert(asked.length === first && first === 1 && asked[0].includes('currency-greater-than=12499999999'), `one query a token, then nothing for an hour: ${asked}`);
   tfFixture = buildTokenFlows(Tf, { port, meta: { 500: { n: 'Big Token', u: 'BIG' } }, who: () => ({ group: 'other', name: null }), nowSec: now });
   const W = tfFixture.windows['24h'];
-  assert(W.moves === 1 && W.worth === 120_000 && W.tokens[0].unit === 'BIG' && tfFixture.complete, `moves under the bar, or priced far past the pools, are left out: ${JSON.stringify(W.tokens)}`);
+  assert(W.moves === 2 && W.worth === 180_000 && W.tokens[0].unit === 'BIG' && tfFixture.complete, `moves under the bar, or priced far past the pools, are left out: ${JSON.stringify(W.tokens)}`);
 }
 await renderSite(`${dir}/site`, { tokenFlows: tfFixture, governance: govFixture, hayLinks: { by: { 100: { w: 'https://tok.example/', x: 'https://x.com/tok' } } }, hayAssets: { by: { 100: { v: 'verified', s: null }, 200: { v: 'suspicious', s: 'warning' } } }, lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.

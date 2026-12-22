@@ -679,3 +679,11 @@ html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at th
 
 /* Links to a place on a page (#id) stop just under the sticky site header. */
 main [id] { scroll-margin-top: calc(var(--head-h, 0px) + 14px); }
+
+/* Narrow phones: the name and the price share the first row without pushing past the screen. */
+@media (max-width: 420px) {
+  .top .bar { column-gap: 8px; }
+  .brand { font-size: 1.02rem; gap: 7px; }
+  .brand img { width: 26px; height: 26px; }
+  .ticker { padding: 6px 9px; font-size: 0.8rem; }
+}
