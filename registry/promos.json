@@ -39,6 +39,12 @@
       "show": true
     },
     {
+      "name": "Nodely",
+      "text": "Algorand APIs",
+      "url": "https://nodely.io/",
+      "show": true
+    },
+    {
       "name": "Eden Pods",
       "text": "food forest tracker",
       "url": "https://edenpods.app",
