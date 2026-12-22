@@ -994,7 +994,7 @@ function windowChart({ w, recent, daily, monthly, meta, toNow = false, aria, tip
   }
   // Nothing to draw: the finding above already says there was nothing in the window.
   if (!rows.some((r) => r.n > 0)) return '';
-  const lighter = rows.at(-1)?.partial ? `; the lighter column is ${w === '1h' || w === '24h' ? 'still filling in' : 'today so far'}` : '';
+  const lighter = rows.at(-1)?.partial ? `; the lighter column is ${w === '1h' || w === '24h' ? 'still filling in' : span === 'each month' ? 'this month so far' : 'today so far'}` : '';
   return barChart({ rows, value: (r) => r.n, xLabel, tip: (r) => `${r.label}${r.partial ? ' so far' : ''}: ${tip(r)}`, aria, fmt, caption: `${what} ${span}${lighter}. Hover a column for its numbers.` });
 }
 // The two kinds side by side, as the window switcher on Tokens and Apps does it.
@@ -1945,7 +1945,7 @@ function predictionPage({ x, meta }) {
 <div class="title-row"><h1>${esc(x.title)}</h1><a class="buy" href="${esc(url)}" rel="noopener" target="_blank">Trade on Alpha Arcade<span aria-hidden="true">↗</span></a></div>
 <p class="subhead muted">Prediction market on Alpha Arcade${x.options > 1 ? ` · ${n0(x.options)} options` : ''}</p>
 <div class="tiles">${tiles}</div>
-${x.choices?.length ? `<h2>Options</h2>\n${table('prediction-options', optCols, x.choices, { sorted: { key: 'p', dir: 'descending' } })}` : ''}
+${x.choices?.length ? `<h2>Options</h2>\n${table('prediction-options', x.choices.some((o) => o.p > 0) ? optCols : optCols.slice(0, 1), x.choices, { sorted: x.choices.some((o) => o.p > 0) ? { key: 'p', dir: 'descending' } : { key: 'title', dir: 'ascending' } })}` : ''}
 ${rewarded ? `<h2>Earn on it</h2>\n<p>Alpha Arcade pays for resting orders near this market's midpoint: ${x.usdcDay > 0 ? `a reward pool of $${n0(x.usdcDay)} USDC a day` : ''}${x.usdcDay > 0 && x.alphaDay > 0 ? ' and ' : ''}${x.alphaDay > 0 ? `${n0(x.alphaDay)} ALPHA a day` : ''}, shared by those who qualify. It is a pool, not a yearly rate. <a class="buy small" href="${esc(url)}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a></p>` : ''}
 ${howFold(`<p>USDC held is read from the chain; links, odds, trading volume and reward pools are Alpha Arcade's own. \"Pays per $1 if right\" is a dollar divided by the listed chance: what a share bought at that chance pays out if the option wins, before any gap between the buying and selling price. A low chance pays a lot because it is less likely; nothing here says a price is too high or too low. Odds are not a promise.</p>`)}`;
   return page({ title: `${x.title} · ALGO Tables`, description: `${x.title}: an open prediction market on Algorand, with what is in it and where to trade it.`, depth: 2, active: 'Predictions', body, meta });
