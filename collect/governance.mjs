@@ -105,15 +105,29 @@ export async function refreshGovernance(G, nowSec, reserveMs, { maxPast = 6, max
   }
   if (listDue) G.at = nowSec;
   // A pool token's name says which pair it is ("TinymanPool2.0 A-B") and its creator is the pool.
-  const unknown = [...new Set(Object.values(G.farm).flatMap((v) => Object.values(v.votes).flatMap((x) => x[2].map((p) => p[0]))))].filter((id) => !G.lps[id]);
-  for (const id of unknown.slice(0, maxPools)) {
-    if (outOfTime(reserveMs)) break;
-    const j = await getJSON(`${ALGOD}/v2/assets/${id}`, { allow: [404] });
+  // Newest cycles first. A ballot can name any number as a pool, so one that can't be looked up must not stop the rest.
+  const newest = Object.values(G.farm).sort((a, b) => (b.start ?? 0) - (a.start ?? 0));
+  const unknown = [...new Set(newest.flatMap((v) => Object.values(v.votes).flatMap((x) => x[2].map((p) => p[0]))))].filter((id) => !G.lps[id]);
+  let failed = 0, looked = 0;
+  for (const id of unknown) {
+    if (!Number.isSafeInteger(id)) {
+      G.lps[id] = { name: `Asset ${id}`, pool: null };
+      continue;
+    }
+    if (looked >= maxPools || failed >= 5 || outOfTime(reserveMs)) break;
+    looked++;
+    let j;
+    try {
+      j = await getJSON(`${ALGOD}/v2/assets/${id}`, { allow: [404] });
+    } catch {
+      failed++;
+      continue;
+    }
     const p = j?.asset?.params;
     const pair = /^TinymanPool\S* (.+)$/.exec(p?.name ?? '')?.[1];
     G.lps[id] = { name: pair ? pair.replace('-', ' / ') : (p?.name ?? `Asset ${id}`), pool: p?.creator ?? null };
   }
-  return `${Object.keys(G.farm).length} farm cycles and ${Object.keys(G.proposals).length} proposals, ${read} read, ${waiting} waiting, ${Math.max(0, unknown.length - maxPools)} pools to name`;
+  return `${Object.keys(G.farm).length} farm cycles and ${Object.keys(G.proposals).length} proposals, ${read} read, ${waiting} waiting, ${unknown.filter((id) => !G.lps[id]).length} pools to name`;
 }
 
 // The accounts worth a name lookup: whoever voted in the latest three farm cycles or on a proposal.

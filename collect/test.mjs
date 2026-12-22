@@ -845,7 +845,7 @@ let govFixture;
   const key = Buffer.alloc(32, 7);
   const voter = encodeAddress(key);
   const ev = (name, ...parts) => Buffer.concat([Buffer.from(EVENT[name], 'hex'), ...parts]).toString('base64');
-  const farmTx = (pid, time, lp) => ({ 'round-time': time, 'application-transaction': { 'application-id': FARM_APP }, logs: [ev('farmPool', u(lp), u(3e6), u(75)), ev('farmPool', u(9002), u(1e6), u(25)), ev('farmCast', key, Buffer.from(pid), u(4e6))] });
+  const farmTx = (pid, time, lp) => ({ 'round-time': time, 'application-transaction': { 'application-id': FARM_APP }, logs: [ev('farmPool', u(lp), u(3e6), u(75)), ev('farmPool', u(9002), u(1e6), u(25)), ev('farmPool', u(18446744071570905000n), u(0), u(0)), ev('farmCast', key, Buffer.from(pid), u(4e6))] });
   const boxes = { [id('a')]: farmBox(0, now - 30000, now - 20000, 1), [id('b')]: farmBox(1, now - 10000, now + 10000, 1), [id('c')]: propBox };
   const seen = [];
   const realFetch = globalThis.fetch;
@@ -873,6 +873,7 @@ let govFixture;
   assert(farmSchedule([...cycles, { idx: 6, start: at(2026, 6, 20), end: at(2026, 6, 27) }], at(2026, 6, 18)).map((r) => r.state).join() === 'Scheduled', 'a cycle created on chain is scheduled, not expected');
   govFixture = buildGovernance(G, now, { pools: { [A]: ['Pact', 100, 0, 5000] }, titles: { [id('c')]: 'A <title>' } });
   const [open, old] = govFixture.farm;
+  assert(!seen.some((x) => x.includes('/assets/1844')) && G.lps[9001] && G.lps[9002], 'a junk pool id on a ballot is not looked up and does not stop the other names');
   assert(open.cycle === 2 && open.open && !old.open && open.rows[0].name === 'TOK / ALGO' && open.rows[0].share === 0.75 && open.rows[0].usd === 5000 && open.total === 4, `farm cycle tallies: ${JSON.stringify(open)}`);
   assert(govFixture.proposals[0].state === 'Passed' && govFixture.proposals[0].for === 5 && govFixture.voters[voter].proposals[0][3] === 'For' && govFixture.voters[voter].farm.length === 2, 'proposal result and one account\'s ballots');
 }
