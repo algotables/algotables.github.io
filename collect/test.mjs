@@ -873,6 +873,8 @@ let govFixture;
   assert(farmSchedule([...cycles, { idx: 6, start: at(2026, 6, 20), end: at(2026, 6, 27) }], at(2026, 6, 18)).map((r) => r.state).join() === 'Scheduled', 'a cycle created on chain is scheduled, not expected');
   govFixture = buildGovernance(G, now, { pools: { [A]: ['Pact', 100, 0, 5000] }, titles: { [id('c')]: 'A <title>' } });
   const [open, old] = govFixture.farm;
+  const stale = buildGovernance({ ...G, proposals: { [id('z')]: { votes: {}, idx: 0, start: 0 }, [id('c')]: { ...G.proposals[id('c')], idx: 1 }, [id('y')]: { votes: {}, idx: 2, start: 0 } } }, now).proposals;
+  assert(stale.map((x) => x.state).join() === 'Awaiting approval,Passed,Never voted', `an unapproved proposal passed over is not shown as waiting: ${stale.map((x) => x.state)}`);
   assert(!seen.some((x) => x.includes('/assets/1844')) && G.lps[9001] && G.lps[9002], 'a junk pool id on a ballot is not looked up and does not stop the other names');
   assert(open.cycle === 2 && open.open && !old.open && open.rows[0].name === 'TOK / ALGO' && open.rows[0].share === 0.75 && open.rows[0].usd === 5000 && open.total === 4, `farm cycle tallies: ${JSON.stringify(open)}`);
   assert(govFixture.proposals[0].state === 'Passed' && govFixture.proposals[0].for === 5 && govFixture.voters[voter].proposals[0][3] === 'For' && govFixture.voters[voter].farm.length === 2, 'proposal result and one account\'s ballots');

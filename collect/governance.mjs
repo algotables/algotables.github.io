@@ -173,6 +173,9 @@ export function buildGovernance(G, nowSec, { titles = {}, pools = {}, names = {}
     for: tp(v.for), against: tp(v.against), abstain: tp(v.abstain), quorum: tp(v.quorum), quorumMet: v.quorumMet, voters: v.count, snapshot: tp(v.snapshot),
     ballots: Object.entries(v.votes).map(([address, [time, power, choice]]) => [address, time, tp(power), CHOICES[choice] ?? '—']).sort((a, b) => b[2] - a[2]),
   }));
+  // One that was never approved while later ones went to a vote is not waiting for anything.
+  const voted = Math.max(0, ...proposals.filter((x) => x.start).map((x) => x.n));
+  for (const x of proposals) if (x.state === 'Awaiting approval' && x.n < voted) x.state = 'Never voted';
   if (!farm.length && !proposals.length) return null;
   const schedule = farmSchedule(Object.values(G.farm).filter((v) => v.start && !v.cancelled), nowSec);
   const voters = {};
