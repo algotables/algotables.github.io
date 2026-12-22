@@ -1047,7 +1047,7 @@ ${pageHero(`${f.unit} · REAL MONEY MOVING`, 'Flows', usdc ? 'Large USDC transfe
 ${flowSwitcher(f.unit, r, w)}
 ${switcher}
 ${W.partial
-  ? `<p class="chip">${f.archiveDone ? 'Labelled accounts and group totals cover the last year' : 'Older history is still being added'}</p>`
+  ? `<p class="chip">${W.covered ? 'Labelled accounts and group totals cover the last year' : 'Older history is still being added'}</p>`
   : (w === '1y' ? f.completeYear : f.complete) ? '' : `<p class="chip">Still filling in: ${f.noun}s go back to ${f.from ? utc(f.from).slice(0, 10) : 'the first run'} so far</p>`}
 <div class="tiles">
 ${top ? tile(`Largest, ${label}`, `${compact(top.amount)} ${f.unit}`, `${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}`) : ''}

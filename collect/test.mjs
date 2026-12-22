@@ -433,6 +433,9 @@ assert(fa.windows['1y'].moves === 5 && fa.windows['90d'].moves === 4 && fa.windo
 {
   const w = fa.windows;
   assert([w['1y'].moves, w['2y'].moves, w['3y'].moves, w['5y'].moves, w.all.moves].join() === '5,6,7,8,9' && w.all.accounts.some((a) => a.address === A4) && !w['5y'].accounts.some((a) => a.address === A4) && w['3y'].accounts.some((a) => a.address === A2) && !w['2y'].accounts.some((a) => a.address === A2) && w.all.largest.amount === 5_000_000 && w.all.top.some((m) => m.amount === 4_000_000) && w.all.partial && w.all.monthly.length >= 5 && w.all.monthly.reduce((t, r) => t + r.moves, 0) === 9 && w.all.amount === w['1y'].amount + 10_000_000 && w.all.latest.length === 5, `long windows: ${JSON.stringify([w['1y'].moves, w.all.accounts.some((a) => a.address === A4), !w['5y'].accounts.some((a) => a.address === A4), w['3y'].accounts.some((a) => a.address === A2), !w['2y'].accounts.some((a) => a.address === A2), w.all.largest.amount, w.all.monthly.length, w.all.monthly.reduce((t, r) => t + r.moves, 0), w.all.amount, w['1y'].amount, w.all.latest.length])}`);
+  // A long window says history is missing only when it is: the archive has to have read past its first month.
+  const cover = (from, back = 500) => { const x = buildFlows({ F: { ...FL, archive: { ...FL.archive, from, back } }, nowSec, who: flowWho({ feeSink: S.feeSink, appIds: appAccounts(AP), apps, retiPools: retiPools(R), named: ways.named, reserves: {} }) }).algo.windows; return ['2y', '3y', '5y', 'all'].map((k) => Number(x[k].covered)).join(''); };
+  assert(cover(nowSec - 2.5 * 365 * 86_400) === '1000' && cover(nowSec) === '0000' && cover(nowSec, 1) === '1111', `which long windows are whole: ${cover(nowSec - 2.5 * 365 * 86_400)}`);
   // A month that grows past 3,000 accounts keeps its 1,500 busiest, and its totals stay whole.
   const big = { months: {} };
   for (let i = 0; i < 3_500; i++) foldMove(big, [i, 1_700_000_000, `X${i}`, 'SINK', (i + 1) * 1e6], FLOW_ASSETS.algo);

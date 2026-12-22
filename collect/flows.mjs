@@ -316,6 +316,8 @@ function buildMoves(store, asset, { nowSec, who, names, floor, floorKeep }) {
       partial: true,
       monthly: [...byMonth.values()].sort((a, b) => (a.month < b.month ? -1 : 1)),
       first: months[0]?.[0] ?? null,
+      // Whole when the archive has read back past the window's first month (or to the first block).
+      covered: Boolean(A && (A.back <= 1 || (A.from != null && monthOf(A.from) < first))),
     };
   }
   const days = new Map();
