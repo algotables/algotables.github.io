@@ -868,7 +868,7 @@ const plainPool = await readFile(`${dir}/site/pool/${B}/index.html`, "utf8");
 assert(plainPool.includes("TOK/200") && !plainPool.includes("Yearly rate") && plainPool.includes("hay.app/pools/tinyman/"), "a pool page for a pool with no measured rate shows its TVL and a Haystack link, without a rate tile");
 assert(token100.includes('<h1>Test &lt;b&gt;Coin&lt;/b&gt;<span class="vbadge') && token100.includes('bob&lt;i&gt;.<wbr>algo') && !token100.includes('<i>.algo'), 'token page names are escaped');
 assert(token100.includes('can move this token out of any account') && token100.includes("no one can freeze holders' balances") && token100.includes('<svg viewBox'), 'settings and chart on the page');
-assert(token100.includes('<a class="buy" href="https://hay.app/asset/100"') && token100.includes('Buy or earn yield on Haystack'), 'a token in a pool gets a live Buy or earn yield on Haystack link');
+assert(token100.includes('<a class="buy" href="https://hay.app/asset/100?ref=y2VlOScUU4YPHlZAI6FQI"') && token100.includes('Buy or earn yield on Haystack'), 'a token in a pool gets a live Buy or earn yield on Haystack link');
 assert(!token200.includes('class="buy"') && !token200.includes('No liquidity pools on Pact') && !token200.includes('hay.app/asset/200'), 'a token Haystack has no page for shows no button and no note');
 {
   const ty = buildYield({ tinyRates: { pools: { TADDR: { name: 'ALGO/USDC', fees: 0.27, farm: 0.004, usd: 50_000 }, SMALL: { name: 'A/B', fees: 0.5, farm: 0, usd: 500 } } }, algoUsd: 0.1 });
@@ -1427,4 +1427,10 @@ console.log('all checks passed; output in', dir);
 {
   const out = withStakes({ circulating: 100, holders: [{ address: 'ESCROW', amount: 90 }, { address: 'B', amount: 5 }] }, { B: 80 }, 'ESCROW');
   assert(out.holders.map((h) => `${h.address}:${h.amount}`).join() === 'B:85,ESCROW:10', `staked ALPHA on the holder list: ${JSON.stringify(out.holders)}`);
+}
+
+// Every hay.app link on every page carries the referral code, once.
+for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) => n.endsWith('.html'))) {
+  const bare = [...(await readFile(`${dir}/site/${f}`, 'utf8')).matchAll(/href="(https:\/\/hay\.app[^"]*)"/g)].map((m) => m[1]).filter((u) => (u.match(/ref=y2VlOScUU4YPHlZAI6FQI/g) ?? []).length !== 1);
+  assert(!bare.length, `${f}: hay.app links without the referral: ${bare.slice(0, 3)}`);
 }
