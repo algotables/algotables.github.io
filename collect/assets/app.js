@@ -1839,7 +1839,7 @@ if (first) {
     const draw = () => {
       const left = gen() + EVERY - Date.now();
       status.textContent = `Updated ${ago(Date.now() - gen())}.${changedMsg}`;
-      clock.textContent = fresh ? ' New data is ready.' : left > 0 ? (left <= 60_000 ? ' Next update within a minute.' : ` Next update in about ${Math.ceil(left / 60_000)} min.`) : ` Updating, ${Math.max(0, Math.floor(-left / 60_000))} min so far. It usually takes 5 to 10.`;
+      clock.textContent = fresh ? ' New data is ready.' : left > 0 ? (left <= 60_000 ? ' Next update within a minute.' : ` Next update in about ${Math.ceil(left / 60_000)} min.`) : ` Updating, ${Math.max(0, Math.floor(-left / 60_000))} min so far. It usually takes 10 to 20.`;
       prog.hidden = fresh || left > 0;
       toggle.replaceChildren(el('span', { className: 'long', textContent: 'Auto-update: ' }), auto ? 'on' : 'off');
       toggle.setAttribute('aria-pressed', String(auto));
