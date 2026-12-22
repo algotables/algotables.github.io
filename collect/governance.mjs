@@ -159,13 +159,17 @@ export function buildGovernance(G, nowSec, { titles = {}, pools = {}, names = {}
   const tp = (x) => x / 1e6;
   const ready = (v) => v.start && (v.done || v.end >= nowSec) && v.since;
   const farm = Object.values(G.farm).filter((v) => ready(v) && !v.cancelled).sort((a, b) => b.idx - a.idx).map((v) => {
-    const sum = new Map();
-    for (const [, , list] of Object.values(v.votes)) for (const [lp, power] of list) sum.set(lp, (sum.get(lp) ?? 0) + power);
+    const sum = new Map(), who = new Map();
+    for (const [address, [, , list]] of Object.entries(v.votes)) for (const [lp, power] of list) {
+      sum.set(lp, (sum.get(lp) ?? 0) + power);
+      if (power > 0) who.set(lp, [...(who.get(lp) ?? []), [address, power]]);
+    }
+    for (const list of who.values()) list.sort((a, b) => b[1] - a[1]);
     const total = [...sum.values()].reduce((a, b) => a + b, 0);
     return {
       cycle: v.idx + 1, start: v.start, end: v.end, open: v.start <= nowSec && nowSec < v.end,
       voters: v.count, snapshot: tp(v.snapshot), total: tp(total),
-      rows: [...sum.entries()].sort((a, b) => b[1] - a[1]).map(([lp, power]) => ({ lp, name: G.lps[lp]?.name ?? `Asset ${lp}`, pool: G.lps[lp]?.pool ?? null, usd: pools[G.lps[lp]?.pool]?.[3] ?? null, power: tp(power), share: total ? power / total : 0 })),
+      rows: [...sum.entries()].sort((a, b) => b[1] - a[1]).map(([lp, power]) => ({ lp, name: G.lps[lp]?.name ?? `Asset ${lp}`, pool: G.lps[lp]?.pool ?? null, usd: pools[G.lps[lp]?.pool]?.[3] ?? null, power: tp(power), share: total ? power / total : 0, voters: who.get(lp)?.length ?? 0, top: power ? (who.get(lp)?.[0]?.[1] ?? 0) / power : 0, who: (who.get(lp) ?? []).map(([address, x]) => [address, tp(x)]) })),
     };
   });
   const proposals = Object.entries(G.proposals).filter(([, v]) => v.idx != null).sort((a, b) => b[1].idx - a[1].idx).map(([id, v]) => ({
@@ -176,6 +180,8 @@ export function buildGovernance(G, nowSec, { titles = {}, pools = {}, names = {}
   // One that was never approved while later ones went to a vote is not waiting for anything.
   const voted = Math.max(0, ...proposals.filter((x) => x.start).map((x) => x.n));
   for (const x of proposals) if (x.state === 'Awaiting approval' && x.n < voted) x.state = 'Never voted';
+  // Who voted for each pool is listed for the latest cycle only; earlier ones keep the counts.
+  for (const v of farm.slice(1)) for (const row of v.rows) delete row.who;
   if (!farm.length && !proposals.length) return null;
   const schedule = farmSchedule(Object.values(G.farm).filter((v) => v.start && !v.cancelled), nowSec);
   const voters = {};

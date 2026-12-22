@@ -876,6 +876,7 @@ let govFixture;
   const stale = buildGovernance({ ...G, proposals: { [id('z')]: { votes: {}, idx: 0, start: 0 }, [id('c')]: { ...G.proposals[id('c')], idx: 1 }, [id('y')]: { votes: {}, idx: 2, start: 0 } } }, now).proposals;
   assert(stale.map((x) => x.state).join() === 'Awaiting approval,Passed,Never voted', `an unapproved proposal passed over is not shown as waiting: ${stale.map((x) => x.state)}`);
   assert(!seen.some((x) => x.includes('/assets/1844')) && G.lps[9001] && G.lps[9002], 'a junk pool id on a ballot is not looked up and does not stop the other names');
+  assert(open.rows[0].voters === 1 && open.rows[0].top === 1 && open.rows[0].who[0][0] === voter && !('who' in old.rows[0]), 'voters are counted per pool and listed for the latest cycle');
   assert(open.cycle === 2 && open.open && !old.open && open.rows[0].name === 'TOK / ALGO' && open.rows[0].share === 0.75 && open.rows[0].usd === 5000 && open.total === 4, `farm cycle tallies: ${JSON.stringify(open)}`);
   assert(govFixture.proposals[0].state === 'Passed' && govFixture.proposals[0].for === 5 && govFixture.voters[voter].proposals[0][3] === 'For' && govFixture.voters[voter].farm.length === 2, 'proposal result and one account\'s ballots');
 }
@@ -1006,6 +1007,10 @@ assert(token100.includes('href="https://hay.app/pools/pact/') || token100.includ
 }
 assert(/<th[^>]*>Transfers<\/th>/.test(token100) && token100.includes('Sent') && token100.includes('Received') && token100.includes('Net') && token100.includes('+4'), 'the holders table has Transfers, Sent, Received and Net columns');
 assert(!(await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('TinymanPool'), 'pool receipts are not listed as tokens on the Tokens page');
+{
+  const voted = await readFile(`${dir}/site/pool/${govFixture.farm[0].rows[0].pool}/index.html`, 'utf8');
+  assert(voted.includes('Farm reward votes') && voted.includes('id="pool-voters"') && voted.includes('id="pool-cycles"'), 'a voted pool page shows its votes, voters and every cycle');
+}
 assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>/.test(token100) && /Status<\/a><a href="[^"]*methodology\/"[^>]*>Method<\/a><a href="https:\/\/github.com/.test(token100), 'Method moved out of the menu and sits in the footer between Status and GitHub');
 assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {

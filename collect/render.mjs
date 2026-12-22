@@ -117,6 +117,7 @@ const hayLinkLine = (id) => {
 const WARN_TEXT = { caution: 'Haystack flags recent trading in this token as unusual: be careful.', warning: 'Haystack warns that recent trading in this token looks manipulated.' };
 let POOL_LINKED = new Set(); // pools shown on a token page without an Earn row: they get a plain pool page too
 let HOLD = {}; // pool address -> its biggest liquidity providers
+let GOV = null; // Tinyman's votes, for the pool pages
 let HAY_STAKES = null; // address -> HAY staked in Haystack (raw units)
 let ALPHA_STAKES = null; // the same for ALPHA on Alpha Arcade
 let LP_OF = {}; // liquidity token id -> its pool's account
@@ -1718,6 +1719,37 @@ ${howFold(`${['Stake', 'Lend', 'Pools', 'Market making'].map((t) => notes.find((
 }
 
 // One pool: the numbers behind its Earn row, the tokens in it, and where to earn on it.
+// A pool's record in the farm reward vote: a chart of votes and of voters, who is voting now, and every cycle.
+function poolVotes(addr) {
+  if (!GOV) return '';
+  const all = [...GOV.farm].reverse().map((v) => ({ v, row: v.rows.find((x) => x.pool === addr) }));
+  const first = all.findIndex((a) => a.row);
+  if (first < 0) return '';
+  const rows = all.slice(first).map(({ v, row }) => ({ cycle: v.cycle, start: v.start, partial: v.open, power: row?.power ?? 0, share: row?.share ?? 0, voters: row?.voters ?? 0 }));
+  const latest = GOV.farm[0];
+  const now = latest.rows.find((x) => x.pool === addr);
+  const tip = (x) => `Cycle ${x.cycle}${x.partial ? ' (open)' : ''}, ${day(x.start)}: ${n0(x.power)} votes (${(x.share * 100).toFixed(2)}%), ${n0(x.voters)} ${x.voters === 1 ? 'voter' : 'voters'}`;
+  const every = Math.ceil(rows.length / 12);
+  const chart = (value, what) => barChart({ rows, value, xLabel: (x, i) => (i % every === 0 ? String(x.cycle) : ''), tip, aria: `${what} for this pool in each farm vote cycle`, caption: `${what} by cycle.` });
+  return `<h2>Farm reward votes</h2>
+${rows.length > 1 ? `${chart((x) => x.power, 'Votes')}\n${chart((x) => x.voters, 'Voters')}` : ''}
+${now ? `<h3>Voting for it ${latest.open ? 'now' : `in cycle ${latest.cycle}`}</h3>
+${table('pool-voters', [
+    { key: 'address', label: 'Account', html: (h) => whoLink(h.address, GOV.voters, '../../'), sort: (h) => GOV.voters[h.address]?.name ?? h.address },
+    { key: 'power', label: 'Votes', num: true, fmt: n0 },
+    { key: 'share', label: "Share of the pool's votes", num: true, fmt: (s) => `${(s * 100).toFixed(2)}%` },
+  ], now.who.map(([address, power]) => ({ address, power, share: now.power ? power / now.power : 0 })), { sorted: { key: 'power', dir: 'descending' } })}` : `<p class="muted">No votes for this pool in cycle ${latest.cycle}.</p>`}
+<details class="fold"><summary>Every cycle</summary>
+${table('pool-cycles', [
+    { key: 'cycle', label: 'Cycle', num: true, html: (x) => `<a href="../../governance/${x.cycle === latest.cycle ? '' : `cycle/${x.cycle}/`}index.html">${x.cycle}</a>` },
+    { key: 'start', label: 'Opened', fmt: day },
+    { key: 'power', label: 'Votes', num: true, fmt: n0 },
+    { key: 'share', label: 'Vote %', num: true, fmt: (s) => `${(s * 100).toFixed(2)}%` },
+    { key: 'voters', label: 'Voters', num: true, fmt: n0 },
+  ], [...rows].reverse(), { sorted: { key: 'cycle', dir: 'descending' } })}
+</details>`;
+}
+
 function poolPage({ x, pages, meta }) {
   const info = POOLS.pools[x.addr];
   const tokenLink = (id) => {
@@ -1744,6 +1776,7 @@ ${howFold('<p>Accounts holding at least 1% of the pool\'s liquidity tokens, read
 <p class="subhead muted">${esc(x.provider)} pool · ${short(x.addr)}</p>
 <div class="tiles">${tiles}</div>
 ${holdersHtml}
+${poolVotes(x.addr)}
 ${info ? `<p>Holds ${tokenLink(info[1])} and ${tokenLink(info[2])}. Its account is on <a href="${accountHref(x.addr, '../../')}">its account page</a> and <a href="${lora.account(x.addr)}">Lora</a>.</p>` : ''}
 ${howFold(`<p>${x.rate > 0 ? `The rate is last week's fees as a yearly rate${x.farm > 0 ? ', plus the farm rate the exchange publishes' : ''}. Rates move with activity and are not a promise.` : 'No yearly rate here: the pool earned no fees this week, or it is a concentrated pool, whose yield depends on the range chosen.'}</p>`)}`;
   return page({ title: `${x.name} (${x.provider}) · ALGO Tables`, description: `${x.name} on ${x.provider}: its TVL and where to earn on it.`, depth: 2, active: 'Earn', body, meta });
@@ -3125,6 +3158,7 @@ function farmTable(v, before, r, id) {
     { key: 'name', label: 'Pool', html: name, sort: (x) => x.name },
     { key: 'power', label: 'Votes', num: true, fmt: n0, phone: false },
     { key: 'share', label: 'Vote %', num: true, fmt: (s) => `${(s * 100).toFixed(2)}%` },
+    { key: 'voters', label: 'Voters', num: true, html: (x) => `${n0(x.voters)}${x.voters > 1 ? `<span class="muted sub">largest ${n0(x.top * 100)}%</span>` : ''}` },
     ...(before ? [{ key: 'change', label: 'Change', num: true, tone: true, fmt: (c) => (Math.abs(c) < 0.005 ? '0.00' : `${c > 0 ? '+' : '−'}${Math.abs(c).toFixed(2)}`) }] : []),
     { key: 'usd', label: 'TVL', num: true, fmt: (u) => (ok(u) ? usd(u) : '—') },
   ], rows, { sorted: { key: 'power', dir: 'descending' } });
@@ -3231,6 +3265,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   EARN_POOLS = new Map((yields?.pools ?? []).map((r) => [String(r.addr ?? r.poolId), r]));
   PORT = portfolio?.tokens ?? {};
   HOLD = poolHolders?.by ?? {};
+  GOV = governance ?? null;
   HAY_STAKES = hayStakes;
   ALPHA_STAKES = alphaStakes;
   LP_OF = poolHolders?.lps ?? {};
