@@ -1,4 +1,5 @@
 // Static HTML for every page, plus the data files. No framework: plain strings, escaped.
+import { withStakes, HAY_ID, HAY_STAKING_ADDRESS } from './haystake.mjs';
 import { cp, writeFile, readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -116,6 +117,7 @@ const hayLinkLine = (id) => {
 const WARN_TEXT = { caution: 'Haystack flags recent trading in this token as unusual: be careful.', warning: 'Haystack warns that recent trading in this token looks manipulated.' };
 let POOL_LINKED = new Set(); // pools shown on a token page without an Earn row: they get a plain pool page too
 let HOLD = {}; // pool address -> its biggest liquidity providers
+let HAY_STAKES = null; // address -> HAY staked in Haystack (raw units)
 let LP_OF = {}; // liquidity token id -> its pool's account
 let BURNED = new Map(); // token id -> its Bonfire row (amount burned incl. burned liquidity tokens, in whole units)
 let PORT = {}; // id -> [price in ALGO, pool depth in ALGO, decimals, unit], the same file the account pages value holdings with
@@ -124,7 +126,11 @@ let EARN_POOLS = new Map(); // address (or Lofty pool id) -> the Earn row, for r
 let HAS = { earn: false, properties: false, predictions: false }; // pages that exist this run, so the menu never links to one that doesn't
 const unitOfAsset = (id) => (Number(id) === 0 ? 'ALGO' : POOLS.units[id] || String(id));
 const pairOf = (pool) => `${unitOfAsset(pool[1])}/${unitOfAsset(pool[2])}`;
+// Pact keeps many of its pools' tokens together in one account.
+const PACT_SHARED = '7FSDP27MVWXOUT55I2GNQIEF6OFDFWFJBD3GIZQ4VJHZHXCLFOG2X3PZGM';
 const accountLink = (address, name, root) => {
+  if (address === PACT_SHARED) return `<a class="addr name" href="${accountHref(address, root)}">Pact pools</a><span class="addr muted sub">${short(address)} · one account shared by many Pact pools</span>`;
+  if (address === HAY_STAKING_ADDRESS) return `<a class="addr name" href="${accountHref(address, root)}">Haystack staking app</a><span class="addr muted sub">${short(address)}</span>`;
   const pool = name ? null : POOLS.pools[address];
   if (pool) return `<a class="addr name" href="${accountHref(address, root)}">${esc(pairOf(pool))}</a><span class="addr muted sub">${short(address)} · ${pool[0]} pool</span>`;
   const staker = stakerOf(address);
@@ -2539,7 +2545,7 @@ function haystackButton(p) {
   return hayHas(p.id) ? `<a class="buy" href="https://hay.app/asset/${p.id}" rel="noopener" target="_blank">Buy or earn yield on Haystack<span aria-hidden="true">↗</span></a>` : '';
 }
 function holdersSection(p) {
-  const i = p.info;
+  const i = p.id === HAY_ID ? withStakes(p.info, HAY_STAKES) : p.info;
   const heading = '<h2>Largest holders</h2>';
   if (!i) return `${heading}<p class="muted">Not collected yet. Holders and settings are checked weekly, and fill in within a few hours of a token getting its page.</p>`;
   if (i.deleted) return `${heading}<p class="muted">This asset has been deleted, so nobody holds it.</p>`;
@@ -2566,7 +2572,7 @@ function holdersSection(p) {
   rows.sort((a, b) => b.amount - a.amount); // the table shows its first rows and hides the rest, so the burn address goes in at its place by amount
   const columns = [
     { key: 'rank', label: '#', num: true, fmt: (v) => (v == null ? '—' : n0(v)) },
-    { key: 'address', label: 'Account', html: (r) => `${accountLink(r.address, r.name, '../../')}${role(r.address) ? `<span class="muted sub">${role(r.address)}</span>` : ''}` },
+    { key: 'address', label: 'Account', html: (r) => `${accountLink(r.address, r.name, '../../')}${r.staked ? `<span class="muted sub">${amount(units(r.staked, i.decimals))} staked</span>` : ''}${r.stakingApp ? '<span class="muted sub">rewards; stakes are counted under each staker</span>' : ''}${role(r.address) ? `<span class="muted sub">${role(r.address)}</span>` : ''}` },
     { key: 'units', label: p.unit ? `Amount (${p.unit})` : 'Amount', num: true, fmt: amount },
     { key: 'share', label: 'Share of circulating supply', num: true, html: (r) => (r.burn ? `${sharePct(r.share)}<span class="muted sub">of the total supply</span>` : sharePct(r.share)), value: (r) => r.share },
     ...(i.activity && Object.keys(i.activity.rows).length ? (() => {
@@ -2951,7 +2957,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Buy or earn yield on Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). A token without a Haystack page, usually one with no pool on Pact or Tinyman, shows no button. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
-<li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>
+<li><strong>Largest holders</strong> are the accounts holding more than 0.1% of the circulating supply each, from Nodely's indexer, refreshed weekly. HAY staked in Haystack is counted under each staker, not under the staking app. Circulating supply follows <a href="https://dev.algorand.co/arc-standards/arc-0054">ARC-54</a>: the total supply minus what the reserve account holds and what has been sent to the ARC-54 burn address. Neither the reserve nor the burn address is listed. Big holders are often DEX pools, lending apps or exchanges holding tokens for many people, so a large share isn't necessarily one person's.</li>
 <li><strong>Settings</strong> are the asset's on-chain parameters. The manager can change the other addresses; a freeze address can freeze any account's balance; a clawback address can move the token out of any account. When an address is empty, nobody can do that, ever.</li>
 </ul>
 <h2>Apps</h2>
@@ -3087,7 +3093,7 @@ function notFoundPage({ meta }) {
   return page({ title: 'Not found · ALGO Tables', description: 'Page not found.', depth: 0, active: '', body, meta, root: '/' });
 }
 
-export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolHolders = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolHolders = null, hayStakes = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
   HAYA = hayAssets?.by ?? {};
@@ -3096,6 +3102,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   EARN_POOLS = new Map((yields?.pools ?? []).map((r) => [String(r.addr ?? r.poolId), r]));
   PORT = portfolio?.tokens ?? {};
   HOLD = poolHolders?.by ?? {};
+  HAY_STAKES = hayStakes;
   LP_OF = poolHolders?.lps ?? {};
   EARN_WAYS = new Map();
   for (const r of [...(yields?.stake ?? []), ...(yields?.lending ?? [])]) if (r.asset != null) EARN_WAYS.set(String(r.asset), [...(EARN_WAYS.get(String(r.asset)) ?? []), r]);

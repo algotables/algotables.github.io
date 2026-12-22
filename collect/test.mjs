@@ -24,6 +24,7 @@ import { refreshLofty, buildLofty, loftyYields, tokenValue } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions, alphaSplit } from './defi.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
+import { withStakes, buildHayStake, HAY_STAKING_ADDRESS } from './haystake.mjs';
 import { emptyHayLinks, refreshHayLinks, buildHayLinks, cleanLink, hayBudget } from './haylinks.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets, compactHayAsset } from './hayassets.mjs';
 import { emptyHayMarkets, refreshHayMarkets, buildHayMarkets, compactHayMarket } from './haymarkets.mjs';
@@ -1406,3 +1407,12 @@ console.log('all checks passed; output in', dir);
   assert(wf.includes('STATE_BACKUP') && wf.includes('Keep a daily copy of the state'), 'the workflow keeps a daily copy of the state when STATE_BACKUP is set');
 }
 
+
+// Staked HAY counts for its staker, and the staking app keeps only the rest.
+{
+  const info = { circulating: 1000, holders: [{ address: HAY_STAKING_ADDRESS, amount: 500 }, { address: 'B', amount: 200 }, { address: 'C', amount: 10 }] };
+  const out = withStakes(info, { C: 300, D: 150, E: 1 });
+  assert(out.holders.map((h) => `${h.address.slice(0, 2)}:${h.amount}`).join() === 'C:310,B:200,D:150', `staked HAY on the holder list: ${JSON.stringify(out.holders)}`);
+  assert(withStakes(info, { C: 300 }).holders.find((h) => h.address === HAY_STAKING_ADDRESS).amount === 200 && withStakes(info, null) === info, 'the staking app keeps what is nobody\'s stake; nothing changes until stakers are read');
+  assert(buildHayStake({ ready: false, by: { A: [1, 1] } }) === null, 'no stakes shown until every staker has been read');
+}
