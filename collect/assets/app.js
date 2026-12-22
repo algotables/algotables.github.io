@@ -1035,7 +1035,8 @@ if (lookup) {
         const unknown = [...raw.keys()].filter((id) => !P.tokens[id] && !lps.has(id)).slice(0, 150);
         let next = 0;
         let done = 0;
-        const get = async (url) => { try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; } };
+        // At least 80 ms a request in each of the four lines: 50 a second at the most, under Nodely's 60.
+        const get = async (url) => { const gap = new Promise((r) => setTimeout(r, 80)); try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; } finally { await gap; } };
         const worker = async () => {
           while (next < unknown.length) {
             const id = unknown[next++];
@@ -1283,12 +1284,13 @@ if (lookup) {
           }
           return null;
         };
-        // 200 a press, four at a time: Nodely's free endpoints allow 60 requests a second per visitor.
+        // 200 a press, four at a time and paced: Nodely's free endpoints allow 60 requests a second per visitor.
         const end = Math.min(others.length, next + 200);
         const worker = async () => {
           while (next < end) {
             const id = others[next++]['asset-id'];
-            info.set(id, await read(id));
+            const [params] = await Promise.all([read(id), new Promise((r) => setTimeout(r, 80))]); // 50 a second at the most
+            info.set(id, params);
             status.textContent = `Reading names… ${(++done).toLocaleString('en-US')} of ${n}`;
           }
         };
