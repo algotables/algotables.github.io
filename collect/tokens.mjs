@@ -214,12 +214,19 @@ async function balancesAbove(id, threshold, maxPages) {
 // Weekly, for each token with a page: its settings, and its largest holders with their names. Tokens
 // never refreshed go first, then the oldest. Fewer than 1,000 accounts can each hold over a thousandth
 // of the circulating supply, so one indexer page has them all.
-export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs, deep = new Set()) {
+// HAY's and ALPHA's daily reading goes early in a run: at the end, the history filling has often used the allowance.
+export async function refreshDailyPages(T, nowSec, reserveMs) {
+  const ids = Object.keys(T.pages ?? {});
+  const daily = ids.filter((id) => DAILY_PAGES.has(Number(id)));
+  return refreshTokenPages(T, ids, nowSec, 2, reserveMs, new Set(daily), daily);
+}
+
+export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs, deep = new Set(), only = null) {
   T.pages ??= {};
   const want = new Set(ids);
   for (const id of Object.keys(T.pages)) if (!want.has(id) && nowSec - T.pages[id].at > WEEK) delete T.pages[id];
   const needsDeep = (id) => Number(deep.has(id) && T.pages[id] && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0); // the busiest tokens get their 500 holders first
-  const due = ids.filter((id) => !T.pages[id] || nowSec - T.pages[id].at > (DAILY_PAGES.has(Number(id)) ? 86_400 : WEEK) || (deep.has(id) && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0) || (T.pages[id].act === undefined && !T.pages[id].gone && T.pages[id].circ > 0)).sort((a, b) => needsDeep(b) - needsDeep(a) || (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
+  const due = (only ?? ids).filter((id) => !T.pages[id] || nowSec - T.pages[id].at > (DAILY_PAGES.has(Number(id)) ? 86_400 : WEEK) || (deep.has(id) && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0) || (T.pages[id].act === undefined && !T.pages[id].gone && T.pages[id].circ > 0)).sort((a, b) => needsDeep(b) - needsDeep(a) || (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
   const done = [];
   for (const id of due) {
     if (spent(reserveMs)) break;

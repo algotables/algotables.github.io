@@ -7,7 +7,7 @@ import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowa
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
 import { refreshAccounts, refreshNames, refreshPrice, backfillPrices, fillOlderDays, emptyBalances, refreshBalances } from './sources.mjs';
 import { buildSecurityBudget, buildStake } from './build.mjs';
-import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing, tokenArchiveDone } from './tokens.mjs';
+import { emptyTokens, tokensForward, tokensBackfill, pruneTokenDays, refreshTokenMeta, refreshTokenPages, refreshDailyPages, verifyTokens, buildTokens, leaderboardIds, tokenDaysMissing, tokenArchiveDone } from './tokens.mjs';
 import { emptyApps, appsForward, appsBackfill, appDaysMissing, appArchiveDone, refreshAppNames, pruneApps, verifyApps, buildApps, projectKeys, appAccounts } from './apps.mjs';
 import { renderSite, cardList, CARD_NAMES } from './render.mjs';
 import { makeCards } from './cards.mjs';
@@ -164,6 +164,7 @@ await step('stablecoins', () => refreshStables(Lg, nowSec, 60_000));
 await step('dex prices', () => refreshDexPrices(Dp, nowSec, 30_000, new Set(Object.keys(Bl.amounts))));
 await step('burn address tokens', () => refreshBurnList(Bl, nowSec, 45_000));
 await step('burn address pools', () => refreshBurnPools(Bp, Bl, nowSec, 45_000));
+await step('daily holder lists', () => refreshDailyPages(T, nowSec, 60_000));
 await step('folks loans', () => refreshPositions(Pn, nowSec, 60_000));
 await step('asset names', () => refreshAssetNames(An, [...Pn.rows.flatMap((r) => [...r.colAssets, ...r.borAssets]), ...Object.values(Lg.pools).map((p) => p.asset)], 60, 45_000));
 await step('cross-checks', () => refreshCross(Cx, nowSec));

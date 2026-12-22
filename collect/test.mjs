@@ -9,7 +9,7 @@ import { buildSecurityBudget, buildStake } from './build.mjs';
 import { backfillCeiling } from './lib.mjs';
 import { renderSite, table, barChart, dayRanges, accountHref, stepStatus } from './render.mjs';
 import { verify } from './verify.mjs';
-import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, burnedOver, BURN } from './tokens.mjs';
+import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildTokens, summarizeHolders, burnedOver, BURN, refreshDailyPages } from './tokens.mjs';
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
@@ -1433,4 +1433,12 @@ console.log('all checks passed; output in', dir);
 for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) => n.endsWith('.html'))) {
   const bare = [...(await readFile(`${dir}/site/${f}`, 'utf8')).matchAll(/href="(https:\/\/hay\.app[^"]*)"/g)].map((m) => m[1]).filter((u) => (u.match(/ref=y2VlOScUU4YPHlZAI6FQI/g) ?? []).length !== 1);
   assert(!bare.length, `${f}: hay.app links without the referral: ${bare.slice(0, 3)}`);
+}
+
+// The daily reading takes only HAY and ALPHA, and drops no other page.
+{
+  const now = 1_800_000_000;
+  const T = { pages: { 5: { at: now - 30 * 86400 }, 3160000000: { at: now, deep: [], act: {} } } };
+  await refreshDailyPages(T, now, 0);
+  assert(Object.keys(T.pages).length === 2 && T.pages[5].at === now - 30 * 86400, 'daily holder lists leave other pages alone');
 }
