@@ -1422,3 +1422,9 @@ console.log('all checks passed; output in', dir);
   const y = buildYield({ pact: { single: [[5, 'POW', 0.2, 5000, 'POW'], [6, 'TINY', 0.9, 500, 'ALGO']] } });
   assert(y.stake.length === 1 && y.stake[0].name === 'POW' && y.stake[0].cta === 'Stake on Haystack' && y.stake[0].url === 'https://hay.app/asset/5', `Pact single farms: ${JSON.stringify(y.stake)}`);
 }
+
+// The same for another staking address (ALPHA on Alpha Arcade).
+{
+  const out = withStakes({ circulating: 100, holders: [{ address: 'ESCROW', amount: 90 }, { address: 'B', amount: 5 }] }, { B: 80 }, 'ESCROW');
+  assert(out.holders.map((h) => `${h.address}:${h.amount}`).join() === 'B:85,ESCROW:10', `staked ALPHA on the holder list: ${JSON.stringify(out.holders)}`);
+}

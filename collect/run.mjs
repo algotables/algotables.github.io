@@ -28,7 +28,7 @@ import { emptyPositions, refreshPositions } from './positions.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets } from './hayassets.mjs';
 import { emptyHayLinks, refreshHayLinks, buildHayLinks, hayBudget } from './haylinks.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
-import { emptyHayStake, refreshHayStake, buildHayStake } from './haystake.mjs';
+import { emptyHayStake, refreshHayStake, buildHayStake, emptyAlphaStakers, refreshAlphaStakers, buildAlphaStakers } from './haystake.mjs';
 import { emptyMarkets, refreshMarkets, buildMarkets } from './markets.mjs';
 import { emptyTech, refreshTech, refreshDeriv, refreshDepth, buildTech } from './technicals.mjs';
 import { emptyBurnPools, refreshBurnPools, buildBurnPools } from './burnpools.mjs';
@@ -115,6 +115,7 @@ loadUsage(await readState(`${STATE}/hostuse.json.gz`, null));
 const hayBud = hayBudget(Hl, () => budget.hosts['api.hay.app'] ?? 0, nowSec); // markets, pages, assets and links share one daily allowance
 const Hp = (await readState(`${STATE}/poolholders.json.gz`, null)) ?? emptyHolders();
 const Hk = (await readState(`${STATE}/haystake.json.gz`, null)) ?? emptyHayStake();
+const As = (await readState(`${STATE}/alphastakers.json.gz`, null)) ?? emptyAlphaStakers();
 const Cx = (await readState(`${STATE}/crosscheck.json.gz`, null)) ?? emptyCross();
 const Bu = (await readState(`${STATE}/builders.json.gz`, null)) ?? emptyBuilders();
 const Cp = (await readState(`${STATE}/compare.json.gz`, null)) ?? emptyCompare();
@@ -213,6 +214,7 @@ if (tokens) await step('haystack assets', () => refreshHayAssets(Ha, [...new Set
 if (tokens) await step('haystack links', () => refreshHayLinks(Hl, tokens.pages.map((p) => p.id), nowSec, undefined, Math.min(10, hayBud.room())));
 hayBud.close();
 await step('haystack stakers', () => refreshHayStake(Hk, nowSec));
+await step('alpha stakers', () => refreshAlphaStakers(As, nowSec));
 await step('pool holders', () => refreshHolders(Hp, [...(Df.pact?.list ?? []), ...(Df.tiny?.list ?? [])], nowSec));
 pruneApps(A, today);
 const appsChecked = await step('app checks', () => {
@@ -349,7 +351,7 @@ const predictions = hayMarkets ? { ...(predictionsAlpha ?? { asOf: Hm.at, count:
 const yields = buildYield({ ways, lending, pact: Df.pact, tinyRates: Df.tinyRates, algoUsd: price.usd, hay: Df.hay, hayFees: Df.hayFees, alphaStake: Df.alphaStake, lofty, alphaRewards: buildAlphaRewards(Al, 15, predictions?.rows ?? []) });
 const poolIdx = poolIndex(Df);
 for (const [, a, b] of Object.values(poolIdx.pools)) for (const id of [a, b]) if (!poolIdx.units[id] && T.meta[id]) poolIdx.units[id] = T.meta[id].u || T.meta[id].n;
-await renderSite(`${OUT}/site`, { hayAssets: buildHayAssets(Ha, nowSec), hayLinks: buildHayLinks(Hl, buildHayAssets(Ha, nowSec)), poolHolders: buildHolders(Hp), hayStakes: buildHayStake(Hk), lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+await renderSite(`${OUT}/site`, { hayAssets: buildHayAssets(Ha, nowSec), hayLinks: buildHayLinks(Hl, buildHayAssets(Ha, nowSec)), poolHolders: buildHolders(Hp), hayStakes: buildHayStake(Hk), alphaStakes: buildAlphaStakers(As), lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
 try { log('share cards:', makeCards(`${OUT}/site`, cardList(), { names: CARD_NAMES })); } catch (e) { log('share cards failed:', e.message); }
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
@@ -366,6 +368,7 @@ await writeOut(`${STATE}/cooldowns.json.gz`, cooldownsNow());
 await writeOut(`${STATE}/hostuse.json.gz`, usageNow());
 await writeOut(`${STATE}/poolholders.json.gz`, Hp);
 await writeOut(`${STATE}/haystake.json.gz`, Hk);
+await writeOut(`${STATE}/alphastakers.json.gz`, As);
 await writeOut(`${STATE}/asset-names.json.gz`, An);
 await writeOut(`${STATE}/crosscheck.json.gz`, Cx);
 await writeOut(`${STATE}/defi.json.gz`, Df);

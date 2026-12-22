@@ -40,19 +40,48 @@ export async function refreshHayStake(S, nowSec, maxReads = 200) {
   return `${names.size} stakers, ${read} read, ${Math.max(0, due.length - read)} waiting`;
 }
 
+// ALPHA staked on Alpha Arcade: the same problem, but each staker's amount is in their local state of the staking
+// app, so the indexer lists them all a thousand a request. Read hourly.
+export const ALPHA_ID = 2726252423;
+export const ALPHA_STAKING_APP = 3626756314;
+export const ALPHA_STAKING_ADDRESS = 'X7YSJCJBNHXR3WHOCZ7JLAOIUICU343QR23FC5BSGNXTB5ESXYQBRHN5SA';
+export const emptyAlphaStakers = () => ({ at: 0, by: {} });
+const STAKED_KEY = Buffer.from('staked').toString('base64');
+
+export async function refreshAlphaStakers(S, nowSec, maxPages = 20) {
+  if (nowSec - S.at < 3600) return `${Object.keys(S.by).length} stakers, read within the hour`;
+  const by = {};
+  let next = '';
+  for (let page = 0; page < maxPages; page++) {
+    const j = await getJSON(`${IDX}/v2/accounts?application-id=${ALPHA_STAKING_APP}&limit=1000&exclude=assets,created-assets,created-apps${next}`);
+    for (const a of j.accounts ?? []) {
+      const kv = a['apps-local-state']?.find((x) => x.id === ALPHA_STAKING_APP)?.['key-value'];
+      const v = kv?.find((k) => k.key === STAKED_KEY)?.value?.uint;
+      if (v > 0) by[a.address] = v;
+    }
+    if (!j['next-token'] || !j.accounts?.length) {
+      S.by = by; S.at = nowSec;
+      return `${Object.keys(by).length} stakers`;
+    }
+    next = `&next=${encodeURIComponent(j['next-token'])}`;
+  }
+  return 'list too long to read whole, keeping the last one';
+}
+export const buildAlphaStakers = (S) => (S?.at ? S.by : null);
+
 // { address: raw HAY staked }, or null until every staker has been read once.
 export const buildHayStake = (S) => (S?.ready ? Object.fromEntries(Object.entries(S.by).filter(([, v]) => v[0] > 0).map(([a, v]) => [a, v[0]])) : null);
 
 // The holder list with each account's staked HAY counted as theirs. The staking app keeps only what isn't
 // anyone's stake (rewards and the like), so nothing is counted twice.
-export function withStakes(info, stakes) {
+export function withStakes(info, stakes, stakingAddress = HAY_STAKING_ADDRESS) {
   if (!stakes || !info?.holders?.length) return info;
   const left = { ...stakes };
   let staked = 0;
   for (const v of Object.values(left)) staked += v;
   const holders = [];
   for (const h of info.holders) {
-    if (h.address === HAY_STAKING_ADDRESS) {
+    if (h.address === stakingAddress) {
       const rest = h.amount - staked;
       if (rest > 0) holders.push({ ...h, amount: rest, stakingApp: true });
       continue;

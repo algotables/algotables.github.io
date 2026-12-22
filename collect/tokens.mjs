@@ -8,6 +8,8 @@ import { WINDOWS, NEAR_WINDOWS, GENESIS, foldDay, isFolded, monthlySeries, older
 export { WINDOWS, NEAR_WINDOWS, firstRoundOn };
 export const TOKEN_DAYS = DAYS;
 const WEEK = 7 * 86_400;
+// HAY and ALPHA: their stakes are read often, so the wallet balances they are added to mustn't be a week old.
+const DAILY_PAGES = new Set([3160000000, 2726252423]);
 export const PAGE_TOP = 500; // every token on the leaderboards (the top 500 of any window) gets a page
 export const HOLDER_PAGES_TOP = 100; // and one in the top 100 of any window gives its largest holders a page too
 const ZERO = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY5HFKQ';
@@ -217,7 +219,7 @@ export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs, de
   const want = new Set(ids);
   for (const id of Object.keys(T.pages)) if (!want.has(id) && nowSec - T.pages[id].at > WEEK) delete T.pages[id];
   const needsDeep = (id) => Number(deep.has(id) && T.pages[id] && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0); // the busiest tokens get their 500 holders first
-  const due = ids.filter((id) => !T.pages[id] || nowSec - T.pages[id].at > WEEK || (deep.has(id) && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0) || (T.pages[id].act === undefined && !T.pages[id].gone && T.pages[id].circ > 0)).sort((a, b) => needsDeep(b) - needsDeep(a) || (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
+  const due = ids.filter((id) => !T.pages[id] || nowSec - T.pages[id].at > (DAILY_PAGES.has(Number(id)) ? 86_400 : WEEK) || (deep.has(id) && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0) || (T.pages[id].act === undefined && !T.pages[id].gone && T.pages[id].circ > 0)).sort((a, b) => needsDeep(b) - needsDeep(a) || (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
   const done = [];
   for (const id of due) {
     if (spent(reserveMs)) break;
