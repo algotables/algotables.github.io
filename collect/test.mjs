@@ -892,7 +892,7 @@ assert(!token200.includes('class="buy"') && !token200.includes('No liquidity poo
   assert(token100.includes('vbadge-verified') && token200.includes('vbadge-suspicious') && token200.includes('Haystack warns') && token100.includes('Verification from Haystack'), 'token pages carry Haystack\'s badge and warning');
   const earnP = await readFile(`${dir}/site/earn/index.html`, 'utf8');
   assert(pr.includes('<h2>Haystack</h2>') && pr.includes('<h2>Alpha Arcade</h2>') && pr.includes('Trade on Haystack') && pr.includes('https://hay.app/pvp/1') && pr.includes('href="../prediction/haystack-1/"') && pr.includes('75%')  && pr.includes('not a probability'), 'the Predictions page lists Haystack price markets, with the pool split described honestly');
-  assert(pr.includes('href="../prediction/1/"') && pred.includes('https://www.alphaarcade.com/market/will-it-rain') && pred.includes('Trade on Alpha Arcade') && pred.includes('Earn on Alpha Arcade') && pred.includes('62%') && pred.includes('$30 USDC a day') && pred2.includes('href="https://www.alphaarcade.com"') && !pred2.includes('Earn on Alpha Arcade'), 'each prediction has its page: trade link to its Alpha market, odds, and the reward pool');
+  assert(pr.includes('href="../prediction/1/"') && pred.includes('https://www.alphaarcade.com/market/will-it-rain') && pred.includes('Trade on Alpha Arcade') && pred.includes('Earn on Alpha Arcade') && pred.includes('62%') && pred.includes('$30 USDC a day') && pred2.includes('href="https://www.alphaarcade.com?r=EBEUT3AJ"') && !pred2.includes('Earn on Alpha Arcade'), 'each prediction has its page: trade link to its Alpha market, odds, and the reward pool');
   assert(earnP.includes('Market making') && earnP.includes('https://www.alphaarcade.com/market/will-it-rain') && earnP.includes('Earn on Alpha Arcade'), 'Earn lists Alpha reward pools');
   const poolRow = yieldFixture.pools.find((r) => r.addr);
   assert(poolRow, 'the Earn fixture has a pool with an address');
@@ -1429,10 +1429,13 @@ console.log('all checks passed; output in', dir);
   assert(out.holders.map((h) => `${h.address}:${h.amount}`).join() === 'B:85,ESCROW:10', `staked ALPHA on the holder list: ${JSON.stringify(out.holders)}`);
 }
 
-// Every hay.app link on every page carries the referral code, once.
+// Every hay.app and alphaarcade.com link on every page carries its referral code, once.
 for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) => n.endsWith('.html'))) {
-  const bare = [...(await readFile(`${dir}/site/${f}`, 'utf8')).matchAll(/href="(https:\/\/hay\.app[^"]*)"/g)].map((m) => m[1]).filter((u) => (u.match(/ref=y2VlOScUU4YPHlZAI6FQI/g) ?? []).length !== 1);
-  assert(!bare.length, `${f}: hay.app links without the referral: ${bare.slice(0, 3)}`);
+  const html = await readFile(`${dir}/site/${f}`, 'utf8');
+  for (const [host, key, code] of [['hay\\.app', 'ref', 'y2VlOScUU4YPHlZAI6FQI'], ['(?:www\\.)?alphaarcade\\.com', 'r', 'EBEUT3AJ']]) {
+    const bare = [...html.matchAll(new RegExp(`href="(https://${host}(?:[/?][^"]*)?)"`, 'g'))].map((m) => m[1]).filter((u) => (u.match(new RegExp(`[?&;]${key}=${code}`, 'g')) ?? []).length !== 1);
+    assert(!bare.length, `${f}: links without the referral: ${bare.slice(0, 3)}`);
+  }
 }
 
 // The daily reading takes only HAY and ALPHA, and drops no other page.

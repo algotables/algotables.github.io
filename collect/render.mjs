@@ -146,10 +146,14 @@ const accountLink = (address, name, root) => {
 
 // Links point at the folder, not its index.html: GitHub Pages serves the same page at both, and the
 // shorter address is the one people copy and share. Links to other sites are left alone.
-// Every link to hay.app carries the site's referral code.
-const HAY_REF = 'y2VlOScUU4YPHlZAI6FQI';
-const withHayRef = (html) => html.replace(/href="(https:\/\/hay\.app(?:[/?][^"#]*)?)(#[^"]*)?"/g, (m, url, hash = '') => (/[?&;]ref=/.test(url) ? m : `href="${url}${url.includes('?') ? '&amp;' : '?'}ref=${HAY_REF}${hash}"`));
-const cleanLinks = (html) => withHayRef(html).replace(/href="([^"]*?)index\.html(?=[?#"])/g, (m, path) => (/^([a-z]+:|\/\/)/i.test(path) ? m : `href="${path || './'}`));
+// Every link to hay.app and alphaarcade.com carries the site's referral code, once.
+const REFERRALS = [
+  { host: 'hay\\.app', key: 'ref', code: 'y2VlOScUU4YPHlZAI6FQI' },
+  { host: '(?:www\\.)?alphaarcade\\.com', key: 'r', code: 'EBEUT3AJ' },
+];
+const withReferrals = (html) => REFERRALS.reduce((out, { host, key, code }) => out.replace(new RegExp(`href="(https://${host}(?:[/?][^"#]*)?)(#[^"]*)?"`, 'g'),
+  (m, url, hash = '') => (new RegExp(`[?&;]${key}=`).test(url) ? m : `href="${url}${url.includes('?') ? '&amp;' : '?'}${key}=${code}${hash}"`)), html);
+const cleanLinks = (html) => withReferrals(html).replace(/href="([^"]*?)index\.html(?=[?#"])/g, (m, path) => (/^([a-z]+:|\/\/)/i.test(path) ? m : `href="${path || './'}`));
 
 // Dates and number-hyphen words (2026-12-15, 50-day) stay in one piece when a line wraps on a phone. Only text between tags is touched,
 // and never inside an svg, so attributes, links and chart titles are left alone.
@@ -2959,7 +2963,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Holder activity</strong>: for the 10 largest holders of each token with a page, the indexer's transfers of that token over the last 7 days are tallied each week: how many, and how much the account sent and received (DEX swaps included), net being received minus sent. An account too busy to read in two indexer pages is left blank rather than estimated.</li>
 <li>Pools have the same table on Earn and on a token's page (pool, exchange, yearly rate, TVL, button), and each Pact or Tinyman pool on Earn has its own page at /pool/ with its rate split into fees and farm. Lofty pools open the property's token page. Liquidhog's LP receipts are left out of the Tokens list, as other exchanges' pool tokens are, and are not listed on Earn.</li>
 <li><strong>ALGO</strong> has a page like every token's, at /token/0/: its price, where to stake and earn it, and its pools.</li>
-<li>Links to Haystack carry this site's referral code, so Haystack may share part of its swap commission with the site. It costs the visitor nothing extra.</li>
+<li>Links to Haystack and Alpha Arcade carry this site's referral codes, so either may share part of its fees with the site. It costs the visitor nothing extra.</li>
 <li><strong>Buy or earn yield on Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). A token without a Haystack page, usually one with no pool on Pact or Tinyman, shows no button. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>
