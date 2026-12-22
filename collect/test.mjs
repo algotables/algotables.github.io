@@ -306,12 +306,10 @@ assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) 
 }
 // A sortable table's headers carry their column keys, for links that open it sorted (?sort=table.column.desc).
 assert(table('k', [{ key: 'net', label: 'Net', num: true }], [{ net: 1 }]).includes(' data-key="net">Net</th>') && !table('k', [{ key: 'net', label: 'Net' }], [{ net: 1 }], { sortable: false }).includes('data-key'), 'sortable headers carry their column keys');
-// The newest whole column's value is drawn after every column, above the tallest one under it, and inside the plot.
+// Columns carry no floating value labels (the axis and hover give the numbers).
 {
-  const rows = [...Array.from({ length: 88 }, () => ({ v: 1e6 })), { v: 30e6 }, { v: 21.16e6 }, { v: 5e6, partial: true }];
-  const svg = barChart({ rows, value: (r) => r.v, xLabel: () => '', tip: () => '', aria: 'a', caption: 'c' });
-  const label = svg.match(/<text class="label" x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([^<]+)<\/text><\/svg>/);
-  assert(label && label[3] === '21.16M' && Number(label[2]) <= 24 - 8 && Number(label[1]) + (6 * 7.4) / 2 <= 720 - 16 && /<line class="leader" [^>]+\/><text class="label"/.test(svg), `the chart's value label clears its neighbours, with a line to its column: ${label?.[0]}`);
+  const svg = barChart({ rows: [{ v: 3 }, { v: 9 }, { v: 1, partial: true }], value: (r) => r.v, xLabel: () => '', tip: () => '', aria: 'a', caption: 'c' });
+  assert(!svg.includes('class="label"') && !svg.includes('class="leader"'), 'bar charts draw no value label or line');
   {
     // Range buttons appear only once there are more days than the range covers; "All" is always there with them.
     const mk = (n) => Array.from({ length: n }, (_, k) => ({ v: k + 1 }));
@@ -323,9 +321,6 @@ assert(table('k', [{ key: 'net', label: 'Net', num: true }], [{ net: 1 }]).inclu
     assert(r8.includes('data-r="7d"') && r8.includes('data-r="All"') && !r8.includes('data-r="30d"') && r8.includes('aria-label="a7"') && r8.includes('aria-label="a8"'), 'eight days: 7d and All');
     assert(r40.includes('data-r="30d"') && !r40.includes('data-r="60d"') && /data-r="All" aria-pressed="true"/.test(r40) && /data-r="7d" hidden/.test(r40), '40 days: 7d, 30d and All, All showing');
   }
-  const svgLone = barChart({ rows: [{ v: 3 }, { v: 9 }, { v: 1 }, { v: 2 }], value: (r) => r.v, xLabel: () => '', tip: () => '', aria: 'a', caption: 'c' });
-  const lone = svgLone.match(/<text class="label" x="[\d.]+" y="([\d.]+)"/);
-  assert(lone && Number(lone[1]) === 224 - 40 - 8 && !svgLone.includes('leader'), `with room, the label sits just over its own column: ${lone?.[0]}`);
 }
 
 const dir = `${tmpdir()}/algotables-test`;

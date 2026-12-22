@@ -321,7 +321,7 @@ export function dayRanges(rows, draw, group) {
   return `<div class="range-tabs" role="group" aria-label="Range">${buttons}</div>\n${figs.map(([label, h]) => `<div class="range" data-group="${group}" data-r="${label}"${label === 'All' ? '' : ' hidden'}>${h}</div>`).join('\n')}`;
 }
 
-export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = true, fmt = compact }) {
+export function barChart({ rows, value, xLabel, tip, aria, caption, fmt = compact }) {
   const W = 720;
   const H = 260;
   const L = 56;
@@ -341,23 +341,6 @@ export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = 
   const grid = ticks
     .map((v) => `<line class="${v === 0 ? 'axis' : 'grid'}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${fmt(v)}</text>`)
     .join('');
-  const lastFull = [...rows].reverse().find((r) => !r.partial && ok(value(r)));
-  // The last whole column's value, drawn after every column so none covers it, and raised above the tallest
-  // column under its width, so in a crowded chart it doesn't sit on its neighbours. It stays inside the plot,
-  // and when it had to rise, a thin line runs down to its column.
-  let valueLabel = '';
-  if (labelLast && lastFull) {
-    const i = rows.indexOf(lastFull);
-    const text = fmt(value(lastFull));
-    const half = (text.length * 7.4) / 2 + 3;
-    const own = L + band * i + band / 2;
-    const cx = Math.min(Math.max(own, L + half), W - R - half);
-    const under = rows.filter((r, k) => ok(value(r)) && Math.abs(L + band * k + band / 2 - cx) <= half + band / 2).map(value);
-    const yLabel = Math.max(14, y(Math.max(...under)) - 8);
-    const yColumn = y(value(lastFull));
-    const leader = yColumn - yLabel > 16 ? `<line class="leader" x1="${own.toFixed(1)}" x2="${own.toFixed(1)}" y1="${(yLabel + 4).toFixed(1)}" y2="${(yColumn - 3).toFixed(1)}"/>` : '';
-    valueLabel = `${leader}<text class="label" x="${cx.toFixed(1)}" y="${yLabel.toFixed(1)}" text-anchor="middle">${text}</text>`;
-  }
   const bars = rows
     .map((r, i) => {
       const v = value(r);
@@ -376,7 +359,7 @@ export function barChart({ rows, value, xLabel, tip, aria, caption, labelLast = 
       return `<g class="bar${r.partial ? ' partial' : ''}"><title>${esc(tip(r))}</title><path class="hit" d="M${(L + band * i).toFixed(1)},${T}h${band.toFixed(1)}v${plotH}h-${band.toFixed(1)}z"/>${column}</g>${xText}`;
     })
     .join('');
-  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${bars}${valueLabel}</svg><figcaption>${capHtml(caption)}</figcaption></figure>`;
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${bars}</svg><figcaption>${capHtml(caption)}</figcaption></figure>`;
 }
 
 // A line for one series on the same columns as barChart above it (same margins), so the days line up.
@@ -430,7 +413,6 @@ function monthlyUsdChart(monthly) {
     xLabel: (r, i) => (i % every === 0 || (i === rows.length - 1 && i % every >= 2) ? monthLabel(r.month) : ''),
     tip: (r) => `${monthLabel(r.month)}: $${n0(r.payoutUsd)} paid to validators, $${n0(r.feesUsd)} in fees${r.partial ? ' (partial month)' : ''}`,
     aria: 'Dollars paid to validators each month',
-    labelLast: true,
     fmt: (v) => `$${compact(v)}`,
     caption: "The same payouts in dollars, each day's ALGO paid at that day's price. When the price falls, the same ALGO is worth less as security. Lighter columns are partial months.",
   });
@@ -464,7 +446,7 @@ function dailyChart(daily, monthly) {
   const yearLabel = (r) => (r.month.endsWith('-01') && (monthly.length <= 48 || r.month.slice(5) === '01') ? r.month.slice(0, 4) : '');
   const dayTick = (n) => (r, i) => (n <= 7 ? dayLabel(r.day) : n <= 31 ? (i % 7 === 0 ? dayLabel(r.day) : '') : r.day.endsWith('-01') || (n <= 60 && r.day.endsWith('-15')) ? dayLabel(r.day) : '');
   // Active wallets under the transfers, for the same range.
-  const wallets = (opts) => `\n<h3>Active wallets</h3>\n${barChart({ labelLast: false, ...opts })}`;
+  const wallets = (opts) => `\n<h3>Active wallets</h3>\n${barChart(opts)}`;
   const draw = ([key, , n]) => {
     if (n == null) {
       if ((monthly ?? []).length < 2) return '';
@@ -475,7 +457,6 @@ function dailyChart(daily, monthly) {
         xLabel: yearLabel,
         tip: (r) => `${monthName(r)}${r.month === last ? ' so far' : ''}: ${n0(r.n)} transfers`,
         aria: 'Transfers each month',
-        labelLast: false,
         caption: 'Transfers each month since the first one collected. A month with days not collected yet adds up only the days collected so far. Hover a column for its number.',
       }) + wallets({
         rows: monthly,
@@ -494,7 +475,6 @@ function dailyChart(daily, monthly) {
       xLabel: dayTick(n),
       tip: (r) => (ok(r.transfers) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.transfers)} transfers` : `${dayLabel(r.day)}: not collected yet`),
       aria: `Transfers each day, last ${n} days`,
-      labelLast: false, // its label would sit against today's column
       caption: `Transfers each UTC day for the last ${n} days. The lighter column is today so far; hover a column for its number. Days not collected yet are blank.`,
     }) + wallets({
       rows,
@@ -1539,7 +1519,7 @@ function lendingPage({ g, tokens, meta, parts = false }) {
   const cash = (v) => `$${compact(v)}`;
   const historyHtml = days.length >= 3
     ? `<h2>Over time</h2>
-${days[days.length - 1].borrowed >= days[0].borrowed ? barChart({ rows: days, value: (d) => d.borrowed, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.borrowed)} borrowed of ${cash(d.deposits)} deposited`, aria: 'Dollars borrowed each day', labelLast: true, fmt: cash, caption: "Dollars borrowed from the pools, one snapshot a day. It moves with ALGO's price as well as with borrowing, since most of it is valued in ALGO." }) : ''}
+${days[days.length - 1].borrowed >= days[0].borrowed ? barChart({ rows: days, value: (d) => d.borrowed, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.borrowed)} borrowed of ${cash(d.deposits)} deposited`, aria: 'Dollars borrowed each day', fmt: cash, caption: "Dollars borrowed from the pools, one snapshot a day. It moves with ALGO's price as well as with borrowing, since most of it is valued in ALGO." }) : ''}
 ${table('lending-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'deposits', label: 'Deposited', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'loans', label: 'Open loans', num: true, fmt: n0, phone: false }], [...g.history].reverse().slice(0, 60), { sorted: { key: 'day', dir: 'descending' } })}`
     : '<h2>Over time</h2>\n<p class="muted">A snapshot is kept each day; charts appear once there are three.</p>';
   const st = g.stables;
@@ -1554,7 +1534,7 @@ ${table('lending-stables', [
       { key: 'inFolks', label: 'Deposited in Folks Finance', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`), phone: false },
       { key: 'share', label: 'Share lent out', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)), phone: false },
     ], st.coins, { sorted: { key: 'supply', dir: 'descending' } })}
-${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC in circulation`, aria: 'USDC in circulation each day', labelLast: true, fmt: cash, caption: 'USDC in circulation, one reading a day. It is worth a dollar each, so no price is needed.' }) : '') : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
+${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC in circulation`, aria: 'USDC in circulation each day', fmt: cash, caption: 'USDC in circulation, one reading a day. It is worth a dollar each, so no price is needed.' }) : '') : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
 <p class="muted">Circulating means issued and not held in reserve. How it's counted is on <a href="${r}methodology/index.html">Method</a>.</p>`
     : '';
   if (parts) return `<div class="lend-stats"><span><strong>${usd(t.deposits)}</strong> deposited</span><span><strong>${usd(t.borrowed)}</strong> put to work</span><span><strong>${pct(t.utilisation, 0)}</strong> utilisation</span><span><strong>${n0(g.loans)}</strong> open loans</span></div>\n${stablesHtml}\n<h2>Pools</h2>\n${table('lending-pools', columns, g.rows, { sorted: { key: 'borrowed', dir: 'descending' } })}\n${historyHtml}\n<p class="muted">Rates are yearly. ${t.unpriced ? `${n0(t.unpriced)} ${plural(t.unpriced, 'pool')} without an oracle price ${t.unpriced === 1 ? 'is' : 'are'} not valued. ` : ''}Download: <a href="${r}data/lending.json">JSON</a></p>`;
@@ -1641,7 +1621,7 @@ function defiPage({ d, meta }) {
   const mark = (x, i) => (x.day.endsWith('-01') || i === 0 ? dayLabel(x.day) : '');
   // A history is charted only when it ends higher than it began; otherwise the headline figure stands alone.
   const chart = (rows, aria, what, caption) => (rows.length >= 3 && rows[rows.length - 1].value >= rows[0].value
-    ? barChart({ rows, value: (x) => x.value, xLabel: rows.length <= 31 ? (x, i) => (i % 7 === 0 ? dayLabel(x.day) : '') : mark, tip: (x) => `${dayLabel(x.day)}: ${cash(x.value)} ${what}`, aria, labelLast: true, fmt: cash, caption })
+    ? barChart({ rows, value: (x) => x.value, xLabel: rows.length <= 31 ? (x, i) => (i % 7 === 0 ? dayLabel(x.day) : '') : mark, tip: (x) => `${dayLabel(x.day)}: ${cash(x.value)} ${what}`, aria, fmt: cash, caption })
     : '');
   const stats = [
     [d.tvl ? cash(d.tvl) : '—', 'Locked in DeFi', gr(d.tvlGrowth.d30) ? `${gr(d.tvlGrowth.d30)} in 30 days` : ''],
@@ -1994,7 +1974,7 @@ function quantumPage({ qm, w, meta }) {
 <div class="tiles">
 ${tile('New accounts', n0(st.newLast7), 'first seen in the last 7 full days')}
 </div>
-${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', labelLast: true, caption: `Every account that has signed with Falcon, counted from the day it was first seen${qm.complete ? '' : ' (older days are still being read, so early days can only rise)'}. Hover a column for its numbers.` })}`
+${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', caption: `Every account that has signed with Falcon, counted from the day it was first seen${qm.complete ? '' : ' (older days are still being read, so early days can only rise)'}. Hover a column for its numbers.` })}`
     : '';
   const body = `
 ${pageHero('POST-QUANTUM · LIVE ON MAINNET', 'Quantum', 'Falcon post-quantum signatures, live on Algorand mainnet.', [[n0(qm.windows['24h'].transactions), 'Falcon transactions', 'last 24 hours'], [n0(qm.transactionsTotal), 'Falcon transactions in total', qm.complete ? 'since August 20, 2026' : 'counted so far'], [n0(qm.accountsSeen), 'Accounts signing with Falcon', qm.complete ? 'since August 20, 2026' : 'seen so far']])}
@@ -2030,7 +2010,7 @@ function bonfirePage({ bl, meta }) {
   const burned30 = before && algoRow && algoRow[4] > before.algo ? algoRow[4] - before.algo : null;
   const chart = days.length >= 2
     ? `<h2>Over time</h2>
-${dayRanges(days, (rows) => barChart({ rows, value: (d) => d.value, xLabel: (d, i) => (rows.length <= 31 ? (i % 7 === 0 ? dayLabel(d.day) : '') : mark(d, i)), tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', labelLast: true, fmt: algoTick, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(rows[0].day)}. It moves with prices and pool depth as well as with new burns.` }), 'burn')}`
+${dayRanges(days, (rows) => barChart({ rows, value: (d) => d.value, xLabel: (d, i) => (rows.length <= 31 ? (i % 7 === 0 ? dayLabel(d.day) : '') : mark(d, i)), tip: (d) => `${dayLabel(d.day)}: about ${n0(d.value)} ALGO burned in total, ${n0(d.algo)} of it ALGO itself, across ${n0(d.tokens)} tokens`, aria: 'ALGO value of everything burned, each day', fmt: algoTick, caption: `What everything burned here is worth in ALGO, one reading a day since ${dayLabel(rows[0].day)}. It moves with prices and pool depth as well as with new burns.` }), 'burn')}`
     : '<h2>Over time</h2>\n<p class="muted">The chart starts once there are two daily readings. The first was taken today.</p>';
   const body = `
 ${pageHero('BONFIRE · BURNED FOR GOOD', 'Bonfire', 'Everything sent to the ARC-54 burn address is gone forever. This is how much.', [[mvAlgo(bl.valueAlgo, 'c'), 'Burned, all tokens', 'valued like holdings'], [n0(bl.count), 'Tokens burned', `${n0(bl.priced)} have a price`], algoRow ? [mvAlgo(algoRow[4], 'c'), 'ALGO burned', `${n0(algoRow[9]?.held)} held, ${n0(algoRow[9]?.pools)} in pools`] : null, burned30 ? [mvAlgo(burned30, 'c'), 'ALGO burned, last 30 days', 'from the daily readings'] : null].filter(Boolean))}
@@ -2077,7 +2057,6 @@ function accountChart(daily) {
     xLabel: (d) => (d.day.endsWith('-01') ? dayLabel(d.day) : ''),
     tip: (d) => `${dayLabel(d.day)}${d.partial ? ' so far' : ''}: ${n0(d.blocks)} ${d.blocks === 1 ? 'block' : 'blocks'}, ${n0(d.payout)} ALGO paid${d.suspensions ? ', suspended' : ''}`,
     aria: 'Blocks proposed each day',
-    labelLast: false,
     caption: 'Blocks the account proposed each UTC day. The lighter column is today so far; hover a column for its pay. The day-by-day table below has every day with a block.',
   });
 }
@@ -2800,7 +2779,6 @@ function projectChart(daily) {
       xLabel: (r, i) => (n <= 7 ? dayLabel(r.day) : n <= 31 ? (i % 7 === 0 ? dayLabel(r.day) : '') : r.day.endsWith('-01') || (n <= 60 && r.day.endsWith('-15')) ? dayLabel(r.day) : ''),
       tip: (r) => (ok(r.wallets) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.wallets)} wallets, ${n0(r.calls)} calls to ${n0(r.apps)} ${r.apps === 1 ? 'app' : 'apps'}` : `${dayLabel(r.day)}: not collected yet`),
       aria: `Wallets each day, last ${n} days`,
-      labelLast: false,
       caption: `Wallets that used the project each UTC day for the last ${n} days. The lighter column is the day still being collected; hover a column for its calls and apps. Days not collected yet are blank.`,
     })];
   }).filter(Boolean);

@@ -137,7 +137,6 @@ details.more summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
 .chart .axis { stroke: var(--axis); stroke-width: 1; }
 .chart .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .label { fill: var(--ink); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
-.chart .leader { stroke: var(--ink-2); stroke-width: 1; pointer-events: none; }
 .chart .bar path { fill: var(--series-1); }
 .chart .line { fill: none; stroke: var(--series-2, var(--ink-2)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .bar path.hit:hover { fill: var(--rule); opacity: 0.4; }
