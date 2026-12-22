@@ -360,11 +360,13 @@ function swapPage(doc, main, href, push, top) {
     }
     if (toggle && bar) bar.append(toggle);
     keepMenuPlace(menuAt);
+    watchHead?.();
   }
   for (const k of ['generated', 'build', 'root', 'algoUsd']) if (doc.body.dataset[k]) document.body.dataset[k] = doc.body.dataset[k];
   document.querySelector('a.ticker')?.setAttribute('href', `${document.body.dataset.root ?? ''}token/0/`); // the price box opens the ALGO page from any depth
   loadedPath = location.pathname + location.search;
   run(false, true);
+  applyCurrency(); // the new header's USD/ALGO switch arrives hidden
   if (scrollY !== (top ? 0 : y)) scrollTo(0, top ? 0 : y); // untouched when already there, so a finger pulling the page down isn't cut short
   if (typeof gtag === 'function') gtag('event', 'page_view', { page_location: location.href, page_title: document.title });
 }
@@ -2535,14 +2537,22 @@ keepMenuPlace();
 })();
 
 // The site header sticks to the top, so a table's header row sticks just beneath it (its height changes with the window width).
-(() => {
-  const head = document.querySelector('header.top');
-  if (!head) return;
-  const set = () => document.documentElement.style.setProperty('--head-h', getComputedStyle(head).position === 'sticky' ? `${Math.round(head.getBoundingClientRect().height) - 1}px` : '0px'); // phones: the header scrolls away, so headings stick at the very top
-  set();
-  if ('ResizeObserver' in window) new ResizeObserver(set).observe(head);
-  else addEventListener('resize', set);
-addEventListener('resize', set);
+// Moving between pages puts in a new header, so it is looked up each time and watched again (swapPage calls this).
+var watchHead = (() => {
+  const set = () => {
+    const head = document.querySelector('header.top');
+    if (head) document.documentElement.style.setProperty('--head-h', getComputedStyle(head).position === 'sticky' ? `${Math.round(head.getBoundingClientRect().height) - 1}px` : '0px'); // phones: the header scrolls away, so headings stick at the very top
+  };
+  const observer = 'ResizeObserver' in window ? new ResizeObserver(set) : null;
+  addEventListener('resize', set);
+  const watch = () => {
+    observer?.disconnect();
+    const head = document.querySelector('header.top');
+    if (head) observer?.observe(head);
+    set();
+  };
+  watch();
+  return watch;
 })();
 
 // Charts tell their numbers on hover with a mouse. A touchscreen has no hover, so there a tap on a column or point shows the same text.

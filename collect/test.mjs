@@ -1231,6 +1231,10 @@ assert(flowsHtml.includes('each hour over the last 24 hours') && (await readFile
 const otherHtml = await readFile(`${dir}/site/account/${OTHER}/index.html`, 'utf8');
 assert(otherHtml.includes('<h1>other&lt;i&gt;.<wbr>algo</h1>') && otherHtml.includes('sent 150K ALGO and received 2.5M ALGO in payments of 100,000 ALGO or more') && otherHtml.includes('<h2>Large payments</h2>') && (await readFile(`${dir}/site/account/${WHALE}/index.html`, 'utf8')).includes('<h2>Large payments</h2>'), 'big movers get a page, and pages list large payments');
 assert((await readFile(`${dir}/site/data/flows.csv`, 'utf8')).startsWith('time,round,algo,from,from_group') && JSON.parse(await readFile(`${dir}/site/data/flows.json`, 'utf8')).windows['24h'].moves === 2, 'flows downloads');
+{
+  const js = await readFile(new URL('./assets/app.js', import.meta.url), 'utf8');
+  assert(js.includes('watchHead?.();') && js.includes("run(false, true);\n  applyCurrency();"), 'a swapped-in header is watched again and gets its currency switch');
+}
 const usdcHtml = await readFile(`${dir}/site/flows/usdc/7d/index.html`, 'utf8');
 {
   const other = await readFile(`${dir}/site/flows/other/7d/index.html`, 'utf8');
