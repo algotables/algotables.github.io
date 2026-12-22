@@ -1371,6 +1371,9 @@ if (lookup) {
 {
   const m = location.pathname.match(/^\/token\/(\d+)\/?(?:index\.html)?$/);
   if (m && document.title.startsWith('Not found')) location.replace(`/token/live/?id=${m[1]}`);
+  // Accounts come and go from the lists too: an old link to one opens the lookup, which reads it from the chain.
+  const a = location.pathname.match(/^\/account\/([A-Z2-7]{58})\/?(?:index\.html)?$/);
+  if (a && document.title.startsWith('Not found')) location.replace(`/lookup/?address=${a[1]}`);
 }
 const live = document.getElementById('tokenlive');
 if (live) {

@@ -55,11 +55,12 @@ async function main() {
   pages.unshift(`${BASE}/`);
   const checked = new Set(pages);
   const links = new Set();
+  const linkedFrom = new Map();
   for (const u of [...new Set(pages)]) {
     try {
       const html = await (await get(u)).text();
       for (const p of checkPage(html)) problems.push(`${u} ${p}`);
-      for (const l of internalLinks(html, u)) links.add(l);
+      for (const l of internalLinks(html, u)) { links.add(l); linkedFrom.set(l, u); }
     } catch (e) { problems.push(`${u} did not load (${e.message})`); }
   }
   for (const f of files) {
@@ -73,7 +74,13 @@ async function main() {
   let n = 0;
   for (const l of rest) {
     if (n++ >= 300) break;
-    try { await get(l, 3, 4000); } catch (e) { problems.push(`link ${l} fails (${e.message})`); }
+    try { await get(l, 3, 4000); } catch (e) {
+      // Right after a deploy an edge can still hand out the page from before it, linking to an account that has
+      // since left the lists. Only a link the current page still has is a broken one.
+      const from = linkedFrom.get(l);
+      const now = await get(`${from}?fresh=${Date.now()}`).then((r) => r.text()).catch(() => null);
+      if (now == null || internalLinks(now, from).includes(l)) problems.push(`link ${l} on ${from} fails (${e.message})`);
+    }
   }
   console.log(`checked ${checked.size} pages, ${files.length} data files, ${Math.min(rest.length, 300)} links`);
   if (problems.length) {
