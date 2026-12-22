@@ -3105,7 +3105,7 @@ export async function renderSite(dir, { hayAssets = null, hayLinks = null, poolH
   HAY_STAKES = hayStakes;
   LP_OF = poolHolders?.lps ?? {};
   EARN_WAYS = new Map();
-  for (const r of [...(yields?.stake ?? []), ...(yields?.lending ?? [])]) if (r.asset != null) EARN_WAYS.set(String(r.asset), [...(EARN_WAYS.get(String(r.asset)) ?? []), r]);
+  for (const r of [...(yields?.stake ?? []), ...(yields?.lending ?? [])]) if (r.asset != null && r.provider !== 'Pact farm') EARN_WAYS.set(String(r.asset), [...(EARN_WAYS.get(String(r.asset)) ?? []), r]);
   HAS = { earn: Boolean(yields), properties: Boolean(lofty), predictions: Boolean(predictions) };
   RETI_POOLS = new Map(Object.entries(retiPools));
   RETI_PAGES = new Set((reti?.rows ?? []).map((v) => v.id));
