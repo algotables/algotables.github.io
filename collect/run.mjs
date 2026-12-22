@@ -181,6 +181,12 @@ await step('history', () => ingestBackfill(S, trackFrom, 90_000));
 // The Falcon backfill takes a small, fixed slice of every run, ahead of the token days: after them it never got any, and its
 // rounds-to-go stayed put for days. QUANTUM_BACK_MB can raise it once Nodely's unlimited tier is in.
 await step('falcon transactions', () => refreshQuantum(Qm, tip, quantumStart, today, 60_000, Date.now() + 90_000, Number(process.env.QUANTUM_BACK_MB || 5)));
+// The last year's app days come before token days older than a year: those took the run's whole allowance, and app days fell
+// further behind than the year moved on. Once the app year is whole, token days go first again.
+const appHistory = () => step('app history', () => appsBackfill(A, S.days, today, 90_000, Number(process.env.APP_BACK_LOOKUPS || 6000)));
+const makersBefore = Object.keys(A.meta).length;
+const appsFirst = !tokenDaysMissing(T, today) && appDaysMissing(A, today) > 0;
+if (appsFirst) await appHistory();
 // Token days stop after four minutes or 500 MB, so the Falcon backfill and app days get the rest of the run.
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000, budget.bytes + 500e6));
 const board = buildTokens(T, today);
@@ -189,8 +195,7 @@ await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p
 // App calls come after the cheap steps: catching up on its first days can take a whole run.
 await step('app names', () => refreshAppNames(A, projectKeys(buildApps(A, today)), nowSec, 25, 45_000));
 // Last, so it gets whatever time is left: old days of app calls, and the makers of apps not seen lately.
-const makersBefore = Object.keys(A.meta).length;
-await step('app history', () => appsBackfill(A, S.days, today, 90_000, Number(process.env.APP_BACK_LOOKUPS || 6000)));
+if (!appsFirst) await appHistory();
 const makersFound = Object.keys(A.meta).length > makersBefore;
 pruneTracking(S, trackFrom);
 pruneTokenDays(T, today);
