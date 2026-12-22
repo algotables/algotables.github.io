@@ -1056,7 +1056,7 @@ if (lookup) {
             positions.push({ id, provider: 'Tinyman', share, a: v.asset_1_id, b: v.asset_2_id, raw: [share * v.asset_1_reserves, share * v.asset_2_reserves] });
           }
         };
-        await Promise.all(Array.from({ length: 6 }, worker));
+        await Promise.all(Array.from({ length: 4 }, worker));
         const rows = [];
         let unvalued = 0;
         for (const id of new Set([0, ...raw.keys(), ...inside.keys()])) {
@@ -1266,11 +1266,12 @@ if (lookup) {
       const box = el('div');
       const status = el('p', { className: 'muted' });
       const n = others.length.toLocaleString('en-US');
+      const info = new Map();
+      let done = 0;
+      let next = 0;
+      let card = null;
       const button = el('button', { type: 'button', className: 'show-all', textContent: `Show the other ${n} ${others.length === 1 ? 'token' : 'tokens'}`, onclick: async () => {
         button.disabled = true;
-        const info = new Map();
-        let done = 0;
-        let next = 0;
         const read = async (id) => {
           for (let attempt = 0; attempt < 3; attempt++) {
             try {
@@ -1282,24 +1283,31 @@ if (lookup) {
           }
           return null;
         };
+        // 200 a press, four at a time: Nodely's free endpoints allow 60 requests a second per visitor.
+        const end = Math.min(others.length, next + 200);
         const worker = async () => {
-          while (next < others.length) {
+          while (next < end) {
             const id = others[next++]['asset-id'];
             info.set(id, await read(id));
             status.textContent = `Reading names… ${(++done).toLocaleString('en-US')} of ${n}`;
           }
         };
-        await Promise.all(Array.from({ length: 8 }, worker));
-        const rows = others.map((h) => {
+        await Promise.all(Array.from({ length: 4 }, worker));
+        const rows = others.slice(0, next).map((h) => {
           const p = info.get(h['asset-id']);
           const decimals = p?.decimals ?? 0;
           return { id: h['asset-id'], name: p?.name || p?.['unit-name'] || `ASA ${h['asset-id']}`, unit: p?.['unit-name'] ?? '', amount: h.amount / 10 ** decimals };
         }).sort((a, b) => b.amount - a.amount || a.id - b.id);
-        status.textContent = `${n} other ${others.length === 1 ? 'token' : 'tokens'}, largest first. Amounts as of round ${Number(account.round).toLocaleString('en-US')}.`;
-        button.remove();
+        const left = others.length - next;
+        status.textContent = `${left ? `${next.toLocaleString('en-US')} of ${n} other tokens` : `${n} other ${others.length === 1 ? 'token' : 'tokens'}`}, largest first. Amounts as of round ${Number(account.round).toLocaleString('en-US')}.`;
+        card?.remove();
         box.append(el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }))), el('tbody', {}, ...rows.map((r) => el('tr', {},
           el('td', {}, el('a', { className: 'tok', href: `${root}token/live/?id=${r.id}`, textContent: r.name }), el('span', { className: 'muted sub', textContent: `${r.unit && r.unit !== r.name ? `${r.unit} · ` : ''}${r.id}` })),
           el('td', { className: 'num', textContent: r.amount.toLocaleString('en-US', { maximumFractionDigits: 4 }) })))))));
+        card = box.lastChild;
+        if (!left) return button.remove();
+        button.textContent = `Show ${Math.min(200, left)} more`;
+        button.disabled = false;
       } });
       parts.push(el('h2', { textContent: 'Other tokens' }), el('p', { className: 'muted', textContent: 'Tokens without a page on this site. Their names are read from the chain when you ask, a few at a time.' }), button, status, box);
     }
