@@ -1673,7 +1673,7 @@ function earnPage({ y, meta, lend = '', pages = new Set() }) {
   const go = (x) => smallBuy(x.url, x.cta ?? 'Earn on Haystack');
   const stats = [
     [pct(y.best.rate, 1), 'Top rate, pools of $100K+', `${y.best.name} on ${y.best.provider}`],
-    [String(y.ways), 'Ways to earn', 'each rate measured'],
+    [String(y.ways), 'Ways to earn', 'stake, lend and pools'],
     [mvUsd(y.usd, 'c'), 'Earning in these'],
   ];
   const columns = (what) => [

@@ -15,7 +15,7 @@ export function buildYield({ ways, lending, pact, tinyRates, algoUsd, hay, hayFe
     const [name, provider] = STAKING[w.key] ?? [];
     if (!name || !(w.net > 0) || !(w.staked > 0) || !(algoUsd > 0)) continue;
     const usd = w.staked * algoUsd;
-    if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALGO', provider: name, how: 'paid over 30 days, yearly, after fees', rate: w.net, usd, asset: 0, url: `${HAY}/asset/0` });
+    if (usd >= FLOOR) stake.push({ kind: 'Stake', name: 'ALGO', provider: name, how: 'paid over 30 days, yearly, after fees', rate: w.net, usd, asset: 0, url: `${HAY}/asset/0`, cta: 'Stake on Haystack' });
   }
   // Other tokens that pay holders for staking them.
   if (hay?.staked > 0 && hay?.price > 0 && hayFees?.fees30 > 0) {
