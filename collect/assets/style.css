@@ -343,6 +343,15 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
   .site-search { grid-column: 1; grid-row: 2; width: 100%; justify-self: stretch; }
   .top nav { grid-row: 3; justify-self: stretch; }
   .site-search .results { left: 0; right: 0; width: auto; }
+  /* 16px stops iPhones zooming in when the box is tapped; while searching, the box and its results take the whole row. */
+  .site-search input { font-size: 16px; }
+  .site-search:focus-within, .site-search:has(.results:not([hidden])) { grid-column: 1 / -1; }
+  .site-search:focus-within input { background: var(--surface); }
+  .site-search .results a { grid-template-columns: auto 1fr; column-gap: 0; padding: 9px 10px; }
+  .site-search .name { grid-column: 1 / -1; grid-row: 1; }
+  .site-search .kind { grid-column: 1; grid-row: 2; }
+  .site-search .kind::after { content: "\00b7"; margin: 0 6px; }
+  .site-search .sub { grid-column: 2; grid-row: 2; align-self: center; }
 }
 
 h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 40px 0 10px; }
