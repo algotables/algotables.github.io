@@ -146,10 +146,11 @@ const accountLink = (address, name, root) => {
 
 // Links point at the folder, not its index.html: GitHub Pages serves the same page at both, and the
 // shorter address is the one people copy and share. Links to other sites are left alone.
-// Every link to hay.app and alphaarcade.com carries the site's referral code, once.
+// Every link to hay.app, alphaarcade.com and lofty.ai carries the site's referral code, once.
 const REFERRALS = [
   { host: 'hay\\.app', key: 'ref', code: 'y2VlOScUU4YPHlZAI6FQI' },
   { host: '(?:www\\.)?alphaarcade\\.com', key: 'r', code: 'EBEUT3AJ' },
+  { host: '(?:(?:www|amm)\\.)?lofty\\.ai', key: 'grsf', code: 'lfzyz6' }, // Lofty's referral program (GrowSurf) reads grsf on any page
 ];
 const withReferrals = (html) => REFERRALS.reduce((out, { host, key, code }) => out.replace(new RegExp(`href="(https://${host}(?:[/?][^"#]*)?)(#[^"]*)?"`, 'g'),
   (m, url, hash = '') => (new RegExp(`[?&;]${key}=`).test(url) ? m : `href="${url}${url.includes('?') ? '&amp;' : '?'}${key}=${code}${hash}"`)), html);
@@ -2963,7 +2964,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Holder activity</strong>: for the 10 largest holders of each token with a page, the indexer's transfers of that token over the last 7 days are tallied each week: how many, and how much the account sent and received (DEX swaps included), net being received minus sent. An account too busy to read in two indexer pages is left blank rather than estimated.</li>
 <li>Pools have the same table on Earn and on a token's page (pool, exchange, yearly rate, TVL, button), and each Pact or Tinyman pool on Earn has its own page at /pool/ with its rate split into fees and farm. Lofty pools open the property's token page. Liquidhog's LP receipts are left out of the Tokens list, as other exchanges' pool tokens are, and are not listed on Earn.</li>
 <li><strong>ALGO</strong> has a page like every token's, at /token/0/: its price, where to stake and earn it, and its pools.</li>
-<li>Links to Haystack and Alpha Arcade carry this site's referral codes, so either may share part of its fees with the site. It costs the visitor nothing extra.</li>
+<li>Links to Haystack, Alpha Arcade and Lofty carry this site's referral codes, so each may reward the site for them. It costs the visitor nothing extra.</li>
 <li><strong>Buy or earn yield on Haystack</strong> links to the token's page on hay.app when Haystack's own API says it has one (checked every six hours, 100 tokens a request). A token without a Haystack page, usually one with no pool on Pact or Tinyman, shows no button. If Haystack's API can't be reached, a token that is in a Tinyman or Pact pool here counts as having a page.</li>
 <li>Every token on the leaderboards, the top ${PAGE_TOP} of each window, has a page, so pages come and go as activity changes. Other tokens link to Lora.</li>
 <li><strong>Transfers each day</strong> count the same transfers and active wallets as the leaderboards, one UTC day at a time. Today is partial.</li>

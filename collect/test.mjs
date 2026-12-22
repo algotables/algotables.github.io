@@ -1429,10 +1429,10 @@ console.log('all checks passed; output in', dir);
   assert(out.holders.map((h) => `${h.address}:${h.amount}`).join() === 'B:85,ESCROW:10', `staked ALPHA on the holder list: ${JSON.stringify(out.holders)}`);
 }
 
-// Every hay.app and alphaarcade.com link on every page carries its referral code, once.
+// Every hay.app, alphaarcade.com and lofty.ai link on every page carries its referral code, once.
 for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) => n.endsWith('.html'))) {
   const html = await readFile(`${dir}/site/${f}`, 'utf8');
-  for (const [host, key, code] of [['hay\\.app', 'ref', 'y2VlOScUU4YPHlZAI6FQI'], ['(?:www\\.)?alphaarcade\\.com', 'r', 'EBEUT3AJ']]) {
+  for (const [host, key, code] of [['hay\\.app', 'ref', 'y2VlOScUU4YPHlZAI6FQI'], ['(?:www\\.)?alphaarcade\\.com', 'r', 'EBEUT3AJ'], ['(?:(?:www|amm)\\.)?lofty\\.ai', 'grsf', 'lfzyz6']]) {
     const bare = [...html.matchAll(new RegExp(`href="(https://${host}(?:[/?][^"]*)?)"`, 'g'))].map((m) => m[1]).filter((u) => (u.match(new RegExp(`[?&;]${key}=${code}`, 'g')) ?? []).length !== 1);
     assert(!bare.length, `${f}: links without the referral: ${bare.slice(0, 3)}`);
   }
