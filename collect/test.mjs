@@ -44,7 +44,7 @@ import { pactPrices, tinymanPrices, mergedPrices } from './dexprices.mjs';
 import { recordDay, mergeHistory, fillOlderDays } from './sources.mjs';
 import { exchangeFlow } from './accounts.mjs';
 import { pastReads, heldFor, trendLevels, depthWithin, readTf, readActivity, weekly, lined, rsi, sma, indicators, buildTech, emptyTech, gateRows, macd, atr, bollinger, refreshDeriv, derivRow } from './technicals.mjs';
-import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets } from './markets.mjs';
+import { pickCoins, buildMarkets, changeFromDays, isCopy, emptyMarkets, refreshLongMore } from './markets.mjs';
 
 const assert = (cond, message) => {
   if (!cond) throw new Error(`test failed: ${message}`);
@@ -527,6 +527,24 @@ assert(fu.unit === 'USDC' && !fu.complete && fu.windows['7d'].moves === 2 && fu.
   const picked = pickCoins(list);
   assert(!picked.some((c) => c.id === 'hashnote-usyc') && picked.some((c) => c.id === 'cosmos') && picked.map((c) => c.id).join() === 'bitcoin,ethereum,algorand,cosmos' && !picked.some((c) => c.id === 'tether' || c.id === 'wrapped-bitcoin' || c.id.startsWith('c0')), `pickCoins: ${picked.map((c) => c.id).join()}`);
   assert(isCopy({ id: 'usd-coin', name: 'USDC', symbol: 'usdc', current_price: 1.0, price_change_percentage_30d_in_currency: 0.01, price_change_percentage_1y_in_currency: 0.1 }) && !isCopy({ id: 'cosmos', name: 'Cosmos', symbol: 'atom', current_price: 1.0, price_change_percentage_30d_in_currency: -23, price_change_percentage_1y_in_currency: -47 }), 'a coin that merely costs about $1 is not a stablecoin');
+  {
+    const d = (n) => new Date((nowSec - n * 86400) * 1000).toISOString().slice(0, 10);
+    const at = (n) => Math.floor(nowSec / 86400) * 86400 - n * 86400;
+    const L = { coins: [{ id: 'monero', symbol: 'xmr' }, { id: 'young', symbol: 'new' }], series: { monero: { days: { [d(360)]: 100 } }, young: { days: { [d(30)]: 1 } } }, cb: { bases: [] } };
+    const asked = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      asked.push(url);
+      const kucoin = url.includes('kucoin');
+      const body = kucoin ? { data: [[String(at(360)), '101'], [String(at(730)), '50'], [String(at(1825)), '20']] } : [[at(360) * 1000, '900']]; // Binance's is another coin with the same symbol
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+    };
+    await refreshLongMore(L, nowSec, 0);
+    const first = asked.length;
+    await refreshLongMore(L, nowSec, 0);
+    globalThis.fetch = realFetch;
+    assert(L.long.monero.days[d(730)] === 50 && L.long.monero.days[d(360)] === 101 && !L.long.young && asked.length === first && asked.some((u) => u.includes('XMR-USDT')), `older days from another exchange, only where the price agrees: ${JSON.stringify(L.long)}`);
+  }
   const M = emptyMarkets();
   M.at = nowSec;
   M.coins = picked.map((c) => ({ id: c.id, symbol: c.symbol, name: c.name, price: c.current_price, cap: c.market_cap, rank: c.market_cap_rank, change: { '24h': c.price_change_percentage_24h_in_currency / 100, '7d': 0.01, '30d': 0.05, '1y': c.price_change_percentage_1y_in_currency / 100 } }));

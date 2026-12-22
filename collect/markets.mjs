@@ -2,7 +2,8 @@
 // The list is the largest coins by market cap on CoinGecko, minus stablecoins, tokenised funds and wrapped or staked
 // copies of other coins, plus a fixed list of coins always shown (WANTED), with ALGO always included. 24h, 7d, 30d and 1y come from CoinGecko's markets list in one request; 90d and
 // 180d from each coin's daily prices, a few coins per run so the free limits are kept. 2y, 3y and 5y come from Coinbase's
-// public daily candles (the day's opening price), for the coins with a USD market there; the rest show a dash.
+// public daily candles (the day's opening price), with the days it lacks from Binance's and then KuCoin's; a coin
+// younger than a window shows a dash.
 import { getJSON, sleep, outOfTime } from './lib.mjs';
 
 export const COUNT = 0; // coins taken from the top by market cap, before the chosen list (none: the list is chosen by hand)
@@ -103,7 +104,9 @@ export async function refreshMarkets(M, nowSec, reserveMs) {
     }
   }
   const long = await refreshLong(M, nowSec, reserveMs);
-  return `${long}; ${M.coins.length} coins listed, ${Object.values(M.series).filter((s) => Object.keys(s.days).length).length} with daily prices, ${read} read now`;
+  const more = await refreshLongMore(M, nowSec, reserveMs);
+  keepLong(M, nowSec);
+  return `${long}, ${more}; ${M.coins.length} coins listed, ${Object.values(M.series).filter((s) => Object.keys(s.days).length).length} with daily prices, ${read} read now`;
 }
 
 // Coinbase's daily candles for 2 to 5 years back, a few coins a run, once each (those days never change). A coin counts
@@ -145,6 +148,77 @@ export async function refreshLong(M, nowSec, reserveMs) {
     M.long[c.id] = Object.keys(days).length && same ? { at: nowSec, days } : { at: nowSec, days: {}, none: true };
   }
   return `${Object.values(M.long).filter((x) => !x.none).length} coins with long history on Coinbase (${read} read now)`;
+}
+
+// Where Coinbase's history of a coin stops short, or it has none: the missing days from another exchange. Once a coin.
+const BN = 'https://data-api.binance.vision/api/v3/klines';
+const KC = 'https://api.kucoin.com/api/v1/market/candles';
+export const MORE_PER_RUN = 6;
+const ALIASES = { gram: ['GRAM', 'TON'] }; // renamed: its older days are under the old ticker
+const dayStart = (sec) => Math.floor(sec / 86400) * 86400;
+const SOURCES = [
+  async (symbol, from, to) => {
+    const days = {};
+    for (let start = from; start < to; start += 1000 * 86400) {
+      const rows = await getJSON(`${BN}?symbol=${symbol}USDT&interval=1d&startTime=${start * 1000}&endTime=${Math.min(to, start + 999 * 86400) * 1000}&limit=1000`, { allow: [400] });
+      if (!Array.isArray(rows)) break; // no such market
+      for (const r of rows) if (Number(r[1]) > 0) days[dayOf(r[0] / 1000)] = Number(r[1]);
+    }
+    return days;
+  },
+  async (symbol, from, to) => {
+    const days = {};
+    const j = await getJSON(`${KC}?type=1day&symbol=${symbol}-USDT&startAt=${from}&endAt=${to}`, { allow: [400, 404] });
+    for (const r of j?.data ?? []) if (Number(r[1]) > 0) days[dayOf(Number(r[0]))] = Number(r[1]);
+    return days;
+  },
+];
+// Two coins can share a symbol: another exchange's days count only if they agree with CoinGecko's where the two overlap.
+const agrees = (days, ref) => {
+  const both = Object.keys(days).filter((d) => ref[d] > 0);
+  return both.length > 0 && both.every((d) => days[d] / ref[d] > 0.75 && days[d] / ref[d] < 1.33);
+};
+export async function refreshLongMore(M, nowSec, reserveMs) {
+  M.long ??= {};
+  const onCoinbase = new Set(M.cb?.bases ?? []);
+  const oldest = dayOf(nowSec - 1825 * 86400);
+  // A coin without a price a year ago is younger than every window here, and one Coinbase hasn't been asked about waits.
+  const due = M.coins.filter((c) => {
+    const have = M.long[c.id];
+    if (have?.more || have?.days?.[oldest]) return false;
+    if (!have && onCoinbase.has(c.symbol.toUpperCase())) return false;
+    return Object.keys(M.series[c.id]?.days ?? {}).some((d) => d <= dayOf(nowSec - 355 * 86400));
+  });
+  let read = 0;
+  for (const c of due.slice(0, MORE_PER_RUN)) {
+    if (outOfTime(reserveMs)) break;
+    const entry = M.long[c.id] ?? { at: nowSec, days: {} };
+    const ref = M.series[c.id].days;
+    try {
+      for (const source of SOURCES) {
+        for (const symbol of ALIASES[c.symbol.toLowerCase()] ?? [c.symbol.toUpperCase()]) {
+          if (entry.days[oldest]) break;
+          const days = await source(symbol, dayStart(nowSec) - LONG_FROM_DAYS * 86400, dayStart(nowSec) - 345 * 86400);
+          if (agrees(days, ref)) entry.days = { ...days, ...entry.days };
+        }
+      }
+    } catch (error) {
+      console.log(`  ${c.id}, older days: ${error.message}`);
+      continue; // tried again next run
+    }
+    read++;
+    M.long[c.id] = { at: entry.at, days: entry.days, more: true, ...(Object.keys(entry.days).length ? {} : { none: true }) };
+  }
+  return `${read} filled from other exchanges, ${due.length - read} to go`;
+}
+
+// Days pass out of CoinGecko's year and into the long windows: they are added to what was read once.
+export function keepLong(M, nowSec) {
+  const edge = dayOf(nowSec - 345 * 86400);
+  for (const [id, entry] of Object.entries(M.long ?? {})) {
+    if (entry.none) continue;
+    for (const [d, p] of Object.entries(M.series[id]?.days ?? {})) if (d <= edge) entry.days[d] ??= p;
+  }
 }
 
 // A coin's change over `n` days from its daily prices: now against the price at the start of the day n days back.
