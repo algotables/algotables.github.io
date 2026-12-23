@@ -219,7 +219,10 @@ async function balancesAbove(id, threshold, maxPages) {
 export async function refreshDailyPages(T, nowSec, reserveMs) {
   const ids = Object.keys(T.pages ?? {});
   const daily = ids.filter((id) => DAILY_PAGES.has(Number(id)));
-  return refreshTokenPages(T, ids, nowSec, 2, reserveMs, new Set(daily), daily);
+  // Lists still marked for another reading go here too: by the time of the main step the run's allowance is often used up.
+  const redo = ids.filter((id) => !DAILY_PAGES.has(Number(id)) && (T.pages[id].again || T.pages[id].hs));
+  const deep = new Set([...daily, ...redo.filter((id) => T.pages[id].deep)]);
+  return refreshTokenPages(T, ids, nowSec, redo.length ? 10 : 2, reserveMs, deep, [...daily, ...redo]);
 }
 
 export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs, deep = new Set(), only = null) {
