@@ -1642,7 +1642,7 @@ function comparePage({ c, meta }) {
 ${pageHero('COMPARE · POST-QUANTUM, FEES, SPEED', 'Compare', 'Post-quantum readiness, fees and speed, next to Bitcoin, Ethereum and Solana.', stats)}
 <h2>Post-quantum, piece by piece</h2>
 ${table('compare-pq', pqCols, pq.pieces)}
-<p class="muted">Checked ${checked}. Dates are targets. Connections between nodes aren't shown.</p>
+<p class="muted">Checked ${checked}. Dates are targets.</p>
 <h2>Cost and speed</h2>
 ${table('compare-chains', columns, c.chains, { sorted: { key: 'feeUsd', dir: 'ascending' } })}
 ${c.corridors.length ? `<h2>Banks and apps</h2>
@@ -1654,6 +1654,7 @@ ${howFold(`<ul>
 <li><strong>History proofs</strong>: signed records of the chain that other systems can check.</li>
 <li><strong>Block votes</strong> and <strong>choosing who makes blocks</strong>: how the network agrees. Bitcoin uses mining for this, not signatures.</li>
 </ul>
+<p>Connections between nodes aren't part of this table.</p>
 <p>Checked by hand against ${joinAnd(pq.sources.map(([n, u]) => `<a href="${u}" rel="noopener">${n}'s</a>`))} published pages. How the fees and times are made is on <a href="../methodology/index.html">Method</a>.</p>
 ${c.corridors.length ? `<p>Bank and app costs are fee and exchange-rate margin together, from Wise's public comparison of ${n0(Math.max(...c.corridors.map((x) => x.providers)))} providers. Moving money into and out of USDC costs something at each end, so the fair comparison is with the network fee: ${feeUsd(algo.feeUsd)}.</p>` : ''}`)}
 <p class="downloads">Download: <a href="../data/compare.json">JSON</a></p>`;
