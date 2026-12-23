@@ -692,13 +692,12 @@ main [id] { scroll-margin-top: calc(var(--head-h, 0px) + 14px); }
 
 /* Compare: the state of each post-quantum piece. */
 .pq { white-space: nowrap; color: var(--ink-2); }
-.pq-live { display: inline-block; padding: 1px 10px; border: 1px solid var(--up); border-radius: 999px; color: var(--up); font-weight: 700; }
+.pq-live { color: var(--ink); font-weight: 700; }
 /* On a phone all four chains fit side by side. */
 @media (max-width: 600px) {
   #compare-pq { font-size: 0.72rem; }
   #compare-pq th, #compare-pq td { padding: 8px 4px; white-space: normal; min-width: 0; }
   #compare-pq td:first-child, #compare-pq th:first-child { max-width: 5.5rem; padding-left: 8px; }
   #compare-pq .pq { white-space: normal; }
-  #compare-pq .pq-live { padding: 0 6px; }
   #compare-pq .sub { font-size: 0.66rem; }
 }

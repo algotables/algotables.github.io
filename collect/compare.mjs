@@ -25,7 +25,7 @@ export const PQ = {
   chains: ['Algorand', 'Bitcoin', 'Ethereum', 'Solana'],
   pieces: [
     ['Accounts', ['Live', 'Falcon'], ['Proposal'], ['Planned', 'Q1 2027'], ['Planned', 'Feb 2027']],
-    ['Switch scheme, keep address', ['Live'], ['No'], ['Planned'], ['Planned']],
+    ['Crypto agility', ['Live'], ['No'], ['Planned'], ['Planned']],
     ['History proofs', ['Live', 'since 2022'], ['None found'], ['None found'], ['None found']],
     ['Block votes', ['Planned', 'by end 2027'], ['Not needed', 'mining'], ['Planned', '2027'], ['Planned', 'end 2027']],
     ['Choosing who makes blocks', ['Research'], ['Not needed', 'mining'], ['Proposal'], ['None found']],

@@ -1623,7 +1623,7 @@ function comparePage({ c, meta }) {
   const state = (k) => (row) => `<span class="pq pq-${row[k][0].toLowerCase().replace(/ /g, '-')}">${esc(row[k][0])}</span>${row[k][1] ? `<span class="muted sub">${esc(row[k][1])}</span>` : ''}`;
   const rank = ['Live', 'Planned', 'Research', 'Proposal', 'None found', 'No', 'Not needed'];
   const pqCols = [
-    { key: 0, label: 'Piece', html: (row) => esc(row[0]), sort: (row) => row[0] },
+    { key: 0, label: 'Piece', html: (row) => `${esc(row[0])}${row[0] === 'Crypto agility' ? '<span class="muted sub">new scheme, old key retired, same address</span>' : ''}`, sort: (row) => row[0] },
     ...pq.chains.map((label, i) => ({ key: i + 1, label, html: state(i + 1), sort: (row) => rank.indexOf(row[i + 1][0]) })),
   ];
   const columns = [
@@ -1650,7 +1650,7 @@ ${table('compare-banks', cCols, c.corridors, { sorted: { key: 'low', dir: 'ascen
 ` : ''}
 ${howFold(`<ul>
 <li><strong>Accounts</strong>: your funds can be held by a key a quantum computer isn't expected to break.</li>
-<li><strong>Switch scheme</strong>: an account can change its kind of signature and keep its address.</li>
+<li><strong>Crypto agility</strong>: an account can change its kind of signature, keep its address, and the old key stops working.</li>
 <li><strong>History proofs</strong>: signed records of the chain that other systems can check.</li>
 <li><strong>Block votes</strong> and <strong>choosing who makes blocks</strong>: how the network agrees. Bitcoin uses mining for this, not signatures.</li>
 </ul>
