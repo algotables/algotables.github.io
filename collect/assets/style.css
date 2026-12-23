@@ -693,7 +693,6 @@ main [id] { scroll-margin-top: calc(var(--head-h, 0px) + 14px); }
 /* Compare: the state of each post-quantum piece. */
 .pq { white-space: nowrap; color: var(--ink-2); }
 .pq-live { display: inline-block; padding: 1px 10px; border: 1px solid var(--up); border-radius: 999px; color: var(--up); font-weight: 700; }
-.pq-planned { color: var(--ink); }
 /* On a phone all four chains fit side by side. */
 @media (max-width: 600px) {
   #compare-pq { font-size: 0.72rem; }
