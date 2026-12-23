@@ -12,7 +12,7 @@ import { RETI_REGISTRY, RETI_SITE } from './reti.mjs';
 import { XALGO_APP, TALGO_APP, USDC as USDC_ID, TARDLY_POOL, TARDLY_APP } from './staking.mjs';
 import { FLOW_ASSETS } from './flows.mjs';
 import { MIN_WORTH, MIN_DEPTH } from './tokenflows.mjs';
-import { PQ_SOURCE as PQ_SOURCE_URL } from './compare.mjs';
+import { piecesLive } from './compare.mjs';
 
 const GA_ID = 'G-06STK04RPZ';
 const REPO = 'https://github.com/algotables/algotables.github.io';
@@ -523,7 +523,8 @@ function homePage({ governance, lofty, predictions, yields, builders, compare, d
   const moved = (f, w, label) => tile(`${label}, last ${w === '24h' ? '24 hours' : '30 days'}`, n0(f.windows[w].moves), `${compact(f.windows[w].amount)} ${f.unit}`);
   const usdc = lending?.stables?.coins?.find((c) => c.unit === 'USDC' && c.supply > 0) ?? null;
   const cAlgo = compare?.chains?.find((c) => c.id === 'algorand');
-  const compareWin = cAlgo ? `Quantum-safe for ${feeUsd(cAlgo.feeUsd)}` : '';
+  const compareLive = compare ? piecesLive(compare.postQuantum)[0] : null;
+  const compareWin = compareLive ? `${compareLive.live} of ${compareLive.of} post-quantum pieces live` : '';
   const t24 = tokens?.windows?.['24h'];
   const a24 = apps?.windows?.['24h'];
   const fees30Usd = ok(h.txns30) && ok(h.feePerTxn) && ok(h.priceUsd) ? h.txns30 * h.feePerTxn * h.priceUsd : null;
@@ -555,7 +556,7 @@ ${usdc ? big(usd(usdc.supply), 'USDC on Algorand', 'Send it to and from Kraken a
 <h2 class="explore-head">Explore Algorand</h2>
 <div class="explore">
 ${xcard('⚛️', 'Quantum', 'quantum/', 'Post-quantum Falcon signing, live on mainnet.', quantum ? `${n0(quantum.windows['24h'].transactions)} Falcon transactions today` : '')}
-${xcard('⚖️', 'Compare', 'compare/', 'Quantum-safe, fast and cheap, next to Bitcoin, Ethereum and Solana.', compareWin ? compareWin : '')}
+${xcard('⚖️', 'Compare', 'compare/', 'Post-quantum readiness, fees and speed next to Bitcoin, Ethereum and Solana.', compareWin)}
 ${xcard('🛡️', 'Validation', 'validation/', 'What validators earn for securing every block.', ok(h.payout30) ? pair(`${compact(h.payout30)} ALGO paid in ${h.windowDays} days`, ok(h.payoutUsd30) ? `${usd(h.payoutUsd30)} paid in ${h.windowDays} days` : `${compact(h.payout30)} ALGO paid in ${h.windowDays} days`) : '')}
 ${xcard('⚡', 'Stake', 'stake/', 'Everyone proposing blocks, and every way to stake.', ok(s.onlineStake) ? `${compact(s.onlineStake)} ALGO online` : '')}
 ${xcard('🪙', 'Tokens', 'tokens/', 'The most active tokens, from the last hour to all time.', t24?.tokens ? `${n0(t24.tokens)} tokens on the move today` : '')}
@@ -599,7 +600,7 @@ export const DATA_FILES = [
   { page: 'Apps', href: 'apps/', what: 'App calls, wallets and ranks for apps and the projects they belong to, for every window.', files: ['apps.json', 'apps.csv', 'app-projects.csv'] },
   { page: 'Accounts', href: 'accounts/', what: 'Every account holding over 1 million ALGO: balance, share, status, and what it is.', files: ['accounts.json', 'accounts.csv'] },
   { page: 'Builders', href: 'builders/', what: 'Projects tagged algorand on GitHub: how many were updated this month and the busiest ones, from GitHub.', files: ['builders.json'] },
-  { page: 'Compare', href: 'compare/', what: 'The cost and time to send on Algorand, Bitcoin, Ethereum and Solana, and what banks and transfer apps charge to send $500 abroad.', files: ['compare.json'] },
+  { page: 'Compare', href: 'compare/', what: 'Post-quantum readiness, cost and time to send on Algorand, Bitcoin, Ethereum and Solana, and what banks and transfer apps charge to send $500 abroad.', files: ['compare.json'] },
   { page: 'DeFi', href: 'defi/', what: "Value locked in Algorand DeFi, counted from the protocols' own contracts and APIs, and the USDC in circulation.", files: ['defi.json'] },
   { page: 'Flows: ALGO', href: 'flows/', what: 'Payments of 100,000 ALGO or more, with who sent and received them, and the totals for each window.', files: ['flows.json', 'flows.csv'] },
   { page: 'Flows: USDC', href: 'flows/usdc/', what: 'Transfers of 100,000 USDC or more, the same way.', files: ['flows-usdc.json', 'flows-usdc.csv'] },
@@ -1605,48 +1606,27 @@ ${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChar
 
 // Compare: what a payment costs and how long it takes, on Algorand and next to other chains and the banks.
 const sayTime = (sec) => (sec < 60 ? `${sec < 10 ? n1(sec) : n0(Math.round(sec))} seconds` : sec < 3600 ? `${n0(Math.round(sec / 60))} minutes` : `${n0(Math.round(sec / 3600))} ${Math.round(sec / 3600) === 1 ? 'hour' : 'hours'}`);
-// Checked by hand, not collected: change PQ_CHECKED with any cell. Dates are targets. Cells: Algorand, Bitcoin, Ethereum, Solana.
-const PQ_CHECKED = 'Dec 23, 2026';
-const PQ_PIECES = [
-  ['Post-quantum accounts', 'Live', 'Proposal', 'Planned, Q1 2027', 'Planned, Feb 2027'],
-  ['Switch scheme, keep address', 'Live', 'No', 'Planned', 'Planned'],
-  ['History proofs', 'Live', 'None found', 'None found', 'None found'],
-  ['Block approval (votes)', 'Planned, by end 2027', 'No votes (mining)', 'Planned, 2027', 'Planned, end 2027'],
-  ['Picking who makes blocks', 'Research', 'Mining, no signatures', 'Proposal', 'None found'],
-];
-const PQ_PIECE_SOURCES = [
-  ['Algorand', 'https://algorand.co/blog/algorand-foundation-announces-post-quantum-security-roadmap-targets-broad-quantum-resilience-by-2027'],
-  ['Bitcoin', 'https://defillama.com/quantum-readiness/bitcoin'],
-  ['Ethereum', 'https://pq.ethereum.org/plan/'],
-  ['Solana', 'https://solana.com/news/solana-is-going-post-quantum'],
-];
-function pqPieces() {
-  const cell = (k) => (row) => (row[k] === 'Live' ? '<strong>Live</strong>' : esc(row[k]));
-  const columns = [{ key: 0, label: 'Piece', html: cell(0), sort: (row) => row[0] }, ...['Algorand', 'Bitcoin', 'Ethereum', 'Solana'].map((label, i) => ({ key: i + 1, label, html: cell(i + 1), sort: (row) => row[i + 1] }))];
-  return `<h2>Post-quantum, piece by piece</h2>
-<p class="muted">Checked ${PQ_CHECKED}. Dates are targets.</p>
-${table('compare-pq', columns, PQ_PIECES)}
-<p class="muted">Not shown: connections between nodes.</p>`;
-}
 function comparePage({ c, meta }) {
   const algo = c.chains.find((x) => x.id === 'algorand');
-  const others = c.chains.filter((x) => x.id !== 'algorand');
   const eur = c.corridors[0];
-  // The post-quantum claims are made only when the source says them: Algorand live, and none of the others.
-  const onlyLive = algo.pq?.live === 'native' && others.length > 0 && others.every((x) => x.pq && x.pq.live !== 'native');
-  const liveText = { native: 'Live on mainnet', theoretical: 'Experimental only', none: 'Not yet' };
+  const pq = c.postQuantum;
+  const [mine, ...rest] = piecesLive(pq);
+  const checked = new Date(`${pq.checked}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   const stats = [
-    [feeUsd(algo.feeUsd), 'To send, quantum-safe', `${n4(algo.fee)} ALGO, signed with Falcon-1024`],
+    [`${mine.live} of ${mine.of}`, 'Post-quantum pieces live', rest.every((x) => !x.live) ? `${joinAnd(rest.map((x) => x.name))}: none yet` : rest.map((x) => `${x.name} ${x.live}`).join(', ')],
+    [feeUsd(algo.feeUsd), 'To send, signed post-quantum', `${n4(algo.fee)} ALGO with Falcon-1024`],
     [algo.finalSeconds ? `${n1(algo.finalSeconds)} s` : '—', 'Until final', 'every block is final the moment it lands'],
-    ...(onlyLive ? [['Only one', 'With post-quantum accounts live', `of ${joinAnd(c.chains.map((x) => x.name))}`]] : []),
     [eur ? `${feeUsd(algo.feeUsd)} vs $${n1(eur.low)}+` : '—', `To send $${n0(eur?.send ?? 500)} abroad`, eur ? 'network fee on Algorand, against the cheapest bank or app today' : ''],
   ];
-  const pqCell = (x) => (x.pq ? `<strong>${esc(liveText[x.pq.live] ?? x.pq.live)}</strong><span class="muted sub">${esc(x.pq.plan)}</span>` : '<span class="muted">—</span>');
-  const rotCell = (x) => (x.pq ? `${x.pq.rotation === 'yes' ? 'Yes' : x.pq.rotation === 'partly' ? 'Partly' : 'No'}${x.pq.rotationNote ? `<span class="muted sub">${esc(x.pq.rotationNote)}</span>` : ''}` : '<span class="muted">—</span>');
+  // One cell of the post-quantum table: what state the piece is in, and a short note or target date under it.
+  const state = (k) => (row) => `<span class="pq pq-${row[k][0].toLowerCase().replace(/ /g, '-')}">${esc(row[k][0])}</span>${row[k][1] ? `<span class="muted sub">${esc(row[k][1])}</span>` : ''}`;
+  const rank = ['Live', 'Planned', 'Research', 'Proposal', 'None found', 'No', 'Not needed'];
+  const pqCols = [
+    { key: 0, label: 'Piece', html: (row) => esc(row[0]), sort: (row) => row[0] },
+    ...pq.chains.map((label, i) => ({ key: i + 1, label, html: state(i + 1), sort: (row) => rank.indexOf(row[i + 1][0]) })),
+  ];
   const columns = [
     { key: 'name', label: 'Chain', html: (x) => (x.id === 'algorand' ? `<strong>${esc(x.name)}</strong>` : esc(x.name)), sort: (x) => x.name },
-    { key: 'pq', label: 'Post-quantum accounts', html: pqCell, sort: (x) => (x.pq?.live === 'native' ? 0 : 1) },
-    { key: 'rot', label: 'Swap keys without moving funds', html: rotCell, sort: (x) => (x.pq?.rotation === 'yes' ? 0 : 1), phone: false },
     { key: 'feeUsd', label: 'Cost of a payment', num: true, fmt: feeUsd },
     { key: 'finalSeconds', label: 'Time to final', num: true, fmt: (v) => (v ? sayTime(v) : '—') },
     { key: 'times', label: 'Algorand is', html: (x) => (x.id === 'algorand' ? '' : [x.feeUsd > algo.feeUsd * 1.5 ? `${n0(Math.floor(x.feeUsd / algo.feeUsd))}× cheaper` : '', algo.finalSeconds && x.finalSeconds > algo.finalSeconds * 1.5 ? `${n0(Math.floor(x.finalSeconds / algo.finalSeconds))}× faster to final` : ''].filter(Boolean).join(', ')), sort: (x) => x.feeUsd, phone: false },
@@ -1658,18 +1638,23 @@ function comparePage({ c, meta }) {
     { key: 'providers', label: 'Banks and apps compared', num: true, fmt: n0, phone: false },
   ];
   const body = `
-${pageHero('COMPARE · QUANTUM-SAFE, FAST, CHEAP', 'Compare', 'Post-quantum safety, cost and time to final, on Algorand next to the other big chains, and the cost against the banks.', stats)}
-<h2>Chains</h2>
-${table('compare-chains', columns, c.chains, { sorted: { key: 'pq', dir: 'ascending' } })}
-${pqPieces()}
+${pageHero('COMPARE · POST-QUANTUM, FEES, SPEED', 'Compare', 'Post-quantum readiness, fees and speed, next to Bitcoin, Ethereum and Solana.', stats)}
+<h2>Post-quantum, piece by piece</h2>
+${table('compare-pq', pqCols, pq.pieces)}
+<p class="muted">Checked ${checked}. Dates are targets. Connections between nodes aren't shown.</p>
+<h2>Cost and speed</h2>
+${table('compare-chains', columns, c.chains, { sorted: { key: 'feeUsd', dir: 'ascending' } })}
 ${c.corridors.length ? `<h2>Banks and apps</h2>
 ${table('compare-banks', cCols, c.corridors, { sorted: { key: 'low', dir: 'ascending' } })}
 ` : ''}
-${howFold(`<p>${onlyLive ? `Algorand is the one chain here with post-quantum accounts live on mainnet: ${feeUsd(algo.feeUsd)} a payment, final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}.` : `A quantum-safe payment on Algorand costs ${feeUsd(algo.feeUsd)} and is final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}.`}</p>
-${c.chains.some((x) => x.pq) ? `<p>Post-quantum status from <a href="${PQ_SOURCE_URL}" rel="noopener">DefiLlama's Quantum Readiness table</a>${c.pqAsOf ? `, as of ${utc(c.pqAsOf).slice(0, 10)}` : ''}.</p>` : ''}
-${c.corridors.length ? `<p>Fees and exchange-rate margin together, from Wise's public comparison of ${n0(Math.max(...c.corridors.map((x) => x.providers)))} banks and transfer apps. Moving money into and out of USDC costs something at each end, so the fair comparison with these figures is the network fee: ${feeUsd(algo.feeUsd)}.</p>` : ''}
-<p>The piece-by-piece table is checked by hand against ${joinAnd(PQ_PIECE_SOURCES.map(([n, u]) => `<a href="${u}" rel="noopener">${n}'s</a>`))} published pages. History proofs are signed records of the chain that other systems can check.</p>
-<p>How each figure is made is on <a href="../methodology/index.html">Method</a>.</p>`)}
+${howFold(`<ul>
+<li><strong>Accounts</strong>: your funds can be held by a key a quantum computer isn't expected to break.</li>
+<li><strong>Switch scheme</strong>: an account can change its kind of signature and keep its address.</li>
+<li><strong>History proofs</strong>: signed records of the chain that other systems can check.</li>
+<li><strong>Block votes</strong> and <strong>choosing who makes blocks</strong>: how the network agrees. Bitcoin uses mining for this, not signatures.</li>
+</ul>
+<p>Checked by hand against ${joinAnd(pq.sources.map(([n, u]) => `<a href="${u}" rel="noopener">${n}'s</a>`))} published pages. How the fees and times are made is on <a href="../methodology/index.html">Method</a>.</p>
+${c.corridors.length ? `<p>Bank and app costs are fee and exchange-rate margin together, from Wise's public comparison of ${n0(Math.max(...c.corridors.map((x) => x.providers)))} providers. Moving money into and out of USDC costs something at each end, so the fair comparison is with the network fee: ${feeUsd(algo.feeUsd)}.</p>` : ''}`)}
 <p class="downloads">Download: <a href="../data/compare.json">JSON</a></p>`;
   return page({ title: 'Compare · ALGO Tables', description: 'What a payment costs and how long it takes on Algorand, Bitcoin, Ethereum and Solana, and what banks and transfer apps charge to send money abroad.', depth: 1, active: 'Compare', body, meta });
 }
@@ -2109,7 +2094,7 @@ ${windowChart({ w, recent: qm.recent, daily: qm.daily, monthly: monthsFor(w, qm.
 ${adoptionHtml}
 ${qm.accounts.length ? `<h2>Busiest accounts</h2>\n${table('quantum-accounts', columns, qm.accounts, { sorted: { key: 'transactions', dir: 'descending' } })}` : ''}
 ${howFold(`<p>Since August 20, 2026, any Algorand account can sign with Falcon-1024, a scheme built to resist quantum computers. ${esc(finding)}</p>
-<p>Accounts are the better measure of adoption than transactions. Full counting rules: <a href="${r}methodology/index.html">Method</a>. Compare chains on <a href="https://defillama.com/quantum-readiness">DefiLlama's Quantum Readiness</a>.</p>`)}
+<p>Accounts are the better measure of adoption than transactions. Full counting rules: <a href="${r}methodology/index.html">Method</a>. <a href="${r}compare/index.html">Compare chains</a>.</p>`)}
 <p class="downloads">Download: <a href="${r}data/quantum.json">JSON</a></p>`;
   return page({ title: `Quantum, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `Falcon post-quantum signatures in use on Algorand ${WINDOW_PHRASE[w]}: transactions and accounts, counted from the chain.`, depth: w === '24h' ? 1 : 2, active: 'Quantum', body, meta });
 }
@@ -3013,7 +2998,7 @@ function methodologyPage({ meta, cross }) {
 <h2>Compare</h2>
 <ul>
 <li><strong>Cost of a payment</strong> is a plain transfer priced at the current fee rate and coin price (prices from the Markets table). Algorand's is 0.003 ALGO, the price of a payment signed with a post-quantum Falcon signature: its larger size adds twice the 0.001 ALGO base fee (Algorand's fee documentation). A standard Ed25519 payment costs the 0.001 ALGO base. Bitcoin's rate is the fastest recommended rate from mempool.space times 141 virtual bytes, a typical one-input, two-output transfer. Ethereum's is the gas price from a public node times 21,000 gas. Solana's is its fixed signature fee of 5,000 lamports. Priority tips and busy-time surges are not included.</li>
-<li><strong>Post-quantum accounts</strong> and <strong>swapping keys</strong> come from DefiLlama's Quantum Readiness table, copied by hand and checked against the page each month (the page says the date of the copy): whether post-quantum accounts can be used on the chain's mainnet today, the status line DefiLlama gives each chain's plan, and whether an account can change its key without moving funds. "Only one with post-quantum accounts live" is shown only while that table says so.</li>
+<li><strong>Post-quantum, piece by piece</strong> is checked by hand against each chain's published pages, not collected; the page gives the date. Live means on the main network today, and a date beside Planned is the chain's own target.</li>
 <li><strong>Time to final</strong> is when a payment can no longer be reversed: Algorand's block time, Bitcoin's usual six confirmations (about an hour), Ethereum's two epochs (about 13 minutes) and Solana's finalised commitment (about 13 seconds). These last three are protocol figures, not live measurements.</li>
 <li><strong>Banks and apps</strong> are the providers in Wise's public comparison of sending $500 to each currency. The cost is what the recipient gets short of the mid-market rate, so it covers the fee and the exchange-rate margin. Quotes are refreshed about hourly.</li>
 </ul>
