@@ -225,6 +225,8 @@ export async function refreshDailyPages(T, nowSec, reserveMs) {
 export async function refreshTokenPages(T, ids, nowSec, maxTokens, reserveMs, deep = new Set(), only = null) {
   T.pages ??= {};
   const want = new Set(ids);
+  // Holder lists once patched from Haystack didn't match the chain: each is read from the chain again.
+  for (const e of Object.values(T.pages)) if (e.hs) e.again = true;
   for (const id of Object.keys(T.pages)) if (!want.has(id) && nowSec - T.pages[id].at > WEEK) delete T.pages[id];
   const needsDeep = (id) => Number(deep.has(id) && T.pages[id] && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0); // the busiest tokens get their 500 holders first
   const due = (only ?? ids).filter((id) => !T.pages[id] || T.pages[id].again || nowSec - T.pages[id].at > (DAILY_PAGES.has(Number(id)) ? 86_400 : WEEK) || (deep.has(id) && T.pages[id].deep === undefined && !T.pages[id].gone && T.pages[id].circ > 0) || (T.pages[id].act === undefined && !T.pages[id].gone && T.pages[id].circ > 0)).sort((a, b) => needsDeep(b) - needsDeep(a) || (T.pages[a]?.at ?? 0) - (T.pages[b]?.at ?? 0)).slice(0, maxTokens);
@@ -317,12 +319,6 @@ export function verifyTokens(T, before, chainDays) {
   checkDays(T, before, chainDays, fail);
   if (T.part && T.part.next > T.part.last + 1) fail('the backfill cursor ran past its day');
   for (const [id, e] of Object.entries(T.pages ?? {})) {
-    // A Haystack list that doesn't add up is that token's problem, not the run's: patch it and read the token from the chain again.
-    if (e.hs && e.aboveSum > e.circ * 1.01 + 1) {
-      e.circ = Math.max(e.aboveSum, e.t - (e.res ?? 0) - (e.r === BURN ? 0 : e.burn ?? 0));
-      e.again = true;
-      delete e.hs;
-    }
     if (e.top && e.aboveSum > e.circ * 1.01 + 1) fail(`token ${id}'s holders have more than its circulating supply`);
   }
 }
@@ -414,7 +410,6 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
       info: e
         ? {
             asOf: e.at,
-            holdersAt: e.hs ?? null,
             deleted: e.gone,
             decimals: e.d,
             total: e.t,

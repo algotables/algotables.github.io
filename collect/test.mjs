@@ -1501,25 +1501,6 @@ console.log('all checks passed; output in', dir);
   assert(about.includes('Where the numbers come from') && about.includes('href="../methodology/"') && wl.includes('id="watchlist-out"') && about.includes('href="../about/"'), 'the About and Watchlist pages exist and the footer links About');
 }
 
-// Haystack's daily top holders: staked tokens come back out, the weekly list's tail is kept, and one request a token.
-{
-  const { mergeHolders, refreshHayHolders } = await import('./hayholders.mjs');
-  const A = (c) => c.repeat(58);
-  const e = { d: 0, t: 100000, r: A('R'), res: 100, burn: 0, circ: 99900, at: 1, above: 9, aboveSum: 9, top: [], deep: [[A('B'), 300], [A('O'), 250], [A('Z'), 1]], names: {} };
-  const rows = [{ address: A('B'), amount: 400, stakedAmount: 100, nfd: 'bee.algo' }, { address: A('R'), amount: 200 }, ...Array.from({ length: 98 }, (_, k) => ({ address: `${A('C').slice(0, 55)}${100 + k}`, amount: 2 }))];
-  assert(mergeHolders(e, rows, 500) && e.hs === 500 && e.res === 200 && e.circ === 99800 && e.deep[0][1] === 300 && e.names[A('B')] === 'bee.algo', 'fresh balances, less what is staked');
-  assert(!e.deep.some(([a]) => a === A('O')) && e.deep.length === 100 && e.above === 1, 'a holder now off the list is dropped');
-  const big = { d: 6, t: 1e16, r: A('R'), res: 9.996e15, burn: 0, circ: 4e12, at: 1, top: [], names: {} };
-  assert(mergeHolders(big, [{ address: A('R'), amount: 9.995e9 }, { address: A('B'), amount: 4.5e6 }], 5) && big.circ === 5e12, 'what leaves the reserve joins the circulating supply, even for a huge total');
-  const off = { d: 0, t: 1000, r: null, circ: 100, at: 1, top: [], names: {} };
-  assert(!mergeHolders(off, [{ address: A('B'), amount: 500 }], 5) && off.circ === 100 && !off.hs, 'a list that does not add up is not kept');
-  const { verifyTokens } = await import('./tokens.mjs');
-  const bad = { pages: { 7: { hs: 5, t: 1e16, r: A('R'), res: 9.995e15, burn: 0, circ: 4e12, aboveSum: 4.5e12, top: [[A('B'), 4.5e12]] } } };
-  verifyTokens({ ...bad, days: {} }, { days: {} }, {});
-  assert(bad.pages[7].again && !bad.pages[7].hs && bad.pages[7].circ === 5e12, 'an already stored bad list is patched and queued, without failing the run');
-  assert(await refreshHayHolders({ tried: {} }, { pages: {} }, [1], 500, '') === 'no key', 'no key, no request');
-}
-
 // Phones: a table wider than the screen still keeps its headings in view.
 {
   const [js, css] = await Promise.all(['app.js', 'style.css'].map((f) => readFile(new URL(`./assets/${f}`, import.meta.url), 'utf8')));
