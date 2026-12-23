@@ -540,7 +540,7 @@ ${fees30Usd != null ? big(usd(fees30Usd), `Total fees for ${compact(h.txns30)} t
   const body = `
 <section class="hero">
 <p class="kicker">LIVE FROM THE CHAIN · ROUND ${n0(meta.round)}</p>
-<h1>Final in one block. Fractions of a cent. Quantum-ready today.</h1>
+<h1>Final in one block. Fractions of a cent. Post-quantum accounts, live today.</h1>
 <p class="lede">${ok(h.blockTime) ? `Algorand settles a block every ${n1(h.blockTime)} seconds, ` : 'Algorand settles every block for good, '}charges ${ok(h.feePerTxn) && ok(h.priceUsd) ? `about ${feeUsd(h.feePerTxn * h.priceUsd)} a transaction` : 'next to nothing a transaction'}, and already signs with post-quantum Falcon on mainnet. Every number here is counted straight from the chain.</p>
 <div class="cta"><a class="btn primary" href="quantum/index.html">See post-quantum Algorand live <span aria-hidden="true">→</span></a><a class="btn" href="validation/index.html">What validators earn</a></div>
 <div class="bigstats">
@@ -1605,6 +1605,29 @@ ${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChar
 
 // Compare: what a payment costs and how long it takes, on Algorand and next to other chains and the banks.
 const sayTime = (sec) => (sec < 60 ? `${sec < 10 ? n1(sec) : n0(Math.round(sec))} seconds` : sec < 3600 ? `${n0(Math.round(sec / 60))} minutes` : `${n0(Math.round(sec / 3600))} ${Math.round(sec / 3600) === 1 ? 'hour' : 'hours'}`);
+// Checked by hand, not collected: change PQ_CHECKED with any cell. Dates are targets. Cells: Algorand, Bitcoin, Ethereum, Solana.
+const PQ_CHECKED = 'Dec 23, 2026';
+const PQ_PIECES = [
+  ['Post-quantum accounts', 'Live', 'Proposal', 'Planned, Q1 2027', 'Planned, Feb 2027'],
+  ['Switch scheme, keep address', 'Live', 'No', 'Planned', 'Planned'],
+  ['History proofs', 'Live', 'None found', 'None found', 'None found'],
+  ['Block approval (votes)', 'Planned, by end 2027', 'No votes (mining)', 'Planned, 2027', 'Planned, end 2027'],
+  ['Picking who makes blocks', 'Research', 'Mining, no signatures', 'Proposal', 'None found'],
+];
+const PQ_PIECE_SOURCES = [
+  ['Algorand', 'https://algorand.co/blog/algorand-foundation-announces-post-quantum-security-roadmap-targets-broad-quantum-resilience-by-2027'],
+  ['Bitcoin', 'https://defillama.com/quantum-readiness/bitcoin'],
+  ['Ethereum', 'https://pq.ethereum.org/plan/'],
+  ['Solana', 'https://solana.com/news/solana-is-going-post-quantum'],
+];
+function pqPieces() {
+  const cell = (k) => (row) => (row[k] === 'Live' ? '<strong>Live</strong>' : esc(row[k]));
+  const columns = [{ key: 0, label: 'Piece', html: cell(0), sort: (row) => row[0] }, ...['Algorand', 'Bitcoin', 'Ethereum', 'Solana'].map((label, i) => ({ key: i + 1, label, html: cell(i + 1), sort: (row) => row[i + 1] }))];
+  return `<h2>Post-quantum, piece by piece</h2>
+<p class="muted">Checked ${PQ_CHECKED}. Dates are targets.</p>
+${table('compare-pq', columns, PQ_PIECES)}
+<p class="muted">Not shown: connections between nodes.</p>`;
+}
 function comparePage({ c, meta }) {
   const algo = c.chains.find((x) => x.id === 'algorand');
   const others = c.chains.filter((x) => x.id !== 'algorand');
@@ -1638,12 +1661,14 @@ function comparePage({ c, meta }) {
 ${pageHero('COMPARE · QUANTUM-SAFE, FAST, CHEAP', 'Compare', 'Post-quantum safety, cost and time to final, on Algorand next to the other big chains, and the cost against the banks.', stats)}
 <h2>Chains</h2>
 ${table('compare-chains', columns, c.chains, { sorted: { key: 'pq', dir: 'ascending' } })}
+${pqPieces()}
 ${c.corridors.length ? `<h2>Banks and apps</h2>
 ${table('compare-banks', cCols, c.corridors, { sorted: { key: 'low', dir: 'ascending' } })}
 ` : ''}
 ${howFold(`<p>${onlyLive ? `Algorand is the one chain here with post-quantum accounts live on mainnet: ${feeUsd(algo.feeUsd)} a payment, final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}.` : `A quantum-safe payment on Algorand costs ${feeUsd(algo.feeUsd)} and is final in ${algo.finalSeconds ? sayTime(algo.finalSeconds) : 'one block'}.`}</p>
 ${c.chains.some((x) => x.pq) ? `<p>Post-quantum status from <a href="${PQ_SOURCE_URL}" rel="noopener">DefiLlama's Quantum Readiness table</a>${c.pqAsOf ? `, as of ${utc(c.pqAsOf).slice(0, 10)}` : ''}.</p>` : ''}
 ${c.corridors.length ? `<p>Fees and exchange-rate margin together, from Wise's public comparison of ${n0(Math.max(...c.corridors.map((x) => x.providers)))} banks and transfer apps. Moving money into and out of USDC costs something at each end, so the fair comparison with these figures is the network fee: ${feeUsd(algo.feeUsd)}.</p>` : ''}
+<p>The piece-by-piece table is checked by hand against ${joinAnd(PQ_PIECE_SOURCES.map(([n, u]) => `<a href="${u}" rel="noopener">${n}'s</a>`))} published pages. History proofs are signed records of the chain that other systems can check.</p>
 <p>How each figure is made is on <a href="../methodology/index.html">Method</a>.</p>`)}
 <p class="downloads">Download: <a href="../data/compare.json">JSON</a></p>`;
   return page({ title: 'Compare · ALGO Tables', description: 'What a payment costs and how long it takes on Algorand, Bitcoin, Ethereum and Solana, and what banks and transfer apps charge to send money abroad.', depth: 1, active: 'Compare', body, meta });

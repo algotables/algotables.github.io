@@ -1152,6 +1152,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
     const cmpHtml = await readFile(`${dir}/site/compare/index.html`, 'utf8');
     const cmpJson = JSON.parse(await readFile(`${dir}/site/data/compare.json`, 'utf8'));
     assert(cmpHtml.includes('<h1>Compare</h1>') && cmpHtml.includes('Bitcoin') && cmpHtml.includes('Solana') && cmpHtml.includes('$0.0003') && cmpHtml.includes('Live on mainnet') && cmpHtml.includes('Only one') && cmpHtml.includes('BIPs drafted &lt;i&gt;') && cmpHtml.includes('cheaper') && cmpHtml.includes('Sending $500 to') && cmpJson.chains.length === 4 && cmpHtml.includes('href="../methodology/"'), 'the Compare page renders');
+    assert(cmpHtml.includes('Post-quantum, piece by piece') && cmpHtml.includes('Not shown: connections between nodes.'), 'compare shows the post-quantum pieces and says what is left out');
     const dh = await readFile(`${dir}/site/defi/index.html`, 'utf8');
     const dj = JSON.parse(await readFile(`${dir}/site/data/defi.json`, 'utf8'));
     assert(dh.includes('<h1>DeFi</h1>') && dh.includes('Folks Finance Lending') && dh.includes('href="https://pact.fi"') && dh.includes('#90') && dh.includes('aria-current="page">DeFi') && dj.protocols.length === 10 && dj.tvl > 0 && !/DefiLlama/.test(dh) && defiFixture.pools[0].name === 'TinymanPool2.0 HAY-ALGO' && defiFixture.pools[1].dex === 'Pact' && dj.tvlGrowth.d30 > 0, 'the DeFi page lists protocols and the value locked, counted from the protocols');
