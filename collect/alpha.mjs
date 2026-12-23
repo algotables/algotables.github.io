@@ -31,7 +31,8 @@ export function compactMarket(m, nowSec) {
     title,
     slug: String(m.slug),
     end: Math.round(ends) || null,
-    vol: Math.round(num(m.volume)),
+    // A market with several options often lists volume only on each option; Alpha's own page shows their total.
+    vol: Math.round(num(m.volume) || opts.reduce((t, o) => t + num(o.volume), 0)),
     // Raw order-book fields kept as Alpha lists them (best qualified Yes and No bids, midpoint, liquidity near it); units are read off a sample before any is shown.
     vol24: Math.round(num(m.twentyFourHrVolume)),
     fee: m.feeBasePercent ?? null,
@@ -44,7 +45,7 @@ export function compactMarket(m, nowSec) {
 
 export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   if (!key) return 'no key';
-  if (A.at && A.v === 4 && A.shape && nowSec - A.at < EVERY && A.markets?.length) return `fresh${A.shape}`;
+  if (A.at && A.v === 5 && A.shape && nowSec - A.at < EVERY && A.markets?.length) return `fresh${A.shape}`;
   const headers = { 'x-api-key': key };
   const out = [];
   let cursor;
@@ -63,7 +64,7 @@ export async function refreshAlpha(A, nowSec, key = process.env.ALPHA_API_KEY) {
   const smp = out.find((m) => m.options.length > 1 && m.options.some((o) => o.yb != null)) ?? out[0];
   shape += ` | sample: ${JSON.stringify({ t: smp.title.slice(0, 40), vol: smp.vol, vol24: smp.vol24, fee: smp.fee, o: smp.options.slice(0, 3) })}`;
   A.shape = shape || ' ';
-  A.v = 4;
+  A.v = 5;
   A.at = nowSec;
   return `${out.length} markets${shape}`;
 }

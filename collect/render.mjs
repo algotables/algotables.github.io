@@ -2036,7 +2036,6 @@ function predictionPage({ x, meta }) {
   const tiles = [
     tile('USDC in it', `$${n0(x.usd)}`, 'held by the market, from the chain'),
     x.vol > 0 ? tile('Traded', `$${n0(x.vol)}`, "Alpha Arcade's figure") : '',
-    x.vol24 > 0 ? tile('Traded 24h', `$${n0(x.vol24)}`, "Alpha Arcade's figure") : '',
     x.end ? tile('Closes', utc(x.end).slice(0, 10)) : '',
     l ? tile('Leading', pct(l.p, 0), l.label) : '',
   ].join('');
