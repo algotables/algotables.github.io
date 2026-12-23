@@ -408,6 +408,7 @@ export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop
       info: e
         ? {
             asOf: e.at,
+            holdersAt: e.hs ?? null,
             deleted: e.gone,
             decimals: e.d,
             total: e.t,

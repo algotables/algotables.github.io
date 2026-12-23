@@ -28,6 +28,7 @@ import { emptyTokenFlows, refreshTokenFlows, tokenFlowAccounts, buildTokenFlows 
 import { emptyPositions, refreshPositions } from './positions.mjs';
 import { emptyHayAssets, refreshHayAssets, buildHayAssets } from './hayassets.mjs';
 import { emptyHayLinks, refreshHayLinks, buildHayLinks, hayBudget } from './haylinks.mjs';
+import { emptyHayHolders, refreshHayHolders, HAY_HOLDER_TOKENS } from './hayholders.mjs';
 import { emptyHolders, refreshHolders, buildHolders } from './holders.mjs';
 import { emptyGovernance, refreshGovernance, recentVoters, buildGovernance } from './governance.mjs';
 import { emptyHayStake, refreshHayStake, buildHayStake, emptyAlphaStakers, refreshAlphaStakers, buildAlphaStakers } from './haystake.mjs';
@@ -115,6 +116,7 @@ const Ha = (await readState(`${STATE}/hayassets.json.gz`, null)) ?? emptyHayAsse
 const Hl = (await readState(`${STATE}/haylinks.json.gz`, null)) ?? emptyHayLinks();
 loadCooldowns(await readState(`${STATE}/cooldowns.json.gz`, {}));
 loadUsage(await readState(`${STATE}/hostuse.json.gz`, null));
+const Hh = (await readState(`${STATE}/hayholders.json.gz`, null)) ?? emptyHayHolders();
 const hayBud = hayBudget(Hl, () => budget.hosts['api.hay.app'] ?? 0, nowSec); // markets, pages, assets and links share one daily allowance
 const Hp = (await readState(`${STATE}/poolholders.json.gz`, null)) ?? emptyHolders();
 const Hk = (await readState(`${STATE}/haystake.json.gz`, null)) ?? emptyHayStake();
@@ -217,6 +219,8 @@ const tokensChecked = await step('token checks', () => {
   return 'ok';
 });
 if (!tokensChecked) T = (await readState(`${STATE}/tokens.json.gz`, null)) ?? emptyTokens();
+// The 100 busiest tokens' largest holders, renewed daily from Haystack within its shared daily allowance.
+await step('haystack holders', () => refreshHayHolders(Hh, T, (board?.windows['7d']?.rows ?? []).slice(0, HAY_HOLDER_TOKENS).map((r) => r.id), nowSec, undefined, Math.min(3, hayBud.room())));
 const tokens = buildTokens(T, today);
 if (tokens) await step('haystack pages', () => hayBud.room() < 6 ? 'Haystack pages: waiting for room in today\'s allowance' : refreshHaystackPages(Df, tokens.pages.map((p) => p.id), nowSec));
 if (tokens) await step('haystack assets', () => refreshHayAssets(Ha, [...new Set([...tokens.pages.map((p) => p.id), ...Object.values(tokens.windows).flatMap((W) => W.rows.slice(0, 500).map((t) => t.id))])], nowSec, undefined, Math.min(15, Math.floor(hayBud.room() / 2))));
@@ -376,6 +380,7 @@ await writeOut(`${STATE}/tokenflows.json.gz`, Tf);
 await writeOut(`${STATE}/positions.json.gz`, Pn);
 await writeOut(`${STATE}/hayassets.json.gz`, Ha);
 await writeOut(`${STATE}/haylinks.json.gz`, Hl);
+await writeOut(`${STATE}/hayholders.json.gz`, Hh);
 await writeOut(`${STATE}/cooldowns.json.gz`, cooldownsNow());
 await writeOut(`${STATE}/hostuse.json.gz`, usageNow());
 await writeOut(`${STATE}/poolholders.json.gz`, Hp);
