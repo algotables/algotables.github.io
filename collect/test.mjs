@@ -1501,6 +1501,16 @@ console.log('all checks passed; output in', dir);
   assert(about.includes('Where the numbers come from') && about.includes('href="../methodology/"') && wl.includes('id="watchlist-out"') && about.includes('href="../about/"'), 'the About and Watchlist pages exist and the footer links About');
 }
 
+// Status lists every capped service, including ones not called since the count restarted.
+{
+  const { DAILY_CAP, loadUsage, usageRows } = await import('./lib.mjs');
+  loadUsage({ day: new Date().toISOString().slice(0, 10), hosts: { 'api.wise.com': 4 } });
+  const rows = usageRows();
+  assert(rows.length === Object.keys(DAILY_CAP).length, 'status lists every capped service');
+  assert(rows[0].host === 'api.wise.com' && rows[0].used === 4 && rows[1].used === 0, 'the called one leads and the rest show 0');
+  loadUsage(null);
+}
+
 // Every outside host the collector calls must have a deliberate daily ceiling (DAILY_CAP in lib.mjs); a new host fails here until one is set.
 {
   const { DAILY_CAP } = await import('./lib.mjs');

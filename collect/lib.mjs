@@ -72,7 +72,8 @@ const DEFAULT_CAP = 1000;
 let used = { day: null, hosts: {} };
 export const loadUsage = (o) => { const day = new Date().toISOString().slice(0, 10); used = o?.day === day ? { day, hosts: { ...o.hosts } } : { day, hosts: {} }; };
 export const usageNow = () => used;
-export const usageRows = () => Object.entries(used.hosts).map(([host, n]) => ({ host, used: n, cap: DAILY_CAP[host] ?? DEFAULT_CAP })).sort((a, b) => b.used / b.cap - a.used / a.cap);
+// Every service with a ceiling is listed, called yet today or not, so none seems to vanish when the count restarts at 00:00 UTC.
+export const usageRows = () => [...new Set([...Object.keys(DAILY_CAP), ...Object.keys(used.hosts)])].map((host) => ({ host, used: used.hosts[host] ?? 0, cap: DAILY_CAP[host] ?? DEFAULT_CAP })).sort((a, b) => b.used / b.cap - a.used / a.cap || a.host.localeCompare(b.host));
 export const cooldownsNow = () => Object.fromEntries([...coolingUntil].filter(([, t]) => t > Date.now()));
 const isNodelyHost = (h) => h.endsWith('.nodely.dev') || h.endsWith('.nodely.io');
 const hostKey = (url) => { const h = new URL(url).hostname; return isNodelyHost(h) ? 'nodely.dev' : h; };
