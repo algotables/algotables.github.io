@@ -37,7 +37,7 @@ import { emptyBurnPools, refreshBurnPools, buildBurnPools } from './burnpools.mj
 import { emptyDexPrices, refreshDexPrices, mergedPrices, portfolioData } from './dexprices.mjs';
 import { emptyBurnList, refreshBurnList, buildBurnList, recordBurnDay, poolsComplete } from './burnlist.mjs';
 import { emptyQuantum, refreshQuantum, buildQuantum, PQ_START_ROUND } from './quantum.mjs';
-import { emptyLending, refreshLending, refreshStables, buildLending, refreshAssetNames } from './lending.mjs';
+import { emptyLending, refreshLending, refreshStables, buildLending, refreshAssetNames, lockedInLending } from './lending.mjs';
 import { verify } from './verify.mjs';
 
 const OUT = process.argv[2] || 'out';
@@ -286,7 +286,8 @@ const defi = buildDefi(Df, Mk, {
   reti: reti?.summary?.staked && price.usd ? reti.summary.staked * price.usd : null,
   xalgo: ways.rows.find((r) => r.key === 'xalgo')?.staked && price.usd ? ways.rows.find((r) => r.key === 'xalgo').staked * price.usd : null,
   talgo: ways.rows.find((r) => r.key === 'talgo')?.staked && price.usd ? ways.rows.find((r) => r.key === 'talgo').staked * price.usd : null,
-  folks: lending?.totals ? lending.totals.deposits - lending.totals.borrowed : null,
+  // xALGO and tALGO lent out on Folks Finance are already in the staked figures above, so they aren't counted again.
+  folks: lockedInLending(lending, [ways.rows.find((r) => r.key === 'xalgo')?.staked && 1134696561, ways.rows.find((r) => r.key === 'talgo')?.staked && 2537013734].filter(Boolean)),
   usdc: lending?.stables?.total ?? null,
   algoUsd: price.usd ?? null,
 });

@@ -674,7 +674,7 @@ assert(Object.keys(pqFixture).length === 4 && pqFixture.algorand.live === 'nativ
 const compareFixture = buildCompare({ at: nowSec, quotesAt: nowSec, pq: pqFixture, pqAt: nowSec, btc: { satPerVb: 2 }, eth: { gasWei: 50_000_000 }, quotes: { 'USD-EUR': [{ name: 'A', cost: 3 }, { name: 'B', cost: 9.5 }, { name: 'C', cost: 28 }] } }, { rows: [{ id: 'algorand', price: 0.1 }, { id: 'bitcoin', price: 100000 }, { id: 'ethereum', price: 3000 }, { id: 'solana', price: 150 }] }, 2.8);
 assert(compareFixture.chains.length === 4 && Math.abs(compareFixture.chains[0].feeUsd - 0.0003) < 1e-12 && Math.abs(compareFixture.chains[1].feeUsd - 0.282) < 1e-9 && compareFixture.chains[0].pq.live === 'native' && compareFixture.corridors[0].low === 3 && compareFixture.corridors[0].high === 28, 'the comparison prices each chain');
 assert(totalCost({ receivedAmount: 450 }, 0.9) === 0 && Math.abs(totalCost({ receivedAmount: 440 }, 0.9) - 11.111111) < 1e-5 && buildCompare({ at: nowSec }, { rows: [] }, 2.8) === null, 'the comparison measures what is lost against the mid-market rate and needs a price');
-const defiFixture = buildDefi({ at: nowSec, alpha: { usd: 170000 }, tiny: { usd: 4e6, top: [{ id: 3196439049, name: 'TinymanPool2.0 HAY-ALGO', usd: 123456 }] }, tardly: { algo: 700000 }, pact: { usd: 9e6, top: [{ id: 1073557313, name: 'ALGO/USDC PACT LP Token', usd: 48555 }] }, hay: { staked: 21e6, price: 0.01 }, myth: { algo: 600000 }, history: DEFI_SERIES(50e6, 1e5) }, { coins: [{ id: 'algorand', price: 0.1, cap: 1e9, rank: 90 }] }, { reti: 70e6, xalgo: 22e6, talgo: 3e6, folks: 21e6, usdc: 99e6 });
+const defiFixture = buildDefi({ at: nowSec, alpha: { usd: 170000 }, tiny: { usd: 4e6, top: [{ id: 3196439049, name: 'TinymanPool2.0 HAY-ALGO', usd: 123456 }] }, tardly: { algo: 700000 }, pact: { usd: 9e6, top: [{ id: 1073557313, name: 'ALGO/USDC PACT LP Token', usd: 48555 }] }, hay: { staked: 21e6, price: 0.01 }, myth: { algo: 600000 }, counting: 2, history: DEFI_SERIES(50e6, 1e5) }, { coins: [{ id: 'algorand', price: 0.1, cap: 1e9, rank: 90 }] }, { reti: 70e6, xalgo: 22e6, talgo: 3e6, folks: 21e6, usdc: 99e6 });
 {
   assert(appAddress(1002541853) === 'XSKED5VKZZCSYNDWXZJI65JM2HP7HZFJWCOBIMOONKHTK5UVKENBNVDEYM' && defiFixture.protocols.length === 10 && defiFixture.protocolCount === 9 && defiFixture.tvl === 70e6 + 22e6 + 3e6 + 21e6 + 9e6 + 4e6 + 170000 + 210000 + 60000 && defiFixture.protocols.find((x) => x.name === 'Tardly').tvl === 70000 && defiFixture.protocols.find((x) => x.name === 'Haystack Staking').tvl === 210000, 'the DeFi total is the sum of rows each read from the protocol itself');
   const partial = buildDefi({ at: nowSec, pact: null, hay: null, myth: null, history: [] }, { coins: [] }, { reti: 5e6, xalgo: null, folks: null });
@@ -1505,6 +1505,17 @@ console.log('all checks passed; output in', dir);
 {
   const [js, css] = await Promise.all(['app.js', 'style.css'].map((f) => readFile(new URL(`./assets/${f}`, import.meta.url), 'utf8')));
   assert(js.includes('window.headPinReady') && css.includes('.card:not(.fits):not(.scroll) { max-height: none; }'), 'wide tables pin their headings on phones');
+}
+
+// DeFi counts each ALGO once, and starts its daily series again when what is counted changes.
+{
+  const { lockedInLending } = await import('./lending.mjs');
+  const { recordDefiDay, COUNTING } = await import('./defi.mjs');
+  const L = { totals: {}, rows: [{ id: 0, depositsUsd: 100, borrowedUsd: 40 }, { id: 1134696561, depositsUsd: 50, borrowedUsd: 1 }] };
+  assert(lockedInLending(L, [1134696561]) === 60 && lockedInLending(L) === 109 && lockedInLending(null) === null, 'a staking token lent out is not counted again');
+  const D = { history: [{ day: '2026-01-01', value: 9 }] };
+  recordDefiDay(D, { tvl: 7 }, '2026-01-02');
+  assert(D.history.length === 1 && D.history[0].value === 7 && D.earlier.length === 1 && D.counting === COUNTING, 'old readings are set aside');
 }
 
 // Status lists every capped service, including ones not called since the count restarted.

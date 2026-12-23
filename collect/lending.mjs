@@ -75,6 +75,12 @@ export function buildStables(G, rows = []) {
   return { asOf: S.at, coins, total: coins.reduce((t, c) => t + c.supply, 0), history };
 }
 
+// What the lending pools hold that isn't already counted elsewhere: deposits less borrowing, without the liquid staking
+// tokens whose ALGO is counted as staked (their asset IDs are given).
+export const lockedInLending = (lending, counted = []) => (lending?.totals
+  ? lending.rows.filter((r) => !counted.includes(r.id)).reduce((sum, r) => sum + (r.depositsUsd ?? 0) - (r.borrowedUsd ?? 0), 0)
+  : null);
+
 // A pool app's totals from its global state ({ key hex: value hex }).
 export function readPool(state) {
   const co = typeof state[KEY.co] === 'string' ? parseInt(state[KEY.co].slice(0, 2), 16) : 0;

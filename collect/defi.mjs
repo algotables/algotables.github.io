@@ -232,7 +232,9 @@ async function pactTotal() {
     const j = await getJSON(`${PACT}?limit=500&offset=${offset}`);
     const page = j.results ?? [];
     if (!page.length) break;
-    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { total += Number(p.tvl_usd); list.push([p.on_chain_address, Number(p.primary_asset?.on_chain_id), Number(p.secondary_asset?.on_chain_id), Math.round(Number(p.tvl_usd))]); for (const a of [p.primary_asset, p.secondary_asset]) if (a?.unit_name) units[a.on_chain_id] = a.unit_name; if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.primary_asset?.unit_name && p.secondary_asset?.unit_name ? `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name} Pact ${p.pool_type === 'STBL' ? 'stable ' : p.pool_type === 'CLAMM' ? 'concentrated ' : ''}pool` : (p.pool_asset.name ?? null), usd: Math.round(Number(p.tvl_usd)) }); }
+    // Retired pools still hold money on chain, so they count as locked; they just aren't listed or linked anywhere.
+    for (const p of page) if (Number(p.tvl_usd) > 0) total += Number(p.tvl_usd);
+    for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) > 0) { list.push([p.on_chain_address, Number(p.primary_asset?.on_chain_id), Number(p.secondary_asset?.on_chain_id), Math.round(Number(p.tvl_usd))]); for (const a of [p.primary_asset, p.secondary_asset]) if (a?.unit_name) units[a.on_chain_id] = a.unit_name; if (p.pool_asset?.id) each.push({ id: Number(p.pool_asset.id), name: p.primary_asset?.unit_name && p.secondary_asset?.unit_name ? `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name} Pact ${p.pool_type === 'STBL' ? 'stable ' : p.pool_type === 'CLAMM' ? 'concentrated ' : ''}pool` : (p.pool_asset.name ?? null), usd: Math.round(Number(p.tvl_usd)) }); }
     for (const p of page) if (!p.is_deprecated && Number(p.tvl_usd) >= 5_000 && p.primary_asset?.unit_name && p.secondary_asset?.unit_name) fees.push({ type: p.pool_type, addr: p.on_chain_address, pid: String(p.on_chain_id), name: `${p.primary_asset.unit_name}/${p.secondary_asset.unit_name}`, usd: Math.round(Number(p.tvl_usd)), fees7: Number(p.fee_usd_7d), vol7: Math.round(Number(p.volume_7d) || 0) });
     seen += page.length;
     count = Number(j.count) || seen;
@@ -337,7 +339,7 @@ export function buildDefi(D, markets, own = {}) {
   ].filter((x) => x.tvl > 0).map((x) => ({ ...x, tvl: Math.round(x.tvl) })).sort((a, b) => b.tvl - a.tvl);
   if (!rows.length) return null;
   const tvl = rows.filter((x) => !x.inside).reduce((s, x) => s + x.tvl, 0);
-  const history = [...(D.history ?? [])];
+  const history = [...(D.counting === COUNTING ? D.history ?? [] : [])];
   const growth = (days) => {
     const last = history.at(-1);
     if (!last) return null;
@@ -358,8 +360,12 @@ export function buildDefi(D, markets, own = {}) {
 }
 
 // One reading of the headline a day, kept so the chart can grow.
+// 2: retired Pact pools count, and liquid staking tokens lent on Folks Finance are no longer counted twice (Dec 23, 2026).
+export const COUNTING = 2;
 export function recordDefiDay(D, defi, today) {
   if (!defi?.tvl) return;
+  // Readings from before a change in what is counted can't be compared with later ones: they are set aside, not charted.
+  if (D.counting !== COUNTING) { D.earlier = D.history ?? []; D.history = []; D.counting = COUNTING; }
   D.history ??= [];
   const last = D.history.at(-1);
   if (last?.day === today) last.value = defi.tvl; else D.history.push({ day: today, value: defi.tvl });
