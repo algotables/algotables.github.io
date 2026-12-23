@@ -1150,7 +1150,7 @@ applyAppRoot(AZ, appl(at(today, '00:10'), pad('AAA'), 600));
     assert(bldHtml.includes('<h1>Builders</h1>') && bldHtml.includes('85') && bldHtml.includes('algorand/js-algorand-sdk') && bldHtml.includes('SDK &lt;b&gt;') && bldHtml.includes('TxnLab') && !bldHtml.includes('algorand/old'), 'the Builders page renders and escapes');
     const cmpHtml = await readFile(`${dir}/site/compare/index.html`, 'utf8');
     const cmpJson = JSON.parse(await readFile(`${dir}/site/data/compare.json`, 'utf8'));
-    assert(cmpHtml.includes('<h1>Compare</h1>') && cmpHtml.includes('Bitcoin') && cmpHtml.includes('Solana') && cmpHtml.includes('$0.0003') && cmpHtml.includes('class="pq pq-live"') && cmpHtml.includes('Only one') && !cmpHtml.includes('3 of 5') && !/DefiLlama/.test(cmpHtml) && cmpHtml.includes('cheaper') && cmpHtml.includes('Sending $500 to') && cmpJson.chains.length === 4 && cmpHtml.includes('href="../methodology/"'), 'the Compare page renders');
+    assert(cmpHtml.includes('<h1>Compare</h1>') && cmpHtml.includes('Bitcoin') && cmpHtml.includes('Solana') && cmpHtml.includes('$0.0003') && cmpHtml.includes('class="pq pq-live"') && cmpHtml.includes('Leading the way') && !cmpHtml.includes('3 of 5') && !/DefiLlama/.test(cmpHtml) && cmpHtml.includes('cheaper') && cmpHtml.includes('Sending $500 to') && cmpJson.chains.length === 4 && cmpHtml.includes('href="../methodology/"'), 'the Compare page renders');
     assert(cmpHtml.includes('Post-quantum, piece by piece') && cmpHtml.includes("Connections between nodes aren't part of this table"), 'compare shows the post-quantum pieces and says what is left out');
     const dh = await readFile(`${dir}/site/defi/index.html`, 'utf8');
     const dj = JSON.parse(await readFile(`${dir}/site/data/defi.json`, 'utf8'));

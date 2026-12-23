@@ -1613,8 +1613,8 @@ function comparePage({ c, meta }) {
   const [mine, ...rest] = piecesLive(pq);
   const checked = new Date(`${pq.checked}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   const stats = [
-    // The headline claim stands only while no other chain here has anything live.
-    rest.every((x) => !x.live) ? ['Only one', 'With post-quantum accounts live today', `of ${joinAnd(pq.chains)}`] : ['Live', 'Post-quantum accounts, today', 'on Algorand\'s main network'],
+    // The headline claim stands only while Algorand has more pieces live than every other chain here.
+    rest.every((x) => x.live < mine.live) ? ['Leading the way', 'Post-quantum security', `among ${joinAnd(pq.chains)}`] : ['Live', 'Post-quantum accounts, today', 'on Algorand\'s main network'],
     [feeUsd(algo.feeUsd), 'To send, signed post-quantum', `${n4(algo.fee)} ALGO with Falcon-1024`],
     [algo.finalSeconds ? `${n1(algo.finalSeconds)} s` : '—', 'Until final', 'every block is final the moment it lands'],
     [eur ? `${feeUsd(algo.feeUsd)} vs $${n1(eur.low)}+` : '—', `To send $${n0(eur?.send ?? 500)} abroad`, eur ? 'network fee on Algorand, against the cheapest bank or app today' : ''],
