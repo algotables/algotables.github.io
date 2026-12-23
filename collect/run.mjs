@@ -15,7 +15,6 @@ import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyCross, refreshCross, buildCross } from './crosscheck.mjs';
 import { buildYield } from './yield.mjs';
-import { probeHayHolders } from './probe.mjs';
 import { emptyLofty, refreshLofty, buildLofty } from './lofty.mjs';
 import { emptyZillo, refreshZillo } from './zillo.mjs';
 import { emptyAlpha, refreshAlpha, buildAlphaRewards } from './alpha.mjs';
@@ -172,7 +171,6 @@ await step('token flow names', () => refreshNames(Tf.names, tokenFlowAccounts(Tf
 await step('burn address tokens', () => refreshBurnList(Bl, nowSec, 45_000));
 await step('burn address pools', () => refreshBurnPools(Bp, Bl, nowSec, 45_000));
 await step('daily holder lists', () => refreshDailyPages(T, nowSec, 60_000));
-await step('probe', () => probeHayHolders(T));
 await step('governance', () => refreshGovernance(Gv, nowSec, 60_000));
 await step('voter names', () => refreshNames(Gv.names, recentVoters(Gv), nowSec, 10, 60_000));
 await step('folks loans', () => refreshPositions(Pn, nowSec, 60_000));
