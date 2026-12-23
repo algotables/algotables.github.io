@@ -12,7 +12,8 @@ const FULL = 100; // a shorter answer is every holder there is
 export const emptyHayHolders = () => ({ tried: {}, refusedAt: null });
 
 // Puts Haystack's list into a token's entry. Staked tokens are taken back out: the chain shows them in the staking contract.
-export function mergeHolders(e, rows, nowSec) {
+export function mergeHolders(entry, rows, nowSec) {
+  const e = { ...entry, names: { ...entry.names } }; // worked on a copy: a list that doesn't add up is not kept
   const scale = 10 ** e.d;
   const raw = (v) => Math.round(v * scale);
   const listed = rows.filter((r) => typeof r?.address === 'string' && r.address.length === 58 && !r.unissued && Number.isFinite(r.amount));
@@ -25,9 +26,11 @@ export function mergeHolders(e, rows, nowSec) {
   const tail = whole ? [] : old.filter(([a, n]) => !seen.has(a) && n <= floor);
   const all = [...fresh, ...tail].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const find = (a) => fresh.find(([x]) => x === a)?.[1];
+  const [hadRes, hadBurn] = [e.res ?? 0, e.burn ?? 0];
   if (e.r && find(e.r) != null) e.res = find(e.r);
   if (find(BURN) != null) e.burn = find(BURN);
-  if (Number.isSafeInteger(e.t)) e.circ = Math.max(0, e.t - (e.res ?? 0) - (e.r === BURN ? 0 : e.burn ?? 0));
+  // By what left or entered the reserve and the burn address: this also holds for supplies too large to subtract exactly.
+  e.circ = Math.max(0, e.circ + (hadRes - (e.res ?? 0)) + (e.r === BURN ? 0 : hadBurn - (e.burn ?? 0)));
   const others = all.filter(([a]) => a !== e.r && a !== BURN);
   const threshold = Math.floor(e.circ / 1000);
   // The count over 0.1% is exact only when the list reaches down past that line.
@@ -39,7 +42,9 @@ export function mergeHolders(e, rows, nowSec) {
   e.top = others.slice(0, 10);
   if (e.deep) e.deep = others.slice(0, Math.max(FULL, e.deep.length));
   for (const r of listed) if (typeof r.nfd === 'string' && /^[a-z0-9.-]+\.algo$/i.test(r.nfd)) (e.names ??= {})[r.address] = r.nfd;
+  if (e.aboveSum > e.circ * 1.01 + 1) return false;
   e.hs = nowSec;
+  Object.assign(entry, e);
   return true;
 }
 
