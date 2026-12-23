@@ -2559,6 +2559,30 @@ var watchHead = (() => {
   return watch;
 })();
 
+// On a phone, CSS can't pin the headings of a table that also scrolls sideways, so they are moved down as the page passes it.
+(() => {
+  if (window.headPinReady) return;
+  window.headPinReady = true;
+  const phone = matchMedia('(max-width: 760px)');
+  const pin = () => {
+    for (const card of document.querySelectorAll('.card:not(.scroll)')) {
+      const table = card.querySelector('table');
+      const head = table?.tHead;
+      if (!head) continue;
+      let by = 0;
+      if (phone.matches && !card.classList.contains('fits')) {
+        const top = table.getBoundingClientRect().top;
+        by = Math.round(Math.max(0, Math.min(-top, table.offsetHeight - head.offsetHeight * 2)));
+      }
+      if (by === Number(head.dataset.by ?? 0)) continue;
+      head.dataset.by = by;
+      for (const th of head.querySelectorAll('th')) th.style.transform = by ? `translateY(${by}px)` : '';
+    }
+  };
+  addEventListener('scroll', pin, { passive: true });
+  addEventListener('resize', pin);
+})();
+
 // Charts tell their numbers on hover with a mouse. A touchscreen has no hover, so there a tap on a column or point shows the same text.
 (() => {
   if (window.chartTipReady) return;

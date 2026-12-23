@@ -558,6 +558,8 @@ a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
 @media (max-width: 760px) {
   .top { position: relative; z-index: 40; backdrop-filter: none; -webkit-backdrop-filter: none; background: transparent; }
   .card.fits thead th { top: 0; }
+  /* A table wider than the screen scrolls sideways only; the page scrolls it vertically and app.js keeps its headings at the top. */
+  .card:not(.fits):not(.scroll) { max-height: none; }
   .buy.small { min-width: 0; padding: 6px 12px; font-size: 0.8rem; }
   .buy.small .rest { display: none; }
   .hero .kicker { font-size: 0.6rem; letter-spacing: 0.04em; padding: 6px 10px; max-width: 100%; box-sizing: border-box; white-space: nowrap; }

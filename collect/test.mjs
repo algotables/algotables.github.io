@@ -1520,6 +1520,12 @@ console.log('all checks passed; output in', dir);
   assert(await refreshHayHolders({ tried: {} }, { pages: {} }, [1], 500, '') === 'no key', 'no key, no request');
 }
 
+// Phones: a table wider than the screen still keeps its headings in view.
+{
+  const [js, css] = await Promise.all(['app.js', 'style.css'].map((f) => readFile(new URL(`./assets/${f}`, import.meta.url), 'utf8')));
+  assert(js.includes('window.headPinReady') && css.includes('.card:not(.fits):not(.scroll) { max-height: none; }'), 'wide tables pin their headings on phones');
+}
+
 // Status lists every capped service, including ones not called since the count restarted.
 {
   const { DAILY_CAP, loadUsage, usageRows } = await import('./lib.mjs');
