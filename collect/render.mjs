@@ -3,7 +3,7 @@ import { withStakes, HAY_ID, HAY_STAKING_ADDRESS, ALPHA_STAKING_ADDRESS, ALPHA_I
 import { cp, writeFile, readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { writeOut, toCSV, SITE } from './lib.mjs';
+import { writeOut as writeFileOut, toCSV, SITE } from './lib.mjs';
 import { WINDOWS, PAGE_TOP, HOLDER_PAGES_TOP, BURN, DAILY_PAGES } from './tokens.mjs';
 import { PAGE_TOP as APP_PAGE_TOP, appAddress } from './apps.mjs';
 import { buildAccountPages, labelOf, MIN_CHANGE } from './accounts.mjs';
@@ -55,7 +55,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ok = (v) => v != null && Number.isFinite(v);
-const fmt = (digits) => new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+// One formatter per precision: making a new one for every number is most of what drawing a big page costs.
+const FMT = new Map();
+const fmt = (digits) => FMT.get(digits) ?? FMT.set(digits, new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 })).get(digits);
 const n0 = (v) => (ok(v) ? fmt(0).format(v) : '—');
 const n1 = (v) => (ok(v) ? fmt(1).format(v) : '—');
 const n2 = (v) => (ok(v) ? fmt(2).format(v) : '—');
@@ -3310,7 +3312,14 @@ ${table('ballots-table', [
   return page({ title: `${title} · Tinyman proposal ${x.n} · ALGO Tables`, description: `How Tinyman holders voted on proposal ${x.n}, read from the Algorand chain.`, depth: 3, active: 'Governance', body, meta });
 }
 
+// A page names its own address as it's first written: rewriting thousands of files afterwards is slow on the Pi's card.
+let siteDir = '';
+const withCanonical = (path, html) =>
+  html.includes('rel="canonical"') ? html : html.replace('<meta name="description"', `<link rel="canonical" href="${esc(`${SITE}/${path.slice(siteDir.length + 1).replace(/index\.html$/, '')}`)}">\n<meta name="description"`);
+const writeOut = (path, data) => writeFileOut(path, path.endsWith('/index.html') ? withCanonical(path, data) : data);
+
 export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks = null, poolHolders = null, hayStakes = null, alphaStakes = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, governance = null, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+  siteDir = dir;
   // Where rendering time goes: each mark names the work done since the one before it.
   const times = [];
   let last = Date.now();
