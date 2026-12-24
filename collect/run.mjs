@@ -364,7 +364,9 @@ const governance = buildGovernance(Gv, nowSec, { titles: JSON.parse(await readFi
 const poolIdx = poolIndex(Df);
 for (const [, a, b] of Object.values(poolIdx.pools)) for (const id of [a, b]) if (!poolIdx.units[id] && T.meta[id]) poolIdx.units[id] = T.meta[id].u || T.meta[id].n;
 await renderSite(`${OUT}/site`, { tokenFlows, governance, hayAssets: buildHayAssets(Ha, nowSec), hayLinks: buildHayLinks(Hl, buildHayAssets(Ha, nowSec)), poolHolders: buildHolders(Hp), hayStakes: buildHayStake(Hk), alphaStakes: buildAlphaStakers(As), lofty, predictions, yields, poolIdx, builders, compare, defi, cross, health, sb, stake, tokens, apps, meta, manifest, appIds, largest, reti, retiPools: pools, ways, flows, lending, markets, technicals, quantum, burnList, portfolio: portfolioData(Dp), folks: { at: Pn.at, owners: Pn.owners ?? {} } });
+log('pages rendered');
 try { log('share cards:', makeCards(`${OUT}/site`, cardList(), { names: CARD_NAMES })); } catch (e) { log('share cards failed:', e.message); }
+log('writing state');
 await writeOut(`${STATE}/chain.json.gz`, S);
 await writeOut(`${STATE}/samples.json.gz`, keptSamples);
 await writeOut(`${STATE}/accounts.json.gz`, accounts);
