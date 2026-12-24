@@ -3311,6 +3311,10 @@ ${table('ballots-table', [
 }
 
 export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks = null, poolHolders = null, hayStakes = null, alphaStakes = null, lofty = null, predictions = null, yields = null, poolIdx = null, builders = null, compare = null, cross = null, sb, stake, tokens, apps, meta, manifest, appIds, largest = null, reti = null, retiPools = {}, governance = null, ways = null, flows = null, lending = null, markets = null, technicals = null, quantum = null, burnList = null, portfolio = null, health = null, folks = null, defi = null }) {
+  // Where rendering time goes: each mark names the work done since the one before it.
+  const times = [];
+  let last = Date.now();
+  const mark = (label) => { times.push(`${label} ${((Date.now() - last) / 1000).toFixed(1)}s`); last = Date.now(); };
   BUILD = /^[0-9a-f]{7,40}$/.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA.slice(0, 12) : null;
   POOLS = poolIdx ?? { pools: {}, units: {}, hay: {} };
   HAYA = hayAssets?.by ?? {};
@@ -3339,6 +3343,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
   ACCOUNT_PAGES = new Set(accounts.map((a) => a.address));
   HAS_FLOWS = Boolean(flows);
   LIVE = { online: stake?.summary?.onlineStake, blockTime: sb?.headline?.blockTime, price: markets?.rows?.find((x) => x.id === 'algorand')?.price ?? null };
+  mark('preparing');
   const assets = new URL('./assets/', import.meta.url);
   await cp(assets, `${dir}/assets`, { recursive: true });
   await writeOut(`${dir}/.nojekyll`, '');
@@ -3356,6 +3361,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
     await writeOut(`${dir}/stake/reti/index.html`, retiPage({ reti, meta }));
     for (const v of reti.rows) await writeOut(`${dir}/stake/reti/${v.id}/index.html`, validatorPage({ v, reti, meta }));
   }
+  mark('main and validator pages');
   if (ways) await writeOut(`${dir}/stake/ways/index.html`, waysPage({ ways, meta }));
   for (const w of FLOW_WINDOWS) {
     if (flows) await writeOut(`${dir}/${flowPath('ALGO', w)}`, flowsPage({ f: flows.algo, w, meta }));
@@ -3377,6 +3383,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
     await writeOut(`${dir}/data/technicals.json`, { generatedAt: meta.generatedAt, source: 'Binance, Coinbase and Gate.io candles', ...rest });
     if (charts) await writeOut(`${dir}/data/technicals-charts.json`, { generatedAt: meta.generatedAt, note: 'Daily closes from t0 (a day number: days since 1970-01-01); ALGO with its 50 and 200 day averages, Bitcoin, Ethereum and Solana.', ...charts });
   }
+  mark('flows, markets, technicals');
   if (quantum) for (const w of Object.keys(quantum.windows)) await writeOut(`${dir}/${quantumPath(w)}`, quantumPage({ qm: quantum, w, meta }));
   else await writeOut(`${dir}/quantum/index.html`, quantumPendingPage({ meta }));
   await writeOut(`${dir}/bonfire/index.html`, burnList ? bonfirePage({ bl: burnList, meta }) : bonfirePendingPage({ meta }));
@@ -3404,6 +3411,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
     const pageIds = pageSet(tokens ?? { pages: [] });
     for (const x of lofty.rows) if (x.asset && !pageIds.has(x.asset)) await writeOut(`${dir}/token/${x.asset}/index.html`, propertyPage({ x, meta }));
   }
+  mark('data files and properties');
   if (predictions) {
     await writeOut(`${dir}/predictions/index.html`, predictionsPage({ p: predictions, meta }));
     for (const x of predictions.rows) await writeOut(`${dir}/prediction/${x.id}/index.html`, predictionPage({ x, meta }));
@@ -3423,6 +3431,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
   }
   if (quantum) await writeOut(`${dir}/data/quantum.json`, { generatedAt: meta.generatedAt, ...quantum });
   if (lending) await writeOut(`${dir}/data/lending.json`, { generatedAt: meta.generatedAt, ...lending });
+  mark('predictions, pools, DeFi');
   for (const a of accounts) {
     await writeOut(`${dir}/account/${a.address}/index.html`, accountPage({ a, apps, meta }));
     const { proposer, ...known } = a;
@@ -3434,6 +3443,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
     }
     await writeOut(`${dir}/data/account/${a.address}.json`, { generatedAt: meta.generatedAt, ...record });
   }
+  mark('account pages');
   BURNED = new Map((burnList?.rows ?? []).map((r) => [r[0], r]));
   if (tokens) {
     for (const w of WINDOWS) await writeOut(`${dir}/${tokenPath(w)}`, tokensPage({ tokens, w, meta }));
@@ -3444,6 +3454,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
       const days = { day: daily.map((d) => d.day), transfers: daily.map((d) => d.transfers), wallets: daily.map((d) => d.wallets), lastDayPartial: Boolean(daily.at(-1)?.partial) };
       await writeOut(`${dir}/data/token/${p.id}.json`, { generatedAt: meta.generatedAt, ...rest, daily: days });
     }
+  mark('token pages');
     // Pools a token's page lists that have no Earn row (no measured rate): a plain page each, so every pool name links.
     const pageIdsP = pageSet(tokens);
     for (const addr of POOL_LINKED) {
@@ -3469,6 +3480,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
   }
   // Liquidity token -> pool account, for the pools that have a page here: lets an account page link the pools it is in.
   await writeOut(`${dir}/data/pool-lps.json`, { generatedAt: meta.generatedAt, note: 'Liquidity token id to the pool account that issued it, for pools with a page on this site (/pool/ACCOUNT/).', pools: Object.fromEntries(Object.entries(LP_OF).filter(([, addr]) => EARN_POOLS.has(addr) || POOL_LINKED.has(addr))) });
+  mark('plain pool pages');
   if (apps) {
     for (const w of WINDOWS) await writeOut(`${dir}/${appPath(w)}`, appsPage({ apps, w, meta }));
     for (const p of apps.projectPages) {
@@ -3478,6 +3490,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
   } else {
     await writeOut(`${dir}/apps/index.html`, appsPendingPage({ meta }));
   }
+  mark('governance, app and project pages');
   await writeOut(`${dir}/methodology/index.html`, methodologyPage({ meta, cross }));
   await writeOut(`${dir}/token/live/index.html`, liveTokenPage({ meta }));
   await writeOut(`${dir}/watchlist/index.html`, watchlistPage({ meta }));
@@ -3545,7 +3558,10 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
     await writeOut(`${dir}/data/accounts.csv`, toCSV(largest.rows.map((r) => ({ ...r, what: whatText(r.what) })), ['rank', 'address', 'name', 'algo', 'share', 'status', 'eligible', 'rekeyed', 'what']));
   }
   await writeOut(`${dir}/data/manifest.json`, JSON.stringify(manifest, null, 2));
+  mark('other pages and data files');
   await addSeoFiles(dir, meta.generatedAt);
+  mark('sitemap');
+  console.log(`render times: ${times.join(', ')}`);
 }
 
 // Search-engine basics, added once every page is written: each page names its own address (so a sorted view like ?sort=...
