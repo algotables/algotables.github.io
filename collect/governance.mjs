@@ -153,6 +153,12 @@ export function farmSchedule(votes, now) {
     // Late with no new cycle on chain: say nothing rather than a date that has passed.
     if (usual > now) rows.push({ cycle: last.idx + 2, start: usual, end: usual + (last.end - last.start), state: 'Expected', earliest: days[0], latest: days.at(-1) });
   }
+  // A vote sets the farm rewards for the month after the one it opens in (Tinyman's docs, TINY farming).
+  for (const r of rows) {
+    const d = new Date(r.start * 1000);
+    r.rewardsFrom = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000;
+    r.rewardsTo = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 2, 1) / 1000;
+  }
   return rows;
 }
 
