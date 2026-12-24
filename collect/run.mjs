@@ -1,6 +1,7 @@
 // One collector run: pick up new blocks, sample the network, refresh accounts and names,
 // spend what's left on history, check everything, then render the site.
 // Usage: node collect/run.mjs <output dir>   (state lives in <dir>/state, the site in <dir>/site)
+import { windowTotals } from './activity.mjs';
 import { importOwnDays } from './own.mjs';
 import { readFile, rm, appendFile } from 'node:fs/promises';
 import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance, dailyNodelyBytes, backfillCeiling, loadCooldowns, cooldownsNow, loadUsage, usageNow, usageRows } from './lib.mjs';
@@ -201,7 +202,10 @@ const appsFirst = !tokenDaysMissing(T, today) && appDaysMissing(A, today) > 0;
 if (appsFirst) await appHistory();
 // Token days stop after four minutes or 500 MB, so the Falcon backfill and app days get the rest of the run.
 await step('token history', () => tokensBackfill(T, S.days, today, 90_000, Date.now() + 240_000, budget.bytes + 500e6));
-const board = buildTokens(T, today);
+// The window totals are the slow part, and nothing from here on changes what they add up: add them once, after old days are folded away.
+pruneTokenDays(T, today);
+const totals = T.last == null ? null : windowTotals(T, today);
+const board = buildTokens(T, today, { totals });
 await step('token names', () => refreshTokenMeta(T, leaderboardIds(board), nowSec, 150, 45_000));
 await step('token pages', () => refreshTokenPages(T, (board?.pages ?? []).map((p) => String(p.id)), nowSec, Number(process.env.TOKEN_PAGES_MAX || 40), 45_000, new Set((board?.pages ?? []).filter((p) => p.holderPages).map((p) => String(p.id)))));
 // App calls come after the cheap steps: catching up on its first days can take a whole run.
@@ -210,14 +214,14 @@ await step('app names', () => refreshAppNames(A, projectKeys(buildApps(A, today)
 if (!appsFirst) await appHistory();
 const makersFound = Object.keys(A.meta).length > makersBefore;
 pruneTracking(S, trackFrom);
-pruneTokenDays(T, today);
 // A failed token check throws away this run's token changes; everything else still publishes.
 const tokensChecked = await step('token checks', () => {
   verifyTokens(T, tokensBefore, S.days);
   return 'ok';
 });
 if (!tokensChecked) T = (await readState(`${STATE}/tokens.json.gz`, null)) ?? emptyTokens();
-const tokens = buildTokens(T, today);
+// A reload after a failed check is different data, so it gets added up afresh.
+const tokens = buildTokens(T, today, { totals: tokensChecked ? totals : null });
 if (tokens) await step('haystack pages', () => hayBud.room() < 6 ? 'Haystack pages: waiting for room in today\'s allowance' : refreshHaystackPages(Df, tokens.pages.map((p) => p.id), nowSec));
 if (tokens) await step('haystack assets', () => refreshHayAssets(Ha, [...new Set([...tokens.pages.map((p) => p.id), ...Object.values(tokens.windows).flatMap((W) => W.rows.slice(0, 500).map((t) => t.id))])], nowSec, undefined, Math.min(15, Math.floor(hayBud.room() / 2))));
 if (tokens) await step('haystack links', () => refreshHayLinks(Hl, tokens.pages.map((p) => p.id), nowSec, undefined, Math.min(10, hayBud.room())));

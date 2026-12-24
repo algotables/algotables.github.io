@@ -203,6 +203,10 @@ T.pages[100].act = { at: nowSec, days: 7, rows: { [A]: [3, 20_000, 5_000], [B]: 
 T.pages[100].deep = [[A, 500_000], [B, 400], ...Array.from({ length: 10 }, (_, i) => [pad(`HOLD${i}`), 300 - i])];
 verifyTokens(T, { fwd: null }, S.days);
 const tokens = buildTokens(T, today);
+{
+  const { windowTotals } = await import('./activity.mjs');
+  assert(JSON.stringify(buildTokens(T, today, { totals: windowTotals(T, today) })) === JSON.stringify(tokens), 'totals added up once give the same leaderboards');
+}
 const row = (w, id) => tokens.windows[w].rows.find((r) => r.id === id);
 assert(row('1h', 100).transfers === 3 && row('1h', 100).wallets === 6, `1h counts: ${JSON.stringify(row('1h', 100))}`);
 assert(row('24h', 100).transfers === 4 && row('24h', 100).wallets === 6 && row('24h', 200).transfers === 1, '24h counts');

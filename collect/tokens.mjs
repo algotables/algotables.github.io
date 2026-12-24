@@ -329,11 +329,11 @@ export function verifyTokens(T, before, chainDays) {
 // The leaderboards: for each window, every token's transfers and active wallets, busiest first.
 // 1h and 24h run up to the newest block collected; the others are whole UTC days up to yesterday.
 // Plus a page for each token in the top `pageTop` of any window: every window, and day by day.
-export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop = HOLDER_PAGES_TOP } = {}) {
+export function buildTokens(T, today, { top = 500, pageTop = PAGE_TOP, holderTop = HOLDER_PAGES_TOP, totals = null } = {}) {
   if (T.last == null) return null;
   const yesterday = addDays(today, -1);
   const out = { asOf: T.last, windows: {} };
-  const raw = Object.fromEntries(Object.entries(windowTotals(T, today)).map(([w, W]) => [w, { transfers: W.counts, wallets: W.wallets, coverage: W.coverage, extra: W.extra ?? 0 }]));
+  const raw = Object.fromEntries(Object.entries(totals ?? windowTotals(T, today)).map(([w, W]) => [w, { transfers: W.counts, wallets: W.wallets, coverage: W.coverage, extra: W.extra ?? 0 }]));
   const ranked = {};
   for (const w of WINDOWS) {
     const { transfers, wallets, coverage } = raw[w];
