@@ -684,6 +684,7 @@ function findMatches(text) {
     out.unshift({ kind: 'NFD', name: 'Look it up live', sub: lower, href: `${root}lookup/?nfd=${encodeURIComponent(lower)}`, key: lower });
   }
   if (/^\d+$/.test(query) && !out.some((x) => x.key === query)) {
+    out.push({ kind: 'Token', name: `Token ${query}`, sub: 'read live from the chain', href: `${root}token/live/?id=${query}` });
     out.push({ kind: 'Lora', name: `Token ${query}`, sub: 'on Lora', href: `${LORA}/asset/${query}` });
     out.push({ kind: 'Lora', name: `App ${query}`, sub: 'on Lora', href: `${LORA}/application/${query}` });
   }
@@ -1068,33 +1069,23 @@ if (lookup) {
           lps.add(id);
           positions.push({ id, provider: 'Pact', share: Math.min(1, amount / issued), a, b, worth: P.algoUsd > 0 ? (Math.min(1, amount / issued) * tvl) / P.algoUsd : null });
         }
-        // Tinyman V2 liquidity tokens have no list of their own: look at the holdings nothing else explains.
-        const unknown = [...raw.keys()].filter((id) => !P.tokens[id] && !lps.has(id)).slice(0, 150);
-        let next = 0;
-        let done = 0;
-        // One request at a time, at least a quarter of a second apart: 4 a second at the most. Nodely is a public good and nobody is in a hurry.
+        // Tinyman V2 liquidity tokens: only those this site already knows a pool for are read, one request each.
+        let poolOf = {};
+        try { poolOf = (await (await fetch(`${root}data/pool-lps.json`)).json()).pools ?? {}; } catch { /* no Tinyman positions or pool links this time */ }
+        // One request at a time, at least a quarter of a second apart. Nodely is a public good and nobody is in a hurry.
         const get = async (url) => { const gap = new Promise((r) => setTimeout(r, 250)); try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; } finally { await gap; } };
-        const worker = async () => {
-          while (next < unknown.length) {
-            const id = unknown[next++];
-            status.textContent = `Valuing holdings… checking ${(++done).toLocaleString('en-US')} of ${unknown.length} unlisted tokens`;
-            const info = await get(`${lookup.dataset.indexer}/v2/assets/${id}`);
-            if (info?.asset?.params?.['unit-name'] !== 'TMPOOL2') continue;
-            const holders = await get(`${lookup.dataset.indexer}/v2/assets/${id}/balances?currency-greater-than=1000000000000000000&limit=1`);
-            const pool = holders?.balances?.[0]?.address;
-            const acc = pool && await get(`${lookup.dataset.algod}/v2/accounts/${pool}`);
-            const kv = acc?.['apps-local-state']?.find((x) => x.id === 1002541853)?.['key-value'];
-            if (!kv) continue;
-            const v = Object.fromEntries(kv.map((k) => [atob(k.key), k.value.uint]));
-            if (!(v.issued_pool_tokens > 0)) continue;
-            const share = Math.min(1, raw.get(id) / v.issued_pool_tokens);
-            add(v.asset_1_id, share * v.asset_1_reserves);
-            add(v.asset_2_id, share * v.asset_2_reserves);
-            lps.add(id);
-            positions.push({ id, provider: 'Tinyman', share, a: v.asset_1_id, b: v.asset_2_id, raw: [share * v.asset_1_reserves, share * v.asset_2_reserves] });
-          }
-        };
-        await worker();
+        for (const id of [...raw.keys()].filter((id) => poolOf[id] && !P.tokens[id] && !lps.has(id))) {
+          const acc = await get(`${lookup.dataset.algod}/v2/accounts/${poolOf[id]}`);
+          const kv = acc?.['apps-local-state']?.find((x) => x.id === 1002541853)?.['key-value'];
+          if (!kv) continue;
+          const v = Object.fromEntries(kv.map((k) => [atob(k.key), k.value.uint]));
+          if (!(v.issued_pool_tokens > 0)) continue;
+          const share = Math.min(1, raw.get(id) / v.issued_pool_tokens);
+          add(v.asset_1_id, share * v.asset_1_reserves);
+          add(v.asset_2_id, share * v.asset_2_reserves);
+          lps.add(id);
+          positions.push({ id, provider: 'Tinyman', share, a: v.asset_1_id, b: v.asset_2_id, raw: [share * v.asset_1_reserves, share * v.asset_2_reserves] });
+        }
         const rows = [];
         let unvalued = 0;
         for (const id of new Set([0, ...raw.keys(), ...inside.keys()])) {
@@ -1123,11 +1114,9 @@ if (lookup) {
         box.append(...(rows.length ? [el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }), el('th', { scope: 'col', className: 'num', textContent: 'Price' }), el('th', { scope: 'col', className: 'num', textContent: 'Value' }), el('th', { scope: 'col', className: 'num', textContent: 'Spot value' }))), el('tbody', {}, ...rows.map((r) => el('tr', {},
           el('td', {}, r.id === 0 ? el('a', { className: 'tok', href: `${root}token/0/`, textContent: 'ALGO' }) : el('a', { className: 'tok', href: tokens.has(r.id) ? `${root}token/${r.id}/` : `${root}token/live/?id=${r.id}`, textContent: r.unit || `ASA ${r.id}` }), badge(r.id), ...(r.pools > 0 ? [el('span', { className: 'muted sub', textContent: `${fmt(r.held, 2)} held, ${fmt(r.pools, 2)} inside liquidity tokens` })] : [])),
           num(fmt(r.amount, 2)), numNode(mvSpan(r.price, 'algo', 'p')), numNode(mvSpan(r.value, 'algo', 'a')), numNode(mvSpan(r.spot, 'algo', 'a')))))))] : []),
-        el('details', { className: 'fold how' }, el('summary', { textContent: 'How holdings are valued' }), el('p', { textContent: `Only tokens with at least $${P.minDepthUsd.toLocaleString('en-US')} of liquidity on one side of their pools are valued${unvalued ? `; ${unvalued.toLocaleString('en-US')} other ${unvalued === 1 ? 'token is' : 'tokens are'} left out` : ''}. Pact and Tinyman liquidity tokens are counted as the tokens inside them. Value is what the amount would fetch sold into the pools, so a large holding of a thinly traded token is worth less than price times amount (the spot value). It's an estimate of liquidity, not a bid. Prices read ${P.asOf ? new Date(P.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'recently'}.` })));
+        el('details', { className: 'fold how' }, el('summary', { textContent: 'How holdings are valued' }), el('p', { textContent: `Only tokens with at least $${P.minDepthUsd.toLocaleString('en-US')} of liquidity on one side of their pools are valued${unvalued ? `; ${unvalued.toLocaleString('en-US')} other ${unvalued === 1 ? 'token is' : 'tokens are'} left out` : ''}. Pact liquidity tokens, and Tinyman ones for pools with a page here, are counted as the tokens inside them. Value is what the amount would fetch sold into the pools, so a large holding of a thinly traded token is worth less than price times amount (the spot value). It's an estimate of liquidity, not a bid. Prices read ${P.asOf ? new Date(P.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'recently'}.` })));
         // The pools the account is in: each liquidity token held, with the account's share of that pool.
         if (positions.length) {
-          let poolOf = {};
-          try { poolOf = (await (await fetch(`${root}data/pool-lps.json`)).json()).pools ?? {}; } catch { /* no links this time */ }
           const unitOf = (id) => (id === 0 ? 'ALGO' : P.tokens[id]?.[3] || `ASA ${id}`);
           const algoOf = (id, rawAmount) => (id === 0 ? rawAmount / 1e6 : P.tokens[id] ? (P.tokens[id][0] * rawAmount) / 10 ** P.tokens[id][2] : null);
           for (const q of positions) {
@@ -1298,58 +1287,9 @@ if (lookup) {
         el('p', { className: 'downloads', textContent: `${held.length - known.length ? `It holds ${(held.length - known.length).toLocaleString('en-US')} other ${held.length - known.length === 1 ? 'token' : 'tokens'} too, listed below. ` : ''}Amounts as of round ${Number(account.round).toLocaleString('en-US')}.` }),
       );
     }
-    // Tokens without a page here: names and decimals are asked of the indexer when the reader asks for them
-    // (a few at a time), since an account like the burn address holds nearly a thousand.
     const others = held.filter((h) => !tokens.has(h['asset-id']));
-    if (!isBurn && others.length && others.length <= 20000) {
-      const box = el('div');
-      const status = el('p', { className: 'muted' });
-      const n = others.length.toLocaleString('en-US');
-      const info = new Map();
-      let done = 0;
-      let next = 0;
-      let card = null;
-      const button = el('button', { type: 'button', className: 'show-all', textContent: `Show the other ${n} ${others.length === 1 ? 'token' : 'tokens'}`, onclick: async () => {
-        button.disabled = true;
-        const read = async (id) => {
-          for (let attempt = 0; attempt < 3; attempt++) {
-            try {
-              const res = await fetch(`${lookup.dataset.indexer}/v2/assets/${id}?include-all=true`);
-              if (res.status === 404) return null;
-              if (res.ok) return (await res.json()).asset?.params ?? null;
-            } catch { /* try again */ }
-            await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
-          }
-          return null;
-        };
-        // 100 a press, one at a time, 4 a second at the most. Nodely is a public good and nobody is in a hurry.
-        const end = Math.min(others.length, next + 100);
-        const worker = async () => {
-          while (next < end) {
-            const id = others[next++]['asset-id'];
-            const [params] = await Promise.all([read(id), new Promise((r) => setTimeout(r, 250))]);
-            info.set(id, params);
-            status.textContent = `Reading names… ${(++done).toLocaleString('en-US')} of ${n}`;
-          }
-        };
-        await worker();
-        const rows = others.slice(0, next).map((h) => {
-          const p = info.get(h['asset-id']);
-          const decimals = p?.decimals ?? 0;
-          return { id: h['asset-id'], name: p?.name || p?.['unit-name'] || `ASA ${h['asset-id']}`, unit: p?.['unit-name'] ?? '', amount: h.amount / 10 ** decimals };
-        }).sort((a, b) => b.amount - a.amount || a.id - b.id);
-        const left = others.length - next;
-        status.textContent = `${left ? `${next.toLocaleString('en-US')} of ${n} other tokens` : `${n} other ${others.length === 1 ? 'token' : 'tokens'}`}, largest first. Amounts as of round ${Number(account.round).toLocaleString('en-US')}.`;
-        card?.remove();
-        box.append(el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), el('th', { scope: 'col', className: 'num', textContent: 'Amount' }))), el('tbody', {}, ...rows.map((r) => el('tr', {},
-          el('td', {}, el('a', { className: 'tok', href: `${root}token/live/?id=${r.id}`, textContent: r.name }), el('span', { className: 'muted sub', textContent: `${r.unit && r.unit !== r.name ? `${r.unit} · ` : ''}${r.id}` })),
-          el('td', { className: 'num', textContent: r.amount.toLocaleString('en-US', { maximumFractionDigits: 4 }) })))))));
-        card = box.lastChild;
-        if (!left) return button.remove();
-        button.textContent = `Show ${Math.min(100, left)} more`;
-        button.disabled = false;
-      } });
-      parts.push(el('h2', { textContent: 'Other tokens' }), el('p', { className: 'muted', textContent: 'Tokens without a page on this site. Their names are read from the chain when you ask, 100 at a time.' }), button, status, box);
+    if (!isBurn && others.length) {
+      parts.push(el('h2', { textContent: 'Other tokens' }), el('p', { className: 'muted', textContent: `${others.length.toLocaleString('en-US')} more ${others.length === 1 ? 'token' : 'tokens'} without a page on this site. Search an asset ID to see any one of them.` }));
     }
     // The burn address holds thousands of tokens that never leave it, so the collector keeps the list (names and
     // amounts, refreshed daily) and one table with a filter replaces the two lists other accounts get.
