@@ -1284,7 +1284,7 @@ if (lookup) {
           const open = t.classList.toggle('open');
           e.target.textContent = open ? 'Show fewer' : `Show all ${rows.length}`;
         } })] : []),
-        el('p', { className: 'downloads', textContent: `${held.length - known.length ? `It holds ${(held.length - known.length).toLocaleString('en-US')} other ${held.length - known.length === 1 ? 'token' : 'tokens'} too, listed below. ` : ''}Amounts as of round ${Number(account.round).toLocaleString('en-US')}.` }),
+        el('p', { className: 'downloads', textContent: `Amounts as of round ${Number(account.round).toLocaleString('en-US')}.` }),
       );
     }
     const others = held.filter((h) => !tokens.has(h['asset-id']));
