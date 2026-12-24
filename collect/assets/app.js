@@ -1072,8 +1072,8 @@ if (lookup) {
         const unknown = [...raw.keys()].filter((id) => !P.tokens[id] && !lps.has(id)).slice(0, 150);
         let next = 0;
         let done = 0;
-        // At least 80 ms a request in each of the four lines: 50 a second at the most, under Nodely's 60.
-        const get = async (url) => { const gap = new Promise((r) => setTimeout(r, 80)); try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; } finally { await gap; } };
+        // One request at a time, at least a quarter of a second apart: 4 a second at the most. Nodely is a public good and nobody is in a hurry.
+        const get = async (url) => { const gap = new Promise((r) => setTimeout(r, 250)); try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; } finally { await gap; } };
         const worker = async () => {
           while (next < unknown.length) {
             const id = unknown[next++];
@@ -1094,7 +1094,7 @@ if (lookup) {
             positions.push({ id, provider: 'Tinyman', share, a: v.asset_1_id, b: v.asset_2_id, raw: [share * v.asset_1_reserves, share * v.asset_2_reserves] });
           }
         };
-        await Promise.all(Array.from({ length: 4 }, worker));
+        await worker();
         const rows = [];
         let unvalued = 0;
         for (const id of new Set([0, ...raw.keys(), ...inside.keys()])) {
@@ -1322,17 +1322,17 @@ if (lookup) {
           }
           return null;
         };
-        // 200 a press, four at a time and paced: Nodely's free endpoints allow 60 requests a second per visitor.
-        const end = Math.min(others.length, next + 200);
+        // 100 a press, one at a time, 4 a second at the most. Nodely is a public good and nobody is in a hurry.
+        const end = Math.min(others.length, next + 100);
         const worker = async () => {
           while (next < end) {
             const id = others[next++]['asset-id'];
-            const [params] = await Promise.all([read(id), new Promise((r) => setTimeout(r, 80))]); // 50 a second at the most
+            const [params] = await Promise.all([read(id), new Promise((r) => setTimeout(r, 250))]);
             info.set(id, params);
             status.textContent = `Reading names… ${(++done).toLocaleString('en-US')} of ${n}`;
           }
         };
-        await Promise.all(Array.from({ length: 4 }, worker));
+        await worker();
         const rows = others.slice(0, next).map((h) => {
           const p = info.get(h['asset-id']);
           const decimals = p?.decimals ?? 0;
@@ -1346,10 +1346,10 @@ if (lookup) {
           el('td', { className: 'num', textContent: r.amount.toLocaleString('en-US', { maximumFractionDigits: 4 }) })))))));
         card = box.lastChild;
         if (!left) return button.remove();
-        button.textContent = `Show ${Math.min(200, left)} more`;
+        button.textContent = `Show ${Math.min(100, left)} more`;
         button.disabled = false;
       } });
-      parts.push(el('h2', { textContent: 'Other tokens' }), el('p', { className: 'muted', textContent: 'Tokens without a page on this site. Their names are read from the chain when you ask, a few at a time.' }), button, status, box);
+      parts.push(el('h2', { textContent: 'Other tokens' }), el('p', { className: 'muted', textContent: 'Tokens without a page on this site. Their names are read from the chain when you ask, 100 at a time.' }), button, status, box);
     }
     // The burn address holds thousands of tokens that never leave it, so the collector keeps the list (names and
     // amounts, refreshed daily) and one table with a filter replaces the two lists other accounts get.
