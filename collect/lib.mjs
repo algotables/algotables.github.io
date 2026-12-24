@@ -78,6 +78,12 @@ export const cooldownsNow = () => Object.fromEntries([...coolingUntil].filter(([
 const isNodelyHost = (h) => h.endsWith('.nodely.dev') || h.endsWith('.nodely.io');
 const hostKey = (url) => { const h = new URL(url).hostname; return isNodelyHost(h) ? 'nodely.dev' : h; };
 let keyRejected = false; // Nodely answered 403 invalid token: the rest of the run uses the free hosts instead of failing
+// Each request books its turn before waiting for it, so requests made side by side still leave one gap apart.
+export async function takeSlot(host) {
+  const at = Math.max(Date.now(), nextSlot.get(host) ?? 0);
+  nextSlot.set(host, at + (HOST_GAP_MS[host] ?? GAP_MS));
+  if (at > Date.now()) await sleep(at - Date.now());
+}
 export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, headers = {} } = {}) {
   let lastError;
   if (keyRejected) url = url.replace('.nodely.io/', '.nodely.dev/');
@@ -87,9 +93,8 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, he
   for (let attempt = 0; attempt < tries; attempt++) {
     if (isNodely && budget.quotaOut) throw new Error("Nodely's daily quota is used up");
     if (!isNodely && (coolingUntil.get(host) ?? 0) > Date.now()) throw new Error(`${host} asked us to slow down, so it is left alone until later`);
-    const wait = (nextSlot.get(host) ?? 0) - Date.now();
-    if (wait > 0) await sleep(wait);
-    nextSlot.set(host, Date.now() + (HOST_GAP_MS[host] ?? GAP_MS));
+    await takeSlot(host);
+    if (!isNodely && (coolingUntil.get(host) ?? 0) > Date.now()) throw new Error(`${host} asked us to slow down, so it is left alone until later`); // a 429 may have arrived while this one queued
     if (!isNodely && (used.hosts[host] ?? 0) >= (DAILY_CAP[host] ?? DEFAULT_CAP)) throw new Error(`${host} has had its daily share of requests from us, so it is left alone until tomorrow`);
     if (!isNodely) used.hosts[host] = (used.hosts[host] ?? 0) + 1;
     budget.requests++;

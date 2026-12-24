@@ -14,7 +14,7 @@ import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysM
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
 import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
-import { utcDay, addDays, runAllowance, getJSON, budget } from './lib.mjs';
+import { utcDay, addDays, runAllowance, getJSON, budget, takeSlot } from './lib.mjs';
 import { DATA_FILES } from './render.mjs';
 import { refreshZillo, emptyZillo } from './zillo.mjs';
 import { valueLoan, dropToLiquidation, refreshPositions, emptyPositions, aggregatePositions, LOAN_APPS } from './positions.mjs';
@@ -88,16 +88,23 @@ S.fwd = round - 1;
 const before = { fwd: null, back: null, days: 0 };
 verify({ S, before, budget: { requests: 0 } });
 {
-  const now = 1_800_000_000;
-  const { due, kept } = alphaSplit([
-    [1, now + 5 * 86400, 'open'],                         // open: always read
-    [2, now - 86400, 'just ended', 5, now - 60],           // ended a day ago: still read every time
-    [3, now - 10 * 86400, 'old, never read'],              // never read
-    [4, now - 10 * 86400, 'old, read an hour ago', 7, now - 3600], // settled and read lately: kept
-    [8, now - 10 * 86400, 'old, read 25 hours ago', 7, now - 25 * 3600], // id 8 falls due after 24 hours
-    [9, now - 10 * 86400, 'old, read 25 hours ago', 7, now - 25 * 3600], // id 9 waits 3 hours longer
-  ], now);
-  assert(due.map((m) => m[0]).join() === '1,2,3,8' && kept.map((m) => m[0]).join() === '4,9', 'Alpha markets: open, just-ended and unread are read every time, settled ones about once a day, spread by id');
+  const now = 1_800_000_000, day = 86400;
+  const markets = [
+    [1, now + 5 * day, 'open, read an hour ago', 0, now - 3600],
+    [2, now + 5 * day, 'open, read yesterday', 0, now - day],
+    [3, now - 10 * day, 'old, never read'],
+    [4, now - 10 * day, 'old with money, read yesterday', 7, now - 25 * 3600],
+    [5, now - 10 * day, 'old and empty, read yesterday', 0, now - 25 * 3600],
+    [6, now - 10 * day, 'old and empty, read last week', 0, now - 7 * day],
+  ];
+  const { due, kept } = alphaSplit(markets, now);
+  assert(due.map((m) => m[0]).join() === '3,6,4,2' && kept.map((m) => m[0]).join() === '1,5', 'Alpha markets: unread first, then the longest waiting; open and funded daily, empty ended ones weekly');
+  assert(alphaSplit(markets, now, 2).due.map((m) => m[0]).join() === '3,6' && alphaSplit(markets, now, 2).kept.length === 4, 'Alpha markets are read a slice a run');
+}
+{
+  const from = Date.now();
+  await Promise.all([takeSlot('pace.test'), takeSlot('pace.test'), takeSlot('pace.test')]);
+  assert(Date.now() - from >= 430, 'requests made side by side still go one gap apart');
 }
 {
   const tries = (b) => { try { verify({ S, before, budget: b }); return true; } catch { return false; } };

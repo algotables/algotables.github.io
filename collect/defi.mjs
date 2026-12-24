@@ -113,18 +113,21 @@ export function groupMarkets(open) {
   return [...by.values()].filter((g) => g.usd >= 1).sort((a, b) => b.usd - a.usd).slice(0, 100);
 }
 
-// A market that ended more than 2 days ago is read again about once a day (not every refresh), each at its own point in the
-// day (by app id) so they never all fall due together. Open and just-ended markets, and any never read, are read every time.
+// Each market is one Nodely account, so they are read a slice a run: never-read ones first, then the longest waiting.
+// Open, just-ended and funded markets are read about once a day; ended ones holding nothing, once a week.
 const ALPHA_SETTLED = 2 * 86400;
 const ALPHA_AGAIN = 86400;
-export function alphaSplit(markets, nowSec) {
-  const due = [];
-  const kept = [];
-  for (const m of markets) {
-    const again = ALPHA_AGAIN + (m[0] % 8) * 3 * 3600;
-    if (m[4] === undefined || m[1] > nowSec - ALPHA_SETTLED || nowSec - m[4] >= again) due.push(m); else kept.push(m);
-  }
-  return { due, kept };
+const ALPHA_EMPTY_AGAIN = 7 * 86400;
+export const ALPHA_PER_RUN = 250;
+export function alphaSplit(markets, nowSec, max = ALPHA_PER_RUN) {
+  const waiting = markets.filter((m) => {
+    if (m[4] === undefined) return true;
+    const empty = m[1] <= nowSec - ALPHA_SETTLED && !m[3];
+    return nowSec - m[4] >= (empty ? ALPHA_EMPTY_AGAIN : ALPHA_AGAIN);
+  }).sort((a, b) => (a[4] ?? 0) - (b[4] ?? 0));
+  const due = waiting.slice(0, max);
+  const reading = new Set(due);
+  return { due, kept: markets.filter((m) => !reading.has(m)) };
 }
 
 async function alphaTotal(D, nowSec, reserveMs) {
@@ -142,15 +145,16 @@ async function alphaTotal(D, nowSec, reserveMs) {
   const todo = [...due];
   await Promise.all(Array.from({ length: 8 }, async () => {
     while (todo.length) {
-      if (spent(reserveMs)) throw new Error('incomplete');
-      const m = todo.pop();
+      if (spent(reserveMs)) return; // what is left waits for the next run
+      const m = todo.shift();
       const h = await getJSON(`${ALGOD}/v2/accounts/${appAddress(m[0])}/assets/${USDC_ID}`, { allow: [404] });
       m[3] = Number(h?.['asset-holding']?.amount) || 0; // kept for the days it is not read again
       m[4] = nowSec;
       add(m, m[3]);
     }
   }));
-  return { usd, markets, open: groupMarkets(open), at: nowSec, read: due.length, kept: kept.length };
+  if (A.markets.some((m) => m[4] === undefined)) throw new Error('incomplete'); // no total until every market has been read once
+  return { usd, markets, open: groupMarkets(open), at: nowSec, read: due.length - todo.length, kept: kept.length };
 }
 
 // Tinyman publishes each pool's own rates (fees as a yearly rate, and the yearly rate of its staking programs, which is
@@ -259,15 +263,11 @@ async function pactTotal() {
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
   const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact.all && D.pact?.farms !== undefined && D.pact.single && D.tardly && nowSec - D.at < EVERY);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
-  const alphaDue = !(D.alpha?.at && D.alpha.open && nowSec - D.alpha.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.d === 30 && D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
   const hayFeesDue = !(D.hayFees?.d === 30 && D.hayFees?.at && nowSec - D.hayFees.at < 24 * 3600);
   const feesDue = !tinyDue && D.tiny?.list && !(D.tinyRates?.at && D.tinyRates.v === 3 && nowSec - D.tinyRates.at < 20 * 3600);
-  if (!smallDue && !tinyDue && !alphaDue && !stakeDue && !hayFeesDue && !feesDue) return 'fresh';
   const got = [];
-  if (alphaDue) {
-    try { D.alpha = await alphaTotal(D, nowSec, reserveMs); got.push('Alpha Arcade'); } catch (e) { got.push(`Alpha Arcade failed: ${e.message}`); }
-  }
+  try { D.alpha = await alphaTotal(D, nowSec, reserveMs); got.push('Alpha Arcade'); } catch (e) { got.push(`Alpha Arcade failed: ${e.message}`); } // a slice every run
   if (hayFeesDue) {
     try { D.hayFees = await hayFeesTotal(nowSec); got.push('Haystack staking'); } catch (e) { got.push(`Haystack staking failed: ${e.message}`); }
   }
