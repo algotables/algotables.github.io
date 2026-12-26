@@ -413,12 +413,15 @@ export function poolIndex(D) {
   return { pools, units: D?.pact?.units ?? {}, hay: D?.hayPages?.ids ?? {} };
 }
 
+// Alpha lists 50% for some options nobody has priced. With no Yes bid and a No bid (in millionths) that puts Yes below that, no chance is shown.
+const unpriced = (o) => o.p === 0.5 && !o.yb && o.nb > 520_000;
+
 // The Predictions page: open Alpha Arcade markets with money in them, or null before the first read.
 export function buildPredictions(D, nowSec = Math.floor(Date.now() / 1000), api = null) {
   const by = new Map((api?.markets ?? []).map((m) => [alphaKey(m.title), m]));
   const rows = (D?.alpha?.open ?? []).filter((m) => m.end > nowSec && !(m.options > 1000) && !/^parlay pool$/i.test(String(m.title ?? '').trim())).map((m) => {
     const a = by.get(alphaKey(m.title));
-    return a ? { ...m, slug: a.slug, vol: a.vol, vol24: a.vol24 ?? 0, choices: a.options, options: a.options?.length || m.options, p: a.p, usdcDay: a.usdcDay, alphaDay: a.alphaDay } : m;
+    return a ? { ...m, slug: a.slug, vol: a.vol, vol24: a.vol24 ?? 0, choices: a.options?.map((o) => (unpriced(o) ? { ...o, p: 0 } : o)), options: a.options?.length || m.options, p: a.p, usdcDay: a.usdcDay, alphaDay: a.alphaDay } : m;
   });
   if (!rows.length) return null;
   return {

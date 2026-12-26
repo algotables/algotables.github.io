@@ -1611,6 +1611,8 @@ const sayTime = (sec) => (sec < 60 ? `${sec < 10 ? n1(sec) : n0(Math.round(sec))
 function comparePage({ c, meta }) {
   const algo = c.chains.find((x) => x.id === 'algorand');
   const eur = c.corridors[0];
+  // The headline compares against the cheapest row of the table, whichever currency that is.
+  const best = c.corridors.reduce((a, b) => (!a || b.low < a.low ? b : a), null);
   const pq = c.postQuantum;
   const [mine, ...rest] = piecesLive(pq);
   const checked = new Date(`${pq.checked}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -1619,7 +1621,7 @@ function comparePage({ c, meta }) {
     rest.every((x) => x.live < mine.live) ? ['Leading the way', 'Post-quantum security', `among ${joinAnd(pq.chains)}`] : ['Live', 'Post-quantum accounts, today', 'on Algorand\'s main network'],
     [feeUsd(algo.feeUsd), 'To send, signed post-quantum', `${n4(algo.fee)} ALGO with Falcon-1024`],
     [algo.finalSeconds ? `${n1(algo.finalSeconds)} s` : '—', 'Until final', 'every block is final the moment it lands'],
-    [eur ? `${feeUsd(algo.feeUsd)} vs $${n1(eur.low)}+` : '—', `To send $${n0(eur?.send ?? 500)} abroad`, eur ? 'network fee on Algorand, against the cheapest bank or app today' : ''],
+    [best ? `${feeUsd(algo.feeUsd)} vs $${n1(best.low)}+` : '—', `To send $${n0(best?.send ?? 500)} abroad`, best ? 'network fee on Algorand, against the cheapest bank or app today' : ''],
   ];
   // One cell of the post-quantum table: what state the piece is in, and a short note or target date under it.
   const state = (k) => (row) => `<span class="pq pq-${row[k][0].toLowerCase().replace(/ /g, '-')}">${esc(row[k][0])}</span>${row[k][1] ? `<span class="muted sub">${esc(row[k][1])}</span>` : ''}`;
@@ -2054,7 +2056,7 @@ function predictionPage({ x, meta }) {
 <div class="tiles">${tiles}</div>
 ${x.choices?.length ? `<h2>Options</h2>\n${table('prediction-options', x.choices.some((o) => o.p > 0) ? optCols : optCols.slice(0, 1), x.choices, { sorted: x.choices.some((o) => o.p > 0) ? { key: 'p', dir: 'descending' } : { key: 'title', dir: 'ascending' } })}` : ''}
 ${rewarded ? `<h2>Earn on it</h2>\n<p>Alpha Arcade pays for resting orders near this market's midpoint: ${x.usdcDay > 0 ? `a reward pool of $${n0(x.usdcDay)} USDC a day` : ''}${x.usdcDay > 0 && x.alphaDay > 0 ? ' and ' : ''}${x.alphaDay > 0 ? `${n0(x.alphaDay)} ALPHA a day` : ''}, shared by those who qualify. It is a pool, not a yearly rate. <a class="buy small" href="${esc(url)}" rel="noopener" target="_blank">Earn on Alpha Arcade<span aria-hidden="true">↗</span></a></p>` : ''}
-${howFold(`<p>USDC held is read from the chain; links, odds, trading volume and reward pools are Alpha Arcade's own. \"Pays per $1 if right\" is a dollar divided by the listed chance: what a share bought at that chance pays out if the option wins, before any gap between the buying and selling price. A low chance pays a lot because it is less likely; nothing here says a price is too high or too low. Odds are not a promise.</p>`)}`;
+${howFold(`<p>USDC held is read from the chain; links, odds, trading volume and reward pools are Alpha Arcade's own. \"Pays per $1 if right\" is a dollar divided by the listed chance: what a share bought at that chance pays out if the option wins, before any gap between the buying and selling price. A low chance pays a lot because it is less likely; nothing here says a price is too high or too low. A dash in place of 50% means nobody is bidding Yes and the No bid rules that figure out. Odds are not a promise.</p>`)}`;
   return page({ title: `${x.title} · ALGO Tables`, description: `${x.title}: an open prediction market on Algorand, with what is in it and where to trade it.`, depth: 2, active: 'Predictions', body, meta });
 }
 
