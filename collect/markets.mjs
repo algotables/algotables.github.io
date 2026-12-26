@@ -21,7 +21,7 @@ export const WINDOWS = [
 ];
 const LONG = new Set(['2y', '3y', '5y']); // from Coinbase's daily candles, for the coins it trades
 const FROM_LIST = { '1h': 'price_change_percentage_1h_in_currency', '24h': 'price_change_percentage_24h_in_currency', '7d': 'price_change_percentage_7d_in_currency', '30d': 'price_change_percentage_30d_in_currency', '1y': 'price_change_percentage_1y_in_currency' };
-export const HISTORY_PER_RUN = 4;
+export const HISTORY_PER_RUN = 2;
 export const MIN_RANKED = 20; // coins with a figure before ALGO's place in a window is shown
 const HISTORY_GAP_MS = 10_000; // CoinGecko's keyless limit is a few requests a minute and answered 429 at 7 s apart on Dec 19; the host gap in lib.mjs is the same 10 s
 const FRESH_SEC = 20 * 3600; // a coin's daily prices are read again after this
