@@ -2,6 +2,7 @@
 // Only tokens whose pools hold real money count, or a made-up price would fill the table with made-up billions.
 import { IDX, getJSON, spent } from './lib.mjs';
 import { USDC } from './staking.mjs';
+import { groupsOf, accountTotals } from './flows.mjs';
 
 const DAY = 86_400;
 export const TF_DAYS = 90;
@@ -11,6 +12,7 @@ const DEPTH_MULTIPLE = 100; // a transfer "worth" more than this many times what
 const EVERY = 3600;
 const STEP = 500_000; // rounds a request, halved when the indexer gives up
 const KEEP = 4000; // newest moves a token
+const ACCOUNTS = 500; // accounts listed in each window
 const POOL_UNIT = /^TMPOOL|PACT LP|-LH-LP-|^BLP$/i;
 const SPANS = { '1h': 3600, '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '60d': 60 * DAY, '90d': 90 * DAY };
 
@@ -123,14 +125,37 @@ export function buildTokenFlows(Tf, { port, meta = {}, who, nowSec }) {
       e.worth += m.worth;
       by.set(m.id, e);
     }
+    const tagged = list.map(tag);
+    // The account and group totals add up what each transfer is worth, since the tokens differ.
+    const inAlgo = tagged.map((m) => ({ ...m, amount: m.worth }));
     return [w, {
+      largest: tagged.reduce((top, m) => (!top || m.worth > top.worth ? m : top), null),
+      accounts: accountTotals(inAlgo, who, Tf.names).slice(0, ACCOUNTS),
+      ...groupsOf(inAlgo),
       moves: list.length,
       worth: list.reduce((t, m) => t + m.worth, 0),
       accountCount: new Set(list.flatMap((m) => [m.from, m.to])).size,
       tokens: [...by.values()].sort((a, b) => b.worth - a.worth),
-      top: [...list].sort((a, b) => b.worth - a.worth).slice(0, 100).map(tag),
-      latest: [...list].sort((a, b) => b.round - a.round).slice(0, 100).map(tag),
+      top: [...tagged].sort((a, b) => b.worth - a.worth).slice(0, 100),
+      latest: [...tagged].sort((a, b) => b.round - a.round).slice(0, 100),
     }];
   }));
-  return { asOf: Math.max(0, ...Object.values(Tf.tokens).map((s) => s.at)), windows, tokens, complete: whole === tokens };
+  // For the charts and the day-by-day table: each day, and each 5 minutes of the last day, in ALGO worth.
+  const bucket = (size, list) => {
+    const by = new Map();
+    for (const m of list) {
+      const k = Math.floor(m.time / size);
+      const e = by.get(k) ?? { amount: 0, moves: 0 };
+      e.amount += m.worth;
+      e.moves++;
+      by.set(k, e);
+    }
+    return by;
+  };
+  const today = Math.floor(nowSec / DAY);
+  const daily = [...bucket(DAY, moves)].sort((a, b) => a[0] - b[0]).map(([k, e]) => ({ day: new Date(k * DAY * 1000).toISOString().slice(0, 10), ...e, ...(k === today ? { partial: true } : {}) }));
+  const last = Math.floor(nowSec / 300);
+  const fine = bucket(300, moves);
+  const recent = Array.from({ length: 288 }, (_, i) => ({ t: (last - 287 + i) * 300, n: fine.get(last - 287 + i)?.amount ?? 0, moves: fine.get(last - 287 + i)?.moves ?? 0 }));
+  return { asOf: Math.max(0, ...Object.values(Tf.tokens).map((s) => s.at)), windows, daily, recent, tokens, complete: whole === tokens };
 }

@@ -1051,18 +1051,62 @@ function otherFlowsPage({ f, w, meta, pages }) {
     { key: 'worth', label: 'Worth today', num: true, html: (x) => mvAlgo(x.worth) },
   ];
   const none = '<p class="muted">None.</p>';
+  const nameOf = (address, who, nfd) => esc(nfd ?? flowsWhoName(who) ?? short(address));
+  const top = W?.largest;
+  // The same sections as the ALGO and USDC pages, in ALGO worth, since the tokens differ.
+  const accountColumns = [
+    { key: 'rank', label: '#', num: true, fmt: n0, phone: false },
+    { key: 'address', label: 'Account', html: (a) => flowSide({ acct: a.address, acctWho: a.who, acctName: a.name }, 'acct', r) },
+    { key: 'sent', label: 'Sent (worth today)', num: true, html: (a) => mvAlgo(a.sent) },
+    { key: 'received', label: 'Received (worth today)', num: true, html: (a) => mvAlgo(a.received) },
+    { key: 'net', label: 'Net', num: true, value: (a) => Math.round(a.net) || 0, html: (a) => `${a.net >= 0.5 ? '+' : a.net <= -0.5 ? '−' : ''}${mvAlgo(Math.abs(a.net))}`, phone: false },
+    { key: 'count', label: 'Transfers', num: true, value: (a) => a.out + a.in, fmt: n0, phone: false },
+  ];
+  const labelColumns = [
+    { key: 'name', label: 'Labelled as', html: (x) => `<a href="${r}accounts/?filter=${encodeURIComponent(x.name)}">${esc(x.name)}</a><span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Algorand'}</span>` },
+    { key: 'sent', label: 'Sent (worth today)', num: true, html: (x) => mvAlgo(x.sent) },
+    { key: 'received', label: 'Received (worth today)', num: true, html: (x) => mvAlgo(x.received) },
+    { key: 'moves', label: 'Transfers', num: true, fmt: n0, phone: false },
+  ];
+  const pairColumns = [
+    { key: 'from', label: 'From', fmt: (v) => FLOW_GROUPS[v] },
+    { key: 'to', label: 'To', fmt: (v) => FLOW_GROUPS[v] },
+    { key: 'amount', label: 'Worth today', num: true, html: (x) => mvAlgo(x.amount) },
+    { key: 'moves', label: 'Transfers', num: true, fmt: n0, phone: false },
+  ];
+  const dayColumns = [
+    { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
+    { key: 'moves', label: 'Transfers', num: true, fmt: n0 },
+    { key: 'amount', label: 'Worth today', num: true, html: (x) => mvAlgo(x.amount) },
+  ];
   const body = `
 ${pageHero('OTHER TOKENS · REAL MONEY MOVING', 'Flows', 'Large transfers of the other tokens on Algorand.', W?.moves ? [[n0(W.moves), 'Large transfers', phrase], [mvAlgo(W.worth, 'c'), 'Moved, at today’s prices', phrase], [n0(W.accountCount), 'Accounts involved']] : [])}
 ${flowSwitcher('OTHER', r, w)}
 <nav class="windows" aria-label="Time window">${OTHER_WINDOWS.map((x) => `<a href="${r}${flowPath('OTHER', x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>
 ${!f ? '<p class="lede">The first transfers come in with the next collector run.</p>' : `${f.complete ? '' : '<p class="chip">Older transfers are still being added</p>'}
-<h2>By token, ${label}</h2>
-${W.tokens.length ? table('flows-tokens', tokenCols, W.tokens, { sorted: { key: 'worth', dir: 'descending' } }) : none}
+<div class="tiles">
+${top ? tile(`Largest, ${label}`, mvAlgo(top.worth, 'c'), `${esc(top.unit)} · ${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}`) : ''}
+</div>
+${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), meta, toNow: true, aria: `Worth moved in large transfers of other tokens, ${label}`, tip: (x) => `${compact(x.n)} ALGO worth in ${n0(x.moves)} ${plural(x.moves, 'transfer')}`, what: 'ALGO worth, at today’s prices, moved in large transfers', fmt: algoTick })}
+<h2>Who sent the most, ${label}</h2>
+${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
+<input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
+${table('flows-accounts', accountColumns, W.accounts, { sorted: { key: 'sent', dir: 'descending' }, star: (a) => `a:${a.address}` })}
+` : none}
 <h2>Largest, ${label}</h2>
 ${W.top.length ? table('flows-largest', moveColumns, W.top, { sorted: { key: 'worth', dir: 'descending' } }) : none}
 <h2>Latest, ${label}</h2>
 ${W.latest.length ? table('flows-recent', moveColumns, W.latest, { sortable: false }) : none}
-${howFold(`<p>Transfers worth ${n0(MIN_WORTH)} ALGO or more at today's price on Tinyman and Pact, for ${n0(f.tokens)} tokens whose pools hold at least ${n0(MIN_DEPTH)} ALGO on one side. USDC and ALGO have their own pages; pool tokens and Folks Finance deposit receipts are left out.</p>`)}
+<h2>By token, ${label}</h2>
+${W.tokens.length ? table('flows-tokens', tokenCols, W.tokens, { sorted: { key: 'worth', dir: 'descending' } }) : none}
+<h2>Labelled accounts, ${label}</h2>
+${W.labelled.length ? table('flows-labelled', labelColumns, W.labelled, { sorted: { key: 'sent', dir: 'descending' } }) : '<p class="muted">No transfer to or from a labelled account.</p>'}
+<h2>Between groups, ${label}</h2>
+${W.pairs.length ? table('flows-groups', pairColumns, W.pairs, { sortable: false }) : none}
+<details class="more"><summary>Day by day</summary>
+${table('flows-days', dayColumns, [...f.daily].reverse(), { sortable: false })}
+</details>
+${howFold(`<p>Transfers worth ${n0(MIN_WORTH)} ALGO or more at today's price on Tinyman and Pact, for ${n0(f.tokens)} tokens whose pools hold at least ${n0(MIN_DEPTH)} ALGO on one side. USDC and ALGO have their own pages; pool tokens and Folks Finance deposit receipts are left out.</p>\n<p>Totals add up what each transfer is worth at today's price. Transfers between accounts with the same label are left out of the labelled and group tables.</p>`)}
 <p class="downloads">Download: <a href="${r}data/flows-other.json">JSON</a></p>`}`;
   return page({ title: `Flows, other tokens, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `Large transfers of Algorand tokens other than ALGO and USDC ${phrase}.`, depth, active: 'Flows', body, meta });
 }

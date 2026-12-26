@@ -210,6 +210,48 @@ export const GROUPS = { exchange: 'Exchanges', foundation: 'Algorand', issuer: '
 // Windows of an hour to 90 days, as on Tokens and Apps, and a year.
 const SPANS = { '1h': 3600, '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '60d': 60 * DAY, '90d': 90 * DAY, '180d': 180 * DAY, '1y': 365 * DAY };
 
+// Each labelled account's sent and received (moves between accounts with the same label left out) and the totals
+// between groups, from moves already tagged with who is on each side.
+export function groupsOf(list) {
+  const labels = new Map();
+  const pairs = new Map();
+  for (const m of list) {
+    const same = m.fromWho.label && m.toWho.label && m.fromWho.name === m.toWho.name;
+    for (const [side, w] of [['sent', m.fromWho], ['received', m.toWho]]) {
+      if (!w.label || same) continue;
+      const e = labels.get(w.name) ?? { name: w.name, group: w.group, sent: 0, received: 0, moves: 0 };
+      e[side] += m.amount;
+      e.moves++;
+      labels.set(w.name, e);
+    }
+    const key = `${m.fromWho.group}>${m.toWho.group}`;
+    const e = pairs.get(key) ?? { from: m.fromWho.group, to: m.toWho.group, amount: 0, moves: 0 };
+    e.amount += m.amount;
+    e.moves++;
+    pairs.set(key, e);
+  }
+  return {
+    labelled: [...labels.values()].sort((a, b) => b.sent + b.received - (a.sent + a.received)),
+    pairs: [...pairs.values()].sort((a, b) => b.amount - a.amount),
+  };
+}
+
+// What each account sent and received in a list of moves, biggest senders first.
+export function accountTotals(list, who, names) {
+  const byAddress = new Map();
+  for (const m of list) {
+    for (const [address, side, count] of [[m.from, 'sent', 'out'], [m.to, 'received', 'in']]) {
+      const e = byAddress.get(address) ?? { address, sent: 0, received: 0, out: 0, in: 0 };
+      e[side] += m.amount;
+      e[count]++;
+      byAddress.set(address, e);
+    }
+  }
+  return [...byAddress.values()]
+    .sort((a, b) => b.sent - a.sent || b.received - a.received)
+    .map((e, i) => ({ ...e, rank: i + 1, net: e.received - e.sent, who: who(e.address), name: names[e.address]?.name ?? null }));
+}
+
 // One kind of move's tables, for each window: the accounts that sent and received the most in large moves, the
 // largest and latest moves, each labelled account's sent and received (moves between accounts with the same
 // label left out) and the totals between groups. Then each day's totals. Amounts are in whole ALGO or USDC.
@@ -218,43 +260,7 @@ function buildMoves(store, asset, { nowSec, who, names, floor, floorKeep }) {
   // Account pages, the CSV and the account totals cover 90 days; only the 1y window reaches back a year.
   const recentMoves = moves.filter((m) => m.time > nowSec - FLOW_DAYS * DAY);
   const tag = (m) => ({ ...m, fromWho: who(m.from), toWho: who(m.to), fromName: names[m.from]?.name ?? null, toName: names[m.to]?.name ?? null });
-  const groupsOf = (list) => {
-    const labels = new Map();
-    const pairs = new Map();
-    for (const m of list) {
-      const same = m.fromWho.label && m.toWho.label && m.fromWho.name === m.toWho.name;
-      for (const [side, w] of [['sent', m.fromWho], ['received', m.toWho]]) {
-        if (!w.label || same) continue;
-        const e = labels.get(w.name) ?? { name: w.name, group: w.group, sent: 0, received: 0, moves: 0 };
-        e[side] += m.amount;
-        e.moves++;
-        labels.set(w.name, e);
-      }
-      const key = `${m.fromWho.group}>${m.toWho.group}`;
-      const e = pairs.get(key) ?? { from: m.fromWho.group, to: m.toWho.group, amount: 0, moves: 0 };
-      e.amount += m.amount;
-      e.moves++;
-      pairs.set(key, e);
-    }
-    return {
-      labelled: [...labels.values()].sort((a, b) => b.sent + b.received - (a.sent + a.received)),
-      pairs: [...pairs.values()].sort((a, b) => b.amount - a.amount),
-    };
-  };
-  const accountsOf = (list) => {
-    const byAddress = new Map();
-    for (const m of list) {
-      for (const [address, side, count] of [[m.from, 'sent', 'out'], [m.to, 'received', 'in']]) {
-        const e = byAddress.get(address) ?? { address, sent: 0, received: 0, out: 0, in: 0 };
-        e[side] += m.amount;
-        e[count]++;
-        byAddress.set(address, e);
-      }
-    }
-    return [...byAddress.values()]
-      .sort((a, b) => b.sent - a.sent || b.received - a.received)
-      .map((e, i) => ({ ...e, rank: i + 1, net: e.received - e.sent, who: who(e.address), name: names[e.address]?.name ?? null }));
-  };
+  const accountsOf = (list) => accountTotals(list, who, names);
   const windows = Object.fromEntries(Object.entries(SPANS).map(([w, span]) => {
     const list = moves.filter((m) => m.time > nowSec - span).map(tag);
     const largest = list.reduce((top, m) => (!top || m.amount > top.amount ? m : top), null);
