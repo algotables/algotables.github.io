@@ -661,7 +661,7 @@ export function llmsText() {
 // A short page for a new visitor: what this is and where the numbers come from.
 function aboutPage({ meta }) {
   const body = `
-${pageHero('ABOUT · THE ALGORAND CHAIN, IN TABLES', 'About', 'Free tables of what is happening on Algorand, read from the chain and rebuilt every 15 minutes.', [])}
+${pageHero('ABOUT · THE ALGORAND CHAIN, IN TABLES', 'About', 'Free tables of what is happening on Algorand, read from the chain and rebuilt every 15 minutes. Independent, not run by Algorand.', [])}
 <div class="tiles">
 ${tile('Every 15 minutes', 'Rebuilt', `last ${utc(meta.now)}`)}
 ${tile('Free', 'No key, no sign-up', 'every table is a download too')}
