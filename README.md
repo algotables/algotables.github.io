@@ -1,8 +1,8 @@
 # ALGO Tables
 
-Independent, open tables built straight from the Algorand chain, live at https://algotables.github.io.
+Independent, open tables about Algorand, live at https://algotables.github.io.
 
-No accounts, no ads, no tracking beyond basic analytics. Every number is computed from chain data, and each page has a Method section saying exactly how.
+No accounts, no ads, no tracking beyond basic analytics. On-chain numbers are computed from chain data; prices and some figures (Haystack, Alpha Arcade, Lofty, Zillow) come from those services. The site's Method page says how each is made.
 
 ## What's on the site
 
@@ -18,6 +18,47 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Markets**, **Technicals**: price changes, live prices and long-range charts for ALGO against the top coins. Candles come from Binance, or Coinbase for coins Binance doesn't list, with older days from Gate.io for coins their exchange listed recently (read once per coin). Markets' 2y to 5y come from Coinbase's daily candles, with missing days from Binance and then KuCoin (read once per coin, `api.kucoin.com` capped at 200 requests a day). Technicals also computes MACD, Bollinger bands, ATR, volume (24 hours against the 30-day average) and ALGO against Bitcoin from those same candles, and reads ALGO's funding rate and open interest from OKX's public futures endpoints (`refreshDeriv`: 4 requests about every 15 minutes: funding rate, open interest, recent liquidations (kept as a rolling day) and the long/short account ratio; `www.okx.com` capped at 600 a day, 1 s apart, about 400 used; OKX documents 20 per 2 s for the public ones, the liquidation and ratio limits were not confirmed and the use is far below any plausible limit). Technicals also shows the net ALGO change in the labeled exchange accounts over 24 hours, 7 and 30 days (`exchangeFlow` in `collect/accounts.mjs`, from the same daily balance snapshots as the Accounts changes; no new requests). Technicals also shows ALGO's order book depth (dollars resting within 1% and 2% of the price, Binance and OKX; `refreshDepth`: 1 request each about every 30 minutes, adding about 100 a day to Binance and 50 to OKX; Binance's 100-level depth call weighs 5 of its 6,000 a minute). ALGO's plain words show how long each has held and the price where Trend would change (`pastReads`, `trendLevels`; computed from candles already read). Plain-word readings (Trend, Momentum, Stretch, Activity; `readTf` in `collect/technicals.mjs`) describe conditions only, with their thresholds in the page's Method fold.
 - **Earn**: staking, lending, pools (Pact, Tinyman, Lofty) and Alpha Arcade market making, each rate measured from the chain or Pact's fees, each row linking to the matching Haystack page. It also holds Folks Finance's full pool table (deposits, borrows, utilisation, rates), USDC supply and their daily history.
 - **Bonfire**: burn pools and burn lists.
+- **Data status**: what's fresh, what's paused and why.
+
+The data behind the tables is also on `/data` as JSON and CSV (`/data/manifest.json` shows freshness).
+
+## How it works
+
+`collect/` is a Node 22 collector with no dependencies. A GitHub Actions job (`.github/workflows/collect.yml`) runs it about every 15 minutes, and also on every push to `collect/**` or `registry/**`. It runs on the runner named by the repository variable `COLLECT_RUNNER` (the live site uses a self-hosted one on a spare laptop), or on GitHub's runners when that is unset. Each run does this:
+
+1. Read new blocks, transactions, app state and accounts from [Nodely's](https://nodely.io) Algorand API (the project's token, the `NODELY_API_KEY` repository secret, on its Unlimited plan; `collect/lib.mjs` sends it as `X-API-Key` to `nodely.io` only, and falls back to the free `nodely.dev` hosts if the token is missing or refused; pages reach the same hosts from the site Nodely verified through `/.well-known/nodely-verify.txt`), plus prices from CoinGecko, Binance, Coinbase and DEX pools. Other public sources: Lofty's and Alpha Arcade's keyed read-only APIs (properties, markets, estimates; keys live only in repository secrets), DefiLlama (post-quantum readiness and cross-checks only), mempool.space and a public Ethereum node (fees), Wise's public comparison data (bank and app costs) and GitHub's API (Builders).
+2. Spend whatever request budget is left filling in history. A per-run allowance and a circuit breaker keep the job inside Nodely's daily quota when no token is set (history backfill stops at 80% of the day's quota, `backfillCeiling` in `collect/lib.mjs`, so live data keeps the rest), and steps that don't need Nodely (markets, technicals, prices) keep running if it runs out.
+3. Check that every round is counted exactly once; if anything fails, nothing is published.
+4. Render static pages plus CSV and JSON, push the output and the collector's state (`state/*.json.gz`) to the `site` branch, and deploy to GitHub Pages. A `verify` job then loads the live site (`collect/smoke.mjs`) and fails the run if anything is broken.
+
+The site itself is static HTML with one small script (`collect/assets/app.js`) and a strict Content-Security-Policy. The script handles live prices over Binance's WebSocket, sorting, search, watchlists, range buttons and the account lookup, which asks Nodely directly from your browser.
+
+## API limits
+
+- **Haystack allowance.** Every request to api.hay.app (markets, pages, assets, links) counts toward one daily budget of 700 (their public free key allows 1,000 a day per IP address), spread over the runs left in the UTC day (`hayBudget` in `collect/haylinks.mjs`; the count lives in `haylinks.json.gz`). A 429 still pauses the step that got it (links 1 hour, pages and assets a day).
+- **Cooldowns.** Any host other than Nodely that answers 429 is left alone for at least an hour, and the hold is kept between runs (`state/cooldowns.json.gz`), so a later run never knocks on a host that just said no.
+- **Daily ceilings.** `getJSON` keeps a per-host count for the UTC day (`state/hostuse.json.gz`, `DAILY_CAP` in `collect/lib.mjs`) and refuses further requests to that host once it is reached, whatever a step asks for. Nodely has its own byte allowance.
+- **Adding an API.** Before a new outside host is called: look up its published limit, add it to `DAILY_CAP` in `collect/lib.mjs` at well under that limit, and give it a gap in `HOST_GAP_MS` if the default is too fast. A test fails until every host called from `collect/` has a ceiling. `getJSON` also believes a host's own `X-RateLimit-*` / `Retry-After` answers (it stops at 80% of a stated limit and reads a wait out of a 429 body). The Status page lists each host's requests today against its ceiling.
+- **Alpha market checks.** Alpha Arcade's USDC total reads one Nodely account per market (over 20,000 of them). They are read a slice each run (250 at most), never-read ones first: open, just-ended and funded markets about once a day, ended ones holding nothing once a week, and the last amount is kept in between. Requests made side by side still go out one gap apart. The run check allows up to 5,000 requests to other services and 80,000 to Nodely.
+
+## Backups
+
+- **State backup.** Set the repository variable `STATE_BACKUP` (a folder on the runner, such as `/mnt/backup/algotables`) and the first run after each UTC midnight keeps one `state-YYYY-MM-DD.tgz` of everything but the pages, newest 14 kept; the same file is also uploaded to GitHub as the `state-backup` artifact of that run (kept 90 days, under the run in the Actions tab). `STATE_BACKUP_TO` (`user@host:folder/`) also copies it to a second machine. A test checks the workflow never starts from a pull request or another event a stranger can trigger.
+
+## Repo layout
+
+- `collect/`: the collector (`run.mjs`), one module per data area (`activity`, `tokens`, `apps`, `flows`, `lending`, `markets`, `technicals`, `quantum`, `defi`, `compare`, `builders`, `lofty`, `alpha`, `zillo`, ...), the renderer (`render.mjs`) and the assets (`collect/assets/`).
+- `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), Algorand's published figures (`foundation.json`), the promo bar (`promos.json`), protocols and Folks Finance pools left off the DeFi and Lending pages (`folks-hidden.json`) and a dated copy of DefiLlama's post-quantum readiness table (`quantum-readiness.json`), checked by hand each month, since the page refuses automated requests. The teams listed on Builders are a short constant in `collect/builders.mjs`.
+
+## Running it
+
+```sh
+node collect/test.mjs        # offline smoke test with synthetic data; also checks the rendered site
+node collect/run.mjs out     # one real run (needs network); state in out/state, pages in out/site
+```
+
+## Module notes
+
 - **Block reader** (`reader/`, not part of the hourly run): reads blocks from our own Algorand node, oldest first, and writes one small file per UTC day (`out/days/YYYY-MM-DD.json.gz`: transfers and wallets per token, calls and wallets per app and project, Falcon transactions) using the collector's own counting functions. `node reader/run.mjs` (settings in its header; progress is saved, safe to stop), `node reader/validate.mjs` compares recent rounds against the indexer and must say ALL MATCH.
 - **Importing the reader's days** (`collect/own.mjs`): when the repository variable `OWN_DAYS` names a folder of the reader's day files (and `OWN_DAYS_FROM`, such as `user@host:reader-out/days/`, says where to copy them from before each run), the run folds each whole day into the token, app and Falcon history wherever the collector has nothing, before it reads anything from Nodely. It never overwrites a day it holds, and skips a file that is not whole or does not match the block headers.
 - **Token badges** (`collect/hayassets.mjs`, state `hayassets.json.gz`): Haystack's verification tier for a token (trusted, verified or suspicious) and its trading-manipulation warning, from its documented asset list (`GET https://api.hay.app/api/assets`, ten tokens a request, `HAYSTACK_API_KEY`). Each token shown on a leaderboard is read about once a day. Shown beside the token's name, with the warning on its page; `data/token-verification.json` lists them.
@@ -44,32 +85,6 @@ No accounts, no ads, no tracking beyond basic analytics. Every number is compute
 - **Predictions** (`/predictions/`, `/prediction/<app id>/`): open Alpha Arcade markets found on the chain, with the USDC each holds; links, odds and liquidity-reward pools come from Alpha's public market list (`collect/alpha.mjs`, read-only key in the `ALPHA_API_KEY` repository secret, public market list only). Reward pools also appear on Earn as Market making.
 - **ALGO** (`/token/0/`): the native coin's page, in the same place as every token's; it links the price, staking, earning and pools held elsewhere on the site.
 - **Pools** (`/pool/<address>/`): one page per Pact or Tinyman pool on Earn (rate split into fees and farm, TVL, Earn on Haystack); the pool table has the same columns on Earn and on token pages. Liquidhog LP tokens are treated as pool tokens and left out of the Tokens list.
-- **Data status**: what's fresh, what's paused and why.
-
-Every table downloads as CSV or JSON from `/data` (see `/data/manifest.json` for freshness).
-
-## How it works
-
-`collect/` is a Node 22 collector with no dependencies. A GitHub Actions job (`.github/workflows/collect.yml`) runs it about every 15 minutes, and also on every push to `collect/**` or `registry/**`:
-
-1. Read new blocks, transactions, app state and accounts from [Nodely's](https://nodely.io) Algorand API (the project's token, the `NODELY_API_KEY` repository secret, on its Unlimited plan; `collect/lib.mjs` sends it as `X-API-Key` to `nodely.io` only, and falls back to the free `nodely.dev` hosts if the token is missing or refused; pages reach the same hosts from the site Nodely verified through `/.well-known/nodely-verify.txt`), plus prices from CoinGecko, Binance, Coinbase and DEX pools. Other public sources: Lofty's and Alpha Arcade's keyed read-only APIs (properties, markets, estimates; keys live only in repository secrets), DefiLlama (post-quantum readiness and cross-checks only), mempool.space and a public Ethereum node (fees), Wise's public comparison data (bank and app costs) and GitHub's API (Builders).
-2. Spend whatever request budget is left filling in history. A per-run allowance and a circuit breaker keep the job inside Nodely's daily quota when no token is set (history backfill stops at 80% of the day's quota, `backfillCeiling` in `collect/lib.mjs`, so live data keeps the rest), and steps that don't need Nodely (markets, technicals, prices) keep running if it runs out.
-3. Check that every round is counted exactly once; if anything fails, nothing is published.
-4. Render static pages plus CSV and JSON, push the output and the collector's state (`state/*.json.gz`) to the `site` branch, and deploy to GitHub Pages. A `verify` job then loads the live site (`collect/smoke.mjs`) and fails the run if anything is broken.
-
-The site itself is static HTML with one small script (`collect/assets/app.js`) and a strict Content-Security-Policy. The script handles live prices over Binance's WebSocket, sorting, search, watchlists, range buttons and the account lookup, which asks Nodely directly from your browser.
-
-## Repo layout
-
-- `collect/`: the collector (`run.mjs`), one module per data area (`activity`, `tokens`, `apps`, `flows`, `lending`, `markets`, `technicals`, `quantum`, `defi`, `compare`, `builders`, `lofty`, `alpha`, `zillo`, ...), the renderer (`render.mjs`) and the assets (`collect/assets/`).
-- `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), Algorand's published figures (`foundation.json`), the promo bar (`promos.json`), protocols and Folks Finance pools left off the DeFi and Lending pages (`folks-hidden.json`) and a dated copy of DefiLlama's post-quantum readiness table (`quantum-readiness.json`), checked by hand each month, since the page refuses automated requests. The teams listed on Builders are a short constant in `collect/builders.mjs`.
-
-## Running it
-
-```sh
-node collect/test.mjs        # offline smoke test with synthetic data; also checks the rendered site
-node collect/run.mjs out     # one real run (needs network); state in out/state, pages in out/site
-```
 
 ## Contributing
 
@@ -78,14 +93,3 @@ Corrections to names, labels and registry entries are the easiest way to help: o
 ## License
 
 MIT, see `LICENSE.md`.
-
-- **Haystack allowance.** Every request to api.hay.app (markets, pages, assets, links) counts toward one daily budget of 700 (their public free key allows 1,000 a day per IP address), spread over the runs left in the UTC day (`hayBudget` in `collect/haylinks.mjs`; the count lives in `haylinks.json.gz`). A 429 still pauses the step that got it (links 1 hour, pages and assets a day).
-
-- **Cooldowns.** Any host other than Nodely that answers 429 is left alone for at least an hour, and the hold is kept between runs (`state/cooldowns.json.gz`), so a later run never knocks on a host that just said no.
-
-- **Daily ceilings.** `getJSON` keeps a per-host count for the UTC day (`state/hostuse.json.gz`, `DAILY_CAP` in `collect/lib.mjs`) and refuses further requests to that host once it is reached, whatever a step asks for. Nodely has its own byte allowance.
-
-- **Adding an API.** Before a new outside host is called: look up its published limit, add it to `DAILY_CAP` in `collect/lib.mjs` at well under that limit, and give it a gap in `HOST_GAP_MS` if the default is too fast. A test fails until every host called from `collect/` has a ceiling. `getJSON` also believes a host's own `X-RateLimit-*` / `Retry-After` answers (it stops at 80% of a stated limit and reads a wait out of a 429 body). The Status page lists each host's requests today against its ceiling.
-
-- **Alpha market checks.** Alpha Arcade's USDC total reads one Nodely account per market (over 20,000 of them). They are read a slice each run (250 at most), never-read ones first: open, just-ended and funded markets about once a day, ended ones holding nothing once a week, and the last amount is kept in between. Requests made side by side still go out one gap apart. The run check allows up to 5,000 requests to other services and 80,000 to Nodely.
-- **State backup.** Set the repository variable `STATE_BACKUP` (a folder on the runner, such as `/mnt/backup/algotables`) and the first run after each UTC midnight keeps one `state-YYYY-MM-DD.tgz` of everything but the pages, newest 14 kept; the same file is also uploaded to GitHub as the `state-backup` artifact of that run (kept 90 days, under the run in the Actions tab). `STATE_BACKUP_TO` (`user@host:folder/`) also copies it to a second machine. A test checks the workflow never starts from a pull request or another event a stranger can trigger.

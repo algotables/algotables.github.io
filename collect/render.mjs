@@ -3034,7 +3034,9 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Block headers</strong> from Nodely's Algorand indexer: every block's proposer, payout, fees, bonus and the accounts suspended in it, back to the start of staking rewards in January 2025.</li>
 <li><strong>Accounts and supply</strong> from Nodely's algod API: each proposer's balance, status and reward eligibility, online stake, and the FeeSink balance.</li>
 <li><strong>Names</strong> from the NFD API, verified links only, for proposers, the accounts on token pages and the deployers behind apps.</li>
-<li><strong>ALGO price</strong> from CoinGecko, used only to show rough dollar figures.</li>
+<li><strong>Prices</strong> from CoinGecko, Binance, Coinbase and other public exchange and DEX pool data, as each section below says.</li>
+<li><strong>Haystack, Alpha Arcade and Lofty</strong> figures from their documented APIs and public pages, and <strong>Zillow</strong> estimates read by hand from its property pages.</li>
+<li><strong>Older token, app and Falcon days</strong> can also come from the site's own Algorand node, which counts them block by block. Those days fill only gaps, and are checked against the block headers where the site has them.</li>
 <li><strong>Algorand holdings and published totals</strong>, copied by hand from Algorand's transparency reports and monthly reports into <a href="${REPO}/tree/main/registry">a file in the repo</a>.</li>
 </ul>
 <h2>Quantum</h2>
@@ -3072,7 +3074,7 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Ways to stake</h2>
 <ul>
-<li><strong>The list</strong> follows the <a href="https://algorand.co/staking-rewards/">Algorand's staking page</a>. A way is measured when the chain shows which accounts stake for it; the others are listed with the reason they aren't.</li>
+<li><strong>The list</strong> follows <a href="https://algorand.co/staking-rewards/">Algorand's staking page</a>. A way is measured when the chain shows which accounts stake for it; the others are listed with the reason they aren't.</li>
 <li><strong>Accounts:</strong> xALGO's proposers are listed in box "pr" of Folks Finance's app (${XALGO_APP}), tALGO's accounts in Tinyman's app (${TALGO_APP}) as account_0 to account_4, dualSTAKE's contracts are the apps Myth Finance deployed that hold dualSTAKE settings, Valar's delegators are the accounts in live delegator contracts listed by its node runners' ads, and Pact's are its pool apps holding 30,000 ALGO or more. Réti is described below.</li>
 <li><strong>Fees</strong> come from the same contracts: xALGO's fee (four decimals) and tALGO's protocol fee are shares of rewards, as are dualSTAKE's platform and node runner fees. Valar's node runners charge a fee per round in ALGO or USDC; a year of it, with USDC at today's ALGO price, is taken off as a share of stake.</li>
 <li><strong>Paid a year, after fees</strong> is what those accounts were paid over Stake's last 30 days, divided by their stake now and scaled to a year, less the fee. "Staking paid" is the same for any account taking rewards on average: the pay of a paid block times a year's blocks, over online stake. Accounts that don't propose blocks in 90 days aren't counted.</li>
@@ -3133,7 +3135,8 @@ function methodologyPage({ meta, cross }) {
 </ul>
 <h2>Predictions</h2>
 <ul>
-<li>The Predictions page finds Alpha Arcade's markets on the chain (every contract its market creator made, read for its question, close time and the USDC it holds). Multi-choice markets are one contract per option, so they are listed once with their options added up. Each market has its own page, with the link to trade it, its odds and its liquidity-reward pool, all taken from Alpha Arcade's public market list (read with a read-only key, every few hours); the same reward pools make up the Market making table on Earn. A reward pool is what Alpha pays for resting orders near a market's midpoint, so it is shown as a pool and not as a yearly rate. Haystack's prediction markets will be added when they can be read from the chain.</li>
+<li>The Predictions page finds Alpha Arcade's markets on the chain (every contract its market creator made, read for its question, close time and the USDC it holds). Multi-choice markets are one contract per option, so they are listed once with their options added up. Each market has its own page, with the link to trade it, its odds and its liquidity-reward pool, all taken from Alpha Arcade's public market list (read with a read-only key, every few hours); the same reward pools make up the Market making table on Earn. A reward pool is what Alpha pays for resting orders near a market's midpoint, so it is shown as a pool and not as a yearly rate.</li>
+<li>Haystack's up-or-down price markets come from its documented API, read about every half hour, and are shown first. The split between the two sides is the money on each, not a probability.</li>
 </ul>
 <h2>Earn</h2>
 <ul>
@@ -3159,8 +3162,9 @@ ${table('cross-checks', [
 </ul>
 <h2>Flows</h2>
 <ul>
-<li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. History reaches back 90 days.</li>
-<li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed. Other tokens aren't counted.</li>
+<li><strong>Payments</strong> of 100,000 ALGO or more, read from Nodely's indexer a day of rounds at a time, including payments apps make (inner transactions) and what's left in an account closed out to another. The last year is kept move by move, and older years are read back into totals for the longer windows.</li>
+<li><strong>USDC transfers</strong> of 100,000 USDC (asset ${USDC_ID}) or more, read the same way, on their own page. USDC leaving its reserve account enters circulation and USDC sent back to it leaves circulation, so the reserve, named from the token's own settings, shows where USDC is issued and redeemed.</li>
+<li><strong>Other tokens</strong>, on their own page: transfers worth 50,000 ALGO or more at today's pool price, for tokens whose pools hold at least 100,000 ALGO on one side. Pool tokens and Folks Finance deposit receipts are left out.</li>
 <li><strong>Names:</strong> exchanges and Algorand from the cited labels described under Accounts; protocol accounts, the USDC reserve, Réti pools, the other staking contracts and apps' own accounts from the chain; any other account by its own NFD. The rest are unlabelled. The labels come from a list of the largest ALGO holders, so exchange accounts that mostly hold USDC may be unlabelled.</li>
 <li><strong>Windows</strong> run from the last hour to the last year, as on Tokens and Apps, and Flows adds 2, 3 and 5 years and All; each section of a Flows page covers its window, except the day-by-day table, which shows every day collected. Account pages and the CSV cover the last 90 days. The 1y page lists the 3,000 accounts that sent the most. On Flows, Tokens and Apps the chart covers the window too: a column every 5 minutes for the last hour, every hour for the last 24 hours, and every UTC day for the longer windows.</li>
 <li><strong>Who sent the most</strong> ranks every account in a large move in the window by what it sent in them, next to what it received and the difference. It counts only moves of 100,000 ALGO or USDC or more, so it ranks the large movers, not all of an account's activity. Every such account is listed, so the find box reaches all of them.</li>
