@@ -1087,7 +1087,7 @@ ${!f ? '<p class="lede">The first transfers come in with the next collector run.
 <div class="tiles">
 ${top ? tile(`Largest, ${label}`, mvAlgo(top.worth, 'c'), `${esc(top.unit)} · ${nameOf(top.from, top.fromWho, top.fromName)} to ${nameOf(top.to, top.toWho, top.toName)}`) : ''}
 </div>
-${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), meta, toNow: true, aria: `Worth moved in large transfers of other tokens, ${label}`, tip: (x) => `${compact(x.n)} ALGO worth in ${n0(x.moves)} ${plural(x.moves, 'transfer')}`, what: 'ALGO worth, at today’s prices, moved in large transfers', fmt: algoTick })}
+${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), meta, toNow: true, aria: `Worth moved in large transfers of other tokens, ${label}`, tip: (x) => `${compact(x.n)} ALGO worth in ${n0(x.moves)} ${plural(x.moves, 'transfer')}`, what: 'Value moved in large transfers, at today’s prices,', fmt: algoTick })}
 <h2>Who sent the most, ${label}</h2>
 ${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
 <input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
