@@ -95,11 +95,13 @@ tbody tr:last-child td { border-bottom: 0; }
 th { color: var(--ink-2); font-weight: 600; background: var(--surface); vertical-align: bottom; text-wrap: balance; }
 th:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
 /* A heading's name and arrow sort the table; the rest of its cell does nothing. The hit area reaches a little past them. */
-th .sort { display: inline-block; position: relative; cursor: pointer; user-select: none; }
+th .sort { display: inline-block; position: relative; padding-right: 13px; cursor: pointer; user-select: none; }
 th .sort::before { content: ''; position: absolute; inset: -7px -5px; }
-th .sort::after { content: "\00a0↕"; font-size: 0.8em; opacity: 0.4; }
-th[aria-sort="ascending"] .sort::after { content: "\00a0▲"; font-size: 1em; opacity: 1; }
-th[aria-sort="descending"] .sort::after { content: "\00a0▼"; font-size: 1em; opacity: 1; }
+/* Two arrows of one size, up over down: gray until the column is sorted, then the one in use turns blue. */
+th .sort::after { content: ''; position: absolute; right: 0; bottom: 0.2em; width: 8px; height: 13px; --up: var(--muted-arrow); --down: var(--muted-arrow); background: linear-gradient(var(--up) 50%, var(--down) 50%); clip-path: polygon(0 40%, 50% 0, 100% 40%, 0 40%, 0 60%, 100% 60%, 50% 100%, 0 60%); }
+th { --muted-arrow: color-mix(in srgb, var(--ink-2) 55%, transparent); }
+th[aria-sort="ascending"] .sort::after { --up: var(--series-1); }
+th[aria-sort="descending"] .sort::after { --down: var(--series-1); }
 .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 tr.partial td { color: var(--ink-2); font-style: italic; }
 /* The row under the pointer is tinted, its pinned cell too, so a long row is easy to follow across. Only where
