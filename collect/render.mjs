@@ -282,7 +282,10 @@ export function table(id, columns, rows, { rowKey, sorted, sortable = true, star
     return list.length ? ` class="${list.join(' ')}"` : '';
   };
   const head = columns
-    .map((c, i) => `<th scope="col"${cls(c, i, false)}${c.num ? ' data-type="num"' : ''}${sortable ? ` data-key="${esc(c.key)}"` : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${sortable ? '<span class="sort">' : ''}${esc(c.label).replace(/\b\d+-(?:day|hour|month|year|week)s?\b/g, '<span class="nb">$&</span>').replace(/\((ALGO|USD)\)/, (m, u) => (c.money ? `(<span class="cu">${u}</span>)` : m))}${sortable ? '</span>' : ''}</th>`)
+    .map((c, i) => {
+      const sorts = sortable && c.label !== ''; // a column of buttons has no title and nothing to sort by
+      return `<th scope="col"${cls(c, i, false)}${c.num ? ' data-type="num"' : ''}${sorts ? ` data-key="${esc(c.key)}"` : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${sorts ? '<span class="sort">' : ''}${esc(c.label).replace(/\b\d+-(?:day|hour|month|year|week)s?\b/g, '<span class="nb">$&</span>').replace(/\((ALGO|USD)\)/, (m, u) => (c.money ? `(<span class="cu">${u}</span>)` : m))}${sorts ? '</span>' : ''}</th>`;
+    })
     .join('');
   const body = rows
     .map((row) => {

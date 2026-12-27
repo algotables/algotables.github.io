@@ -1402,6 +1402,7 @@ assert(token100.includes('held at the burn address'), 'a token page says what is
 assert(JSON.stringify(gateRows([['200', '9', '1.5', '2', '1', '1.2', '5', true], ['100', '9', '1.1', '1.3', '1.0', '1.0', '5', true], ['300', '9', '0', '0', '0', '0', '0', true]])) === JSON.stringify([[100, 1.0, 1.3, 1.1, 9], [200, 1, 2, 1.5, 9]]) && gateRows({ label: 'INVALID_CURRENCY_PAIR' }).length === 0, "Gate.io's daily candles become [time, low, high, close], oldest first, and an error body gives none");
 readerChecks(assert);
 await ownChecks(assert);
+assert(table('b', [{ key: 'go', label: '' }], [{ go: 1 }]).includes('<th scope="col" class="pin"></th>'), 'a column with no title has no sort arrows');
 {
   const { longWindow } = await import('./activity.mjs');
   const c = longWindow({ days: {}, arch: { months: { '2019-06': { m: (1 << 20) - 1, c: {}, o: [0, 0] } } } }, '2019-06-30', Infinity).coverage;

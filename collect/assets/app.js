@@ -432,6 +432,7 @@ function carrySort() {
 for (const table of document.querySelectorAll('table.sortable')) {
   const headers = [...table.tHead.rows[0].cells];
   headers.forEach((th) => {
+    if (!th.querySelector('.sort')) return;
     th.tabIndex = 0;
     if (!th.hasAttribute('aria-sort')) th.setAttribute('aria-sort', 'none');
     const sort = () => {
