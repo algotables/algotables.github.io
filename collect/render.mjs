@@ -783,8 +783,7 @@ function stakePage({ stake, reti, meta }) {
 ${pageHero('STAKE · ALGO STANDING GUARD', 'Stake', 'Billions of ALGO are online and securing the chain, and anyone can join them.', [[`${compact(s.onlineStake)} ALGO`, 'Online and securing the chain'], [n0(s.proposers30), 'Accounts proposing blocks', `last ${s.windowDays.d30} days`], reti?.rows?.length ? [n0(reti.rows.length), 'Réti validators', 'open to everyone'] : null])}
 ${coverageNote(meta)}
 <p class="links">Not running a node? <a href="ways/index.html">Compare the ways to stake</a>${reti?.rows.length ? `, or <a href="reti/index.html">Réti's ${n0(reti.rows.length)} validators</a>` : ''}.</p>
-<label class="search-label" for="stake-search">Find an account</label>
-<input id="stake-search" class="search" type="search" placeholder="Address or NFD name" data-filter="stake-table" autocomplete="off">
+<input id="stake-search" class="search" type="search" placeholder="Find an account" aria-label="Find an account: Address or NFD name" data-filter="stake-table" autocomplete="off">
 ${table('stake-table', columns, rows, { sorted: { key: 'stake', dir: 'descending' }, star: (r) => `a:${r.address}` })}
 ${howFold(`<p>Every account that proposed a block in the last ${s.windowDays.d90} days, and how its blocks compare with its stake.</p>`)}
 <p class="downloads">Download: <a href="../data/stake.csv">CSV</a> · <a href="../data/stake.json">JSON</a></p>`;
@@ -826,8 +825,7 @@ ${tile('Validators with stake', n0(s.validators), `${n0(s.pools)} pools; ${n0(s.
 ${tile('Stakers', n0(s.stakers), 'counted once in each pool they use')}
 ${tile(`Staking paid, last ${b.days} days`, ok(b.yearly) ? `${yearlyFmt(b.yearly)} a year` : '—', 'to accounts taking rewards, before any commission')}
 </div>
-<label class="search-label" for="reti-search">Find a validator</label>
-<input id="reti-search" class="search" type="search" placeholder="Name or number" data-filter="reti-table" autocomplete="off">
+<input id="reti-search" class="search" type="search" placeholder="Find a validator" aria-label="Find a validator: name or number" data-filter="reti-table" autocomplete="off">
 ${table('reti-table', columns, reti.rows, { sorted: { key: 'staked', dir: 'descending' }, star: (v) => `v:${v.id}` })}
 ${howFold(`<p>Stake through a validator's pools without running a node. Commission, stakers and blocks, side by side.</p>
 <p>${n0(s.validators)} Réti validators hold ${compact(s.staked)} ALGO for ${n0(s.stakers)} stakers, ${pct(s.share)} of online stake.${ok(b.yearly) ? ` Over the last ${b.days} days staking paid ${yearlyFmt(b.yearly)} a year to accounts taking rewards; a Réti staker gets that less the validator's commission, most often ${commissionFmt(s.commonCommission)}.` : ''}</p>
@@ -1088,8 +1086,7 @@ ${top ? tile(`Largest, ${label}`, mvAlgo(top.worth, 'c'), `${esc(top.unit)} · $
 </div>
 ${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), meta, toNow: true, aria: `Worth moved in large transfers of other tokens, ${label}`, tip: (x) => `${compact(x.n)} ALGO worth in ${n0(x.moves)} ${plural(x.moves, 'transfer')}`, what: 'Value moved in large transfers, at today’s prices,', fmt: algoTick })}
 <h2>Who sent the most, ${label}</h2>
-${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
-<input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
+${W.accounts.length ? `<input id="flows-account-search" class="search" type="search" placeholder="Find an account" aria-label="Find an account: address, name or label" data-filter="flows-accounts" autocomplete="off">
 ${table('flows-accounts', accountColumns, W.accounts, { sorted: { key: 'sent', dir: 'descending' }, star: (a) => `a:${a.address}` })}
 ` : none}
 <h2>Largest, ${label}</h2>
@@ -1162,8 +1159,7 @@ ${top ? tile(`Largest, ${label}`, `${compact(top.amount)} ${f.unit}`, `${nameOf(
 </div>
 ${windowChart({ w, recent: f.recent, daily: f.daily.map((d) => ({ day: d.day, n: d.amount, moves: d.moves })), monthly: W.monthly, meta, toNow: true, aria: `${f.unit} moved in large ${f.noun}s, ${label}`, tip: (r) => `${compact(r.n)} ${f.unit} in ${n0(r.moves)} ${plural(r.moves, f.noun)}`, what: `${f.unit} moved in ${f.noun}s of ${n0(f.min)} ${f.unit} or more,`, fmt: f.unit === 'ALGO' ? algoTick : undefined })}
 <h2>Who sent the most, ${label}</h2>
-${W.accounts.length ? `<label class="search-label" for="flows-account-search">Find an account</label>
-<input id="flows-account-search" class="search" type="search" placeholder="Address, name or label" data-filter="flows-accounts" autocomplete="off">
+${W.accounts.length ? `<input id="flows-account-search" class="search" type="search" placeholder="Find an account" aria-label="Find an account: address, name or label" data-filter="flows-accounts" autocomplete="off">
 ${table('flows-accounts', accountColumns, W.accounts, { sorted: { key: 'sent', dir: 'descending' }, star: (a) => `a:${a.address}` })}
 ` : none('None.')}
 <h2>Largest, ${label}</h2>
@@ -1811,7 +1807,7 @@ ${pageHero('EARN · MEASURED', 'Earn', 'Stake, lend and provide liquidity on Alg
 ${section('earn-stake', 'Stake', 'Put ALGO, HAY or ALPHA to work. ALGO\'s rate is what stakers were actually paid over 30 days, after the provider\'s fee; HAY and ALPHA stakers share the USDC fees their platform takes in.', y.stake, 'Asset')}
 ${section('earn-lending', 'Lend', 'Deposit and earn from borrowers. The rate is the pool\'s own, read from the chain. Where Folks Finance has a second, isolated pool for an asset, it is listed separately.', y.lending, 'Asset')}
 ${lend ? `<details class="fold"><summary>Folks Finance in full: borrowing, USDC and history</summary>\n${lend}\n</details>` : ''}
-${y.pools.length ? `<h2>Pools</h2>\n${(notes.push(['Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate (Lofty\'s own 30-day rate for its property pools), plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).']), '')}<label class="search-label" for="pool-search">Find a pool</label>\n<input id="pool-search" class="search" type="search" placeholder="Pair, exchange or property" data-filter="earn-pools" autocomplete="off">\n${table('earn-pools', poolColumns('../'), y.pools, { sorted: { key: 'rate', dir: 'descending' }, rowKey: (r) => String(r.addr ?? r.poolId), star: (r) => `l:${r.addr ?? r.poolId}` })}` : ''}
+${y.pools.length ? `<h2>Pools</h2>\n${(notes.push(['Pools', 'Provide liquidity and earn the trading fees. The rate is last week\'s fees as a yearly rate (Lofty\'s own 30-day rate for its property pools), plus the farm rate where a Pact pool has a live farm (the same total Haystack shows).']), '')}<input id="pool-search" class="search" type="search" placeholder="Find a pool" aria-label="Find a pool: pair, exchange or property" data-filter="earn-pools" autocomplete="off">\n${table('earn-pools', poolColumns('../'), y.pools, { sorted: { key: 'rate', dir: 'descending' }, rowKey: (r) => String(r.addr ?? r.poolId), star: (r) => `l:${r.addr ?? r.poolId}` })}` : ''}
 ${rewardsSection}
 ${howFold(`${['Stake', 'Lend', 'Pools', 'Market making'].map((t) => notes.find((n) => n[0] === t)).filter(Boolean).map(([t, text]) => `<p><strong>${t}.</strong> ${text}</p>`).join('\n')}\n<p>Staking and lending are listed from $10K in them, Pact's single-token farms from $1K, pools from $5K, and Lofty's property pools from $500 on the USD side. Other ways to stake ALGO are on the <a href="../stake/">Stake page</a>.</p>`, 'How these rates are measured')}
 <p class="downloads">Rates move with activity and are not a promise. Download: <a href="../data/earn.json">JSON</a></p>`;
@@ -1911,8 +1907,7 @@ function propertiesPage({ l, meta }) {
   ];
   const body = `
 ${pageHero('PROPERTIES · ON ALGORAND', 'Properties', 'Rental homes owned as Algorand tokens, each one paying its share of the rent.', stats)}
-<label class="search-label" for="property-search">Find a property</label>
-<input id="property-search" class="search" type="search" placeholder="Address, city or state" data-filter="properties" autocomplete="off">
+<input id="property-search" class="search" type="search" placeholder="Find a property" aria-label="Find a property: address, city or state" data-filter="properties" autocomplete="off">
 ${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descending' }, star: (x) => `h:${x.id}` })}
 ${howFold(`<p>Property details, rents and projected yields are Lofty's own figures, read from its public listings; a projection is not a promise. Average yield and current yield are the two figures on each property's own Lofty page${l.yieldReadOn ? `, read on ${esc(l.yieldReadOn)}` : ''}: the average over its whole life, and the current one, exactly as Lofty shows them. Gross rent yield is a year of rent over the total investment, calculated here. Token price is the lowest price anyone is asking right now (the price shown on Lofty's own page can be lower, because it follows trades). Tokens for sale counts every token on offer, at that price or higher. \"Value per $1\" is the home's value divided by its tokens, divided by that price: the value is Lofty's total investment or Zillow's estimate, and is not reduced for any loan on the property. Cash flow a month is what Lofty's own page shows under Financials, read by hand on the date above: its net monthly cash flow, or $0 when the home is not paying rent right now. Yield at price is that cash flow for a year, per token, over the token price. A loan on a property adds risk, a Zillow estimate can be well off, and a low price on only a few tokens is not a deal you can size up. Zillow estimates are Zillow's own, shown where the property is on Zillow. Pools are Lofty's liquidity pools, counted in dollars. Buy and sell at <a href="https://www.lofty.ai" rel="noopener" target="_blank">Lofty</a>.</p>`)}
 <p class="downloads">Download: <a href="../data/properties.json">JSON</a></p>`;
@@ -2501,8 +2496,7 @@ ${c.crossed ? `<p class="muted">${n0(c.crossed)} ${plural(c.crossed, 'account')}
 ${pageHero('ACCOUNTS · BELIEVERS, ONLINE', 'Accounts', 'The biggest ALGO balances, and how much of them is online securing the chain.', [[n0(s.accounts), `Accounts over ${compact(L.min)} ALGO`, `${of(s.held)} of all ALGO`], [pct(s.onlineAlgo / s.held), 'Of their ALGO is online', `${n0(s.online)} accounts`], [n0(s.eligible), 'Accounts taking rewards']])}
 ${changesHtml}
 <h2>All accounts</h2>
-<label class="search-label" for="accounts-search">Find an account</label>
-<input id="accounts-search" class="search" type="search" placeholder="Address, NFD name or label" data-filter="accounts-table" autocomplete="off">
+<input id="accounts-search" class="search" type="search" placeholder="Find an account" aria-label="Find an account: address, NFD name or label" data-filter="accounts-table" autocomplete="off">
 ${table('accounts-table', accountColumns(L, '../'), L.rows, { sorted: { key: 'algo', dir: 'descending' }, star: (r) => `a:${r.address}` })}
 ${howFold(`<p>Every account holding over ${compact(L.min)} ALGO, largest first, and how much of it is online securing the chain. The ${n0(s.accounts)} accounts holding over ${compact(L.min)} ALGO hold ${of(s.held)} of all ALGO, and ${pct(s.onlineAlgo / s.held)} of that is online securing the chain.</p>
 <p>Shares are of the ${compact(L.total)} ALGO in all accounts. Balances as of ${utc(L.asOf)}.</p>`)}
@@ -2605,8 +2599,7 @@ ${switcher}
 ${tokenCoverage(tokens, w, meta)}
 ${windowChart({ w, recent: tokens.recent, daily: (tokens.daily ?? []).map((d) => ({ day: d.day, n: d.transfers })), monthly: monthsFor(w, tokens.monthly, W.coverage.from), meta, aria: `Token transfers, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} transfers`, what: 'Token transfers' })}
 <p class="links"><a href="${r}tokens/compare/">Compare two tokens</a></p>
-<label class="search-label" for="token-search">Find a token</label>
-<input id="token-search" class="search" type="search" placeholder="Name, unit or asset ID" data-filter="token-table" autocomplete="off">
+<input id="token-search" class="search" type="search" placeholder="Find a token" aria-label="Find a token: name, unit or asset ID" data-filter="token-table" autocomplete="off">
 ${table('token-table', tokenColumns(w, tokenLinker(r, pageSet(tokens))), W.rows.filter((t) => !isPoolToken(t)).slice(0, 500).map((t, k) => ({ ...t, rank: k + 1, price: PORT[t.id]?.[0] ?? null, depth: PORT[t.id]?.[1] ?? null })), { sorted: { key: 'transfers', dir: 'descending' }, star: (t) => `t:${t.id}` })}
 ${howFold(`<p>The last hour and last 24 hours roll forward with every update: new transfers come in and the oldest leave, so a token's count can fall as well as rise.</p>
 <p>Algorand tokens ranked by how often they move. Each one has its own page, and so does <a href="${r}token/0/">ALGO</a>. ${top ? `${esc(tokenName(top))} was the most active token ${phrase}: ${n0(top.transfers)} transfers, ${pct(top.share, 0)} of all of them, with ${walletsText}.` : ''}</p>\n<p>${W.tokens > 500 ? `The table shows the top 500 of ${n0(W.tokens)} assets that moved. ` : ''}${Object.keys(HAYA).length ? 'Badges are Haystack\'s, read from its API about once a day. A token with no badge has none from them.' : ''}</p>`)}
@@ -2734,8 +2727,7 @@ function holdersSection(p) {
   ];
   return `${heading}
 <p>${sentence}${i.holders.length > 10 ? ` The ${n0(i.holders.length)} largest holders are listed below.` : ''}</p>
-${rows.length ? `<label class="search-label" for="holder-search">Find a holder</label>
-<input id="holder-search" class="search" type="search" placeholder="Name or address" data-filter="holders" autocomplete="off">` : ''}
+${rows.length ? `<input id="holder-search" class="search" type="search" placeholder="Find a holder" aria-label="Find a holder: name or address" data-filter="holders" autocomplete="off">` : ''}
 ${rows.length ? table('holders', columns, rows, { sorted: { key: 'units', dir: 'descending' } }) : ''}
 ${i.burned > 0 && i.total > 0 ? `<p class="burn-note">The <a href="${accountHref(BURN, '../../')}">burn address (Bonfire)</a> holds ${amount(units(i.burned, i.decimals))}${p.unit ? ` ${esc(p.unit)}` : ''}, ${sharePct(i.burned / i.total)} of the total supply. It's listed above but isn't part of the circulating supply. It's burned for good: ARC-54's burn address can never move what it receives.${burnedLine(i, p)}</p>` : ''}
 <p class="downloads">As of ${utc(i.asOf)}, refreshed ${DAILY_PAGES.has(p.id) ? 'daily' : 'weekly'}. Big holders are often DEX pools, lending apps or exchanges.${i.activity && Object.keys(i.activity.rows).length ? ` Transfers, sent, received and net cover the last ${i.activity.days} days for the ${n0(Object.keys(i.activity.rows).length)} largest holders; an account too busy to read whole is left blank.` : ''}</p>`;
@@ -2904,12 +2896,10 @@ ${switcher}
 ${appsCoverage(apps, w, meta)}
 ${windowChart({ w, recent: apps.recent, daily: apps.daily.map((d) => ({ day: d.day, n: d.calls, apps: d.apps })), monthly: monthsFor(w, apps.monthly, W.coverage.from), meta, aria: `App calls, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} app calls${r.apps ? ` to ${n0(r.apps)} apps` : ''}`, what: 'App calls' })}
 <h2>By project</h2>
-<label class="search-label" for="project-search">Find a project</label>
-<input id="project-search" class="search" type="search" placeholder="Name or address" data-filter="project-table" autocomplete="off">
+<input id="project-search" class="search" type="search" placeholder="Find a project" aria-label="Find a project: name or address" data-filter="project-table" autocomplete="off">
 ${table('project-table', projectColumns(apps, w, r), W.projectRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' }, star: (p) => `p:${p.key}` })}
 <h2>By app</h2>
-<label class="search-label" for="app-search">Find an app</label>
-<input id="app-search" class="search" type="search" placeholder="Name or app ID" data-filter="app-table" autocomplete="off">
+<input id="app-search" class="search" type="search" placeholder="Find an app" aria-label="Find an app: name or app ID" data-filter="app-table" autocomplete="off">
 ${table('app-table', appColumns(apps, w, r), W.appRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' }, star: (a) => `x:${a.id}` })}
 ${howFold(`<p>Algorand apps ranked by how many wallets use them, grouped into projects. ${finding.replace(/^<p class="finding">/, '').replace(/<\/p>$/, '')}</p>\n<p>Names come from <a href="${REPO}/blob/main/registry/apps.json">a file in the repo</a>, each with a source; add one by pull request.${W.projects > 250 ? ` The tables show the top 250 of ${n0(W.projects)} projects and of ${n0(W.apps)} apps.` : ''}</p>`)}
 <p class="downloads">Download: <a href="${r}data/app-projects.csv">projects CSV</a> · <a href="${r}data/apps.csv">apps CSV</a> · <a href="${r}data/apps.json">JSON</a></p>`;
@@ -3305,7 +3295,7 @@ ${farmTable(v, g.farm[at + 1], r, 'farm-table')}
 ${cycleLinks(g.farm, v.cycle, r)}` : ''}
 ${cycle ? `<p><a href="${r}governance/index.html">Back to the current cycle</a></p>` : `
 <h2>How did an account vote?</h2>
-<input type="search" class="search" id="vote-search" data-root="${r}" placeholder="Address or NFD name" aria-label="Address or NFD name" autocomplete="off" spellcheck="false">
+<input type="search" class="search" id="vote-search" data-root="${r}" placeholder="Find an account" aria-label="Find an account: address or NFD name" autocomplete="off" spellcheck="false">
 <div id="vote-result" aria-live="polite"></div>
 ${latest.length ? `<h2>Latest votes</h2>\n${table('votes-table', [
     { key: 'time', label: 'When (UTC)', num: true, fmt: (t) => utc(t).slice(5, 16) },
@@ -3347,7 +3337,7 @@ ${tile('Turnout', x.snapshot ? `${n1((cast / x.snapshot) * 100)}%` : '—', 'of 
 ${tile('Quorum', x.quorumMet ? 'Met' : 'Not met', `${compact(x.quorum)} for or abstain`)}
 </div>
 ${rows.length ? `<h2>Who voted</h2>
-<input type="search" class="search" data-filter="ballots-table" placeholder="Address or NFD name" aria-label="Find an account">
+<input type="search" class="search" data-filter="ballots-table" placeholder="Find an account" aria-label="Find an account">
 ${table('ballots-table', [
     { key: 'rank', label: '#', num: true },
     { key: 'address', label: 'Account', html: (b) => whoLink(b.address, names, r), sort: (b) => names[b.address]?.name ?? b.address },
