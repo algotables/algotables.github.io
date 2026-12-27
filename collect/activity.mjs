@@ -253,7 +253,7 @@ export function longWindow(T, yesterday, n) {
     const days = M.m.toString(2).split('1').length - 1;
     if (!days) continue;
     have += days;
-    from ??= `${month}-01`;
+    from ??= month === monthOfDay(GENESIS) ? GENESIS : `${month}-01`;
     for (const [id, [c, w]] of Object.entries(M.c)) add(id, c, w);
     if (M.o[0]) add('other', M.o[0], M.o[1]);
   }
@@ -262,7 +262,9 @@ export function longWindow(T, yesterday, n) {
     from ??= d;
     for (const [id, [c, w]] of Object.entries(T.days[d])) add(id, c, w);
   }
-  const of = Math.round((Date.parse(`${yesterday}T00:00:00Z`) - Date.parse(`${firstMonth}-01T00:00:00Z`)) / 86_400_000) + 1;
+  // The chain's first month starts at its first block, not on the 1st: there is nothing earlier to collect.
+  const firstDay = firstMonth === monthOfDay(GENESIS) ? GENESIS : `${firstMonth}-01`;
+  const of = Math.round((Date.parse(`${yesterday}T00:00:00Z`) - Date.parse(`${firstDay}T00:00:00Z`)) / 86_400_000) + 1;
   const extra = counts.other ?? 0; // uses by items below a month's busiest, which only count towards the total
   delete counts.other;
   delete walletDays.other;
