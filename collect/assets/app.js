@@ -443,7 +443,11 @@ for (const table of document.querySelectorAll('table.sortable')) {
       history.replaceState(history.state, '', url);
       carrySort();
     };
-    th.addEventListener('click', sort);
+    // Only the heading's name and arrow sort. A click elsewhere in the cell leaves the order alone, so the arrow
+    // keys can then scroll the table.
+    th.addEventListener('click', (event) => {
+      if (event.target.closest('.sort')) sort();
+    });
     th.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
@@ -469,8 +473,7 @@ if (first) {
 }
 // // a table inside <details> has no width until it opens
 
-// Phones show each table's key columns; the button above a table shows the rest, which then scroll under
-// its name column. The choice is kept per table in this browser, so Stake opens the way it was left.
+// What this browser remembers about tables.
 const store = {
   get: (key) => {
     try {
@@ -486,23 +489,6 @@ const store = {
     } catch {}
   },
 };
-const bindColumns = (button) => {
-  const card = button.nextElementSibling;
-  const key = `columns:${card.querySelector('table').id}`;
-  const show = (all) => {
-    card.classList.toggle('all', all);
-    button.setAttribute('aria-pressed', String(all));
-    button.textContent = all ? 'Fewer columns' : `All ${button.dataset.n} columns`;
-  };
-  if (store.get(key) === 'all') show(true);
-  button.addEventListener('click', () => {
-    const all = !card.classList.contains('all');
-    show(all);
-    store.set(key, all ? 'all' : null);
-    fit();
-  });
-};
-for (const button of document.querySelectorAll('.all-cols')) bindColumns(button);
 
 // A long table shows its first 100 rows; the button under it shows the rest, and the choice is kept per table.
 // Sorting still orders every row, so the first 100 are always the top of the current order.
@@ -833,7 +819,10 @@ async function mountBurnTable(el, box, status) {
     const SORTS = { value: (a, b) => (b[7] ?? -1) - (a[7] ?? -1) || b[4] - a[4] || a[0] - b[0], amount: (a, b) => (b[10] > 0 ? b[4] / b[10] : -1) - (a[10] > 0 ? a[4] / a[10] : -1) || b[4] - a[4] || a[0] - b[0], price: (a, b) => (b[6] ?? -1) - (a[6] ?? -1) || b[4] - a[4], pool: (a, b) => (b[8] ?? -1) - (a[8] ?? -1) || b[4] - a[4] };
     let sortKey = 'value';
     const heads = {};
-    const head = (key, text) => (heads[key] = el('th', { scope: 'col', className: 'num', textContent: text, onclick: () => { sortKey = key; draw(); }, style: 'cursor:pointer' }));
+    const head = (key) => {
+      heads[key] = el('span', { className: 'sort', onclick: () => { sortKey = key; draw(); } });
+      return el('th', { scope: 'col', className: 'num' }, heads[key]);
+    };
     const draw = () => {
       const q = input.value.trim().toLowerCase();
       const hits = (q ? rows.filter((r) => `${r[1]} ${r[2]} ${r[0]}`.toLowerCase().includes(q)) : [...rows]).sort(SORTS[sortKey]);
@@ -847,7 +836,7 @@ async function mountBurnTable(el, box, status) {
       status.textContent = `${hits.length.toLocaleString('en-US')} ${q ? 'matching ' : ''}${hits.length === 1 ? 'token' : 'tokens'}${hits.length > LIMIT ? `, the ${LIMIT} first shown. Filter to find the rest` : ''}. Amounts as of ${new Date(list.asOf * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC${list.named < list.count ? `; ${(list.count - list.named).toLocaleString('en-US')} names are still being read` : ''}.`;
     };
     input.addEventListener('input', draw);
-    box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), head('amount', ''), head('price', ''), head('value', ''), head('pool', ''))), body)),
+    box.append(input, el('div', { className: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Token' }), head('amount'), head('price'), head('value'), head('pool'))), body)),
       el('p', { className: 'downloads' }, `${(list.priced ?? 0).toLocaleString('en-US')} of ${list.count.toLocaleString('en-US')} tokens have a price`, ...(list.priced ? [', worth about ', mvSpan(list.valueAlgo, 'algo', 'a'), ' together'] : []), `.${list.liquidityTokens ? ` ${list.liquidityTokens.toLocaleString('en-US')} burned liquidity tokens are counted inside the tokens they hold.` : ''}`),
       el('details', { className: 'fold how' }, el('summary', { textContent: 'How the value is worked out' }), el('p', { textContent: "Each token counts what it holds plus its share of the Tinyman and Pact liquidity tokens burned here, ALGO included. Prices come from Tinyman's price list and, for tokens it doesn't price, the deepest Pact pool, read about twice a day; tokens with neither show a dash. Value is what the burned amount would fetch sold into that pool, not price times amount: a pool can only pay out the ALGO it holds, so a huge amount against a small pool is worth less than the pool's depth (the ALGO on one side of it). It's an estimate of liquidity, not a bid." })));
     draw();
@@ -1926,14 +1915,6 @@ if (first) {
   if (th) {
     sortTable(table, th, dir === 'asc' ? 'ascending' : 'descending');
     carrySort();
-    // Sorted by a column phones hide: show every column for this visit, without saving it as a choice.
-    const more = table.closest('.card')?.previousElementSibling;
-    if (getComputedStyle(th).display === 'none' && more?.matches('.all-cols')) {
-      more.nextElementSibling.classList.add('all');
-      more.setAttribute('aria-pressed', 'true');
-      more.textContent = 'Fewer columns';
-      fit();
-    }
     let top = table.closest('.card') ?? table;
     while (top.previousElementSibling?.matches('h2, h3, label, input, button')) top = top.previousElementSibling;
     if (!soft) scrollToTop(top);

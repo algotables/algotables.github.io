@@ -319,7 +319,7 @@ assert(q7.find((r) => r.key === 'name:Test <DEX>')?.calls === 8 && !q7.some((r) 
   assert(short.includes('<table id="short" class="sortable">') && !short.includes('show-all') && !table('fixed', columns, rowsOf(151), { sortable: false }).includes('<table id="fixed" class="sortable'), 'a short table shows every row');
 }
 // A sortable table's headers carry their column keys, for links that open it sorted (?sort=table.column.desc).
-assert(table('k', [{ key: 'net', label: 'Net', num: true }], [{ net: 1 }]).includes(' data-key="net">Net</th>') && !table('k', [{ key: 'net', label: 'Net' }], [{ net: 1 }], { sortable: false }).includes('data-key'), 'sortable headers carry their column keys');
+assert(table('k', [{ key: 'net', label: 'Net', num: true }], [{ net: 1 }]).includes(' data-key="net"><span class="sort">Net</span></th>') && !table('k', [{ key: 'net', label: 'Net' }], [{ net: 1 }], { sortable: false }).includes('data-key'), 'sortable headers carry their column keys');
 // Columns carry no floating value labels (the axis and hover give the numbers).
 {
   const svg = barChart({ rows: [{ v: 3 }, { v: 9 }, { v: 1, partial: true }], value: (r) => r.v, xLabel: () => '', tip: () => '', aria: 'a', caption: 'c' });
@@ -958,7 +958,8 @@ const accountHtml = await readFile(`${dir}/site/account/${proposers[1]}/index.ht
 assert(accountHtml.includes('<h1>test&lt;script&gt;.<wbr>algo</h1>') && !accountHtml.includes('<script>.algo') && accountHtml.includes(`href="https://lora.algokit.io/mainnet/account/${proposers[1]}"`), 'account pages escape the name and link out');
 assert(stakeHtml.includes(`href="../account/${proposers[1]}/"`) && stake.pages.length === stake.rows.length, 'every account on the Stake table has a page');
 // Phones: the name column (after the rank) is pinned, and a table with columns phones skip gets a button for them.
-assert(stakeHtml.includes('<th scope="col" class="pin" data-key="address">Account</th>') && stakeHtml.includes('<th scope="col" class="num wide" data-type="num" data-key="rank">#</th>') && stakeHtml.includes('<button type="button" class="all-cols" aria-pressed="false" data-n="11">All 11 columns</button><div class="card"><table id="stake-table"'), 'Stake pins the account column and keeps its minor columns off phones');
+assert(stakeHtml.includes('<th scope="col" class="pin" data-key="address"><span class="sort">Account</span></th>') && stakeHtml.includes('<th scope="col" class="num" data-type="num" data-key="rank"><span class="sort">#</span></th>') && !stakeHtml.includes('all-cols') && !stakeHtml.includes('wide'), 'Stake pins the account column and shows every column at every width');
+assert((await readFile(`${dir}/site/assets/app.js`, 'utf8')).includes("event.target.closest('.sort')"), 'only a heading name and arrow sort, not the whole cell');
 const quietHtml = await readFile(`${dir}/site/account/${proposers[38]}/index.html`, 'utf8');
 const p20Html = await readFile(`${dir}/site/account/${proposers[20]}/index.html`, 'utf8');
 assert(quietHtml.includes('<p class="finding">No block or heartbeat in ') && quietHtml.includes('Its node may be down.</p>') && !p20Html.includes('may be down'), 'a quiet node gets a warning');
@@ -1068,7 +1069,7 @@ assert(token100.includes('href="https://hay.app/pools/pact/') || token100.includ
   const t = tallyTransfers(txns, 100, A);
   assert(t.transfers === 2 && t.sent === 7 && t.received === 3, "a holder's week counts transfers of this token only, inner ones included, and ignores zero-amount opt-ins");
 }
-assert(/<th[^>]*>Transfers<\/th>/.test(token100) && token100.includes('Sent') && token100.includes('Received') && token100.includes('Net') && token100.includes('+4'), 'the holders table has Transfers, Sent, Received and Net columns');
+assert(/<th[^>]*>(<span class="sort">)?Transfers(<\/span>)?<\/th>/.test(token100) && token100.includes('Sent') && token100.includes('Received') && token100.includes('Net') && token100.includes('+4'), 'the holders table has Transfers, Sent, Received and Net columns');
 assert(!(await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('TinymanPool'), 'pool receipts are not listed as tokens on the Tokens page');
 {
   const voted = await readFile(`${dir}/site/pool/${govFixture.farm[0].rows[0].pool}/index.html`, 'utf8');

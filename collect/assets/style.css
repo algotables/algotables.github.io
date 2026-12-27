@@ -73,16 +73,12 @@ table.collapsed:not(.watching):not(.searching) tbody tr:nth-child(n+101) { displ
 .show-all { display: block; margin: -4px 0 16px; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
 .show-all:hover { color: var(--ink); }
 .card:has(table.watching) + .show-all, .card:has(table.watching) + .watch-empty + .show-all, .card:has(table.searching) + .show-all { display: none; }
-.all-cols { display: none; }
 @media (max-width: 640px) {
-  .card:not(.all) .wide { display: none; }
-  /* Text can wrap on a phone, so names, times and notes don't push numbers off the screen; a name too
-     long for the column (alexanderthegreat.algo) breaks inside the word. */
+  /* Text can wrap on a phone, so names, times and notes don't push numbers off the screen. */
   td:not(.num) { white-space: normal; }
   td .sub { white-space: normal; }
-  .card:not(.all) td a, .card:not(.all) td .sub { overflow-wrap: break-word; }
-  .all-cols { display: inline-block; margin: 8px 0 -4px; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
-  .all-cols:hover { color: var(--ink); }
+  /* The pinned name column keeps enough width that a star stays on the same line as its name. */
+  td.pin { min-width: 9rem; }
 }
 table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.9rem; }
 th, td { padding: 7px 8px; border-bottom: 1px solid var(--rule); text-align: left; }
@@ -96,10 +92,14 @@ td { white-space: nowrap; }
   th:last-child, td:last-child { padding-right: 10px; }
 }
 tbody tr:last-child td { border-bottom: 0; }
-th { color: var(--ink-2); font-weight: 600; background: var(--surface); vertical-align: bottom; text-wrap: balance; cursor: pointer; user-select: none; }
+th { color: var(--ink-2); font-weight: 600; background: var(--surface); vertical-align: bottom; text-wrap: balance; }
 th:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
-th[aria-sort="ascending"]::after { content: "\00a0▲"; }
-th[aria-sort="descending"]::after { content: "\00a0▼"; }
+/* A heading's name and arrow sort the table; the rest of its cell does nothing. The hit area reaches a little past them. */
+th .sort { display: inline-block; position: relative; cursor: pointer; user-select: none; }
+th .sort::before { content: ''; position: absolute; inset: -7px -5px; }
+th .sort::after { content: "\00a0↕"; font-size: 0.8em; opacity: 0.4; }
+th[aria-sort="ascending"] .sort::after { content: "\00a0▲"; font-size: 1em; opacity: 1; }
+th[aria-sort="descending"] .sort::after { content: "\00a0▼"; font-size: 1em; opacity: 1; }
 .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 tr.partial td { color: var(--ink-2); font-style: italic; }
 /* The row under the pointer is tinted, its pinned cell too, so a long row is easy to follow across. Only where
@@ -113,7 +113,6 @@ tr.partial td { color: var(--ink-2); font-style: italic; }
 h1.addr-title { font-family: var(--mono); }
 .sub { display: block; font-size: 0.72rem; line-height: 1.3; }
 .tok { white-space: normal; }
-table:not(.sortable) th { cursor: auto; user-select: auto; }
 .facts th { width: 1%; white-space: nowrap; vertical-align: top; text-wrap: nowrap; }
 .facts td { white-space: normal; }
 .crumbs { margin: 24px 0 -24px; font-size: 0.85rem; }
@@ -527,7 +526,7 @@ td .sub, th .sub { display: block; font-size: 0.8rem; margin-top: 2px; }
 @media (max-width: 760px) { .promo-rail .promos { overflow-x: auto; } }
 
 /* Every colour change eases: up and down tones when a figure turns, row and link hovers, buttons and fields. */
-td, th, .ticker .tk-change, .tile .big, .tile strong, .card tbody tr > *, .subnav a, .windows a, .foot-links a, .site-search .results a, button, .star, .show-all, .watch-filter, .all-cols, .leave-go, .updatebar button { transition: color 0.35s ease, background-color 0.25s ease, border-color 0.25s ease, opacity 0.25s ease; }
+td, th, .ticker .tk-change, .tile .big, .tile strong, .card tbody tr > *, .subnav a, .windows a, .foot-links a, .site-search .results a, button, .star, .show-all, .watch-filter, .leave-go, .updatebar button { transition: color 0.35s ease, background-color 0.25s ease, border-color 0.25s ease, opacity 0.25s ease; }
 /* A green or red change cell switches colour at once when its sign flips; only prices fade. */
 td.up, td.down, .card tbody tr > td.up, .card tbody tr > td.down { transition: background-color 0.25s ease; }
 a.buy { transition: transform 0.18s ease, filter 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease; }
@@ -569,8 +568,8 @@ a.ticker:hover, a.ticker:focus-visible { border-color: var(--ink-2); }
 
 /* Phones: a first column that carries a note (Bonfire) keeps a readable width; the table scrolls sideways inside its card instead of breaking words letter by letter. */
 @media (max-width: 760px) {
-  .card.scroll:not(.all) td:first-child { min-width: 11rem; }
-  .card.scroll:not(.all) td .sub { overflow-wrap: break-word; }
+  .card.scroll td:first-child { min-width: 11rem; }
+  .card.scroll td .sub { overflow-wrap: break-word; }
 }
 
 /* Small phones: the name stays on one line beside the price box. */
@@ -657,9 +656,9 @@ html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at th
 .watch-x:hover { color: var(--ink); }
 /* Touch: small controls keep their look but get a finger-sized hit area (at least 44 px) from an invisible layer around them. */
 @media (pointer: coarse) {
-  button.star, .updatebar button, .watch-filter, .all-cols, .show-all, .promo-arrow, .nav-arrow, .cur button, .watch-x, .windows a, .subnav a { position: relative; }
+  button.star, .updatebar button, .watch-filter, .show-all, .promo-arrow, .nav-arrow, .cur button, .watch-x, .windows a, .subnav a { position: relative; }
   button.star::after { content: ''; position: absolute; inset: -14px -10px; }
-  .updatebar button::after, .watch-filter::after, .all-cols::after, .show-all::after, .promo-arrow::after, .nav-arrow::after, .watch-x::after { content: ''; position: absolute; inset: -8px -6px; }
+  .updatebar button::after, .watch-filter::after::after, .show-all::after, .promo-arrow::after, .nav-arrow::after, .watch-x::after { content: ''; position: absolute; inset: -8px -6px; }
   .foot-links a { padding: 11px 0; }
   .foot-links { gap: 0 20px; }
   summary { min-height: 44px; }

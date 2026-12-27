@@ -270,7 +270,7 @@ const tile = (label, value, note = '') =>
   `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${value}</div>${note ? `<div class="note">${note}</div>` : ''}</div>`;
 
 // The name column (the first, or the one after the rank) stays in view while the rest scrolls sideways.
-// Phones show only the columns not marked phone: false, with a button above the table for the rest.
+// Phones show only the columns not marked with a button above the table for the rest.
 // A table given star (row -> "a:ADDRESS", "t:ID"…) gets a star beside each name and a watchlist button.
 // A long one shows its first 100 rows, with a button under it for the rest; sorting, its find box and the
 // watchlist still reach every row, so the hidden ones are never out of reach.
@@ -278,11 +278,11 @@ const LONG = 150;
 export function table(id, columns, rows, { rowKey, sorted, sortable = true, star } = {}) {
   const pin = columns[0]?.label === '#' ? 1 : 0;
   const cls = (c, i, cell) => {
-    const list = [c.num ? 'num' : '', i === pin ? 'pin' : '', c.phone === false ? 'wide' : '', cell && c.wrap ? 'long' : '', c.only ? `only-${c.only}` : ''].filter(Boolean);
+    const list = [c.num ? 'num' : '', i === pin ? 'pin' : '', cell && c.wrap ? 'long' : '', c.only ? `only-${c.only}` : ''].filter(Boolean);
     return list.length ? ` class="${list.join(' ')}"` : '';
   };
   const head = columns
-    .map((c, i) => `<th scope="col"${cls(c, i, false)}${c.num ? ' data-type="num"' : ''}${sortable ? ` data-key="${esc(c.key)}"` : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${esc(c.label).replace(/\b\d+-(?:day|hour|month|year|week)s?\b/g, '<span class="nb">$&</span>').replace(/\((ALGO|USD)\)/, (m, u) => (c.money ? `(<span class="cu">${u}</span>)` : m))}</th>`)
+    .map((c, i) => `<th scope="col"${cls(c, i, false)}${c.num ? ' data-type="num"' : ''}${sortable ? ` data-key="${esc(c.key)}"` : ''}${sorted?.key === c.key ? ` aria-sort="${sorted.dir}"` : ''}>${sortable ? '<span class="sort">' : ''}${esc(c.label).replace(/\b\d+-(?:day|hour|month|year|week)s?\b/g, '<span class="nb">$&</span>').replace(/\((ALGO|USD)\)/, (m, u) => (c.money ? `(<span class="cu">${u}</span>)` : m))}${sortable ? '</span>' : ''}</th>`)
     .join('');
   const body = rows
     .map((row) => {
@@ -305,12 +305,11 @@ export function table(id, columns, rows, { rowKey, sorted, sortable = true, star
       return `<tr${row.partial ? ' class="partial"' : row.mark ? ' class="mark"' : ''}${key}>${cells}</tr>`;
     })
     .join('\n');
-  const more = columns.some((c) => c.phone === false) ? `<button type="button" class="all-cols" aria-pressed="false" data-n="${columns.length}">All ${columns.length} columns</button>` : '';
   const watch = star ? `<button type="button" class="watch-filter" data-for="${id}" aria-pressed="false">★ Watchlist</button>` : '';
   const long = rows.length > LONG;
   const classes = [sortable ? 'sortable' : '', long ? 'collapsed' : ''].filter(Boolean).join(' ');
   const all = long ? `<button type="button" class="show-all" data-for="${id}" data-n="${n0(rows.length)}" aria-expanded="false">Show all ${n0(rows.length)}</button>` : '';
-  return `${watch}${more}<div class="card"><table id="${id}"${classes ? ` class="${classes}"` : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>${all}`;
+  return `${watch}<div class="card"><table id="${id}"${classes ? ` class="${classes}"` : ''}><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody></table></div>${all}`;
 }
 
 function niceStep(raw) {
@@ -627,7 +626,7 @@ function dataPage({ meta }) {
 ${table('data-files', [
     { key: 'page', label: 'Page', html: (x) => `<a href="${r}${x.href}">${esc(x.page)}</a>`, sort: (x) => x.page },
     { key: 'what', label: "What's in it", wrap: true },
-    { key: 'files', label: 'Files', html: (x) => x.files.map(link).join('<br>'), phone: false, sort: (x) => x.files[0] },
+    { key: 'files', label: 'Files', html: (x) => x.files.map(link).join('<br>'), sort: (x) => x.files[0] },
   ], DATA_FILES, { sorted: { key: 'page', dir: 'ascending' }, sortable: false })}
 ${howFold(`<p>Every file keeps the same address from one rebuild to the next, so it can be fetched straight from a page or a script: <code>${SITE}/data/&lt;file&gt;</code>. Any site may fetch them from the browser. Each table's page says how its numbers are made.</p>`, 'Using the files')}
 <h2>One file each</h2>
@@ -703,15 +702,15 @@ function securityPage({ sb, meta }) {
   const h = sb.headline;
   const monthlyColumns = [
     { key: 'month', label: 'Month', fmt: (v, r) => `${monthLabel(v)}${r.partial ? ' (partial)' : ''}`, sort: (r) => r.month },
-    { key: 'blocks', label: 'Blocks', num: true, fmt: n0, phone: false },
-    { key: 'paidShare', label: 'Blocks that paid', num: true, fmt: (v) => pct(v), phone: false },
+    { key: 'blocks', label: 'Blocks', num: true, fmt: n0 },
+    { key: 'paidShare', label: 'Blocks that paid', num: true, fmt: (v) => pct(v) },
     { key: 'payout', label: 'Paid to validators (ALGO)', num: true, fmt: n0, money: 'algo', only: 'algo' },
     { key: 'payoutUsd', label: 'Paid to validators (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), money: 'usd', only: 'usd' },
     { key: 'fees', label: 'Fees (ALGO)', num: true, fmt: n0, money: 'algo', only: 'algo' },
     { key: 'feesUsd', label: 'Fees (USD)', num: true, fmt: (v) => (ok(v) ? `$${n0(v)}` : '—'), money: 'usd', only: 'usd' },
-    { key: 'txns', label: 'Transactions', num: true, fmt: n0, phone: false },
-    { key: 'feePerTxn', label: 'Fee per txn (ALGO)', num: true, fmt: n4, money: 'algo', k: 'x', phone: false },
-    { key: 'bonusEnd', label: 'Bonus at month end', num: true, fmt: n2, phone: false },
+    { key: 'txns', label: 'Transactions', num: true, fmt: n0 },
+    { key: 'feePerTxn', label: 'Fee per txn (ALGO)', num: true, fmt: n4, money: 'algo', k: 'x' },
+    { key: 'bonusEnd', label: 'Bonus at month end', num: true, fmt: n2 },
   ];
   const topups = sb.topups.length
     ? table('topups', [
@@ -724,17 +723,17 @@ function securityPage({ sb, meta }) {
     { key: 'date', label: 'Quarter end' },
     { key: 'algo', label: 'Algorand (ALGO)', num: true, fmt: n0, money: 'algo' },
     { key: 'change', label: 'Change from previous (ALGO)', num: true, fmt: (v) => (ok(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + n0(Math.abs(v)) : '—'), money: 'algo', signed: true },
-    { key: 'usdInvestments', label: 'Investments (USD)', num: true, fmt: (v) => (ok(v) ? usd(v) : '—'), money: 'usd', k: 'c', phone: false },
-    { key: 'source', label: 'Source', html: (r) => `<a href="${esc(r.source)}">report</a>${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ''}`, phone: false, wrap: true },
+    { key: 'usdInvestments', label: 'Investments (USD)', num: true, fmt: (v) => (ok(v) ? usd(v) : '—'), money: 'usd', k: 'c' },
+    { key: 'source', label: 'Source', html: (r) => `<a href="${esc(r.source)}">report</a>${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ''}`, wrap: true },
   ], [...sb.holdings].reverse(), { sorted: { key: 'date', dir: 'descending' } });
   // Newest first: by the day a period ends, then the later start (the shorter period) first.
   const byEnd = (r) => `${r.to}|${r.from}`;
   const checks = table('checks', [
     { key: 'label', label: 'Period', sort: byEnd, wrap: true },
     { key: 'algo', label: 'Published (ALGO)', num: true, fmt: n0, money: 'algo' },
-    { key: 'ours', label: 'ALGO Tables (ALGO)', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not covered yet'), money: 'algo', phone: false },
+    { key: 'ours', label: 'ALGO Tables (ALGO)', num: true, fmt: (v) => (ok(v) ? n0(v) : 'not covered yet'), money: 'algo' },
     { key: 'diff', label: 'Difference', num: true, fmt: (v) => (ok(v) ? `${v > 0 ? '+' : ''}${(v * 100).toFixed(2)}%` : '—') },
-    { key: 'source', label: 'Published by', html: (r) => `<a href="${esc(r.source)}">${esc(r.by)}</a>`, phone: false, wrap: true },
+    { key: 'source', label: 'Published by', html: (r) => `<a href="${esc(r.source)}">${esc(r.by)}</a>`, wrap: true },
   ], [...sb.checks].sort((a, b) => byEnd(b).localeCompare(byEnd(a))), { sorted: { key: 'label', dir: 'descending' } });
   const body = `
 ${pageHero('VALIDATION · SECURING EVERY BLOCK', 'Validation', 'Every single block pays the validator who proposed it, round the clock, with nobody switching it on.', [ok(h.payout30) ? [ok(h.payoutUsd30) ? pair(`${compact(h.payout30)} ALGO`, usd(h.payoutUsd30)) : `${compact(h.payout30)} ALGO`, 'Paid to validators', `last ${h.windowDays} days`] : null, ok(h.txns30) ? [compact(h.txns30), 'Transactions secured', `last ${h.windowDays} days`] : null, ok(h.blockTime) ? [`${n1(h.blockTime)} s`, 'A new block every', 'on average'] : null])}
@@ -767,15 +766,15 @@ function stakePage({ stake, reti, meta }) {
   const quiet = new Set(stake.pages.filter((p) => p.quiet?.chance < 0.001).map((p) => p.address));
   const sinceFmt = (v) => (ok(v) ? (v < 10 ? `${v.toFixed(1)} h` : v < 48 ? `${n0(v)} h` : `${n0(v / 24)} d`) : '—');
   const columns = [
-    { key: 'rank', label: '#', num: true, value: (r) => r.rank, fmt: n0, phone: false },
+    { key: 'rank', label: '#', num: true, value: (r) => r.rank, fmt: n0 },
     { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, '../') },
     { key: 'stake', label: 'Stake (ALGO)', num: true, fmt: n0, money: 'algo' },
-    { key: 'status', label: 'Status', fmt: (v) => v ?? 'checking', phone: false },
-    { key: 'eligible', label: 'Takes rewards', fmt: (v) => (v == null ? '—' : v ? 'yes' : 'no'), phone: false },
-    { key: 'blocks7', label: 'Blocks, 7 days', num: true, fmt: n0, phone: false },
-    { key: 'blocks30', label: 'Blocks, 30 days', num: true, fmt: n0, phone: false },
-    { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—'), phone: false },
-    { key: 'blocks90', label: 'Blocks, 90 days', num: true, fmt: n0, phone: false },
+    { key: 'status', label: 'Status', fmt: (v) => v ?? 'checking' },
+    { key: 'eligible', label: 'Takes rewards', fmt: (v) => (v == null ? '—' : v ? 'yes' : 'no') },
+    { key: 'blocks7', label: 'Blocks, 7 days', num: true, fmt: n0 },
+    { key: 'blocks30', label: 'Blocks, 30 days', num: true, fmt: n0 },
+    { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: (v) => (ok(v) ? (v >= 100 ? n0(v) : v.toFixed(1)) : '—') },
+    { key: 'blocks90', label: 'Blocks, 90 days', num: true, fmt: n0 },
     { key: 'payout30', label: 'Paid, 30 days (ALGO)', num: true, fmt: n0, money: 'algo' },
     { key: 'hoursSinceProposal', label: 'Since last block', num: true, html: (r) => `${sinceFmt(r.hoursSinceProposal)}${quiet.has(r.address) ? ' <span class="warn" title="No block or heartbeat for longer than a working node with this stake goes 999 times in 1,000: its node may be down">⚠</span>' : ''}` },
   ];
@@ -808,15 +807,15 @@ function retiPage({ reti, meta }) {
   const s = reti.summary;
   const b = reti.base;
   const columns = [
-    { key: 'rank', label: '#', num: true, fmt: n0, phone: false },
+    { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'name', label: 'Validator', html: (v) => `<a class="name" href="${v.id}/index.html">${esc(v.name).replaceAll('.', '.<wbr>')}</a>${v.nameFrom ? `<span class="muted sub">Réti ${v.id}</span>` : ''}` },
     { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0, money: 'algo' },
-    { key: 'stakers', label: 'Stakers', num: true, fmt: n0, phone: false },
-    { key: 'poolsHolding', label: 'Pools', num: true, fmt: n0, phone: false },
-    { key: 'commission', label: 'Commission', num: true, fmt: commissionFmt, phone: false },
+    { key: 'stakers', label: 'Stakers', num: true, fmt: n0 },
+    { key: 'poolsHolding', label: 'Pools', num: true, fmt: n0 },
+    { key: 'commission', label: 'Commission', num: true, fmt: commissionFmt },
     { key: 'net', label: 'Paid stakers, a year', num: true, fmt: yearlyFmt },
-    { key: 'minEntry', label: 'Minimum stake (ALGO)', num: true, fmt: n0, phone: false },
-    { key: 'notes', label: 'Notes', value: (v) => retiNotes(v).join(', '), phone: false },
+    { key: 'minEntry', label: 'Minimum stake (ALGO)', num: true, fmt: n0 },
+    { key: 'notes', label: 'Notes', value: (v) => retiNotes(v).join(', ') },
   ];
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">Stake</a></p>
@@ -850,12 +849,12 @@ function validatorPage({ v, reti, meta }) {
   const finding = `${esc(v.name)}'s ${n === 1 ? 'pool holds' : `${n0(n)} pools hold`} ${n0(v.staked)} ALGO for ${n0(v.stakers)} ${v.stakers === 1 ? 'staker' : 'stakers'}. In the last ${b.days} days ${n === 1 ? 'it' : 'they'} proposed ${n0(v.blocks30)} ${v.blocks30 === 1 ? 'block' : 'blocks'}${ok(v.ratio30) ? `, ${v.ratio30.toFixed(2)} times the ${expectedFmt(v.expected30)} ${n === 1 ? 'its' : 'their'} stake predicts,` : ''}${paid}`;
   const poolColumns = [
     { key: 'pool', label: 'Pool', html: (p) => `<a class="addr name" href="${accountHref(p.address, r)}">Pool ${p.pool}</a><span class="addr muted sub">${short(p.address)}</span>` },
-    { key: 'stakers', label: 'Stakers', num: true, fmt: n0, phone: false },
+    { key: 'stakers', label: 'Stakers', num: true, fmt: n0 },
     { key: 'staked', label: 'Staked (ALGO)', num: true, fmt: n0, money: 'algo' },
-    { key: 'status', label: 'Status', fmt: (x) => x ?? '—', phone: false },
-    { key: 'eligible', label: 'Takes rewards', fmt: (x) => (x == null ? '—' : x ? 'yes' : 'no'), phone: false },
+    { key: 'status', label: 'Status', fmt: (x) => x ?? '—' },
+    { key: 'eligible', label: 'Takes rewards', fmt: (x) => (x == null ? '—' : x ? 'yes' : 'no') },
     { key: 'blocks30', label: 'Blocks, 30 days', num: true, fmt: n0 },
-    { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: expectedFmt, phone: false },
+    { key: 'expected30', label: 'Expected, 30 days', num: true, fmt: expectedFmt },
     { key: 'payout30', label: 'Paid, 30 days (ALGO)', num: true, fmt: n0, money: 'algo' },
   ];
   const hours = ok(v.epochHours) ? (v.epochHours < 1.5 ? `about ${n0(v.epochHours * 60)} minutes` : v.epochHours < 36 ? `about ${n0(v.epochHours)} hours` : `about ${n0(v.epochHours / 24)} days`) : null;
@@ -916,11 +915,11 @@ function waysPage({ ways, meta }) {
   const columns = [
     { key: 'name', label: 'Way to stake', html: (w) => `${w.page ? `<a class="name" href="${w.page.replace('reti/', '../reti/')}">${esc(w.name)}</a>` : w.url ? `<a class="name" href="${esc(w.url)}">${esc(w.name)}</a>` : `<span class="name">${esc(w.name)}</span>`}<span class="muted sub">${esc([w.provider && w.provider !== w.name.replace(/ pools$/, '') ? w.provider : null, w.kind].filter(Boolean).join(' · '))}</span>` },
     { key: 'net', label: 'Paid a year, after fees', num: true, html: (w) => withNote(ok(w.net) ? yearlyFmt(w.net) : '—', w.netNote ?? (w.key === 'node' ? 'before running costs' : null)) },
-    { key: 'staked', label: 'Staked (ALGO)', num: true, money: 'algo', html: (w) => (w.staked ? `<span class="mv" data-a="${w.staked}" data-k="n" data-bare="1">${n0(w.staked)}</span><span class="muted sub">${share(w.share)} of online stake</span>` : '—'), phone: false },
-    { key: 'fee', label: 'Fee', html: (w) => withNote(w.fee, w.feeNote), phone: false },
-    { key: 'custody', label: 'Who holds your ALGO', html: (w) => withNote(w.custody, w.custodyNote), phone: false },
+    { key: 'staked', label: 'Staked (ALGO)', num: true, money: 'algo', html: (w) => (w.staked ? `<span class="mv" data-a="${w.staked}" data-k="n" data-bare="1">${n0(w.staked)}</span><span class="muted sub">${share(w.share)} of online stake</span>` : '—') },
+    { key: 'fee', label: 'Fee', html: (w) => withNote(w.fee, w.feeNote) },
+    { key: 'custody', label: 'Who holds your ALGO', html: (w) => withNote(w.custody, w.custodyNote) },
     { key: 'minimum', label: 'Minimum', html: (w) => withNote(w.minimum, w.minimumNote), wrap: true },
-    { key: 'exit', label: 'Getting out', phone: false },
+    { key: 'exit', label: 'Getting out' },
   ];
   const v = by.valar;
   const body = `
@@ -1039,7 +1038,7 @@ function otherFlowsPage({ f, w, meta, pages }) {
   const moveColumns = [
     { key: 'time', label: 'When (UTC)', fmt: (v) => whenFmt(v, false), sort: (m) => m.time },
     { key: 'unit', label: 'Token', html: link },
-    { key: 'amount', label: 'Amount', num: true, fmt: amount, phone: false },
+    { key: 'amount', label: 'Amount', num: true, fmt: amount },
     { key: 'worth', label: 'Worth today', num: true, html: (m) => mvAlgo(m.worth) },
     { key: 'from', label: 'From', html: (m) => flowSide(m, 'from', r), wrap: true },
     { key: 'to', label: 'To', html: (m) => flowSide(m, 'to', r), wrap: true },
@@ -1047,7 +1046,7 @@ function otherFlowsPage({ f, w, meta, pages }) {
   const tokenCols = [
     { key: 'unit', label: 'Token', html: link },
     { key: 'moves', label: 'Transfers', num: true, fmt: n0 },
-    { key: 'amount', label: 'Amount', num: true, fmt: amount, phone: false },
+    { key: 'amount', label: 'Amount', num: true, fmt: amount },
     { key: 'worth', label: 'Worth today', num: true, html: (x) => mvAlgo(x.worth) },
   ];
   const none = '<p class="muted">None.</p>';
@@ -1055,24 +1054,24 @@ function otherFlowsPage({ f, w, meta, pages }) {
   const top = W?.largest;
   // The same sections as the ALGO and USDC pages, in ALGO worth, since the tokens differ.
   const accountColumns = [
-    { key: 'rank', label: '#', num: true, fmt: n0, phone: false },
+    { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'address', label: 'Account', html: (a) => flowSide({ acct: a.address, acctWho: a.who, acctName: a.name }, 'acct', r) },
     { key: 'sent', label: 'Sent (worth today)', num: true, html: (a) => mvAlgo(a.sent) },
     { key: 'received', label: 'Received (worth today)', num: true, html: (a) => mvAlgo(a.received) },
-    { key: 'net', label: 'Net', num: true, value: (a) => Math.round(a.net) || 0, html: (a) => `${a.net >= 0.5 ? '+' : a.net <= -0.5 ? '−' : ''}${mvAlgo(Math.abs(a.net))}`, phone: false },
-    { key: 'count', label: 'Transfers', num: true, value: (a) => a.out + a.in, fmt: n0, phone: false },
+    { key: 'net', label: 'Net', num: true, value: (a) => Math.round(a.net) || 0, html: (a) => `${a.net >= 0.5 ? '+' : a.net <= -0.5 ? '−' : ''}${mvAlgo(Math.abs(a.net))}` },
+    { key: 'count', label: 'Transfers', num: true, value: (a) => a.out + a.in, fmt: n0 },
   ];
   const labelColumns = [
     { key: 'name', label: 'Labelled as', html: (x) => `<a href="${r}accounts/?filter=${encodeURIComponent(x.name)}">${esc(x.name)}</a><span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Algorand'}</span>` },
     { key: 'sent', label: 'Sent (worth today)', num: true, html: (x) => mvAlgo(x.sent) },
     { key: 'received', label: 'Received (worth today)', num: true, html: (x) => mvAlgo(x.received) },
-    { key: 'moves', label: 'Transfers', num: true, fmt: n0, phone: false },
+    { key: 'moves', label: 'Transfers', num: true, fmt: n0 },
   ];
   const pairColumns = [
     { key: 'from', label: 'From', fmt: (v) => FLOW_GROUPS[v] },
     { key: 'to', label: 'To', fmt: (v) => FLOW_GROUPS[v] },
     { key: 'amount', label: 'Worth today', num: true, html: (x) => mvAlgo(x.amount) },
-    { key: 'moves', label: 'Transfers', num: true, fmt: n0, phone: false },
+    { key: 'moves', label: 'Transfers', num: true, fmt: n0 },
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
@@ -1125,24 +1124,24 @@ function flowsPage({ f, w, meta }) {
   const top = W.largest;
   const switcher = `<nav class="windows" aria-label="Time window">${FLOW_WINDOWS.map((x) => `<a href="${r}${flowPath(f.unit, x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
   const accountColumns = [
-    { key: 'rank', label: '#', num: true, fmt: n0, phone: false },
+    { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'address', label: 'Account', html: (a) => flowSide({ acct: a.address, acctWho: a.who, acctName: a.name }, 'acct', r) },
     { key: 'sent', label: `Sent (${f.unit})`, num: true, fmt: n0 },
     { key: 'received', label: `Received (${f.unit})`, num: true, fmt: n0 },
-    { key: 'net', label: 'Net', num: true, tone: true, value: (a) => Math.round(a.net) || 0, fmt: (v) => `${v > 0 ? '+' : ''}${n0(v)}`, phone: false },
-    { key: 'count', label: `${Noun}s`, num: true, value: (a) => a.out + a.in, fmt: n0, phone: false },
+    { key: 'net', label: 'Net', num: true, tone: true, value: (a) => Math.round(a.net) || 0, fmt: (v) => `${v > 0 ? '+' : ''}${n0(v)}` },
+    { key: 'count', label: `${Noun}s`, num: true, value: (a) => a.out + a.in, fmt: n0 },
   ];
   const labelColumns = [
     { key: 'name', label: 'Labelled as', html: (x) => `<a href="${r}accounts/?filter=${encodeURIComponent(x.name)}">${esc(x.name)}</a><span class="muted sub">${x.group === 'exchange' ? 'Exchange' : 'Algorand'}</span>` },
     { key: 'sent', label: `Sent (${f.unit})`, num: true, fmt: n0 },
     { key: 'received', label: `Received (${f.unit})`, num: true, fmt: n0 },
-    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0, phone: false },
+    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },
   ];
   const pairColumns = [
     { key: 'from', label: 'From', fmt: (v) => FLOW_GROUPS[v] },
     { key: 'to', label: 'To', fmt: (v) => FLOW_GROUPS[v] },
     { key: 'amount', label: f.unit, num: true, fmt: n0 },
-    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0, phone: false },
+    { key: 'moves', label: `${Noun}s`, num: true, fmt: n0 },
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
@@ -1213,18 +1212,17 @@ const WHERE_COLUMNS = [
   { key: 'change', label: 'ALGO', num: true, fmt: arrowed(1), tone: true },
   { key: 'rank', label: 'Place among the coins', num: true, fmt: (v, x) => (v ? `${placeOf(v)} of ${x.of}` : '—') },
   { key: 'beaten', label: 'Coins it beat', num: true, fmt: (v) => (v == null ? '—' : n0(v)) },
-  { key: 'vsBtc', label: 'Against BTC', num: true, fmt: arrowed(1), tone: true, phone: false },
+  { key: 'vsBtc', label: 'Against BTC', num: true, fmt: arrowed(1), tone: true },
 ];
 function marketsPage({ mk, meta }) {
   const coinCell = (x) => `<span class="name">${esc(x.name)}</span><span class="muted sub">${esc(x.symbol)}</span>`;
   const price = (v) => (v >= 100 ? `$${n0(v)}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v)))))}`);
-  const phoneShown = new Set(['24h', '30d', '1y']);
-  const changeCols = (of) => mk.windows.map((w) => ({ key: w, label: w, num: true, fmt: arrowed(2), tone: true, value: (x) => x[of][w], phone: phoneShown.has(w) }));
+  const changeCols = (of) => mk.windows.map((w) => ({ key: w, label: w, num: true, fmt: arrowed(2), tone: true, value: (x) => x[of][w] }));
   const rows = mk.rows.map((x) => ({ ...x, mark: x.id === 'algorand' }));
-  const usdCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, { key: 'price', label: 'Price', num: true, fmt: price, phone: false }, ...changeCols('usd')];
+  const usdCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, { key: 'price', label: 'Price', num: true, fmt: price }, ...changeCols('usd')];
   const btcUsd = mk.rows.find((x) => x.id === 'bitcoin')?.price;
   const inBtc = (v) => (v == null ? '—' : v >= 1 ? v.toFixed(4) : v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v))))));
-  const btcCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, { key: 'priceBtc', label: 'Price (BTC)', num: true, fmt: inBtc, value: (x) => (btcUsd > 0 ? x.price / btcUsd : null), phone: false }, ...changeCols('btc')];
+  const btcCols = [{ key: 'rank', label: '#', num: true, fmt: n0 }, { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name }, { key: 'priceBtc', label: 'Price (BTC)', num: true, fmt: inBtc, value: (x) => (btcUsd > 0 ? x.price / btcUsd : null) }, ...changeCols('btc')];
   const where = WHERE_ALGO(mk);
   const yr = mk.standing['1y'];
   const yearChange = where.find((w) => w.window === '1y')?.change;
@@ -1295,7 +1293,7 @@ function statusPage({ health, meta }) {
     { key: 'status', label: 'Status' },
     { key: 'ok', label: 'Last read', num: true, html: (x) => (x.ok ? `${esc(agoShort(x.ok, now))}<span class="muted sub">${esc(utc(x.ok))}</span>` : '—'), value: (x) => x.ok ?? 0 },
     // The note column only appears when a part has something to say (not working, paused or stale).
-    ...(rows.some((x) => x.status !== 'Working' && x.error) ? [{ key: 'error', label: 'Note', wrap: true, phone: false, html: (x) => (x.status === 'Working' ? '' : esc(x.error ?? '')) }] : []),
+    ...(rows.some((x) => x.status !== 'Working' && x.error) ? [{ key: 'error', label: 'Note', wrap: true, html: (x) => (x.status === 'Working' ? '' : esc(x.error ?? '')) }] : []),
   ];
   const p = health.progress;
   const todo = [
@@ -1472,9 +1470,9 @@ function technicalsPage({ tk, meta }) {
   const indCols = [
     { key: 'name', label: 'Indicator' },
     { key: 'h', label: '1 hour', num: true, fmt: (v, x) => (v == null ? '—' : x.rsi ? v.toFixed(1) : techPrice(v)) },
-    { key: 'hv', label: 'Price against it', num: true, fmt: arrowed(1), tone: true, phone: false },
+    { key: 'hv', label: 'Price against it', num: true, fmt: arrowed(1), tone: true },
     { key: 'd', label: '1 day', num: true, fmt: (v, x) => (v == null ? '—' : x.rsi ? v.toFixed(1) : techPrice(v)) },
-    { key: 'dv', label: 'Price against it', num: true, fmt: arrowed(1), tone: true, phone: false },
+    { key: 'dv', label: 'Price against it', num: true, fmt: arrowed(1), tone: true },
   ];
   const px = algo.price;
   const side = (d) => {
@@ -1563,14 +1561,14 @@ function technicalsPage({ tk, meta }) {
   const peerCols = [
     { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'name', label: 'Coin', html: coinCell, sort: (x) => x.name },
-    { key: 'price', label: 'Price', num: true, fmt: techPrice, phone: false },
+    { key: 'price', label: 'Price', num: true, fmt: techPrice },
     { key: 'rsiD', label: 'RSI 1d', num: true, fmt: (v) => (v == null ? '—' : v.toFixed(1)) },
     { key: 'trendD', label: 'Trend', sort: (x) => x.trendD ?? '', html: (x) => word(x.trendD) },
-    { key: 'momD', label: 'Momentum', sort: (x) => x.momD ?? '', html: (x) => word(x.momD), phone: false },
+    { key: 'momD', label: 'Momentum', sort: (x) => x.momD ?? '', html: (x) => word(x.momD) },
     { key: 'linedD', label: 'Lined up', sort: (x) => x.linedD ?? '', html: (x) => esc(x.linedD ? (x.linedD === 'Split' ? 'Split' : `All ${x.linedD.toLowerCase()}`) : '—') },
-    { key: 'strD', label: 'Stretch', sort: (x) => x.strD ?? '', html: (x) => esc(x.strD ?? '—'), phone: false },
+    { key: 'strD', label: 'Stretch', sort: (x) => x.strD ?? '', html: (x) => esc(x.strD ?? '—') },
     { key: 'from1y', label: 'From 1-year high', num: true, fmt: arrowed(1), tone: true },
-    { key: 'volRatio', label: 'Volume vs 30-day avg', num: true, fmt: (v) => (v == null ? '—' : `${v.toFixed(1)}×`), phone: false },
+    { key: 'volRatio', label: 'Volume vs 30-day avg', num: true, fmt: (v) => (v == null ? '—' : `${v.toFixed(1)}×`) },
   ];
   const y = techRange(algo, '1y');
   const body = `
@@ -1620,7 +1618,7 @@ function lendingPage({ g, tokens, meta, parts = false }) {
     { key: 'utilisation', label: 'Utilisation', num: true, fmt: (v) => pct(v, 0) },
     { key: 'borrowRate', label: 'Borrow rate', num: true, fmt: (v) => pct(v, 2) },
     { key: 'depositRate', label: 'Deposit rate', num: true, fmt: (v) => pct(v, 2) },
-    { key: 'stableRate', label: 'Stable rate', num: true, fmt: (v) => (v == null ? '—' : pct(v, 2)), phone: false },
+    { key: 'stableRate', label: 'Stable rate', num: true, fmt: (v) => (v == null ? '—' : pct(v, 2)) },
   ];
   const t = g.totals;
   const days = g.history.slice(-90);
@@ -1629,7 +1627,7 @@ function lendingPage({ g, tokens, meta, parts = false }) {
   const historyHtml = days.length >= 3
     ? `<h2>Over time</h2>
 ${days[days.length - 1].borrowed >= days[0].borrowed ? barChart({ rows: days, value: (d) => d.borrowed, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.borrowed)} borrowed of ${cash(d.deposits)} deposited`, aria: 'Dollars borrowed each day', fmt: cash, caption: "Dollars borrowed from the pools, one snapshot a day. It moves with ALGO's price as well as with borrowing, since most of it is valued in ALGO." }) : ''}
-${table('lending-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'deposits', label: 'Deposited', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'loans', label: 'Open loans', num: true, fmt: n0, phone: false }], [...g.history].reverse().slice(0, 60), { sorted: { key: 'day', dir: 'descending' } })}`
+${table('lending-days', [{ key: 'day', label: 'Day (UTC)' }, { key: 'deposits', label: 'Deposited', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'borrowed', label: 'Borrowed', num: true, fmt: (v) => `$${n0(v)}` }, { key: 'loans', label: 'Open loans', num: true, fmt: n0 }], [...g.history].reverse().slice(0, 60), { sorted: { key: 'day', dir: 'descending' } })}`
     : '<h2>Over time</h2>\n<p class="muted">A snapshot is kept each day; charts appear once there are three.</p>';
   const st = g.stables;
   const sdays = st?.history.slice(-90) ?? [];
@@ -1639,9 +1637,9 @@ ${table('lending-stables', [
       { key: 'unit', label: 'Stablecoin', html: (x) => link({ id: x.id, name: x.name, unit: x.unit }), sort: (x) => x.unit },
       { key: 'supply', label: 'In circulation', num: true, fmt: (v) => `$${n0(v)}` },
       { key: 'change7d', label: '7 days', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)) },
-      { key: 'change30d', label: '30 days', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)), phone: false },
-      { key: 'inFolks', label: 'Deposited in Folks Finance', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`), phone: false },
-      { key: 'share', label: 'Share lent out', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)), phone: false },
+      { key: 'change30d', label: '30 days', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)) },
+      { key: 'inFolks', label: 'Deposited in Folks Finance', num: true, fmt: (v) => (v == null ? '—' : `$${n0(v)}`) },
+      { key: 'share', label: 'Share lent out', num: true, fmt: (v) => (v == null ? '—' : pct(v, 1)) },
     ], st.coins, { sorted: { key: 'supply', dir: 'descending' } })}
 ${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChart({ rows: sdays, value: (d) => d.total, xLabel: mark, tip: (d) => `${dayLabel(d.day)}: ${cash(d.total)} of USDC in circulation`, aria: 'USDC in circulation each day', fmt: cash, caption: 'USDC in circulation, one reading a day. It is worth a dollar each, so no price is needed.' }) : '') : '<p class="muted">A reading is kept each day; the chart appears once there are three.</p>'}
 <p class="muted">Circulating means issued and not held in reserve. How it's counted is on <a href="${r}methodology/index.html">Method</a>.</p>`
@@ -1678,13 +1676,13 @@ function comparePage({ c, meta }) {
     { key: 'name', label: 'Chain', html: (x) => (x.id === 'algorand' ? `<strong>${esc(x.name)}</strong>` : esc(x.name)), sort: (x) => x.name },
     { key: 'feeUsd', label: 'Cost of a payment', num: true, fmt: feeUsd },
     { key: 'finalSeconds', label: 'Time to final', num: true, fmt: (v) => (v ? sayTime(v) : '—') },
-    { key: 'times', label: 'Algorand is', html: (x) => (x.id === 'algorand' ? '' : [x.feeUsd > algo.feeUsd * 1.5 ? `${n0(Math.floor(x.feeUsd / algo.feeUsd))}× cheaper` : '', algo.finalSeconds && x.finalSeconds > algo.finalSeconds * 1.5 ? `${n0(Math.floor(x.finalSeconds / algo.finalSeconds))}× faster to final` : ''].filter(Boolean).join(', ')), sort: (x) => x.feeUsd, phone: false },
+    { key: 'times', label: 'Algorand is', html: (x) => (x.id === 'algorand' ? '' : [x.feeUsd > algo.feeUsd * 1.5 ? `${n0(Math.floor(x.feeUsd / algo.feeUsd))}× cheaper` : '', algo.finalSeconds && x.finalSeconds > algo.finalSeconds * 1.5 ? `${n0(Math.floor(x.finalSeconds / algo.finalSeconds))}× faster to final` : ''].filter(Boolean).join(', ')), sort: (x) => x.feeUsd },
   ];
   const cCols = [
     { key: 'word', label: 'Sending $' + n0(eur?.send ?? 500) + ' to', html: (x) => esc(x.word), sort: (x) => x.word },
     { key: 'low', label: 'Cheapest', num: true, fmt: (v) => `$${n1(v)}` },
     { key: 'high', label: 'Dearest', num: true, fmt: (v) => `$${n1(v)}` },
-    { key: 'providers', label: 'Banks and apps compared', num: true, fmt: n0, phone: false },
+    { key: 'providers', label: 'Banks and apps compared', num: true, fmt: n0 },
   ];
   const body = `
 ${pageHero('COMPARE · POST-QUANTUM, FEES, SPEED', 'Compare', 'Post-quantum readiness, fees and speed, next to Bitcoin, Ethereum and Solana.', stats)}
@@ -1720,12 +1718,12 @@ function buildersPage({ b, meta }) {
   const columns = [
     { key: 'name', label: 'Project', html: (x) => `<a href="${esc(x.url)}" rel="noopener">${esc(x.name)}</a>${x.description ? `<span class="muted sub">${esc(x.description)}</span>` : ''}`, sort: (x) => x.name },
     { key: 'stars', label: 'Stars', num: true, fmt: n0 },
-    { key: 'pushed', label: 'Last update', num: true, fmt: (v) => esc(v), phone: false },
+    { key: 'pushed', label: 'Last update', num: true, fmt: (v) => esc(v) },
   ];
   const teamColumns = [
     { key: 'name', label: 'Team', html: (x) => `<a href="${esc(x.url)}" rel="noopener">${esc(x.name)}</a>`, sort: (x) => x.name },
     { key: 'updated30', label: 'Projects updated this month', num: true, fmt: n0 },
-    { key: 'total', label: 'Public projects', num: true, fmt: n0, phone: false },
+    { key: 'total', label: 'Public projects', num: true, fmt: n0 },
   ];
   const body = `
 ${pageHero('BUILDERS · IN THE OPEN', 'Builders', 'Algorand projects on GitHub: how many were updated this month, and who is shipping.', stats)}
@@ -1753,7 +1751,7 @@ function defiPage({ d, meta }) {
   ];
   const columns = [
     { key: 'name', label: 'Protocol', html: (x) => (x.url ? `<a href="${esc(x.url)}" rel="noopener">${esc(x.name)}</a>` : esc(x.name)), sort: (x) => x.name },
-    { key: 'category', label: 'Kind', fmt: (v) => (v ? esc(v) : '—'), phone: false },
+    { key: 'category', label: 'Kind', fmt: (v) => (v ? esc(v) : '—') },
     { key: 'tvl', label: 'Locked on Algorand', num: true, fmt: (v) => `$${n0(v)}` },
   ];
   const tvlChart = dayRanges(d.tvlSeries ?? [], (rows) => chart(rows, 'Value locked in Algorand DeFi each day', 'locked in Algorand DeFi', `Value locked in the protocols listed below, one reading a day.`), 'defi');
@@ -1778,9 +1776,9 @@ const poolButton = (r) => (r.url ? smallBuy(r.url, r.cta ?? 'Earn on Haystack') 
 const poolHref = (r, root) => (r.provider === 'Lofty' ? (r.asset ? `${root}token/${r.asset}/` : null) : r.addr ? `${root}pool/${r.addr}/` : null);
 const poolColumns = (root) => [
   { key: 'name', label: 'Pool', html: (r) => { const h = poolHref(r, root); return `${h ? `<a class="tok" href="${esc(h)}">${esc(r.name)}</a>` : `<strong>${esc(r.name)}</strong>`}${r.sub ? `<span class="muted sub">${esc(r.sub)}</span>` : ''}`; }, sort: (r) => r.name },
-  { key: 'provider', label: 'Exchange', phone: false },
+  { key: 'provider', label: 'Exchange' },
   { key: 'rate', label: 'Yearly rate', num: true, html: (r) => (r.rate > 0 ? `${pct(r.rate, 1)}<span class="muted sub">${esc(r.how ?? '')}</span>` : `—<span class="muted sub">${esc(r.how ?? '')}</span>`), value: (r) => r.rate ?? -1 },
-  { key: 'usd', label: 'TVL', num: true, html: (r) => (r.usd > 0 ? mvUsd(r.usd) : '—'), phone: false },
+  { key: 'usd', label: 'TVL', num: true, html: (r) => (r.usd > 0 ? mvUsd(r.usd) : '—') },
   { key: 'go', label: '', html: poolButton, sort: () => 0 },
 ];
 
@@ -1795,7 +1793,7 @@ function earnPage({ y, meta, lend = '', pages = new Set() }) {
   const columns = (what) => [
     { key: 'name', label: what, html: (x) => `${x.asset != null && (x.asset === 0 || pages.has(Number(x.asset))) ? `<a class="tok" href="../token/${x.asset}/">${esc(x.name)}</a>` : `<strong>${esc(x.name)}</strong>`}${x.asset != null ? hayBadge(x.asset) : ''}<span class="muted sub">${esc(x.provider)}</span>`, sort: (x) => x.name },
     { key: 'rate', label: 'Yearly rate', num: true, html: (x) => `${pct(x.rate, 1)}<span class="muted sub">${esc(x.how)}</span>` },
-    { key: 'usd', label: 'TVL', num: true, html: (x) => mvUsd(x.usd), phone: false },
+    { key: 'usd', label: 'TVL', num: true, html: (x) => mvUsd(x.usd) },
     { key: 'go', label: '', html: go, sort: () => 0 },
   ];
   const notes = [];
@@ -1804,7 +1802,7 @@ function earnPage({ y, meta, lend = '', pages = new Set() }) {
   const rewardCols = [
     { key: 'title', label: 'Market', html: (x) => `${x.page ? `<a class="tok" href="../prediction/${x.page}/">${esc(x.title)}</a>` : x.slug ? `<a class="tok" href="${esc(alphaUrl(x))}" rel="noopener" target="_blank">${esc(x.title)}</a>` : `<strong>${esc(x.title)}</strong>`}<span class="muted sub">Alpha Arcade${x.end ? ` · closes ${utc(x.end).slice(0, 10)}` : ''}</span>`, sort: (x) => x.title },
     { key: 'usdcDay', label: 'USDC a day', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
-    { key: 'alphaDay', label: 'ALPHA a day', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
+    { key: 'alphaDay', label: 'ALPHA a day', num: true, fmt: (v) => (v > 0 ? n0(v) : '—') },
     { key: 'go', label: '', html: (x) => smallBuy(alphaUrl(x), 'Earn on Alpha Arcade'), sort: () => 0 },
   ];
   const rewardsSection = y.rewards?.length ? (notes.push(['Market making', "Alpha Arcade pays for resting orders near a market's midpoint. These are the biggest daily reward pools, as Alpha lists them: pools shared by those who qualify, not a yearly rate."]), `<h2>Market making</h2>\n${table('earn-rewards', rewardCols, y.rewards, { sorted: { key: 'usdcDay', dir: 'descending' } })}`) : '';
@@ -1869,7 +1867,7 @@ function poolPage({ x, pages, meta }) {
 ${table('pool-holders', [
     { key: 'address', label: 'Account', html: (h) => (h.burned ? '<strong>Burned</strong><span class="muted sub">sent to the burn address</span>' : accountLink(h.address, null, '../../')), sort: (h) => h.address },
     { key: 'share', label: 'Share of the pool', num: true, fmt: (v) => (v < 0.01 ? '<1%' : pct(v, 1)) },
-    { key: 'worth', label: 'Worth', num: true, html: (h) => (h.worth > 0 ? mvUsd(h.worth) : '—'), phone: false },
+    { key: 'worth', label: 'Worth', num: true, html: (h) => (h.worth > 0 ? mvUsd(h.worth) : '—') },
   ], hold.holders.map((h) => ({ ...h, worth: h.share * x.usd })), { sorted: { key: 'share', dir: 'descending' } })}
 ${howFold('<p>Accounts holding at least 1% of the pool\'s liquidity tokens, read once a day. Tokens staked in a farm or held by a contract count for that contract\'s account. The pool\'s own account is left out.</p>')}` : '';
   const body = `
@@ -1904,12 +1902,12 @@ function propertiesPage({ l, meta }) {
     { key: 'price', label: 'Token price', num: true, fmt: (v) => (v > 0 ? `$${n2(v)}` : '—') },
     { key: 'backZillow', label: 'Zillow value per $1', num: true, fmt: (v) => (v != null ? `$${n2(v)}` : '—') },
     { key: 'yieldAtPrice', label: 'Yield at price', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
-    { key: 'avgYield', label: 'Average yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') , phone: false },
-    { key: 'curYield', label: 'Current yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—'), phone: false },
-    { key: 'payMo', label: 'Cash flow a month', num: true, fmt: (v) => (v != null ? `$${n0(v)}` : '—'), phone: false },
-    { key: 'askTok', label: 'Tokens for sale', num: true, fmt: (v) => (v > 0 ? n0(v) : '—'), phone: false },
-    { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
-    { key: 'zest', label: 'Zillow estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—'), phone: false },
+    { key: 'avgYield', label: 'Average yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—')  },
+    { key: 'curYield', label: 'Current yield', num: true, fmt: (v) => (v != null ? `${n1(v)}%` : '—') },
+    { key: 'payMo', label: 'Cash flow a month', num: true, fmt: (v) => (v != null ? `$${n0(v)}` : '—') },
+    { key: 'askTok', label: 'Tokens for sale', num: true, fmt: (v) => (v > 0 ? n0(v) : '—') },
+    { key: 'invested', label: 'Total investment', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
+    { key: 'zest', label: 'Zillow estimate', num: true, fmt: (v) => (v > 0 ? `$${n0(v)}` : '—') },
   ];
   const body = `
 ${pageHero('PROPERTIES · ON ALGORAND', 'Properties', 'Rental homes owned as Algorand tokens, each one paying its share of the rent.', stats)}
@@ -2014,7 +2012,7 @@ const leader = (x) => {
 };
 // Time left until a market closes, shared by both platforms' tables.
 const timeLeft = (end) => { const s = Math.max(0, end - Math.floor(Date.now() / 1000)); return s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`; };
-const leftCol = { key: 'left', label: 'Time left', html: (x) => timeLeft(x.end), value: (x) => x.end, phone: false };
+const leftCol = { key: 'left', label: 'Time left', html: (x) => timeLeft(x.end), value: (x) => x.end };
 
 // Haystack's up-or-down markets on a price feed, from its public API. Same columns as the Alpha Arcade table.
 function hayMarketsSection(h) {
@@ -2022,8 +2020,8 @@ function hayMarketsSection(h) {
   const lead = (x) => (x.yesShare == null ? null : x.yesShare >= 0.5 ? { p: x.yesShare, label: 'Higher' } : { p: 1 - x.yesShare, label: 'Lower' });
   const columns = [
     { key: 'feed', label: 'Market', html: (x) => `<a class="tok" href="../prediction/haystack-${encodeURIComponent(x.id)}/">${esc(x.feed || 'Market ' + x.id)} up or down</a><span class="muted sub">${px(x.startPrice, x.cur)} at the start, ${px(x.price, x.cur)} now</span>`, sort: (x) => x.feed },
-    { key: 'p', label: 'Leading', num: true, html: (x) => { const l = lead(x); return l ? `${pct(l.p, 0)}<span class="muted sub">${l.label}</span>` : '—'; }, value: (x) => lead(x)?.p ?? 0, phone: false },
-    { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
+    { key: 'p', label: 'Leading', num: true, html: (x) => { const l = lead(x); return l ? `${pct(l.p, 0)}<span class="muted sub">${l.label}</span>` : '—'; }, value: (x) => lead(x)?.p ?? 0 },
+    { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end },
     leftCol,
     { key: 'usd', label: 'USDC in it', num: true, fmt: (v) => `$${v < 100 ? v.toFixed(2) : n0(v)}` },
     { key: 'go', label: '', html: (x) => smallBuy(`https://hay.app/pvp/${encodeURIComponent(x.id)}`, 'Trade on Haystack'), sort: () => 0 },
@@ -2041,8 +2039,8 @@ function predictionsPage({ p, meta }) {
   ].filter(Boolean);
   const columns = [
     { key: 'title', label: 'Market', html: (x) => `<a class="tok" href="../prediction/${x.id}/">${esc(x.title)}</a>${x.options > 1 ? `<span class="muted sub">${n0(x.options)} options</span>` : ''}`, sort: (x) => x.title },
-    { key: 'p', label: 'Leading', num: true, html: (x) => { const l = leader(x); return l ? `${pct(l.p, 0)}<span class="muted sub">${esc(l.label)}</span>` : '—'; }, value: (x) => leader(x)?.p ?? 0, phone: false },
-    { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end, phone: false },
+    { key: 'p', label: 'Leading', num: true, html: (x) => { const l = leader(x); return l ? `${pct(l.p, 0)}<span class="muted sub">${esc(l.label)}</span>` : '—'; }, value: (x) => leader(x)?.p ?? 0 },
+    { key: 'end', label: 'Closes', fmt: (v) => utc(v).slice(0, 10), value: (x) => x.end },
     leftCol,
     { key: 'usd', label: 'USDC in it', num: true, fmt: (v) => `$${n0(v)}` },
     { key: 'go', label: '', html: go, sort: () => 0 },
@@ -2113,7 +2111,7 @@ function quantumPage({ qm, w, meta }) {
   const columns = [
     { key: 'address', label: 'Account', html: (x) => `<a href="${accountHref(x.address, r)}">${short(x.address)}</a>`, sort: (x) => x.address },
     { key: 'transactions', label: 'Falcon transactions', num: true, fmt: n0 },
-    { key: 'first', label: 'First seen', fmt: (v) => utc(v), value: (x) => x.first, phone: false },
+    { key: 'first', label: 'First seen', fmt: (v) => utc(v), value: (x) => x.first },
     { key: 'last', label: 'Last seen', fmt: (v) => utc(v), value: (x) => x.last },
   ];
   const finding = qm.total60 > 0
@@ -2409,7 +2407,7 @@ function proposerPage(a, apps, meta) {
   const windowColumns = [
     { key: 'label', label: 'Window' },
     { key: 'blocks', label: 'Blocks', num: true, fmt: n0 },
-    { key: 'expected', label: 'Expected', num: true, fmt: expectedFmt, phone: false },
+    { key: 'expected', label: 'Expected', num: true, fmt: expectedFmt },
     { key: 'ratio', label: 'Actual ÷ expected', num: true, fmt: (v) => (ok(v) ? v.toFixed(2) : '—') },
     { key: 'payout', label: 'Paid (ALGO)', num: true, fmt: n0, money: 'algo' },
     { key: 'yearly', label: 'Paid a year', num: true, fmt: (v) => (ok(v) ? yearlyFmt(v) : '—') },
@@ -2473,10 +2471,10 @@ function accountColumns(largest, root) {
     { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, root) },
     { key: 'algo', label: 'Balance (ALGO)', num: true, fmt: n0, money: 'algo' },
-    { key: 'share', label: 'Share of all ALGO', num: true, fmt: share, phone: false },
+    { key: 'share', label: 'Share of all ALGO', num: true, fmt: share },
     { key: 'status', label: 'Status', fmt: (v) => STATUS[v] ?? v ?? '—' },
-    { key: 'eligible', label: 'Takes rewards', fmt: (v, r) => (r.status === 'Online' ? (v ? 'yes' : 'no') : '—'), phone: false },
-    { key: 'what', label: 'What it is', html: (r) => whatLink(r.what, root), phone: false },
+    { key: 'eligible', label: 'Takes rewards', fmt: (v, r) => (r.status === 'Online' ? (v ? 'yes' : 'no') : '—') },
+    { key: 'what', label: 'What it is', html: (r) => whatLink(r.what, root) },
   ];
 }
 
@@ -2488,8 +2486,8 @@ function accountsPage({ largest, meta }) {
     { key: 'address', label: 'Account', html: (r) => accountLink(r.address, r.name, '../') },
     { key: 'change', label: 'Change (ALGO)', num: true, fmt: (v) => `${v > 0 ? '+' : '−'}${n0(Math.abs(v))}`, money: 'algo', signed: true },
     { key: 'algo', label: 'Now', num: true, fmt: n0 },
-    { key: 'was', label: 'Before', num: true, fmt: n0, phone: false },
-    { key: 'what', label: 'What it is', html: (r) => whatLink(r.what, '../'), phone: false },
+    { key: 'was', label: 'Before', num: true, fmt: n0 },
+    { key: 'what', label: 'What it is', html: (r) => whatLink(r.what, '../') },
   ];
   const label = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' };
   const changesHtml = L.changes
@@ -2573,9 +2571,9 @@ function tokenColumns(w, link) {
     { key: 'name', label: 'Token', html: link },
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) },
-    { key: 'share', label: 'Share of all transfers', num: true, fmt: share, phone: false },
-    { key: 'price', label: 'Price', num: true, html: (r) => (r.price > 0 ? mvAlgo(r.price, 'p') : '—'), phone: false },
-    { key: 'depth', label: 'Pool depth', num: true, html: (r) => (r.depth > 0 ? mvAlgo(r.depth) : '—'), phone: false },
+    { key: 'share', label: 'Share of all transfers', num: true, fmt: share },
+    { key: 'price', label: 'Price', num: true, html: (r) => (r.price > 0 ? mvAlgo(r.price, 'p') : '—') },
+    { key: 'depth', label: 'Pool depth', num: true, html: (r) => (r.depth > 0 ? mvAlgo(r.depth) : '—') },
   ];
 }
 
@@ -2727,10 +2725,10 @@ function holdersSection(p) {
       const amt = (v) => (v == null ? '—' : amount(units(v, i.decimals)));
       const net = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${amount(Math.abs(units(v, i.decimals)))}`);
       return [
-        { key: 'transfers', label: 'Transfers', num: true, phone: false, fmt: (v) => (v == null ? '—' : n0(v)) },
-        { key: 'sent', label: `Sent${u}`, num: true, phone: false, fmt: amt },
-        { key: 'received', label: `Received${u}`, num: true, phone: false, fmt: amt },
-        { key: 'net', label: `Net${u}`, num: true, phone: false, fmt: net },
+        { key: 'transfers', label: 'Transfers', num: true, fmt: (v) => (v == null ? '—' : n0(v)) },
+        { key: 'sent', label: `Sent${u}`, num: true, fmt: amt },
+        { key: 'received', label: `Received${u}`, num: true, fmt: amt },
+        { key: 'net', label: `Net${u}`, num: true, fmt: net },
       ];
     })() : []),
   ];
@@ -2790,7 +2788,7 @@ function tokenPage({ p, tokens, meta, property = null }) {
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
     { key: 'wallets', label: 'Active wallets', num: true, fmt: (v, row) => (isRolling(row.w) ? n0(v) : `${walletFmt(row.w)(v)} a day`) },
     { key: 'rank', label: 'Rank', num: true, fmt: (v) => (ok(v) ? ordinal(v) : '—') },
-    { key: 'share', label: 'Share', num: true, fmt: share, phone: false },
+    { key: 'share', label: 'Share', num: true, fmt: share },
   ];
   const dayColumns = [
     { key: 'day', label: 'Day (UTC)', fmt: (v, row) => `${v}${row.partial ? ' (so far)' : ''}` },
@@ -2855,7 +2853,7 @@ function appLink(apps, row, root) {
   return `<a class="tok" href="${accountHref(appAddress(row.id), root)}">${esc(name ?? `App ${row.id}`)}</a><span class="muted sub">${name ? `${project} · ${row.id}` : `by ${project}`}</span>`;
 }
 const walletColumn = (w) => ({ key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) });
-const callShare = { key: 'share', label: 'Share of calls', num: true, fmt: share, phone: false };
+const callShare = { key: 'share', label: 'Share of calls', num: true, fmt: share };
 const projectColumns = (apps, w, root) => [
   { key: 'rank', label: '#', num: true, fmt: n0 },
   { key: 'key', label: 'Project', html: (row) => projectLink(apps, row, w, root) },
@@ -3261,7 +3259,7 @@ function farmTable(v, before, r, id) {
   return table(id, [
     { key: 'rank', label: '#', num: true },
     { key: 'name', label: 'Pool', html: name, sort: (x) => x.name },
-    { key: 'power', label: 'Votes', num: true, fmt: n0, phone: false },
+    { key: 'power', label: 'Votes', num: true, fmt: n0 },
     { key: 'share', label: 'Vote %', num: true, fmt: (s) => `${(s * 100).toFixed(2)}%` },
     { key: 'voters', label: 'Voters', num: true, html: (x) => `${n0(x.voters)}${x.voters > 1 ? `<span class="muted sub">largest ${n0(x.top * 100)}%</span>` : ''}` },
     ...(before ? [{ key: 'change', label: 'Change', num: true, tone: true, fmt: (c) => (Math.abs(c) < 0.005 ? '0.00' : `${c > 0 ? '+' : '−'}${Math.abs(c).toFixed(2)}`) }] : []),
@@ -3321,8 +3319,8 @@ ${g.proposals.length ? `<h2>Proposals</h2>\n${table('proposals-table', [
     { key: 'state', label: 'Result' },
     { key: 'for', label: 'For', num: true, fmt: compact },
     { key: 'against', label: 'Against', num: true, fmt: compact },
-    { key: 'abstain', label: 'Abstain', num: true, fmt: compact, phone: false },
-    { key: 'voters', label: 'Voters', num: true, fmt: n0, phone: false },
+    { key: 'abstain', label: 'Abstain', num: true, fmt: compact },
+    { key: 'voters', label: 'Voters', num: true, fmt: n0 },
     { key: 'turnout', label: 'Turnout', num: true, value: (x) => (x.snapshot ? (x.for + x.against + x.abstain) / x.snapshot : null), fmt: (t) => (ok(t) ? `${n1(t * 100)}%` : '—') },
   ], g.proposals, { sorted: { key: 'n', dir: 'descending' } })}` : ''}`}
 ${howFold('<p>Everything here comes from Tinyman\'s two voting apps on Algorand. Vote % is a pool\'s share of the TINY Power cast in the cycle; Change compares that share with the cycle before. Proposal titles are not on the chain; they are added by hand.</p>')}`;
@@ -3356,7 +3354,7 @@ ${table('ballots-table', [
     { key: 'choice', label: 'Vote' },
     { key: 'power', label: 'TINY Power', num: true, fmt: n0 },
     { key: 'of', label: 'Share', num: true, fmt: (s) => `${(s * 100).toFixed(2)}%` },
-    { key: 'time', label: 'When (UTC)', num: true, fmt: (t) => utc(t).slice(5, 16), phone: false },
+    { key: 'time', label: 'When (UTC)', num: true, fmt: (t) => utc(t).slice(5, 16) },
   ], rows, { sorted: { key: 'power', dir: 'descending' } })}` : ''}
 <p><a href="${r}governance/index.html">All Tinyman votes</a></p>`;
   return page({ title: `${title} · Tinyman proposal ${x.n} · ALGO Tables`, description: `How Tinyman holders voted on proposal ${x.n}, read from the Algorand chain.`, depth: 3, active: 'Governance', body, meta });
