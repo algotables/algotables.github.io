@@ -1407,7 +1407,7 @@ function techLine({ from, to, lines, log, format, aria, endLabels }) {
     return last > 0 ? `<text class="label end ${l.cls}" x="${(W - R + 6).toFixed(1)}" y="${(y(last) + 4).toFixed(1)}">${esc(l.short)} ${format(last)}</text>` : '';
   }).join('') : '';
   const every = Math.ceil(pts.length / 150);
-  const hp = pts.filter((_, i) => i % every === 0);
+  const hp = pts.filter((_, i) => (pts.length - 1 - i) % every === 0); // counted from the end, so today is always one
   const band = (W - L - R) / Math.max(1, hp.length);
   const hits = hp.map(([day, vs]) => `<g class="bar"><title>${esc(`${new Date(day * CHART_DAY * 1000).toISOString().slice(0, 10)}: ${lines.map((l, k) => (vs[k] > 0 ? `${l.name} ${l.fmt(vs[k])}` : null)).filter(Boolean).join(', ')}`)}</title><path class="hit" d="M${(x(day) - band / 2).toFixed(1)},${T}h${band.toFixed(1)}v${H - T - B}h-${band.toFixed(1)}z"/></g>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${xs}${paths}${labels}${hits}</svg>`;
