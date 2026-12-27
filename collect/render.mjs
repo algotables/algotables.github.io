@@ -2570,8 +2570,8 @@ function tokenColumns(w, link) {
     { key: 'rank', label: '#', num: true, fmt: n0 },
     { key: 'name', label: 'Token', html: link },
     { key: 'transfers', label: 'Transfers', num: true, fmt: n0 },
-    { key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) },
-    { key: 'share', label: 'Share of all transfers', num: true, fmt: share },
+    { key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Daily wallets', num: true, fmt: walletFmt(w) },
+    { key: 'share', label: 'Share', num: true, fmt: share },
     { key: 'price', label: 'Price', num: true, html: (r) => (r.price > 0 ? mvAlgo(r.price, 'p') : '—') },
     { key: 'depth', label: 'Pool depth', num: true, html: (r) => (r.depth > 0 ? mvAlgo(r.depth) : '—') },
   ];
@@ -2852,7 +2852,7 @@ function appLink(apps, row, root) {
   const project = `<a class="muted" href="${projectHref(apps, row.project, root)}">${esc(projectName(apps, row.project))}</a>`;
   return `<a class="tok" href="${accountHref(appAddress(row.id), root)}">${esc(name ?? `App ${row.id}`)}</a><span class="muted sub">${name ? `${project} · ${row.id}` : `by ${project}`}</span>`;
 }
-const walletColumn = (w) => ({ key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Active wallets per day', num: true, fmt: walletFmt(w) });
+const walletColumn = (w) => ({ key: 'wallets', label: isRolling(w) ? 'Active wallets' : 'Daily wallets', num: true, fmt: walletFmt(w) });
 const callShare = { key: 'share', label: 'Share of calls', num: true, fmt: share };
 const projectColumns = (apps, w, root) => [
   { key: 'rank', label: '#', num: true, fmt: n0 },

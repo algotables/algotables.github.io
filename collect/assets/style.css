@@ -92,7 +92,9 @@ td { white-space: nowrap; }
   th:last-child, td:last-child { padding-right: 10px; }
 }
 tbody tr:last-child td { border-bottom: 0; }
-th { color: var(--ink-2); font-weight: 600; background: var(--surface); vertical-align: bottom; text-wrap: balance; }
+th { color: var(--ink-2); font-weight: 600; background: var(--surface); vertical-align: bottom; }
+/* A column title is one line; a table too wide for its card scrolls sideways instead. */
+thead th { white-space: nowrap; }
 th:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
 /* A heading's name and arrow sort the table; the rest of its cell does nothing. The hit area reaches a little past them. */
 th .sort { display: inline-block; position: relative; padding-right: 13px; cursor: pointer; user-select: none; }
