@@ -223,7 +223,7 @@ function page({ title, description, depth, active, body, meta, root, card = acti
 <ul class="results" hidden></ul>
 </div>
 <div class="cur" role="group" aria-label="Show values in" hidden><button type="button" data-cur="usd" aria-pressed="true">USD</button><button type="button" data-cur="algo" aria-pressed="false">ALGO</button></div>
-<nav aria-label="Main">${links}</nav></div></header>${promoBar() ? `<div class="wrap promos-wrap">${promoBar()}</div>` : ''}
+<div class="nav-rail"><button type="button" class="nav-arrow prev" aria-label="Show earlier pages" hidden>‹</button><nav aria-label="Main">${links}</nav><button type="button" class="nav-arrow next" aria-label="Show more pages" hidden>›</button></div></div></header>${promoBar() ? `<div class="wrap promos-wrap">${promoBar()}</div>` : ''}
 <main class="wrap">
 ${stale}${nbText(body)}
 </main>

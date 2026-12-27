@@ -283,8 +283,28 @@ function flashAlgo(el, price) {
 // The menu scrolls sideways on narrow screens. Moving between pages swaps the header, which would put the menu back
 // at its first item, so the scroll position is carried over, and the page you are on is brought to the middle if it
 // isn't fully in view.
+// An arrow at either end of the menu shows whenever there are more pages that way. The header is replaced between
+// pages, so this is wired up again for each new menu.
+function menuArrows(nav) {
+  const rail = nav?.closest('.nav-rail');
+  if (!rail || rail.dataset.wired) return;
+  rail.dataset.wired = '1';
+  const prev = rail.querySelector('.nav-arrow.prev');
+  const next = rail.querySelector('.nav-arrow.next');
+  const sync = () => {
+    next.hidden = !(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+    prev.hidden = !(nav.scrollLeft > 4);
+  };
+  const go = (way) => nav.scrollBy({ left: way * Math.max(120, nav.clientWidth * 0.7), behavior: 'smooth' });
+  next.addEventListener('click', () => go(1));
+  prev.addEventListener('click', () => go(-1));
+  nav.addEventListener('scroll', sync, { passive: true });
+  if ('ResizeObserver' in window) new ResizeObserver(sync).observe(nav);
+  sync();
+}
 function keepMenuPlace(prev = null) {
   const nav = document.querySelector('.top nav');
+  menuArrows(nav);
   const here = nav?.querySelector('[aria-current="page"]');
   if (!nav || !here || nav.scrollWidth <= nav.clientWidth) return;
   if (prev != null) nav.scrollLeft = prev;

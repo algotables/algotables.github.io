@@ -1075,6 +1075,7 @@ assert(!(await readFile(`${dir}/site/tokens/index.html`, 'utf8')).includes('Tiny
   assert(voted.includes('Farm reward votes') && voted.includes('id="pool-voters"') && voted.includes('id="pool-cycles"'), 'a voted pool page shows its votes, voters and every cycle');
 }
 assert(!/<nav aria-label="Main">[^]*?<\/details>[^]*?>Method<\/a>[^]*?<\/header>/.test(token100) && /Status<\/a><a href="[^"]*methodology\/"[^>]*>Method<\/a><a href="https:\/\/github.com/.test(token100), 'Method moved out of the menu and sits in the footer between Status and GitHub');
+assert(/<div class="nav-rail"><button type="button" class="nav-arrow prev"[^>]*hidden>‹<\/button><nav aria-label="Main">[^]*?<\/nav><button type="button" class="nav-arrow next"[^>]*hidden>›<\/button><\/div>/.test(token100), 'the menu has an arrow at each end for when it has to scroll');
 assert(token100.includes('>Earn</a>') && token100.includes('href="../../earn/"') && !token100.includes('>Yield</a>'), 'the menu links to Earn when there is a Yield page');
 {
   const yieldHtml = await readFile(`${dir}/site/earn/index.html`, 'utf8');
