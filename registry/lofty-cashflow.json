@@ -1,6 +1,6 @@
 {
  "_about": "What each Lofty property's own page shows under Financials (monthly rent, monthly expenses, and the net cash flow, or $0 paid to investors when it is not paying rent right now), read by hand one page at a time on the date below. The collector applies this file and makes no requests.",
- "readOn": "2026-12-21",
+ "readOn": "2026-12-28",
  "rows": {
   "Tepuy-Juan-Dolio-102-B_Juan-Dolio-San Pedro de Macorís-21000": {
    "rent": 1348.24,
@@ -268,8 +268,8 @@
   },
   "516-E-2nd-St_The-Dalles-OR-97058": {
    "rent": 2500,
-   "exp": 561.03,
-   "pay": 1938.97,
+   "exp": 604.76,
+   "pay": 1895.24,
    "notPaying": false
   },
   "326-332-S-Alcott-St_Denver-CO-80219": {
