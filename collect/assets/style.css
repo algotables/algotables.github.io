@@ -62,6 +62,7 @@ button.star::before { content: "☆"; }
 button.star[aria-pressed="true"]::before { content: "★"; color: #e8a400; }
 button.star:hover { color: var(--ink); }
 table.watching tbody tr:not(.starred) { display: none; }
+button.page-star { flex: none; width: 40px; height: 40px; margin: 0; border: 1px solid var(--rule); border-radius: 999px; font-size: 1.35rem; }
 .watch-filter { display: inline-block; margin: 8px 8px -4px 0; padding: 4px 12px; font: inherit; font-size: 0.85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; }
 .watch-filter:hover { color: var(--ink); }
 .watch-filter[aria-pressed="true"] { color: var(--ink); border-color: #e8a400; }

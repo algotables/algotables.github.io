@@ -1522,6 +1522,13 @@ console.log('all checks passed; output in', dir);
   assert(seen > 200 && bad.length === 0, `every internal link and anchor resolves (${seen} checked); broken: ${[...new Set(bad)].slice(0, 8).join('; ')}`);
 }
 {
+  const algo = await readFile(`${dir}/site/token/0/index.html`, 'utf8');
+  const sj = JSON.parse(await readFile(`${dir}/site/data/search.json`, 'utf8'));
+  const [slug, key] = Object.entries(sj.projectKeys)[0];
+  const proj = await readFile(`${dir}/site/project/${slug}/index.html`, 'utf8');
+  assert(algo.includes('class="star page-star" aria-label="Watchlist" data-w="m:algorand"') && proj.includes(`data-w="p:${key.replaceAll('&', '&amp;')}"`), 'pages of their own have a star beside the name, keyed like the tables\' stars');
+}
+{
   const about = await readFile(`${dir}/site/about/index.html`, 'utf8');
   const wl = await readFile(`${dir}/site/watchlist/index.html`, 'utf8');
   assert(about.includes('Where the numbers come from') && about.includes('href="../methodology/"') && wl.includes('id="watchlist-out"') && wl.includes('id="watch-add"') && about.includes('href="../about/"'), 'the About and Watchlist pages exist and the footer links About');

@@ -271,6 +271,9 @@ const tile = (label, value, note = '') =>
 
 // The name column (the first, or the one after the rank) stays in view while the rest scrolls sideways.
 // Phones show only the columns not marked with a button above the table for the rest.
+// The star beside a page's own name: the same stars as the tables'.
+const pageStar = (key) => `<button type="button" class="star page-star" aria-label="Watchlist" data-w="${esc(key)}"></button>`;
+
 // A table given star (row -> "a:ADDRESS", "t:ID"…) gets a star beside each name and a watchlist button.
 // A long one shows its first 100 rows, with a button under it for the rest; sorting, its find box and the
 // watchlist still reach every row, so the hidden ones are never out of reach.
@@ -876,7 +879,7 @@ function validatorPage({ v, reti, meta }) {
   const factRows = facts.map(([label, value, note]) => `<tr><th scope="row">${esc(label)}</th><td>${value}${note ? `<span class="muted sub">${esc(note)}</span>` : ''}</td></tr>`).join('\n');
   const body = `
 <p class="crumbs"><a href="${r}stake/reti/index.html">All Réti validators</a></p>
-<h1>${esc(v.name).replaceAll('.', '.<wbr>')}</h1>
+<div class="title-row"><h1>${esc(v.name).replaceAll('.', '.<wbr>')}</h1>${pageStar(`v:${v.id}`)}</div>
 <p class="subhead muted">Réti validator ${v.id} · ${n0(n)} ${n === 1 ? 'pool' : 'pools'} · ${commissionFmt(v.commission)} commission${v.rank ? ` · ${nthLargest(v.rank).slice(4)} by stake` : ''}</p>
 <p class="finding">${finding}</p>
 <p class="links">Its page on Réti, with its stakers: <a href="${RETI_SITE}/validators/${v.id}">reti.nodely.io/validators/${v.id}</a></p>
@@ -1872,7 +1875,7 @@ ${table('pool-holders', [
 ${howFold('<p>Accounts holding at least 1% of the pool\'s liquidity tokens, read once a day. Tokens staked in a farm or held by a contract count for that contract\'s account. The pool\'s own account is left out.</p>')}` : '';
   const body = `
 <p class="crumbs"><a href="../../earn/">Earn</a></p>
-<div class="title-row"><h1>${esc(x.name)}</h1>${poolButton({ ...x, url: x.url })}</div>
+<div class="title-row"><h1>${esc(x.name)}</h1>${pageStar(`l:${x.addr}`)}${poolButton({ ...x, url: x.url })}</div>
 <p class="subhead muted">${esc(x.provider)} pool · ${short(x.addr)}</p>
 <div class="tiles">${tiles}</div>
 ${holdersHtml}
@@ -1961,7 +1964,7 @@ function propertyPage({ x, meta }) {
   const b = propertyBits(x);
   const body = `
 <p class="crumbs"><a href="../../properties/">All properties</a></p>
-<div class="title-row"><h1>${esc(x.addr ?? 'Property')}</h1>${b.buy}</div>
+<div class="title-row"><h1>${esc(x.addr ?? 'Property')}</h1>${pageStar(`h:${x.id}`)}${b.buy}</div>
 <p class="subhead muted">${b.sub}</p>
 ${b.facts ? `<p class="muted">${b.facts}</p>` : ''}
 ${b.tiles ? `<div class="tiles">${b.tiles}</div>` : ''}
@@ -1985,7 +1988,7 @@ function algoPage({ mk, yields, meta }) {
   const go = (href, title, what) => `<li><a href="../../${href}"><strong>${title}</strong></a> ${what}</li>`;
   const body = `
 <p class="crumbs"><a href="../../tokens/index.html">All tokens</a></p>
-<div class="title-row"><h1>ALGO</h1><a class="buy" href="https://hay.app/asset/0" rel="noopener" target="_blank">Buy or earn yield on Haystack<span aria-hidden="true">↗</span></a></div>
+<div class="title-row"><h1>ALGO</h1>${pageStar('m:algorand')}<a class="buy" href="https://hay.app/asset/0" rel="noopener" target="_blank">Buy or earn yield on Haystack<span aria-hidden="true">↗</span></a></div>
 <p class="subhead muted">Algorand's native coin · asset 0</p>
 <div class="tiles">${tiles}</div>
 <h2>Everything on ALGO</h2>
@@ -2368,7 +2371,7 @@ function trackedPage(a, apps, meta) {
     a.usdcFlow ? `In ${n0(a.usdcFlow.moves)} large USDC ${plural(a.usdcFlow.moves, 'transfer')}` : null,
   ].filter(Boolean);
   const body = `
-<h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
+<div class="title-row"><h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>${pageStar(`a:${a.address}`)}</div>
 <p class="subhead muted">${kinds.join(' · ')}</p>
 ${finding ? `<p class="finding">${finding}</p>` : ''}
 <p class="links">Full history on <a href="${lora.account(a.address)}">Lora</a>.</p>
@@ -2420,7 +2423,7 @@ function proposerPage(a, apps, meta) {
 
   const body = `
 <p class="crumbs"><a href="${r}stake/index.html">All accounts</a></p>
-<h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>
+<div class="title-row"><h1${a.name || a.label || staker ? '' : ' class="addr-title"'}>${a.name ? esc(a.name).replaceAll('.', '.<wbr>') : esc(label)}</h1>${pageStar(`a:${p.address}`)}</div>
 <p class="subhead muted">${a.label && !a.name ? `${a.label.kind === 'exchange' ? 'Exchange' : 'Algorand'} account, labelled by ${esc(a.label.from)} · ` : ''}${staker ? `${esc(staker.note)} · ` : ''}Block proposer${p.status ? ` · ${esc(p.status.toLowerCase())}` : ''}${p.rank ? ` · ${nthLargest(p.rank).slice(4)} by stake` : ''}</p>
 ${quietFinding(p)}${finding}
 <p class="links">Its transactions and holdings are on <a href="${lora.account(p.address)}">Lora</a>.</p>
@@ -2793,7 +2796,7 @@ function tokenPage({ p, tokens, meta, property = null }) {
   ];
   const body = `
 <p class="crumbs">${pb ? `<a href="${r}properties/">All properties</a>` : `<a href="${r}tokens/index.html">All tokens</a>`}</p>
-<div class="title-row"><h1>${esc(name)}${hayBadge(p.id)}</h1>${buy}</div>
+<div class="title-row"><h1>${esc(name)}${hayBadge(p.id)}</h1>${pageStar(property ? `h:${property.id}` : `t:${p.id}`)}${buy}</div>
 ${HAYA[p.id]?.s ? `<p class="notice">${WARN_TEXT[HAYA[p.id].s]} <span class="muted">From Haystack.</span></p>` : ''}
 <p class="subhead muted">${pb ? `${pb.sub} · ` : ''}${!pb && p.name && p.unit ? `${esc(p.unit)} · ` : ''}ASA ${p.id}${i?.deleted ? ' · deleted' : ''}</p>${pb ? `${pb.facts ? `<p class="muted">${pb.facts}</p>` : ''}<p class="lede">${pb.intro}</p><div class="tiles">${pb.tiles}</div>` : ''}
 <p class="links">Its transactions are on <a href="${lora.asset(p.id)}">Lora</a>.${hayLinkLine(p.id)}${pb ? '' : ` <a href="${r}tokens/compare/?a=${p.id}">Compare with another token</a>.`}</p>
@@ -2983,7 +2986,7 @@ function projectPage({ p, apps, meta }) {
     : '';
   const body = `
 <p class="crumbs"><a href="${r}apps/index.html">All apps</a></p>
-<h1>${esc(name)}</h1>
+<div class="title-row"><h1>${esc(name)}</h1>${pageStar(`p:${p.key}`)}</div>
 <p class="subhead muted">${named ? 'Project' : p.key.startsWith('app:') ? 'One app with an unknown deployer' : `Deployer ${esc(short(p.key))}`}</p>
 ${meta.now - apps.asOf > 3600 ? `<p class="chip">App calls run to ${utc(apps.asOf)}</p>` : ''}
 <div class="tiles">
@@ -3201,7 +3204,7 @@ ${table('cross-checks', [
 <h2>Search</h2>
 <ul>
 <li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, and so does a link to an account without a page, such as a smaller one on Flows. Your browser asks Nodely's public API for it directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
-<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows, Markets, Properties and Earn adds it to your watchlist, as does the find box on the Watchlist page, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
+<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows, Markets, Properties and Earn adds it to your watchlist, as do the star beside the name on a page of its own and the find box on the Watchlist page, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
 <li><strong>Sorting</strong> a table by a column puts it in the address, so a copied link opens the table sorted the same way, and the time-window links keep it.</li>
 <li><strong>Long tables</strong> show their first 100 rows, in whatever order they're sorted, with a button under them for the rest. Every row is on the page, so a table's find box, sorting and the watchlist reach all of them; the button remembers your choice per table.</li>
 </ul>
@@ -3562,6 +3565,7 @@ export async function renderSite(dir, { tokenFlows, hayAssets = null, hayLinks =
     tokens: (tokens?.pages ?? []).map((t) => [t.id, t.name ?? null, t.unit ?? null, t.info?.decimals ?? null]),
     projects: (apps?.projectPages ?? []).map((p) => [p.slug, projectName(apps, p.key)]),
     apps: [...appEntries.values()],
+    projectKeys: Object.fromEntries((apps?.projectPages ?? []).map((p) => [p.slug, p.key])),
     validators: (reti?.rows ?? []).map((v) => [v.id, v.name]),
   }));
   await writeOut(`${dir}/404.html`, notFoundPage({ meta }));

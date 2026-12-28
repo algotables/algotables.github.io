@@ -1534,6 +1534,7 @@ showStars();
   const out = document.getElementById('watchlist-out');
   if (out) {
     const GROUPS = [['t', 'Tokens'], ['a', 'Accounts'], ['p', 'Projects'], ['x', 'Apps'], ['v', 'Validators'], ['m', 'Coins'], ['h', 'Properties'], ['l', 'Pools'], ['e', 'Ways to earn']];
+    const save = () => store.set('watch', watched.size ? JSON.stringify([...watched]) : null);
     // Every name the list and its find box can use, read once.
     let loading = null;
     const load = () => (loading ??= (async () => {
@@ -1552,13 +1553,17 @@ showStars();
       if (idx) {
         for (const [id, name, unit] of idx.tokens) names.t.set(String(id), { name: name || unit || `ASA ${id}`, sub: `${name && unit ? `${unit} · ` : ''}${id}`, href: `${root}token/${id}/` });
         for (const [address, name] of idx.accounts) names.a.set(address, { name: name ?? shortAddress(address), sub: name ? shortAddress(address) : '', href: `${root}account/${address}/` });
-        for (const [slug, name] of idx.projects) names.p.set(slug, { name, sub: '', href: `${root}project/${slug}/` });
+        for (const [slug, name] of idx.projects) {
+          const key = idx.projectKeys?.[slug] ?? slug;
+          names.p.set(key, { name, sub: '', href: `${root}project/${slug}/` });
+          // A project added by its page's name before the find box used the stars' key.
+          if (key !== slug && watched.delete(`p:${slug}`)) { watched.add(`p:${key}`); save(); }
+        }
         for (const [id, name, slug] of idx.apps) names.x.set(String(id), { name: name ?? `App ${id}`, sub: String(id), href: `${root}project/${slug}/` });
         for (const [id, name] of idx.validators ?? []) names.v.set(String(id), { name, sub: `Réti validator ${id}`, href: `${root}stake/reti/${id}/` });
       }
       return names;
     })());
-    const save = () => store.set('watch', watched.size ? JSON.stringify([...watched]) : null);
     const draw = async () => {
       const names = await load();
       const info = (kind, id) => {
