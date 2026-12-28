@@ -413,8 +413,8 @@ export function poolIndex(D) {
   return { pools, units: D?.pact?.units ?? {}, hay: D?.hayPages?.ids ?? {} };
 }
 
-// Alpha lists 50% for some options nobody has priced. With no Yes bid and a No bid (in millionths) that puts Yes below that, no chance is shown.
-const unpriced = (o) => o.p === 0.5 && !o.yb && o.nb > 520_000;
+// Alpha lists 50% for some options nobody has priced. When the bids (in millionths) put Yes well above or below that, no chance is shown.
+const unpriced = (o) => o.p === 0.5 && (o.nb > 520_000 || o.yb > 520_000);
 
 // The Predictions page: open Alpha Arcade markets with money in them, or null before the first read.
 export function buildPredictions(D, nowSec = Math.floor(Date.now() / 1000), api = null) {

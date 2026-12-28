@@ -866,8 +866,8 @@ assert((await refreshAlpha({}, 1000, '')) === 'no key', 'no Alpha key, nothing r
   assert(pg === null, 'no Alpha markets means no Alpha rows');
   const pp = buildPredictions({ alpha: { at: 5, open: [{ title: 'PARLAY POOL', id: 9, end: 4_000_000_000, usd: 8000, options: 5401 }, { title: 'Huge', id: 8, end: 4_000_000_000, usd: 5, options: 2000 }, { title: 'Real one', id: 7, end: 4_000_000_000, usd: 50, options: 2 }] } }, 1000, null);
   assert(buildPredictions({ alpha: { at: 5, open: [{ title: 'Many', id: 1, end: 4_000_000_000, usd: 5, options: 3 }] } }, 1000, { markets: [{ title: 'Many', options: [{}, {}, {}, {}] }] }).rows[0].options === 4, 'the option count matches the options listed');
-  const half = buildPredictions({ alpha: { at: 5, open: [{ title: 'Half', id: 1, end: 4_000_000_000, usd: 5, options: 3 }] } }, 1000, { markets: [{ title: 'Half', options: [{ p: 0.5, yb: null, nb: 959_040 }, { p: 0.5, yb: 480_000, nb: 480_000 }, { p: 0.5, yb: null, nb: null }] }] }).rows[0].choices.map((o) => o.p);
-  assert(half.join() === '0,0.5,0.5', 'a 50% that the bids rule out is not shown');
+  const half = buildPredictions({ alpha: { at: 5, open: [{ title: 'Half', id: 1, end: 4_000_000_000, usd: 5, options: 3 }] } }, 1000, { markets: [{ title: 'Half', options: [{ p: 0.5, yb: null, nb: 959_040 }, { p: 0.5, yb: 480_000, nb: 480_000 }, { p: 0.5, yb: null, nb: null }, { p: 0.5, yb: 768_000, nb: null }, { p: 0.5, yb: 124_800, nb: 825_600 }] }] }).rows[0].choices.map((o) => o.p);
+  assert(half.join() === '0,0.5,0.5,0,0', 'a 50% that the bids rule out is not shown');
   assert(pp.rows.length === 1 && pp.rows[0].id === 7 && pp.usd === 50, 'the parlay pool and markets with thousands of options are left out');
 }
 const predictionsFixture = buildPredictions({ alpha: { at: 5, open: [{ title: 'Will it rain?', id: 1, end: 4_000_000_000, usd: 1234.5, options: 1 }, { title: 'Unlisted', id: 2, end: 4_000_000_000, usd: 10, options: 1 }] } }, 1000, alphaApi);
