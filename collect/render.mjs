@@ -2562,7 +2562,19 @@ const pageSet = (tokens) => new Set((tokens.pages ?? []).map((p) => p.id));
 const tokenLinker = (root, pages) => (row) =>
   `<a class="tok" href="${pages.has(row.id) ? `${root}token/${row.id}/index.html` : lora.asset(row.id)}">${esc(tokenName(row))}</a>${hayBadge(row.id)}${row.name || row.unit ? `<span class="muted sub">${row.unit && row.name ? `${esc(row.unit)} · ` : ''}${row.id}</span>` : ''}`;
 // The months of a long window's chart: from the month its data starts. Shorter windows draw days.
-const monthsFor = (w, months, from) => (['2y', '3y', '5y', 'all'].includes(w) && from ? (months ?? []).filter((m) => m.month >= from.slice(0, 7)) : undefined);
+const monthsFor = (w, months, from) => {
+  if (!['2y', '3y', '5y', 'all'].includes(w) || !from) return undefined;
+  const kept = (months ?? []).filter((m) => m.month >= from.slice(0, 7));
+  // Empty months before the first of anything (app calls began well after the chain did) are left off.
+  const first = kept.findIndex((m) => m.n > 0);
+  return kept.slice(Math.max(0, first));
+};
+// The Apps headline card. On the longest views a short burst from an account nobody can name can average out on top, so the card shows the busiest named project.
+export function headlineProject(w, rows, names) {
+  const named = (p) => Boolean(names[p.key]) || p.key.startsWith('name:');
+  const pick = ['2y', '3y', '5y', 'all'].includes(w) && rows[0] && !named(rows[0]) ? rows.find(named) : null;
+  return pick ? { row: pick, label: 'Most used named project' } : { row: rows[0], label: 'Used by the most wallets' };
+}
 const isRolling = (w) => w === '1h' || w === '24h';
 const walletFmt = (w) => (v) => (isRolling(w) || v >= 10 ? n0(v) : n1(v));
 
@@ -2885,6 +2897,7 @@ function appsPage({ apps, w, meta }) {
   const r = '../'.repeat(depth);
   const W = apps.windows[w];
   const top = W.projectRows[0];
+  const head = headlineProject(w, W.projectRows, apps.names);
   const switcher = `<nav class="windows" aria-label="Time window">${WINDOWS.map((x) => `<a href="${r}${appPath(x)}"${x === w ? ' aria-current="page"' : ''}>${WINDOW_SHORT[x]}</a>`).join('')}</nav>`;
   const phrase = phraseFor(apps, w, meta);
   const walletsText = top ? (isRolling(w) ? `${n0(top.wallets)} wallets` : `about ${walletFmt(w)(top.wallets)} wallets a day`) : '';
@@ -2898,7 +2911,7 @@ ${switcher}
     return page({ title: `Apps, ${WINDOW_SHORT[w]} · ALGO Tables`, description: `The Algorand apps and projects used by the most wallets ${WINDOW_PHRASE[w]}.`, depth, active: 'Apps', body, meta });
   }
   const body = `
-${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and using on Algorand, by the wallets that show up.', [[n0(W.total), 'App calls', phrase], [n0(W.projects), 'Projects used', isRolling(w) ? `${n0(W.apps)} apps` : ''], top ? [esc(projectName(apps, top.key)), 'Used by the most wallets', walletsText] : null])}
+${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and using on Algorand, by the wallets that show up.', [[n0(W.total), 'App calls', phrase], [n0(W.projects), 'Projects used', isRolling(w) ? `${n0(W.apps)} apps` : ''], top ? [esc(projectName(apps, head.row.key)), head.label, isRolling(w) ? `${n0(head.row.wallets)} wallets` : `about ${walletFmt(w)(head.row.wallets)} wallets a day`] : null])}
 ${switcher}
 ${appsCoverage(apps, w, meta)}
 ${windowChart({ w, recent: apps.recent, daily: apps.daily.map((d) => ({ day: d.day, n: d.calls, apps: d.apps })), monthly: monthsFor(w, apps.monthly, W.coverage.from), meta, aria: `App calls, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} app calls${r.apps ? ` to ${n0(r.apps)} apps` : ''}`, what: 'App calls' })}

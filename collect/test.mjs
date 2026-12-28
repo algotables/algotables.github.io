@@ -1529,6 +1529,13 @@ console.log('all checks passed; output in', dir);
   assert(algo.includes('class="star page-star" aria-label="Watchlist" data-w="m:algorand"') && proj.includes(`data-w="p:${key.replaceAll('&', '&amp;')}"`), 'pages of their own have a star beside the name, keyed like the tables\' stars');
 }
 {
+  const { headlineProject } = await import('./render.mjs');
+  const rows = [{ key: 'UNNAMED' }, { key: 'N' }];
+  const long = headlineProject('5y', rows, { N: 'Named' });
+  const short = headlineProject('30d', rows, { N: 'Named' });
+  assert(long.row.key === 'N' && long.label === 'Most used named project' && short.row.key === 'UNNAMED' && short.label === 'Used by the most wallets', 'on the longest views the Apps headline shows the busiest named project when the top one has no name');
+}
+{
   const about = await readFile(`${dir}/site/about/index.html`, 'utf8');
   const wl = await readFile(`${dir}/site/watchlist/index.html`, 'utf8');
   assert(about.includes('Where the numbers come from') && about.includes('href="../methodology/"') && wl.includes('id="watchlist-out"') && wl.includes('id="watch-add"') && about.includes('href="../about/"'), 'the About and Watchlist pages exist and the footer links About');
