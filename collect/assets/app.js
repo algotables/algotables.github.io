@@ -1609,7 +1609,7 @@ showStars();
     };
     draw();
 
-    // The find box: anything that can be starred, added or taken off with one press. The list stays open for the next one.
+    // The find box: anything that can be starred, added with one press.
     const add = document.getElementById('watch-add');
     const list = document.getElementById('watch-add-results');
     const KINDS = { t: 'Token', a: 'Account', p: 'Project', x: 'App', v: 'Validator', m: 'Coin', h: 'Property', l: 'Pool', e: 'Earn' };
@@ -1654,17 +1654,18 @@ showStars();
         const star = document.createElement('span');
         star.className = 'mark';
         b.append(star);
-        const paint = () => {
-          const on = watched.has(key);
-          star.textContent = on ? '★' : '☆';
-          b.setAttribute('aria-pressed', String(on));
-        };
-        paint();
-        b.addEventListener('click', () => {
-          if (watched.has(key)) watched.delete(key);
-          else watched.add(key);
+        const on = watched.has(key);
+        star.textContent = on ? '★' : '☆';
+        b.setAttribute('aria-pressed', String(on));
+        // Picking adds it, then the box clears and the list closes. Something already starred stays starred (Remove is below).
+        b.addEventListener('click', (event) => {
+          watched.add(key);
           save();
-          paint();
+          add.value = '';
+          list.replaceChildren();
+          list.hidden = true;
+          // A tap or click also lets go of the box, so a phone's keyboard closes; Enter keeps it for the next search.
+          if (event.detail) add.blur();
           draw();
         });
         const li = document.createElement('li');
