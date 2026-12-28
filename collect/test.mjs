@@ -1052,7 +1052,7 @@ assert(!token200.includes('class="buy"') && !token200.includes('No liquidity poo
   globalThis.fetch = realFetch;
   assert(calls === 1 && /429/.test(first) && /slow down/.test(second), 'a host that answers 429 is asked once and then left alone for the rest of the run');
 }
-assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){9}<\/div>/.test(token100), 'the menu has a More list holding the nine quieter pages, Watchlist last');
+assert(/<details class="more">/.test(token100) && token100.includes('<summary>More</summary>') && /<div class="more-panel"[^>]*>(<a [^>]*>[A-Za-z ]+<\/a>){8}<\/div>/.test(token100) && /Compare<\/a><a [^>]*>Watchlist<\/a>/.test(token100), 'Watchlist is third in the menu, and the More list holds the eight quieter pages');
 {
   const gov = await readFile(`${dir}/site/governance/index.html`, 'utf8');
   assert(gov.includes('cycle 2') && gov.includes('TOK / ALGO') && gov.includes('75.00%') && gov.includes(`pool/${A}/`) && gov.includes('A &lt;title&gt;') && gov.includes('id="vote-search"') && gov.includes('id="schedule-table"') && gov.includes('No proposal is open or scheduled') && gov.includes('href="../governance/cycle/1/"'), 'the Governance page: farm table, proposals, search and earlier cycles');

@@ -168,6 +168,7 @@ function page({ title, description, depth, active, body, meta, root, card = acti
   const NAV = [
     ['quantum/index.html', 'Quantum'],
     ['compare/index.html', 'Compare'],
+    ['watchlist/index.html', 'Watchlist'],
     ['validation/index.html', 'Validation'],
     ['stake/index.html', 'Stake'],
     ['tokens/index.html', 'Tokens'],
@@ -186,7 +187,6 @@ function page({ title, description, depth, active, body, meta, root, card = acti
     ['bonfire/index.html', 'Bonfire'],
     ['accounts/index.html', 'Accounts'],
     ['technicals/index.html', 'Technicals'],
-    ['watchlist/index.html', 'Watchlist'],
   ];
   const link = ([href, label]) => `<a href="${r}${href}"${label === active ? ' aria-current="page"' : ''}>${label}</a>`;
   const links = `${NAV.map(link).join('')}<details class="more"${MORE.some(([, label]) => label === active) ? ' data-current' : ''}><summary>More</summary><div class="more-panel" aria-label="More pages">${MORE.map(link).join('')}</div></details>`;
