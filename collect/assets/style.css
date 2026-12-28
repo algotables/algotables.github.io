@@ -653,6 +653,18 @@ a.big .bv.long { font-size: clamp(1.5rem, 2.9vw, 2.1rem); }
 .tile .value.long { font-size: 1.5rem; }
 @media (max-width: 520px) { .ps .bv.long { font-size: 1.15rem; } .tile .value.long { font-size: 1.2rem; } a.big .bv.long { font-size: 1.4rem; } }
 html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at the top of a page, where it left phones snapped past the update bar */
+.watch-add { position: relative; width: min(440px, 100%); }
+.watch-add .search { width: 100%; }
+.watch-add .results { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 6; margin: 0; padding: 4px; list-style: none; max-height: 60vh; overflow-y: auto; background: rgb(14 16 25 / 0.98); border: 1px solid var(--rule-2); border-radius: 16px; box-shadow: 0 24px 60px rgb(0 0 0 / 0.55); }
+.watch-add .results button { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "name name mark" "kind sub mark"; column-gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.watch-add .results button.active, .watch-add .results button:hover { background: var(--plane); }
+.watch-add .name { grid-area: name; overflow-wrap: anywhere; }
+.watch-add .kind, .watch-add .sub { color: var(--ink-2); font-size: 0.75rem; overflow-wrap: anywhere; }
+.watch-add .kind { grid-area: kind; }
+.watch-add .sub { grid-area: sub; }
+.watch-add .mark { grid-area: mark; align-self: center; font-size: 1.15rem; color: var(--ink-2); }
+.watch-add button[aria-pressed="true"] .mark { color: #e8a400; }
+.watch-add .empty { padding: 7px 10px; color: var(--ink-2); font-size: 0.85rem; }
 .watch-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .watch-list li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; }
 .watch-list a { font-weight: 600; }

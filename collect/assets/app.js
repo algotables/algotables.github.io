@@ -1534,12 +1534,13 @@ showStars();
   const out = document.getElementById('watchlist-out');
   if (out) {
     const GROUPS = [['t', 'Tokens'], ['a', 'Accounts'], ['p', 'Projects'], ['x', 'Apps'], ['v', 'Validators'], ['m', 'Coins'], ['h', 'Properties'], ['l', 'Pools'], ['e', 'Ways to earn']];
-    const draw = async () => {
+    // Every name the list and its find box can use, read once.
+    let loading = null;
+    const load = () => (loading ??= (async () => {
       const idx = await loadIndex();
       const names = { t: new Map(), a: new Map(), p: new Map(), x: new Map(), v: new Map(), l: new Map(), e: new Map(), m: new Map(), h: new Map() };
-      const need = (k) => [...watched].some((w) => w.startsWith(`${k}:`));
       const J = (f) => fetch(`${root}data/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      const [earn, mk, props] = await Promise.all([need('l') || need('e') ? J('earn.json') : null, need('m') ? J('markets.json') : null, need('h') ? J('properties.json') : null]);
+      const [earn, mk, props] = await Promise.all([J('earn.json'), J('markets.json'), J('properties.json')]);
       for (const r of earn?.pools ?? []) {
         const key = String(r.addr ?? r.poolId);
         const href = r.provider === 'Lofty' ? (r.asset ? `${root}token/${r.asset}/` : `${root}earn/`) : r.addr ? `${root}pool/${r.addr}/` : `${root}earn/`;
@@ -1555,6 +1556,11 @@ showStars();
         for (const [id, name, slug] of idx.apps) names.x.set(String(id), { name: name ?? `App ${id}`, sub: String(id), href: `${root}project/${slug}/` });
         for (const [id, name] of idx.validators ?? []) names.v.set(String(id), { name, sub: `Réti validator ${id}`, href: `${root}stake/reti/${id}/` });
       }
+      return names;
+    })());
+    const save = () => store.set('watch', watched.size ? JSON.stringify([...watched]) : null);
+    const draw = async () => {
+      const names = await load();
       const info = (kind, id) => {
         if (kind === 'm' && !names.m.has(id)) return { name: id.charAt(0).toUpperCase() + id.slice(1), sub: '', href: `${root}markets/` };
         if (kind === 'h' && !names.h.has(id)) return { name: `Property ${id}`, sub: '', href: `${root}properties/` };
@@ -1586,7 +1592,7 @@ showStars();
           x.setAttribute('aria-label', `Remove ${m.name} from the watchlist`);
           x.addEventListener('click', () => {
             watched.delete(`${kind}:${id}`);
-            store.set('watch', watched.size ? JSON.stringify([...watched]) : null);
+            save();
             draw();
           });
           li.append(a, sub, x);
@@ -1597,11 +1603,102 @@ showStars();
       if (!any) {
         const p = document.createElement('p');
         p.className = 'lede';
-        p.textContent = 'Star a row in any table and it shows up here.';
+        p.textContent = 'Find something above, or star a row in any table.';
         out.append(p);
       }
     };
     draw();
+
+    // The find box: anything that can be starred, added or taken off with one press. The list stays open for the next one.
+    const add = document.getElementById('watch-add');
+    const list = document.getElementById('watch-add-results');
+    const KINDS = { t: 'Token', a: 'Account', p: 'Project', x: 'App', v: 'Validator', m: 'Coin', h: 'Property', l: 'Pool', e: 'Earn' };
+    let active = 0;
+    const buttons = () => [...list.querySelectorAll('button')];
+    const highlight = (i) => {
+      const all = buttons();
+      active = all.length ? (i + all.length) % all.length : 0;
+      all.forEach((b, k) => b.classList.toggle('active', k === active));
+    };
+    const show = async () => {
+      const names = await load();
+      const query = add.value.trim();
+      const lower = query.toLowerCase();
+      list.replaceChildren();
+      list.hidden = !query;
+      if (!query) return;
+      const found = [];
+      for (const [kind] of GROUPS) {
+        for (const [id, m] of names[kind]) {
+          const name = m.name.toLowerCase();
+          const words = `${name} ${m.sub.toLowerCase()} ${kind === 'a' ? id.toLowerCase() : ''}`;
+          if (!words.includes(lower)) continue;
+          // An exact name or symbol first, then names starting with it; coins and tokens ahead of the rest.
+          const exact = name === lower || m.sub.toLowerCase().split(' · ')[0] === lower;
+          found.push([(exact ? 4 : name.startsWith(lower) ? 2 : 0) + (kind === 'm' ? 1 : kind === 't' ? 0.5 : 0), kind, id, m]);
+        }
+      }
+      found.sort((a, b) => b[0] - a[0] || a[3].name.length - b[3].name.length);
+      const address = query.toUpperCase();
+      if (ADDRESS.test(address) && !names.a.has(address)) found.unshift([9, 'a', address, { name: shortAddress(address), sub: '' }]);
+      for (const [, kind, id, m] of found.slice(0, 8)) {
+        const key = `${kind}:${id}`;
+        const b = document.createElement('button');
+        b.type = 'button';
+        for (const [cls, text] of [['kind', KINDS[kind]], ['name', m.name], ['sub', m.sub]]) {
+          const span = document.createElement('span');
+          span.className = cls;
+          span.textContent = text;
+          b.append(span);
+        }
+        const star = document.createElement('span');
+        star.className = 'mark';
+        b.append(star);
+        const paint = () => {
+          const on = watched.has(key);
+          star.textContent = on ? '★' : '☆';
+          b.setAttribute('aria-pressed', String(on));
+        };
+        paint();
+        b.addEventListener('click', () => {
+          if (watched.has(key)) watched.delete(key);
+          else watched.add(key);
+          save();
+          paint();
+          draw();
+        });
+        const li = document.createElement('li');
+        li.append(b);
+        list.append(li);
+      }
+      if (!found.length) {
+        const li = document.createElement('li');
+        li.className = 'empty';
+        li.textContent = 'Nothing by that name.';
+        list.append(li);
+      }
+      highlight(0);
+    };
+    add.addEventListener('input', show);
+    add.addEventListener('focus', show);
+    add.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        highlight(active + (event.key === 'ArrowDown' ? 1 : -1));
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        buttons()[active]?.click();
+      } else if (event.key === 'Escape') {
+        list.hidden = true;
+      }
+    });
+    const box = add.closest('.watch-add');
+    document.addEventListener('click', (event) => {
+      if (!box.contains(event.target)) list.hidden = true;
+    }, { signal: sig });
+    box.addEventListener('focusout', (event) => {
+      if (event.relatedTarget && !box.contains(event.relatedTarget)) list.hidden = true;
+    });
   }
 }
 

@@ -697,6 +697,7 @@ function watchlistPage({ meta }) {
   const body = `
 <h1>Watchlist</h1>
 <p class="lede">What you've starred, kept in this browser only.</p>
+<div class="watch-add"><input id="watch-add" class="search" type="search" placeholder="Find something to add" aria-label="Add to your watchlist: find a coin, token, account or project" autocomplete="off"><ul class="results" id="watch-add-results" hidden></ul></div>
 <div id="watchlist-out" data-root="../"><p class="muted">Loading…</p></div>`;
   return page({ title: 'Watchlist · ALGO Tables', description: 'Everything you have starred on ALGO Tables, in one list.', depth: 1, active: 'Watchlist', body, meta });
 }
@@ -3200,7 +3201,7 @@ ${table('cross-checks', [
 <h2>Search</h2>
 <ul>
 <li>The search box finds every account, token, project and app with a page here. Any other address opens a live lookup, and so does a link to an account without a page, such as a smaller one on Flows. Your browser asks Nodely's public API for it directly: its balance, status and tokens, and for an online account its last block, heartbeat and key, with the same check for a quiet node, as of that moment. Any other number links to Lora as an asset or an app.</li>
-<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows, Markets, Properties and Earn adds it to your watchlist, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
+<li><strong>Watchlists:</strong> a star beside each name on Stake, Accounts, Réti, Tokens, Apps, Flows, Markets, Properties and Earn adds it to your watchlist, as does the find box on the Watchlist page, and the ★ Watchlist button above a table shows only your starred rows. A star belongs to the account, token, project, app, validator or coin, so it carries across tables and windows. They're kept in your browser, not on any server, so they're per device; the button remembers whether it was on.</li>
 <li><strong>Sorting</strong> a table by a column puts it in the address, so a copied link opens the table sorted the same way, and the time-window links keep it.</li>
 <li><strong>Long tables</strong> show their first 100 rows, in whatever order they're sorted, with a button under them for the rest. Every row is on the page, so a table's find box, sorting and the watchlist reach all of them; the button remembers your choice per table.</li>
 </ul>

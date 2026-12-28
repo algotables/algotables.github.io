@@ -1524,7 +1524,7 @@ console.log('all checks passed; output in', dir);
 {
   const about = await readFile(`${dir}/site/about/index.html`, 'utf8');
   const wl = await readFile(`${dir}/site/watchlist/index.html`, 'utf8');
-  assert(about.includes('Where the numbers come from') && about.includes('href="../methodology/"') && wl.includes('id="watchlist-out"') && about.includes('href="../about/"'), 'the About and Watchlist pages exist and the footer links About');
+  assert(about.includes('Where the numbers come from') && about.includes('href="../methodology/"') && wl.includes('id="watchlist-out"') && wl.includes('id="watch-add"') && about.includes('href="../about/"'), 'the About and Watchlist pages exist and the footer links About');
 }
 
 // Phones: a table wider than the screen still keeps its headings in view.
