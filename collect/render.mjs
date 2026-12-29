@@ -701,6 +701,7 @@ function watchlistPage({ meta }) {
 <h1>Watchlist</h1>
 <p class="lede">What you've starred, kept in this browser only.</p>
 <div class="watch-add"><input id="watch-add" class="search" type="search" placeholder="Find something to add" aria-label="Add to your watchlist: find a coin, token, account or project" autocomplete="off"><ul class="results" id="watch-add-results" hidden></ul></div>
+<div id="watch-share"></div>
 <div id="watchlist-out" data-root="../"><p class="muted">Loading…</p></div>`;
   return page({ title: 'Watchlist · ALGO Tables', description: 'Everything you have starred on ALGO Tables, in one list.', depth: 1, active: 'Watchlist', body, meta });
 }

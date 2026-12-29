@@ -1266,6 +1266,9 @@ assert((await readFile(`${dir}/site/data/flows.csv`, 'utf8')).startsWith('time,r
 {
   const js = await readFile(new URL('./assets/app.js', import.meta.url), 'utf8');
   assert(js.includes('watchHead?.();') && js.includes("run(false, true);\n  applyCurrency();"), 'a swapped-in header is watched again and gets its currency switch');
+  // A shared watchlist link is taken out of the address before Analytics is set up, and asks before adding.
+  const ga = await readFile(new URL('./assets/ga.js', import.meta.url), 'utf8');
+  assert(ga.indexOf('history.replaceState') > 0 && ga.indexOf('history.replaceState') < ga.indexOf("gtag('config'") && js.includes('Copy watchlist link') && js.includes('from this link to your watchlist?'), 'the watchlist link stays out of Analytics and asks before adding');
 }
 const usdcHtml = await readFile(`${dir}/site/flows/usdc/7d/index.html`, 'utf8');
 {

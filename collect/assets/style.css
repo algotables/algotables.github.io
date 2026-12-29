@@ -666,6 +666,9 @@ html { overscroll-behavior-y: none; } /* no rubber-band or pull-to-refresh at th
 .watch-add .mark { grid-area: mark; align-self: center; font-size: 1.15rem; color: var(--ink-2); }
 .watch-add button[aria-pressed="true"] .mark { color: #e8a400; }
 .watch-add .empty { padding: 7px 10px; color: var(--ink-2); font-size: 0.85rem; }
+#watch-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; font-size: 0.85rem; }
+#watch-share:empty { display: none; }
+#watch-share input { width: min(440px, 100%); }
 .watch-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .watch-list li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; }
 .watch-list a { font-weight: 600; }

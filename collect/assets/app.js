@@ -1564,6 +1564,63 @@ showStars();
       }
       return names;
     })());
+    // Moving the list to another browser or device: a link that carries it after #add=, which is never sent to
+    // any server. Opening one asks first, then adds to what's already there.
+    const share = document.getElementById('watch-share');
+    const shareLine = (...nodes) => {
+      share.replaceChildren(...nodes);
+    };
+    const button = (text, press) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'watch-x', textContent: text });
+      b.addEventListener('click', press);
+      return b;
+    };
+    const say = (text) => Object.assign(document.createElement('span'), { className: 'muted', textContent: text });
+    const copyButton = () => {
+      if (!watched.size) return shareLine();
+      shareLine(button('Copy watchlist link', async () => {
+        const url = `${location.origin}${location.pathname}#add=${[...watched].map(encodeURIComponent).join(',')}`;
+        try {
+          await navigator.clipboard.writeText(url);
+          shareLine(say('Copied. Open it on another device to add this list there. Anyone with the link can see the list.'));
+        } catch {
+          const field = Object.assign(document.createElement('input'), { className: 'search', readOnly: true, value: url });
+          field.setAttribute('aria-label', 'Watchlist link');
+          shareLine(say('Copy this link:'), field);
+          field.select();
+        }
+      }));
+    };
+    // Only items this site can name (or a well-formed address or ID) are taken from a link.
+    const fromLink = (text, names) => {
+      const keys = new Set();
+      for (const part of text.split(',').slice(0, 500)) {
+        let key;
+        try { key = decodeURIComponent(part); } catch { continue; }
+        const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+        const ok = kind === 'a' ? ADDRESS.test(id) : ['t', 'x', 'v'].includes(kind) ? /^\d{1,20}$/.test(id) : Object.hasOwn(names, kind) && names[kind].has(id);
+        if (ok) keys.add(key);
+      }
+      return [...keys];
+    };
+    const offer = async () => {
+      const text = window.watchAdd ?? (location.hash.startsWith('#add=') ? location.hash.slice(5) : null);
+      if (text === null) return copyButton();
+      window.watchAdd = undefined;
+      if (location.hash.startsWith('#add=')) history.replaceState(history.state, '', location.pathname + location.search);
+      const found = fromLink(text, await load());
+      const fresh = found.filter((k) => !watched.has(k));
+      if (!fresh.length) return shareLine(say(found.length ? 'Everything in that link is already on your watchlist.' : "That link has nothing this page can add."));
+      const n = `${fresh.length} item${fresh.length === 1 ? '' : 's'}`;
+      shareLine(say(`Add ${n} from this link to your watchlist?`), button(`Add ${n}`, () => {
+        for (const k of fresh) watched.add(k);
+        save();
+        copyButton();
+        draw();
+      }), button('No thanks', copyButton));
+    };
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith('#add=')) offer(); }, { signal: sig });
+
     const draw = async () => {
       const names = await load();
       const info = (kind, id) => {
@@ -1598,6 +1655,7 @@ showStars();
           x.addEventListener('click', () => {
             watched.delete(`${kind}:${id}`);
             save();
+            if (!watched.size) copyButton();
             draw();
           });
           li.append(a, sub, x);
@@ -1613,6 +1671,7 @@ showStars();
       }
     };
     draw();
+    offer();
 
     // The find box: anything that can be starred, added with one press.
     const add = document.getElementById('watch-add');
@@ -1669,6 +1728,7 @@ showStars();
           add.value = '';
           list.replaceChildren();
           list.hidden = true;
+          copyButton();
           // A tap or click also lets go of the box, so a phone's keyboard closes; Enter keeps it for the next search.
           if (event.detail) add.blur();
           draw();
