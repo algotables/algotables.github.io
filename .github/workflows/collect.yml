@@ -62,6 +62,7 @@ jobs:
           LOFTY_API_KEY: ${{ secrets.LOFTY_API_KEY }} # read-only; used only for Lofty's public property and pool listings
           NODELY_API_KEY: ${{ secrets.NODELY_API_KEY }} # the project's token on Nodely's Unlimited plan; sent only to nodely.io
           OWN_DAYS: ${{ vars.OWN_DAYS }} # a folder of day files counted by our own node (see reader/); empty means none
+          OWN_DAYS_FROM: ${{ vars.OWN_DAYS_FROM }} # where that node is, so its health can be checked
           QUANTUM_BACK_MB: 40 # the Falcon backfill's share per run, now that Nodely has no daily quota
         run: node collect/run.mjs out
       - name: Publish to the site branch

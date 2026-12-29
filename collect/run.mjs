@@ -3,6 +3,7 @@
 // Usage: node collect/run.mjs <output dir>   (state lives in <dir>/state, the site in <dir>/site)
 import { windowTotals } from './activity.mjs';
 import { importOwnDays } from './own.mjs';
+import { checkNode } from './nodecheck.mjs';
 import { readFile, rm, appendFile } from 'node:fs/promises';
 import { ALGOD, budget, getJSON, readState, writeOut, utcDay, addDays, runAllowance, dailyNodelyBytes, backfillCeiling, loadCooldowns, cooldownsNow, loadUsage, usageNow, usageRows } from './lib.mjs';
 import { emptyChain, ingestForward, ingestBackfill, pruneTracking, proposersSince, sampleNetwork, thinSamples, TRACK_DAYS } from './chain.mjs';
@@ -351,8 +352,14 @@ const manifest = {
   errors,
 };
 
+// Our own node, looked at once a run (only where OWN_DAYS_FROM says where it is).
+const nodeKept = (await readState(`${STATE}/nodecheck.json`, null)) ?? {};
+const node = await checkNode({ from: process.env.OWN_DAYS_FROM, kept: nodeKept, nowSec });
+if (node) { log('own node:', node.ok ? 'fine' : node.problems.join('; ')); await writeOut(`${STATE}/nodecheck.json`, nodeKept); }
+
 await rm(`${OUT}/site`, { recursive: true, force: true });
 const health = {
+  ...(node ? { node } : {}),
   generatedAt: meta.generatedAt,
   steps: Hs.steps,
   nodely: { usedBytes: U.bytes + budget.nodely, capBytes: dailyNodelyBytes(today), out: budget.quotaOut || U.out, resetsAt: (Math.floor(nowSec / 86400) + 1) * 86400, runBytes: budget.maxBytes },

@@ -1,5 +1,6 @@
 // Offline smoke test: synthetic blocks through the real build, verify and render code.
 // Usage: node collect/test.mjs   (writes to a temp dir, needs no network)
+import { checkNode, judgeNode } from './nodecheck.mjs';
 import { readFile, readdir, rm, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { buildLargest, useLabels, buildAccountPages } from './accounts.mjs';
@@ -943,6 +944,19 @@ let tfFixture;
   tfFixture = buildTokenFlows(Tf, { port, meta: { 500: { n: 'Big Token', u: 'BIG' } }, who: () => ({ group: 'other', name: null }), nowSec: now });
   const W = tfFixture.windows['24h'];
   assert(W.moves === 2 && W.worth === 180_000 && W.tokens[0].unit === 'BIG' && tfFixture.complete, `moves under the bar, or priced far past the pools, are left out: ${JSON.stringify(W.tokens)}`);
+}
+// Our own node's health check.
+{
+  const good = 'algorand=active\nreader=active\nrestarts=0\nsaved=1000\nnow=1060\nday=2025-08-15\ndisk=6\nflash=2\nflashjob=inactive\n';
+  const kept = {};
+  const ask = async () => good;
+  const fine = await checkNode({ from: 'me@box:reader-out/days/', kept, nowSec: 5000, ask, disk: async () => 7 });
+  assert(fine.ok && fine.newestDay === '2025-08-15' && kept.samples.length === 1, `a healthy node is fine: ${JSON.stringify(fine)}`);
+  const bad = judgeNode(good.replace('reader=active', 'reader=activating').replace('restarts=0', 'restarts=40').replace('now=1060', 'now=9000').replace('disk=6', 'disk=91').replace('flash=2', 'flash='), kept.samples, 6000);
+  assert(bad.problems.length === 5, `each fault is named: ${bad.problems.join('; ')}`);
+  const gone = await checkNode({ from: 'me@box:days/', kept, nowSec: 7000, ask: async () => { throw new Error('ssh: connect to host 10.1.2.3'); }, disk: async () => 7 });
+  assert(!gone.ok && !JSON.stringify(gone).includes('10.1.2.3'), 'an unreachable node is reported without its address');
+  assert((await checkNode({ from: '', kept: {}, nowSec: 1, ask })) === null, 'no node configured, nothing checked');
 }
 await renderSite(`${dir}/site`, { tokenFlows: tfFixture, governance: govFixture, hayLinks: { by: { 100: { w: 'https://tok.example/', x: 'https://x.com/tok' } } }, hayAssets: { by: { 100: { v: 'verified', s: null }, 200: { v: 'suspicious', s: 'warning' } } }, lofty: loftyFixture, predictions: { ...predictionsFixture, hay: globalThis.__hay }, yields: { ...yieldFixture, rewards: buildAlphaRewards(alphaApi, 15, predictionsFixture.rows).rows }, poolIdx: { pools: { [A]: ['Pact', 100, 0, 5000], [B]: ['Tinyman', 100, 200, 0] }, units: { 100: 'TOK' }, hay: { 200: 0 } }, builders: buildersFixture, compare: compareFixture, defi: defiFixture, cross: buildCross({ at: nowSec, tvl: { reti: 70e6, xalgo: 22e6, folks: 21e6 }, stable: 99e6 }, { stable: 99.4e6, reti: 70.1e6, xalgo: null, folks: 21.5e6 }), portfolio: { asOf: nowSec, minDepthUsd: 1000, algoUsd: 0.1, tokens: { 5: [2, 1000, 2, "FV"] }, pact: {} }, burnList: { asOf: nowSec, count: 1, named: 1, columns: [], rows: [[5, "Five", "FV", 2, 3, 1]] }, sb, stake, apps, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: startDay, historyDone: false, historyProgress: 0.42, firstSample: today }, tokens, manifest: { ok: true }, appIds: appAccounts(AP), largest, reti, retiPools: retiPools(R), ways, flows, lending: globalThis.__lend, markets: globalThis.__mk, technicals: globalThis.__tk, health: globalThis.__health, quantum: globalThis.__qm, folks: { at: nowSec, owners: { AAAA: [[971388781, [[0, 5_000_000]], [[31566704, 2_000_000]]]] } } });
 // An account with a page links to it; any other, like a small one on Flows, opens the live lookup rather than Lora.
