@@ -2128,7 +2128,7 @@ function quantumPage({ qm, w, meta }) {
   const readNote = qm.complete ? '' : ' (older days are still being read, so early days can only rise)';
   const adoptionView = (rows) => (rows.length === full.length
     ? `<div class="tiles">
-${tile('New accounts', n0(st.newLast7), 'first seen in the last 7 full days')}
+${tile('All accounts', n0(qm.accountsSeen), qm.complete ? 'first seen since August 20, 2026' : 'seen so far')}
 </div>
 ${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', caption: `Every account that has signed with Falcon, counted from the day it was first seen${readNote}. Hover a column for its numbers.` })}`
     : `<div class="tiles">
