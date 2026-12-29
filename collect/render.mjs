@@ -326,7 +326,7 @@ function niceStep(raw) {
 
 // One series, so no legend: the title names it. Thin columns, rounded data end, square at the baseline.
 // Partial periods are lighter, a period without a value leaves a gap, and the newest whole one can be labelled.
-// A chart's caption shows its first sentence; the rest (how to read it, what the lighter column is) opens on request.
+// A chart's caption shows its first sentence; the rest (how to read it, what the faded column is) opens on request.
 const capHtml = (caption) => {
   const text = String(caption ?? '');
   const at = text.search(/\. (?=\S)/);
@@ -440,7 +440,7 @@ function monthlyUsdChart(monthly) {
     tip: (r) => `${monthLabel(r.month)}: $${n0(r.payoutUsd)} paid to validators, $${n0(r.feesUsd)} in fees${r.partial ? ' (partial month)' : ''}`,
     aria: 'Dollars paid to validators each month',
     fmt: (v) => `$${compact(v)}`,
-    caption: "The same payouts in dollars, each day's ALGO paid at that day's price. When the price falls, the same ALGO is worth less as security. Lighter columns are partial months.",
+    caption: "The same payouts in dollars, each day's ALGO paid at that day's price. When the price falls, the same ALGO is worth less as security. Faded columns are partial months.",
   });
 }
 
@@ -455,7 +455,7 @@ function monthlyChart(monthly) {
     xLabel: (r, i) => (i % every === 0 || (i === rows.length - 1 && i % every >= 2) ? monthLabel(r.month) : ''),
     tip: (r) => `${monthLabel(r.month)}: ${n0(r.payout)} ALGO paid to validators, ${n0(r.fees)} ALGO collected in fees${r.partial ? ' (partial month)' : ''}`,
     aria: 'ALGO paid to validators each month',
-    caption: 'ALGO paid to validators each month. Lighter columns are partial months; hover a column for its fees. The table below has every value.',
+    caption: 'ALGO paid to validators each month. Faded columns are partial months; hover a column for its fees. The table below has every value.',
   });
 }
 
@@ -501,14 +501,14 @@ function dailyChart(daily, monthly) {
       xLabel: dayTick(n),
       tip: (r) => (ok(r.transfers) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.transfers)} transfers` : `${dayLabel(r.day)}: not collected yet`),
       aria: `Transfers each day, last ${n} days`,
-      caption: `Transfers each UTC day for the last ${n} days. The lighter column is today so far; hover a column for its number. Days not collected yet are blank.`,
+      caption: `Transfers each UTC day for the last ${n} days. The faded column is today so far; hover a column for its number. Days not collected yet are blank.`,
     }) + wallets({
       rows,
       value: (r) => r.wallets,
       xLabel: dayTick(n),
       tip: (r) => (ok(r.wallets) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.wallets)} active wallets` : `${dayLabel(r.day)}: not collected yet`),
       aria: `Active wallets each day, last ${n} days`,
-      caption: 'Addresses that sent or received the token each UTC day. The lighter column is today so far.',
+      caption: 'Addresses that sent or received the token each UTC day. The faded column is today so far.',
     });
   };
   const figs = ranges.map((x) => [x, draw(x)]).filter(([, h]) => h);
@@ -1024,7 +1024,7 @@ function windowChart({ w, recent, daily, monthly, meta, toNow = false, aria, tip
   }
   // Nothing to draw: the finding above already says there was nothing in the window.
   if (!rows.some((r) => r.n > 0)) return '';
-  const lighter = rows.at(-1)?.partial ? `; the lighter column is ${w === '1h' || w === '24h' ? 'still filling in' : span === 'each month' ? 'this month so far' : 'today so far'}` : '';
+  const lighter = rows.at(-1)?.partial ? `; the faded column is ${w === '1h' || w === '24h' ? 'still filling in' : span === 'each month' ? 'this month so far' : 'today so far'}` : '';
   return barChart({ rows, value: (r) => r.n, xLabel, tip: (r) => `${r.label}${r.partial ? ' so far' : ''}: ${tip(r)}`, aria, fmt, caption: `${what} ${span}${lighter}. Hover a column for its numbers.` });
 }
 // The two kinds side by side, as the window switcher on Tokens and Apps does it.
@@ -2123,13 +2123,19 @@ function quantumPage({ qm, w, meta }) {
   const A = qm.adoption ?? [];
   const st = qm.adoptionStats ?? {};
   const aMark = (d, i) => (d.day.endsWith('-01') || i === 0 ? dayLabel(d.day) : '');
-  const adoptionHtml = A.length >= 3
-    ? `<h2>Adoption</h2>
-<div class="tiles">
+  // All is the running total since launch; a shorter window shows the new accounts on each of its last full days.
+  const full = A.filter((d) => !d.partial);
+  const readNote = qm.complete ? '' : ' (older days are still being read, so early days can only rise)';
+  const adoptionView = (rows) => (rows.length === full.length
+    ? `<div class="tiles">
 ${tile('New accounts', n0(st.newLast7), 'first seen in the last 7 full days')}
 </div>
-${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', caption: `Every account that has signed with Falcon, counted from the day it was first seen${qm.complete ? '' : ' (older days are still being read, so early days can only rise)'}. Hover a column for its numbers.` })}`
-    : '';
+${barChart({ rows: A, value: (d) => d.accounts, xLabel: aMark, tip: (d) => `${dayLabel(d.day)}: ${n0(d.accounts)} Falcon accounts seen so far, ${n0(d.newAccounts)} of them new that day`, aria: 'Falcon accounts seen, cumulative', caption: `Every account that has signed with Falcon, counted from the day it was first seen${readNote}. Hover a column for its numbers.` })}`
+    : `<div class="tiles">
+${tile('New accounts', n0(rows.reduce((t, d) => t + d.newAccounts, 0)), `first seen in the last ${rows.length} full days`)}
+</div>
+${barChart({ rows, value: (d) => d.newAccounts, xLabel: (d, i) => (i % Math.ceil(rows.length / 7) === 0 ? dayLabel(d.day) : ''), tip: (d) => `${dayLabel(d.day)}: ${n0(d.newAccounts)} new Falcon ${plural(d.newAccounts, 'account')}`, aria: 'New Falcon accounts each day', caption: `New Falcon accounts on each of the last ${rows.length} full days. Hover a column for its number.` })}`);
+  const adoptionHtml = A.length >= 3 ? `<h2>Adoption</h2>\n${dayRanges(full, adoptionView, 'quantum-adoption')}` : '';
   const body = `
 ${pageHero('POST-QUANTUM · LIVE ON MAINNET', 'Quantum', 'Falcon post-quantum signatures, live on Algorand mainnet.', [[n0(qm.windows['24h'].transactions), 'Falcon transactions', 'last 24 hours'], [n0(qm.transactionsTotal), 'Falcon transactions in total', qm.complete ? 'since August 20, 2026' : 'counted so far'], [n0(qm.accountsSeen), 'Accounts signing with Falcon', qm.complete ? 'since August 20, 2026' : 'seen so far']])}
 ${w === '24h' ? '' : `<div class="tiles">
@@ -2211,7 +2217,7 @@ function accountChart(daily) {
     xLabel: (d) => (d.day.endsWith('-01') ? dayLabel(d.day) : ''),
     tip: (d) => `${dayLabel(d.day)}${d.partial ? ' so far' : ''}: ${n0(d.blocks)} ${d.blocks === 1 ? 'block' : 'blocks'}, ${n0(d.payout)} ALGO paid${d.suspensions ? ', suspended' : ''}`,
     aria: 'Blocks proposed each day',
-    caption: 'Blocks the account proposed each UTC day. The lighter column is today so far; hover a column for its pay. The day-by-day table below has every day with a block.',
+    caption: 'Blocks the account proposed each UTC day. The faded column is today so far; hover a column for its pay. The day-by-day table below has every day with a block.',
   });
 }
 
@@ -2941,7 +2947,7 @@ function projectChart(daily) {
       xLabel: (r, i) => (n <= 7 ? dayLabel(r.day) : n <= 31 ? (i % 7 === 0 ? dayLabel(r.day) : '') : r.day.endsWith('-01') || (n <= 60 && r.day.endsWith('-15')) ? dayLabel(r.day) : ''),
       tip: (r) => (ok(r.wallets) ? `${dayLabel(r.day)}${r.partial ? ' so far' : ''}: ${n0(r.wallets)} wallets, ${n0(r.calls)} calls to ${n0(r.apps)} ${r.apps === 1 ? 'app' : 'apps'}` : `${dayLabel(r.day)}: not collected yet`),
       aria: `Wallets each day, last ${n} days`,
-      caption: `Wallets that used the project each UTC day for the last ${n} days. The lighter column is the day still being collected; hover a column for its calls and apps. Days not collected yet are blank.`,
+      caption: `Wallets that used the project each UTC day for the last ${n} days. The faded column is the day still being collected; hover a column for its calls and apps. Days not collected yet are blank.`,
     })];
   }).filter(Boolean);
   const def = figs.some(([k]) => k === '90') ? '90' : figs.at(-1)[0];
