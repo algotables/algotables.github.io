@@ -41,12 +41,8 @@ export const PQ = {
 export const piecesLive = (pq = PQ) => pq.chains.map((name, i) => ({ name, live: pq.pieces.filter((row) => row[i + 1][0] === 'Live').length, of: pq.pieces.length }));
 
 async function ethGasPrice() {
-  const res = await fetch('https://ethereum-rpc.publicnode.com', {
-    method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'algotables' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_gasPrice', params: [] }), signal: AbortSignal.timeout(30_000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const wei = Number(BigInt((await res.json()).result));
+  const res = await getJSON('https://ethereum-rpc.publicnode.com', { tries: 2, timeout: 30_000, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_gasPrice', params: [] }) });
+  const wei = Number(BigInt(res.result));
   if (!(wei > 0)) throw new Error('no gas price');
   return wei;
 }

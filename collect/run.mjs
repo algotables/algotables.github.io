@@ -96,7 +96,7 @@ const An = AnSaved ?? { names: (await readState(`${STATE}/liquidations.json.gz`,
 if (AnSaved) {
   // The names have their own file now, so the retired liquidations state and the health records of its steps can go.
   await rm(`${STATE}/liquidations.json.gz`, { force: true });
-  for (const retired of ['loans near liquidation', 'liquidations', 'falcon balances']) delete Hs.steps[retired];
+  for (const retired of ['loans near liquidation', 'liquidations', 'falcon balances', 'probe', 'haystack holders']) delete Hs.steps[retired];
 }
 const Mk = (await readState(`${STATE}/markets.json.gz`, null)) ?? emptyMarkets();
 // Nodely's daily quota: what this UTC day has used, so a run takes an even share of what is left and a day that has

@@ -84,7 +84,7 @@ export async function takeSlot(host) {
   nextSlot.set(host, at + (HOST_GAP_MS[host] ?? GAP_MS));
   if (at > Date.now()) await sleep(at - Date.now());
 }
-export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, headers = {} } = {}) {
+export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, headers = {}, body } = {}) {
   let lastError;
   if (keyRejected) url = url.replace('.nodely.io/', '.nodely.dev/');
   const isNodely = isNodelyHost(new URL(url).hostname);
@@ -102,6 +102,7 @@ export async function getJSON(url, { allow = [], tries = 4, timeout = 45_000, he
     try {
       const nodelyAuth = authFor(url);
       const res = await fetch(url, {
+        ...(body ? { method: 'POST', body } : {}),
         headers: { 'User-Agent': UA, Accept: 'application/json', ...headers, ...nodelyAuth, ...(url.startsWith('https://api.github.com/') && process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
         signal: AbortSignal.timeout(timeout),
       });
