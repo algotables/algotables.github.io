@@ -383,6 +383,29 @@ export function verifyApps(A, before, chainDays) {
 // The leaderboards: projects and apps for each window, most wallets first. 1h and 24h run up to the
 // newest block collected; the others are whole UTC days up to yesterday, with wallets as a daily average.
 // Names come from the registry (naming an app names its project), then the deployer's NFD.
+// Each month's calls for the busiest projects of the last twelve months, beside the month's total. Months start
+// with the first one that had a real amount of app use.
+function monthlyShares(A, projectOf, projectDays) {
+  const total = {};
+  const by = {};
+  const add = (month, key, calls) => { (by[key] ??= {})[month] = (by[key][month] ?? 0) + calls; };
+  for (const [month, M] of Object.entries(A.arch?.months ?? {})) {
+    total[month] = (total[month] ?? 0) + (M.t ?? 0);
+    for (const [key, r] of Object.entries(M.p ?? {})) add(month, projectOf.named.get(key) ?? key, r[0]);
+  }
+  for (const [day, [calls]] of Object.entries(A.totals)) {
+    const month = monthOfDay(day);
+    total[month] = (total[month] ?? 0) + calls;
+    for (const [key, r] of Object.entries(projectDays[day] ?? {})) add(month, key, r[0]);
+  }
+  let months = Object.keys(total).sort();
+  months = months.slice(Math.max(0, months.findIndex((m) => total[m] >= 100_000)));
+  const year = months.slice(-12);
+  const sum = (key) => year.reduce((t, m) => t + (by[key][m] ?? 0), 0);
+  const keys = Object.keys(by).map((key) => [key, sum(key)]).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).slice(0, 4).map(([key]) => key);
+  return { keys, months: months.map((month) => ({ month, total: total[month], calls: keys.map((key) => by[key][month] ?? 0) })) };
+}
+
 export function buildApps(A, today, { top = 500 } = {}) {
   if (A.last == null) return null;
   const projectOf = projects(A);
@@ -451,7 +474,8 @@ export function buildApps(A, today, { top = 500 } = {}) {
     appRows.forEach((r, i) => (r.rank = i + 1));
     out.windows[w] = { coverage: W.coverage, total, projects: projectRows.length, apps: appRows.length, projectRows: projectRows.slice(0, top), appRows: appRows.slice(0, top) };
   }
-  const keys = new Set(WINDOWS.flatMap((w) => [...out.windows[w].projectRows.map((r) => r.key), ...out.windows[w].appRows.map((r) => r.project)]));
+  out.shares = monthlyShares(A, projectOf, projectDays);
+  const keys = new Set([...out.shares.keys, ...WINDOWS.flatMap((w) => [...out.windows[w].projectRows.map((r) => r.key), ...out.windows[w].appRows.map((r) => r.project)])]);
   out.names = Object.fromEntries([...keys].map((k) => [k, k.startsWith('name:') ? k.slice(5) : A.names[k]?.name ?? null]).filter(([, n]) => n));
   out.appNames = Object.fromEntries(Object.entries(REGISTRY.apps ?? {}).map(([id, r]) => [id, r.name]));
   // Every window side by side, for each project and app on any leaderboard.

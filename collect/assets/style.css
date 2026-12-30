@@ -640,7 +640,7 @@ td a.addr:not(.name) { overflow-wrap: normal; white-space: nowrap; }
 /* "Hover" reads "Tap" on a touchscreen, and a tapped chart column shows its numbers in a small bubble. */
 .tp { display: none; }
 @media (hover: none) { .hv { display: none; } .tp { display: inline; } }
-.chart-tip { position: fixed; z-index: 100; max-width: min(80vw, 22rem); padding: 7px 11px; background: var(--surface-2); border: 1px solid var(--rule-2); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.5); font-size: 0.82rem; line-height: 1.35; color: var(--ink); pointer-events: none; }
+.chart-tip { position: fixed; z-index: 100; max-width: min(80vw, 22rem); padding: 7px 11px; background: var(--surface-2); border: 1px solid var(--rule-2); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.5); font-size: 0.82rem; line-height: 1.35; color: var(--ink); white-space: pre-line; pointer-events: none; }
 
 /* One amount told differently in each unit: the unit the switch is set to decides which of the two shows. */
 html:not([data-cur="algo"]) .only-algo { display: none !important; }
@@ -723,3 +723,10 @@ main [id] { scroll-margin-top: calc(var(--head-h, 0px) + 14px); }
   #compare-pq .pq { white-space: normal; }
   #compare-pq .sub { font-size: 0.66rem; }
 }
+/* Stacked shares: one colour per project, grey for all the rest. */
+.chart .bar path.sh.s1 { fill: var(--series-1); } .chart .bar path.sh.s2 { fill: var(--series-2); } .chart .bar path.sh.s3 { fill: var(--series-3); } .chart .bar path.sh.s4 { fill: var(--series-4); }
+.chart .bar path.sh.so { fill: var(--axis); }
+.chart .bar.partial path.sh { opacity: 0.55; }
+.legend .key.s1 { background: var(--series-1); } .legend .key.s2 { background: var(--series-2); } .legend .key.s3 { background: var(--series-3); } .legend .key.s4 { background: var(--series-4); } .legend .key.so { background: var(--axis); }
+.legend .key.s1, .legend .key.s2, .legend .key.s3, .legend .key.s4, .legend .key.so { width: 10px; height: 10px; margin-bottom: 0; }
+.legend .item { display: inline-block; white-space: nowrap; margin-right: 12px; } .legend .item .key { margin-left: 0; }

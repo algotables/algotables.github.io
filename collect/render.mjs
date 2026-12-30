@@ -2899,6 +2899,52 @@ function appsCoverage(apps, w, meta) {
 }
 
 // Total app calls each day, from the day totals.
+// Each month as a full column split between the busiest projects and everyone else.
+function shareChart(apps, r) {
+  const S = apps.shares;
+  if (!S?.keys.length || S.months.length < 3) return '';
+  const labels = [...S.keys.map((k) => projectName(apps, k)), 'All others'];
+  const monthName = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const last = S.months.at(-1).month;
+  const figure = (rows) => {
+    const W = 720; const H = 260; const L = 56; const R = 16; const T = 12; const B = 36;
+    const plotW = W - L - R; const plotH = H - T - B;
+    const band = plotW / rows.length;
+    const barW = Math.max(3, Math.min(24, band - 2));
+    const f = (v) => Number(v.toFixed(1));
+    const y = (p) => T + plotH - p * plotH;
+    const grid = [0, 0.25, 0.5, 0.75, 1].map((p) => `<line class="${p === 0 ? 'axis' : 'grid'}" x1="${L}" x2="${W - R}" y1="${f(y(p))}" y2="${f(y(p))}"/><text class="tick" x="${L - 8}" y="${f(y(p) + 4)}" text-anchor="end">${p * 100}%</text>`).join('');
+    const bars = rows.map((d, i) => {
+      const parts = d.total ? d.calls.map((n) => Math.min(1, n / d.total)) : [];
+      if (d.total) parts.push(Math.max(0, 1 - parts.reduce((a, b) => a + b, 0)));
+      const x = L + band * i + (band - barW) / 2;
+      let at = 0;
+      const column = parts.map((p, s) => {
+        const top = y(at + p);
+        const height = y(at) - top;
+        at += p;
+        return height > 1 ? `<path class="sh ${s === S.keys.length ? 'so' : `s${s + 1}`}" d="M${f(x)},${f(top + 1)}h${f(barW)}v${f(height - 1)}h-${f(barW)}z"/>` : '';
+      }).join('');
+      const month = Number(d.month.slice(5));
+      const mark = rows.length > 40 ? (month === 1 ? d.month.slice(0, 4) : '') : rows.length > 14 ? (month === 1 || month === 7 ? monthName(d.month) : '') : i % 2 === 0 ? monthName(d.month) : '';
+      const tip = `${monthName(d.month)}${d.month === last ? ' so far' : ''}: ${n0(d.total)} app calls\n${parts.map((p, s) => `${labels[s]} ${share(p)}`).join('\n')}`;
+      return `<g class="bar${d.month === last ? ' partial' : ''}"><title>${esc(tip)}</title><path class="hit" d="M${f(L + band * i)},${T}h${f(band)}v${plotH}h-${f(band)}z"/>${column}</g>${mark ? `<text class="tick" x="${f(x + barW / 2)}" y="${H - B + 20}" text-anchor="middle">${esc(mark)}</text>` : ''}`;
+    }).join('');
+    return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of app calls each month by project">${grid}${bars}</svg><figcaption>${capHtml('Each project\u2019s share of all app calls, month by month. The faded column is this month so far; hover a column for its numbers.')}</figcaption></figure>`;
+  };
+  const ranges = [['1y', 12], ['3y', 36]].filter(([, n]) => S.months.length > n).map(([label, n]) => [label, figure(S.months.slice(-n))]);
+  ranges.push(['All', figure(S.months)]);
+  const buttons = ranges.map(([label]) => `<button type="button" data-group="app-share" data-r="${label}"${label === 'All' ? ' aria-pressed="true"' : ''}>${label}</button>`).join('');
+  const legend = labels.map((name, s) => {
+    const slug = apps.projectSlugs?.[S.keys[s]];
+    return `<span class="item"><span class="key ${s === S.keys.length ? 'so' : `s${s + 1}`}"></span>${slug ? `<a href="${r}app/${slug}/">${esc(name)}</a>` : esc(name)}</span>`;
+  }).join(' ');
+  return `<h2>Share of app calls</h2>
+<div class="range-tabs" role="group" aria-label="Range">${buttons}</div>
+<p class="legend">${legend}</p>
+${ranges.map(([label, h]) => `<div class="range" data-group="app-share" data-r="${label}"${label === 'All' ? '' : ' hidden'}>${h}</div>`).join('\n')}`;
+}
+
 function appsPage({ apps, w, meta }) {
   const depth = w === '24h' ? 1 : 2;
   const r = '../'.repeat(depth);
@@ -2922,6 +2968,7 @@ ${pageHero('APPS · BUILT ON ALGORAND', 'Apps', 'What people are building and us
 ${switcher}
 ${appsCoverage(apps, w, meta)}
 ${windowChart({ w, recent: apps.recent, daily: apps.daily.map((d) => ({ day: d.day, n: d.calls, apps: d.apps })), monthly: monthsFor(w, apps.monthly, W.coverage.from), meta, aria: `App calls, ${WINDOW_LABEL[w].toLowerCase()}`, tip: (r) => `${n0(r.n)} app calls${r.apps ? ` to ${n0(r.apps)} apps` : ''}`, what: 'App calls' })}
+${shareChart(apps, r)}
 <h2>By project</h2>
 <input id="project-search" class="search" type="search" placeholder="Find a project" aria-label="Find a project: name or address" data-filter="project-table" autocomplete="off">
 ${table('project-table', projectColumns(apps, w, r), W.projectRows.slice(0, 250), { sorted: { key: 'wallets', dir: 'descending' }, star: (p) => `p:${p.key}` })}

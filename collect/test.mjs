@@ -255,6 +255,8 @@ const p24 = apps.windows['24h'].projectRows;
 assert(p24[0].key === D2 && p24[0].calls === 5 && p24[0].wallets === 2 && p24[1].key === 'name:Test <DEX>' && p24[1].wallets === 2, `24h projects: ${JSON.stringify(p24)}`);
 assert(apps.names['name:Test <DEX>'] === 'Test <DEX>' && apps.appNames[600] === 'Test Pool', 'naming an app names its project');
 assert(apps.windows['7d'].coverage.days === 1 && apps.windows['7d'].total === 7, '7d covers the one closed day');
+const shareFixture = buildApps({ ...structuredClone(AP), arch: { months: Object.fromEntries(['2025-01', '2025-02', '2025-03'].map((m) => [m, { m: 0, c: {}, o: [0, 0], t: 200_000, p: { 'name:Test <DEX>': [50_000, 1, 1] } }])) } }, today).shares;
+assert(shareFixture.months[0].month === '2025-01' && shareFixture.months[0].total === 200_000 && shareFixture.months[0].calls[shareFixture.keys.indexOf('name:Test <DEX>')] === 50_000, `monthly shares: ${JSON.stringify(shareFixture)}`);
 const AQ = structuredClone(AP);
 const twoDaysAgo = addDays(today, -2);
 Object.assign(AQ.days, { [twoDaysAgo]: { 500: [5, 3] } });
