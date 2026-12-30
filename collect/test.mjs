@@ -1661,6 +1661,6 @@ for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) =
   const legend = (await readFile(`${out}/apps/index.html`, 'utf8')).match(/<p class="legend">(.*?)<\/p>/s)[1];
   const local = [...legend.matchAll(/href="(\.\.\/[^"]+)"/g)].map((m) => m[1]);
   assert(local.length, 'the share chart links to project pages');
-  for (const href of local) await readFile(new URL(href, `file://${out}/apps/index.html`), 'utf8');
+  for (const href of local) await readFile(new URL(`${href}index.html`, `file://${out}/apps/index.html`), 'utf8');
   console.log('share chart links ok');
 }
