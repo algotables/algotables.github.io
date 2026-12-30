@@ -2923,25 +2923,23 @@ function shareChart(apps, r) {
         const top = y(at + p);
         const height = y(at) - top;
         at += p;
-        return height > 1 ? `<path class="sh ${s === S.keys.length ? 'so' : `s${s + 1}`}" d="M${f(x)},${f(top + 1)}h${f(barW)}v${f(height - 1)}h-${f(barW)}z"/>` : '';
+        return p > 0 ? `<path class="sh ${s === S.keys.length ? 'so' : `s${s + 1}`}" data-s="${s}" data-p="${Number(p.toFixed(5))}" data-x="${f(x)}" data-w="${f(barW)}" d="M${f(x)},${f(top + 1)}h${f(barW)}v${f(Math.max(0, height - 1))}h-${f(barW)}z"/>` : '';
       }).join('');
       const month = Number(d.month.slice(5));
       const mark = rows.length > 40 ? (month === 1 ? d.month.slice(0, 4) : '') : rows.length > 14 ? (month === 1 || month === 7 ? monthName(d.month) : '') : i % 2 === 0 ? monthName(d.month) : '';
       const tip = `${monthName(d.month)}${d.month === last ? ' so far' : ''}: ${n0(d.total)} app calls\n${parts.map((p, s) => `${labels[s]} ${share(p)}`).join('\n')}`;
       return `<g class="bar${d.month === last ? ' partial' : ''}"><title>${esc(tip)}</title><path class="hit" d="M${f(L + band * i)},${T}h${f(band)}v${plotH}h-${f(band)}z"/>${column}</g>${mark ? `<text class="tick" x="${f(x + barW / 2)}" y="${H - B + 20}" text-anchor="middle">${esc(mark)}</text>` : ''}`;
     }).join('');
-    return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of app calls each month by project">${grid}${bars}</svg><figcaption>${capHtml('Each project\u2019s share of all app calls, month by month. The faded column is this month so far; hover a column for its numbers.')}</figcaption></figure>`;
+    return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of app calls each month by project" data-top="${T}" data-plot="${plotH}">${grid}${bars}</svg><figcaption>${capHtml('Each project\u2019s share of all app calls, month by month. The faded column is this month so far; hover a column for its numbers. Tap a name above to hide or show it.')}</figcaption></figure>`;
   };
   const ranges = [['1y', 12], ['3y', 36]].filter(([, n]) => S.months.length > n).map(([label, n]) => [label, figure(S.months.slice(-n))]);
   ranges.push(['All', figure(S.months)]);
   const buttons = ranges.map(([label]) => `<button type="button" data-group="app-share" data-r="${label}"${label === 'All' ? ' aria-pressed="true"' : ''}>${label}</button>`).join('');
-  const legend = labels.map((name, s) => {
-    const href = s < S.keys.length ? projectHref(apps, S.keys[s], r) : null;
-    return `<span class="item"><span class="key ${s === S.keys.length ? 'so' : `s${s + 1}`}"></span>${href ? `<a href="${href}">${esc(name)}</a>` : esc(name)}</span>`;
-  }).join(' ');
+  // Each name is a switch for its band. The project pages are linked from the table below.
+  const legend = labels.map((name, s) => `<button type="button" class="item" data-s="${s}" data-name="${esc(name)}" aria-pressed="true"><span class="key ${s === S.keys.length ? 'so' : `s${s + 1}`}"></span>${esc(name)}</button>`).join(' ');
   return `<h2>Share of app calls</h2>
 <div class="range-tabs" role="group" aria-label="Range">${buttons}</div>
-<p class="legend">${legend}</p>
+<p class="legend" data-toggle="app-share">${legend}</p>
 ${ranges.map(([label, h]) => `<div class="range" data-group="app-share" data-r="${label}"${label === 'All' ? '' : ' hidden'}>${h}</div>`).join('\n')}`;
 }
 

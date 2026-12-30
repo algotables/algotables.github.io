@@ -1653,14 +1653,15 @@ for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) =
   assert(Object.keys(T.pages).length === 2 && T.pages[5].at === now - 30 * 86400, 'daily holder lists leave other pages alone');
 }
 
-// Every link under the share chart has to lead to a page that was written.
+// Every name under the share chart is a switch for a band that is drawn.
 {
   const apps3 = buildApps({ ...structuredClone(AP), arch: { months: Object.fromEntries(['2025-01', '2025-02', '2025-03'].map((m) => [m, { m: 0, c: {}, o: [0, 0], t: 200_000, p: { 'name:Test <DEX>': [50_000, 1, 1] } }])) } }, today);
   const out = `${dir}/site-shares`;
   await renderSite(out, { sb, stake, apps: apps3, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: '2019-06-11' }, tokens, manifest: { ok: true } });
-  const legend = (await readFile(`${out}/apps/index.html`, 'utf8')).match(/<p class="legend">(.*?)<\/p>/s)[1];
-  const local = [...legend.matchAll(/href="(\.\.\/[^"]+)"/g)].map((m) => m[1]);
-  assert(local.length, 'the share chart links to project pages');
-  for (const href of local) await readFile(new URL(`${href}index.html`, `file://${out}/apps/index.html`), 'utf8');
-  console.log('share chart links ok');
+  const page = await readFile(`${out}/apps/index.html`, 'utf8');
+  const legend = page.match(/<p class="legend" data-toggle="app-share">(.*?)<\/p>/s)[1];
+  const switches = [...legend.matchAll(/<button type="button" class="item" data-s="(\d+)" data-name="[^"]+" aria-pressed="true">/g)].map((m) => m[1]);
+  assert(switches.length >= 2, 'the share chart has a switch for each band');
+  assert(switches.every((s) => page.includes(`data-s="${s}" data-p="`)), 'every switch has a band to hide');
+  console.log('share chart switches ok');
 }

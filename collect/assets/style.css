@@ -730,3 +730,6 @@ main [id] { scroll-margin-top: calc(var(--head-h, 0px) + 14px); }
 .legend .key.s1 { background: var(--series-1); } .legend .key.s2 { background: var(--series-2); } .legend .key.s3 { background: var(--series-3); } .legend .key.s4 { background: var(--series-4); } .legend .key.so { background: var(--axis); }
 .legend .key.s1, .legend .key.s2, .legend .key.s3, .legend .key.s4, .legend .key.so { width: 10px; height: 10px; margin-bottom: 0; }
 .legend .item { display: inline-block; white-space: nowrap; margin-right: 12px; } .legend .item .key { margin-left: 0; }
+.legend button.item { background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.legend button.item[aria-pressed="false"] { opacity: 0.5; }
+.legend button.item[aria-pressed="false"] .key { background: var(--ink-2); height: 3px; margin-bottom: 3px; }
