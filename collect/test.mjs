@@ -256,7 +256,8 @@ assert(p24[0].key === D2 && p24[0].calls === 5 && p24[0].wallets === 2 && p24[1]
 assert(apps.names['name:Test <DEX>'] === 'Test <DEX>' && apps.appNames[600] === 'Test Pool', 'naming an app names its project');
 assert(apps.windows['7d'].coverage.days === 1 && apps.windows['7d'].total === 7, '7d covers the one closed day');
 const shareFixture = buildApps({ ...structuredClone(AP), arch: { months: Object.fromEntries(['2025-01', '2025-02', '2025-03'].map((m) => [m, { m: 0, c: {}, o: [0, 0], t: 200_000, p: { 'name:Test <DEX>': [50_000, 1, 1] } }])) } }, today).shares;
-assert(shareFixture.months[0].month === '2025-01' && shareFixture.months[0].total === 200_000 && shareFixture.months[0].calls[shareFixture.keys.indexOf('name:Test <DEX>')] === 50_000, `monthly shares: ${JSON.stringify(shareFixture)}`);
+const shareAll = shareFixture.ranges.find((x) => x.label === 'All');
+assert(shareAll.unit === 'month' && shareAll.rows[0].at === '2025-01' && shareAll.rows[0].total === 200_000 && shareAll.rows[0].calls[shareAll.keys.indexOf('name:Test <DEX>')] === 50_000, `monthly shares: ${JSON.stringify(shareFixture)}`);
 const AQ = structuredClone(AP);
 const twoDaysAgo = addDays(today, -2);
 Object.assign(AQ.days, { [twoDaysAgo]: { 500: [5, 3] } });
@@ -1660,6 +1661,8 @@ for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) =
   await renderSite(out, { sb, stake, apps: apps3, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: '2019-06-11' }, tokens, manifest: { ok: true } });
   const page = await readFile(`${out}/apps/index.html`, 'utf8');
   const legend = page.match(/<p class="legend" data-toggle="app-share">(.*?)<\/p>/s)[1];
+  const shares = apps3.shares;
+  assert(shares.ranges.every((x) => new Set(x.keys.map((k) => shares.colors[k])).size === x.keys.length), 'no two projects in a window share a colour');
   const switches = [...legend.matchAll(/<button type="button" class="item" data-s="(\d+)" data-name="[^"]+" aria-pressed="true">/g)].map((m) => m[1]);
   assert(switches.length >= 2, 'the share chart has a switch for each band');
   assert(switches.every((s) => page.includes(`data-s="${s}" data-p="`)), 'every switch has a band to hide');

@@ -13,6 +13,11 @@
   --series-2: #ef8a4e;
   --series-3: #ab8ff0;
   --series-4: #3fc08f;
+  --series-5: #e5668b;
+  --series-6: #d3ad3c;
+  --series-7: #45bcd6;
+  --series-8: #93b84e;
+  --series-9: #b5825f;
   --series-1-soft: #1c4f9e;
   --link: #7db3ff;
   --notice: #2b2416;
@@ -732,4 +737,9 @@ main [id] { scroll-margin-top: calc(var(--head-h, 0px) + 14px); }
 .legend .item { display: inline-block; white-space: nowrap; margin-right: 12px; } .legend .item .key { margin-left: 0; }
 .legend button.item { background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .legend button.item[aria-pressed="false"] { opacity: 0.5; }
-.legend button.item[aria-pressed="false"] .key { background: var(--ink-2); height: 3px; margin-bottom: 3px; }
+.legend button.item[aria-pressed="false"] .key.key { background: var(--ink-2); height: 3px; margin-bottom: 3px; }
+.chart .bar path.sh.s5 { fill: var(--series-5); } .legend .key.s5 { background: var(--series-5); width: 10px; height: 10px; margin-bottom: 0; }
+.chart .bar path.sh.s6 { fill: var(--series-6); } .legend .key.s6 { background: var(--series-6); width: 10px; height: 10px; margin-bottom: 0; }
+.chart .bar path.sh.s7 { fill: var(--series-7); } .legend .key.s7 { background: var(--series-7); width: 10px; height: 10px; margin-bottom: 0; }
+.chart .bar path.sh.s8 { fill: var(--series-8); } .legend .key.s8 { background: var(--series-8); width: 10px; height: 10px; margin-bottom: 0; }
+.chart .bar path.sh.s9 { fill: var(--series-9); } .legend .key.s9 { background: var(--series-9); width: 10px; height: 10px; margin-bottom: 0; }

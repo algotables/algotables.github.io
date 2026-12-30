@@ -2691,34 +2691,40 @@ var watchHead = (() => {
   addEventListener('resize', pin);
 })();
 
-// A legend of switches: a hidden series leaves the columns and their numbers, and the others keep their true size.
-for (const legend of document.querySelectorAll('.legend[data-toggle]')) {
-  const names = [...legend.querySelectorAll('button')].map((b) => b.dataset.name);
-  legend.addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
-    if (!btn) return;
-    btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
-    const off = new Set([...legend.querySelectorAll('button[aria-pressed="false"]')].map((b) => Number(b.dataset.s)));
-    for (const svg of document.querySelectorAll(`.range[data-group="${legend.dataset.toggle}"] svg`)) {
-      const top = Number(svg.dataset.top);
-      const plot = Number(svg.dataset.plot);
-      for (const g of svg.querySelectorAll('g.bar')) {
-        let at = 0;
-        for (const path of g.querySelectorAll('path.sh')) {
-          const { s, p, x, w } = path.dataset;
-          path.style.display = off.has(Number(s)) ? 'none' : '';
-          if (off.has(Number(s))) continue;
-          at += Number(p);
-          const height = Number(p) * plot;
-          path.setAttribute('d', `M${x},${(top + plot - at * plot + 1).toFixed(1)}h${w}v${Math.max(0, height - 1).toFixed(1)}h-${w}z`);
-        }
-        const title = g.querySelector('title');
-        g.dataset.tip ??= title.textContent;
-        title.textContent = g.dataset.tip.split('\n').filter((line, i) => i === 0 || !off.has(names.findIndex((n) => line.startsWith(`${n} `)))).join('\n');
+// Legends of switches: a hidden name leaves the columns and their numbers in every window, and the others keep their size.
+(() => {
+  const off = new Set();
+  const legends = [...document.querySelectorAll('.legend[data-toggle]')];
+  const apply = (legend) => {
+    const buttons = [...legend.querySelectorAll('button')];
+    for (const b of buttons) b.setAttribute('aria-pressed', String(!off.has(b.dataset.name)));
+    const hidden = new Set(buttons.filter((b) => off.has(b.dataset.name)).map((b) => b.dataset.s));
+    const svg = legend.parentElement.querySelector('svg');
+    const top = Number(svg.dataset.top);
+    const plot = Number(svg.dataset.plot);
+    for (const g of svg.querySelectorAll('g.bar')) {
+      let at = 0;
+      for (const path of g.querySelectorAll('path.sh')) {
+        const { s, p, x, w } = path.dataset;
+        path.style.display = hidden.has(s) ? 'none' : '';
+        if (hidden.has(s)) continue;
+        at += Number(p);
+        path.setAttribute('d', `M${x},${(top + plot - at * plot + 1).toFixed(1)}h${w}v${Math.max(0, Number(p) * plot - 1).toFixed(1)}h-${w}z`);
       }
+      const title = g.querySelector('title');
+      g.dataset.tip ??= title.textContent;
+      title.textContent = g.dataset.tip.split('\n').filter((line, i) => i === 0 || ![...off].some((n) => line.startsWith(`${n} `))).join('\n');
     }
-  });
-}
+  };
+  for (const legend of legends) {
+    legend.addEventListener('click', (e) => {
+      const name = e.target.closest('button')?.dataset.name;
+      if (name === undefined) return;
+      if (!off.delete(name)) off.add(name);
+      legends.filter((l) => l.dataset.toggle === legend.dataset.toggle).forEach(apply);
+    });
+  }
+})();
 
 // Charts tell their numbers on hover with a mouse. A touchscreen has no hover, so there a tap on a column or point shows the same text.
 (() => {
