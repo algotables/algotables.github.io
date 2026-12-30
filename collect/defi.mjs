@@ -335,7 +335,7 @@ export function buildDefi(D, markets, own = {}) {
     { name: 'Haystack Staking', url: 'https://hay.app/stake', category: 'Staking', tvl: D.hay ? D.hay.staked * D.hay.price : null },
     { name: 'Myth Finance dualSTAKE', url: 'https://myth.finance', category: 'Liquid Staking', tvl: D.myth && algoUsd ? D.myth.algo * algoUsd : null },
     // Tardly's deposits sit in one Réti pool, so they are already inside Réti's figure: shown, not added again.
-    { name: 'Tardly', url: 'https://algotard.io', category: 'No-loss lottery (inside Réti)', tvl: D.tardly && algoUsd ? D.tardly.algo * algoUsd : null, inside: 'Réti Pooling' },
+    { name: 'Tardly', url: 'https://algotard.io', category: 'No-loss lottery', tvl: D.tardly && algoUsd ? D.tardly.algo * algoUsd : null, inside: 'Réti Pooling' },
   ].filter((x) => x.tvl > 0).map((x) => ({ ...x, tvl: Math.round(x.tvl) })).sort((a, b) => b.tvl - a.tvl);
   if (!rows.length) return null;
   const tvl = rows.filter((x) => !x.inside).reduce((s, x) => s + x.tvl, 0);
