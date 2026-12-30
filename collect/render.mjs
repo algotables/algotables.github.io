@@ -2936,8 +2936,8 @@ function shareChart(apps, r) {
   ranges.push(['All', figure(S.months)]);
   const buttons = ranges.map(([label]) => `<button type="button" data-group="app-share" data-r="${label}"${label === 'All' ? ' aria-pressed="true"' : ''}>${label}</button>`).join('');
   const legend = labels.map((name, s) => {
-    const slug = apps.projectSlugs?.[S.keys[s]];
-    return `<span class="item"><span class="key ${s === S.keys.length ? 'so' : `s${s + 1}`}"></span>${slug ? `<a href="${r}app/${slug}/">${esc(name)}</a>` : esc(name)}</span>`;
+    const href = s < S.keys.length ? projectHref(apps, S.keys[s], r) : null;
+    return `<span class="item"><span class="key ${s === S.keys.length ? 'so' : `s${s + 1}`}"></span>${href ? `<a href="${href}">${esc(name)}</a>` : esc(name)}</span>`;
   }).join(' ');
   return `<h2>Share of app calls</h2>
 <div class="range-tabs" role="group" aria-label="Range">${buttons}</div>

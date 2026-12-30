@@ -1652,3 +1652,15 @@ for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) =
   await refreshDailyPages(T, now, 0);
   assert(Object.keys(T.pages).length === 2 && T.pages[5].at === now - 30 * 86400, 'daily holder lists leave other pages alone');
 }
+
+// Every link under the share chart has to lead to a page that was written.
+{
+  const apps3 = buildApps({ ...structuredClone(AP), arch: { months: Object.fromEntries(['2025-01', '2025-02', '2025-03'].map((m) => [m, { m: 0, c: {}, o: [0, 0], t: 200_000, p: { 'name:Test <DEX>': [50_000, 1, 1] } }])) } }, today);
+  const out = `${dir}/site-shares`;
+  await renderSite(out, { sb, stake, apps: apps3, meta: { generatedAt: new Date().toISOString(), now: nowSec, round: S.fwd, lastTime: nowSec - 60, oldestDay: '2019-06-11' }, tokens, manifest: { ok: true } });
+  const legend = (await readFile(`${out}/apps/index.html`, 'utf8')).match(/<p class="legend">(.*?)<\/p>/s)[1];
+  const local = [...legend.matchAll(/href="(\.\.\/[^"]+)"/g)].map((m) => m[1]);
+  assert(local.length, 'the share chart links to project pages');
+  for (const href of local) await readFile(new URL(href, `file://${out}/apps/index.html`), 'utf8');
+  console.log('share chart links ok');
+}
