@@ -21,7 +21,7 @@ import { refreshZillo, emptyZillo } from './zillo.mjs';
 import { valueLoan, dropToLiquidation, refreshPositions, emptyPositions, aggregatePositions, LOAN_APPS } from './positions.mjs';
 import { readPool, buildLending, buildStables } from './lending.mjs';
 import { buildCross } from './crosscheck.mjs';
-import { refreshLofty, buildLofty, loftyYields, tokenValue } from './lofty.mjs';
+import { refreshLofty, buildLofty, loftyYields, tokenValue, loftyUnlisted } from './lofty.mjs';
 import { compactMarket, refreshAlpha, buildAlphaRewards, alphaKey } from './alpha.mjs';
 import { groupMarkets, buildPredictions, alphaSplit } from './defi.mjs';
 import { emptyTokenFlows, refreshTokenFlows, buildTokenFlows, flowTokens } from './tokenflows.mjs';
@@ -743,6 +743,8 @@ const loftyFixture = await (async () => {
   assert(Math.abs(b.rows[0].gross - 9.6) < 0.01 && b.rows[1].gross === null || Math.abs(b.rows[1].gross - 6) < 0.01, 'gross rent yield is a year of rent over the total investment');
   const y = buildLofty(L, null, { readOn: '2026-12-19', rows: { [L.props[0].slug]: { avg: 8.06, cur: 0 }, [L.props[1].slug]: { avg: 3.54, cur: 154.41 } } });
   assert(y.rows[0].avgYield === 8.06 && y.rows[0].curYield === 0 && y.rows[1].curYield === 154.41 && y.rows[1].avgYield === 3.54 && y.yieldReadOn === '2026-12-19' && y.medianAvgYield > 0, "Lofty's average and current yield are applied by slug, exactly as Lofty shows them");
+  const u = loftyUnlisted({ readOn: '2026-12-31', rows: [{ name: '2 oak', asset: 9 }, { name: '3 Elm', asset: 5 }, { name: '4 Ash', asset: 8 }] }, b.rows.map((r) => ({ ...r, addr: r.id === 'p2' ? '2 Oak' : r.addr })));
+  assert(u.rows.length === 1 && u.rows[0].name === '4 Ash' && loftyUnlisted(null, b.rows) === null, 'on-chain Lofty tokens already in the feed are left out of the unlisted table');
   assert(buildLofty(L).rows[0].avgYield === null && loftyYields(undefined).curYield === null, 'without readings the yield columns stay empty');
   const tv = tokenValue({ tokens: 1000, invested: 100000, loan: 60000, ask: 20, askTok: 50 }, 80000, { pay: 500, notPaying: false });
   assert(tv.price === 20 && Math.abs(tv.sharePct - 0.1) < 1e-9 && tv.valLofty === 100 && tv.valZillow === 80 && tv.backLofty === 5 && tv.backZillow === 4 && Math.abs(tv.yieldAtPrice - 30) < 1e-9 && tv.payMo === 500 && tv.notPaying === false, 'token value: home value per token against the price, and yield at the price from what Lofty pays now');

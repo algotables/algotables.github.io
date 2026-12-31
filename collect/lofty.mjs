@@ -97,6 +97,15 @@ export function loftyYields(y) {
   return { avgYield: ok(y.avg), curYield: ok(y.cur) };
 }
 
+// Property tokens made by Lofty's account on-chain that its public feed does not list (registry/lofty-onchain.json).
+// One that turns up in the feed drops out here. Shown on its own; never added to the totals.
+export function loftyUnlisted(reg, listed) {
+  const assets = new Set(listed.map((r) => r.asset));
+  const names = new Set(listed.map((r) => r.addr?.toLowerCase()));
+  const rows = (reg?.rows ?? []).filter((r) => !assets.has(r.asset) && !names.has(r.name.toLowerCase()));
+  return rows.length ? { readOn: reg.readOn, rows } : null;
+}
+
 // What a token is backed by, from numbers anyone can check: the home's value divided by its tokens, against what a token costs now.
 // The value is Lofty's total investment or Zillow's estimate, and is not reduced for any loan. Nothing here is a forecast.
 export function tokenValue(p, zest = null, cash = null) {

@@ -17,7 +17,7 @@ import { buildLargest } from './accounts.mjs';
 import { emptyReti, refreshReti, buildReti, retiPools } from './reti.mjs';
 import { emptyCross, refreshCross, buildCross } from './crosscheck.mjs';
 import { buildYield } from './yield.mjs';
-import { emptyLofty, refreshLofty, buildLofty } from './lofty.mjs';
+import { emptyLofty, refreshLofty, buildLofty, loftyUnlisted } from './lofty.mjs';
 import { emptyZillo, refreshZillo } from './zillo.mjs';
 import { emptyAlpha, refreshAlpha, buildAlphaRewards } from './alpha.mjs';
 import { emptyHayMarkets, refreshHayMarkets, buildHayMarkets } from './haymarkets.mjs';
@@ -286,6 +286,7 @@ const cross = buildCross(Cx, {
   folks: lending?.totals ? lending.totals.deposits - lending.totals.borrowed : null,
 });
 const lofty = buildLofty(Lo, Zi, JSON.parse(await readFile(new URL('../registry/lofty-yields.json', import.meta.url), 'utf8').catch(() => 'null')), JSON.parse(await readFile(new URL('../registry/lofty-cashflow.json', import.meta.url), 'utf8').catch(() => 'null')));
+if (lofty) lofty.unlisted = loftyUnlisted(JSON.parse(await readFile(new URL('../registry/lofty-onchain.json', import.meta.url), 'utf8').catch(() => 'null')), lofty.rows);
 const defi = buildDefi(Df, Mk, {
   lofty: lofty?.invested ?? null,
   reti: reti?.summary?.staked && price.usd ? reti.summary.staked * price.usd : null,
