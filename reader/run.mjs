@@ -29,9 +29,20 @@ const NET = process.env.READER_NODE || (tryRead(`${DATA}/algod.net`) ? `http://$
 const TOKEN = process.env.READER_TOKEN || tryRead(`${DATA}/algod.admin.token`) || tryRead(`${DATA}/algod.token`) || '';
 
 async function algod(path, init = {}) {
-  const res = await fetch(`${NET}${path}`, { ...init, headers: { 'X-Algo-API-Token': TOKEN, ...(init.headers ?? {}) } });
-  if (!res.ok) throw Object.assign(new Error(`${path}: ${res.status} ${(await res.text()).slice(0, 200)}`), { status: res.status });
-  const text = await res.text();
+  // The node now and then closes a connection as it is being used again: ask once more rather than stop the reader.
+  let res;
+  let text;
+  for (let tries = 0; ; tries++) {
+    try {
+      res = await fetch(`${NET}${path}`, { ...init, headers: { 'X-Algo-API-Token': TOKEN, ...(init.headers ?? {}) } });
+      text = await res.text();
+      break;
+    } catch (e) {
+      if (tries >= 5) throw e;
+      await sleep(500 * (tries + 1));
+    }
+  }
+  if (!res.ok) throw Object.assign(new Error(`${path}: ${res.status} ${text.slice(0, 200)}`), { status: res.status });
   return text ? JSON.parse(text) : {}; // setting the sync round answers with nothing
 }
 
