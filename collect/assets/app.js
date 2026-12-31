@@ -313,6 +313,10 @@ function keepMenuPlace(prev = null) {
   if (prev == null || h.left < n.left + 8 || h.right > n.right - 8) nav.scrollLeft += h.left + h.width / 2 - (n.left + n.width / 2);
 }
 let loadedPath = location.pathname + location.search;
+// The tab icon's address is relative to the page first opened, and pages are swapped in place from other folders: fix it
+// to the full address while it still points to the right one.
+const tabIcon = document.querySelector('link[rel="icon"]');
+if (tabIcon) tabIcon.setAttribute('href', tabIcon.href);
 // Pages fetched ahead of a click (on hover, touch or focus, and quietly for the menu when idle), kept for a few minutes.
 const pageCache = new Map();
 function fetchPage(href) {
