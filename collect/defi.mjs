@@ -292,7 +292,7 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
     const staked = Number(held?.['asset-holding']?.amount) / 1e6;
     const price = Number(prices?.[HAY_ID]?.price);
     if (staked > 0 && price > 0) { D.hay = { staked, price }; got.push('Haystack'); } else D.hay = null;
-  } catch (e) { D.hay = null; got.push(`Haystack failed: ${e.message}`); }
+  } catch (e) { got.push(`Haystack failed: ${e.message}`); } // a failed read keeps the last figure
   try {
     const contracts = [];
     let next = '';
