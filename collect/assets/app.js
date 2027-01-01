@@ -2019,6 +2019,8 @@ if (first) {
         const y = scrollY;
         const filters = [...document.querySelectorAll('main input[data-filter]')].map((i) => i.value);
         const opened = [...document.querySelectorAll('main details')].map((d) => d.open);
+        // the windows picked stay picked
+        const picked = [...document.querySelectorAll('main .range-tabs button[aria-pressed="true"]')].map((b) => `main .range-tabs button[data-group="${b.dataset.group}"][data-r="${b.dataset.r}"]`);
         const before = snapNumbers(document.querySelector('main'));
         document.querySelector('main').replaceWith(document.adoptNode(main));
         const foot = doc.querySelector('footer');
@@ -2033,6 +2035,7 @@ if (first) {
             input.dispatchEvent(new Event('input'));
           }
         });
+        for (const q of picked) document.querySelector(q)?.click();
         if (scrollY !== y) scrollTo(0, y);
         applyCurrency();
         const changed = flashChanges(before, document.querySelector('main'));
@@ -2695,10 +2698,10 @@ var watchHead = (() => {
   addEventListener('resize', pin);
 })();
 
+let applyNewLegends = () => {};
 // Legends of switches: a hidden name leaves the columns and their numbers in every window, and the others keep their size.
 (() => {
   const off = new Set();
-  const legends = [...document.querySelectorAll('.legend[data-toggle]')];
   const apply = (legend) => {
     const buttons = [...legend.querySelectorAll('button')];
     for (const b of buttons) b.setAttribute('aria-pressed', String(!off.has(b.dataset.name)));
@@ -2720,14 +2723,21 @@ var watchHead = (() => {
       title.textContent = g.dataset.tip.split('\n').filter((line, i) => i === 0 || ![...off].some((n) => line.startsWith(`${n} `))).join('\n');
     }
   };
-  for (const legend of legends) {
-    legend.addEventListener('click', (e) => {
-      const name = e.target.closest('button')?.dataset.name;
-      if (name === undefined) return;
-      if (!off.delete(name)) off.add(name);
-      legends.filter((l) => l.dataset.toggle === legend.dataset.toggle).forEach(apply);
-    });
-  }
+  // Clicks are heard on the document and new legends are caught up, so switches still work after a page's content is swapped.
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest?.('.legend[data-toggle] button');
+    if (!button) return;
+    const name = button.dataset.name;
+    if (!off.delete(name)) off.add(name);
+    document.querySelectorAll(`.legend[data-toggle="${button.closest('.legend').dataset.toggle}"]`).forEach(apply);
+  });
+  applyNewLegends = () => {
+    for (const legend of document.querySelectorAll('.legend[data-toggle]:not([data-done])')) {
+      legend.dataset.done = '1';
+      if (off.size) apply(legend);
+    }
+  };
+  applyNewLegends();
 })();
 
 // Charts tell their numbers on hover with a mouse. A touchscreen has no hover, so there a tap on a column or point shows the same text.
@@ -2812,6 +2822,6 @@ if (/^#chart-/.test(location.hash)) {
   }
 }
 let shareQueued = false;
-new MutationObserver(() => { if (shareQueued) return; shareQueued = true; requestAnimationFrame(() => { shareQueued = false; addShareButtons(); }); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(() => { if (shareQueued) return; shareQueued = true; requestAnimationFrame(() => { shareQueued = false; addShareButtons(); applyNewLegends(); }); }).observe(document.body, { childList: true, subtree: true });
 
 applyCurrency();
