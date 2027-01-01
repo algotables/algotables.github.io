@@ -1920,7 +1920,7 @@ ${table('properties', columns, l.rows, { sorted: { key: 'invested', dir: 'descen
 ${l.unlisted ? `<h2>Not in Lofty's public feed</h2>
 <p>${n0(l.unlisted.rows.length)} more property tokens made by Lofty's account on Algorand, with at least a tenth of the supply held outside its creator and reserve accounts, read on ${esc(l.unlisted.readOn)}. A token being held does not show that the property is still active. They are not counted in the totals above.</p>
 ${table('properties-unlisted', [
-    { key: 'name', label: 'Property', html: (x) => `<a class="tok" href="${lora.asset(x.asset)}">${esc(x.name)}</a><span class="muted sub">${esc(x.code)}</span>`, sort: (x) => x.name },
+    { key: 'name', label: 'Property', html: (x) => `<a class="tok" href="../token/live/?id=${x.asset}">${esc(x.name)}</a><span class="muted sub">${esc(x.code)} · <a href="${lora.asset(x.asset)}">Lora</a></span>`, sort: (x) => x.name },
     { key: 'held', label: 'Tokens held', num: true, fmt: n0 },
     { key: 'share', label: 'Share of supply held', num: true, fmt: (v) => `${n0(v)}%` },
   ], [...l.unlisted.rows].sort((a, b) => b.held - a.held), { sorted: { key: 'held', dir: 'descending' } })}` : ''}
