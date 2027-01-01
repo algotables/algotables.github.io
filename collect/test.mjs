@@ -1681,3 +1681,13 @@ for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) =
   assert(switches.every((s) => page.includes(`data-s="${s}" data-p="`)), 'every switch has a band to hide');
   console.log('share chart switches ok');
 }
+
+// A missing DeFi part is retried hourly, not every run.
+{
+  const { defiSmallDue } = await import('./defi.mjs');
+  const now = 1_800_000_000;
+  const whole = { at: now - 7200, hay: {}, myth: { contracts: 1 }, pact: { fees: [], all: true, farms: null, single: [] }, tardly: {} };
+  assert(!defiSmallDue(whole, now) && defiSmallDue(whole, now + 5 * 3600), 'whole DeFi reads wait six hours');
+  assert(!defiSmallDue({ ...whole, hay: null, at: now - 900 }, now) && defiSmallDue({ ...whole, hay: null }, now), 'a missing part waits an hour');
+  console.log('defi retry spacing ok');
+}

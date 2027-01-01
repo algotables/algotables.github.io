@@ -260,8 +260,17 @@ async function pactTotal() {
   return { usd: total, top: each.sort((a, b) => b.usd - a.usd).slice(0, 25), list, units, fees, farms, single, all: true };
 }
 
+// The smaller parts are read every six hours. While one is missing they are tried again, but only hourly: reading them
+// every run used up Pact's daily allowance when the Haystack figure could not be had.
+const RETRY = 3600;
+export function defiSmallDue(D, nowSec) {
+  if (!D.at) return true;
+  const whole = D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact.all && D.pact.farms !== undefined && D.pact.single && D.tardly;
+  return nowSec - D.at >= (whole ? EVERY : RETRY);
+}
+
 export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
-  const smallDue = !(D.at && D.hay && D.myth?.contracts && D.pact?.fees?.every((f) => f.type && f.pid) && D.pact.all && D.pact?.farms !== undefined && D.pact.single && D.tardly && nowSec - D.at < EVERY);
+  const smallDue = defiSmallDue(D, nowSec);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.d === 30 && D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
   const hayFeesDue = !(D.hayFees?.d === 30 && D.hayFees?.at && nowSec - D.hayFees.at < 24 * 3600);
@@ -307,7 +316,7 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
     for (const id of contracts) algo += Number((await getJSON(`${ALGOD}/v2/accounts/${appAddress(id)}?exclude=all`)).amount) / 1e6;
     if (algo > 0) { D.myth = { algo, contracts: contracts.length }; got.push('Myth Finance'); } else D.myth = null;
   } catch (e) { D.myth = null; got.push(`Myth failed: ${e.message}`); }
-  try { D.pact = await pactTotal(); got.push('Pact'); } catch (e) { D.pact = null; got.push(`Pact failed: ${e.message}`); }
+  try { D.pact = await pactTotal(); got.push('Pact'); } catch (e) { got.push(`Pact failed: ${e.message}`); } // a failed read keeps the last figures
   try {
     const algo = Number((await getJSON(`${ALGOD}/v2/accounts/${TARDLY_POOL}?exclude=all`)).amount) / 1e6;
     if (algo > 0) { D.tardly = { algo }; got.push('Tardly'); } else D.tardly = null;
