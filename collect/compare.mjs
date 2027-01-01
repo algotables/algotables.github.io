@@ -17,6 +17,11 @@ export const SIZES = { btcVbytes: 141, ethGas: 21_000, solLamports: 5000, algoFe
 // blog.stake.fish/solana-after-alpenglow-data). Algorand's comes from the live block time, each block being final.
 export const FINAL_SECONDS = { bitcoin: 3600, ethereum: 768, solana: 0.2 };
 
+// Whether anyone can tell who makes the next block before it appears. Checked by hand against each chain's docs:
+// Algorand's private VRF draw (dev.algorand.co/concepts/protocol/overview), Bitcoin's mining, Ethereum's proposer
+// lookahead of at least one epoch (EIP-7917, EIP-8449), Solana's leader schedule (docs.anza.xyz/consensus/leader-rotation).
+export const NEXT_MAKER = { algorand: 'Secret until it proposes', bitcoin: 'Unknown until mined', ethereum: 'Known 6+ minutes ahead', solana: 'Published ahead of time' };
+
 export const emptyCompare = () => ({ at: null, btc: null, eth: null, quotes: null, quotesAt: null });
 
 // Post-quantum readiness, piece by piece. Checked by hand, not collected: change `checked` with any cell. Dates are targets.
@@ -89,6 +94,7 @@ export function buildCompare(C, markets, blockTime) {
   if (C.eth && eth > 0) chains.push({ id: 'ethereum', name: 'Ethereum', fee: (C.eth.gasWei * SIZES.ethGas) / 1e18, unit: 'ETH', feeUsd: ((C.eth.gasWei * SIZES.ethGas) / 1e18) * eth, finalSeconds: FINAL_SECONDS.ethereum });
   const sol = price('solana');
   if (sol > 0) chains.push({ id: 'solana', name: 'Solana', fee: SIZES.solLamports / 1e9, unit: 'SOL', feeUsd: (SIZES.solLamports / 1e9) * sol, finalSeconds: FINAL_SECONDS.solana });
+  for (const x of chains) x.nextMaker = NEXT_MAKER[x.id];
   const corridors = CORRIDORS.filter(([f, t]) => C.quotes?.[`${f}-${t}`]).map(([f, t, word]) => {
     const rows = C.quotes[`${f}-${t}`];
     return { pair: `${f}-${t}`, word, send: SEND, providers: rows.length, low: rows[0].cost, high: rows[rows.length - 1].cost };
