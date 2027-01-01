@@ -1666,7 +1666,7 @@ function comparePage({ c, meta }) {
     // The headline claim stands only while Algorand has more pieces live than every other chain here.
     rest.every((x) => x.live < mine.live) ? ['Leading the way', 'Post-quantum security', `among ${joinAnd(pq.chains)}`] : ['Live', 'Post-quantum accounts, today', 'on Algorand\'s main network'],
     [feeUsd(algo.feeUsd), 'To send, signed post-quantum', `${n4(algo.fee)} ALGO with Falcon-1024`],
-    [algo.finalSeconds ? `${n1(algo.finalSeconds)} s` : '—', 'Until final', 'every block is final the moment it lands'],
+    [algo.finalSeconds ? `${n1(algo.finalSeconds)} s` : '—', 'Until final', 'every block is final the moment it lands, and its maker stays secret until it proposes'],
     [best ? `${feeUsd(algo.feeUsd)} vs $${n1(best.low)}+` : '—', `To send $${n0(best?.send ?? 500)} abroad`, best ? 'network fee on Algorand, against the cheapest bank or app today' : ''],
   ];
   // One cell of the post-quantum table: what state the piece is in, and a short note or target date under it.
