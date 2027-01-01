@@ -6,7 +6,9 @@ const EVERY = 6 * 3600;
 const DAY = 86400;
 const SEARCH = 'https://api.github.com/search/repositories';
 // The teams whose repositories are listed: all their public, non-archived, non-forked projects.
-export const ORGS = [['algorand', 'Algorand'], ['algorandfoundation', 'Algorand (core repos)'], ['TxnLab', 'TxnLab'], ['algonode', 'Nodely'], ['perawallet', 'Pera Wallet'], ['akita-protocol', 'Akita Labs'], ['GalaxyPay', 'Galaxy Pay'], ['Folks-Finance', 'Folks Finance'], ['GoPlausible', 'GoPlausible'], ['tinymanorg', 'Tinyman']];
+export const ORGS = [['algorand', 'Algorand'], ['algorandfoundation', 'Algorand (core repos)'], ['TxnLab', 'TxnLab'], ['algonode', 'Nodely'], ['perawallet', 'Pera Wallet'], ['akita-protocol', 'Akita Labs'], ['GalaxyPay', 'Galaxy Pay'], ['Folks-Finance', 'Folks Finance'], ['GoPlausible', 'GoPlausible'], ['tinymanorg', 'Tinyman'], ['algotables', 'ALGO Tables']];
+// Personal accounts among them: GitHub serves these under /users/, not /orgs/.
+const USERS = new Set(['algotables']);
 
 export const emptyBuilders = () => ({ at: null, total: null, updated30: null, new30: null, new365: null, orgs: null });
 
@@ -28,8 +30,9 @@ export async function refreshBuilders(B, nowSec) {
   B.orgs = B.orgs ?? {};
   for (const [login] of ORGS) {
     try {
-      const info = await getJSON(`https://api.github.com/orgs/${login}`);
-      const list = await getJSON(`https://api.github.com/orgs/${login}/repos?type=public&sort=pushed&direction=desc&per_page=100`);
+      const base = `https://api.github.com/${USERS.has(login) ? 'users' : 'orgs'}/${login}`;
+      const info = await getJSON(base);
+      const list = await getJSON(`${base}/repos?type=${USERS.has(login) ? 'owner' : 'public'}&sort=pushed&direction=desc&per_page=100`);
       const repos = (Array.isArray(list) ? list : []).filter((x) => !x.fork && !x.archived).map((x) => ({
         name: String(x.full_name), url: String(x.html_url), stars: Number(x.stargazers_count) || 0, pushed: String(x.pushed_at).slice(0, 10),
         description: x.description ? String(x.description).slice(0, 140) : null,
