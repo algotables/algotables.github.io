@@ -2,12 +2,14 @@
 // Tinyman's analytics API gives a USD price for each asset it prices, in one request; Pact (api.pact.fi) gives each
 // pool's assets a USD price, read 500 pools a request (about 9 requests) a second apart. Each is read at most every
 // 12 hours. A token takes Tinyman's price when it has one, and otherwise the price from its deepest Pact pool.
+// Tinyman's prices are left out once they are more than a day behind the newest read (its API being down).
 import { outOfTime, getJSON, sleep } from './lib.mjs';
 
 const PACT = 'https://api.pact.fi/api/pools';
 const TINYMAN = 'https://mainnet.analytics.tinyman.org/api/v1/current-asset-prices/';
 const PAGE = 500;
 const FRESH_SEC = 12 * 3600;
+const TINYMAN_MAX_LAG_SEC = 24 * 3600;
 export const PORTFOLIO_MIN_USD = 1000; // a token needs this much on one side of its pools to be valued in a portfolio
 export const MIN_TVL_USD = 10; // a pool with less than this in it doesn't set a price
 
@@ -117,7 +119,9 @@ export async function refreshDexPrices(D, nowSec, reserveMs, want = null) {
     }
   }
   D.at = Math.max(D.pact.at, D.tinyman.at);
-  try { out.depths = await readDepths(D.tinyman, nowSec, reserveMs); } catch { out.depths = 'failed'; }
+  // no per-asset reads from an API that just failed
+  if (String(out.tinyman).startsWith('failed')) out.depths = 'skipped';
+  else try { out.depths = await readDepths(D.tinyman, nowSec, reserveMs); } catch { out.depths = 'failed'; }
   return out;
 }
 
@@ -125,7 +129,8 @@ export async function refreshDexPrices(D, nowSec, reserveMs, want = null) {
 // { algoUsd, prices: { id: [usd, depthUsd] } }. A Tinyman price whose depth isn't read yet is left out.
 export function mergedPrices(D) {
   const prices = { ...(D.pact?.prices ?? {}) };
-  for (const [id, [price]] of Object.entries(D.tinyman?.prices ?? {})) {
+  const stale = D.at - (D.tinyman?.at ?? 0) > TINYMAN_MAX_LAG_SEC;
+  for (const [id, [price]] of Object.entries((stale ? null : D.tinyman?.prices) ?? {})) {
     const depth = D.tinyman.liq?.[id]?.[0];
     if (id === '0') prices[id] = [price, null];
     else if (depth != null) prices[id] = [price, depth + (D.pact?.prices?.[id]?.[1] ?? 0), D.tinyman.liq[id][2] ?? D.pact?.prices?.[id]?.[2] ?? null, D.tinyman.liq[id][3] || D.pact?.prices?.[id]?.[3] || '']; // both exchanges' pools
