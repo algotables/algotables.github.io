@@ -135,8 +135,9 @@ export function buildStaking({ St, stake, reti, appIds, price, blockTime }) {
   const out = [];
   out.push({ key: 'node', name: 'Your own node', kind: 'Solo staking', custody: 'You', minimum: '30,000 ALGO', exit: 'Any time', fee: 'None', feeNote: 'you run the node', gross: base, net: base });
   if (reti?.rows.length) {
-    let half = reti.summary.staked / 2;
-    const median = [...reti.rows].sort((a, b) => (b.net ?? 0) - (a.net ?? 0)).find((v) => (half -= v.staked) <= 0)?.net ?? null;
+    const rated = reti.rows.filter((v) => v.net != null);
+    let half = rated.reduce((t, v) => t + v.staked, 0) / 2;
+    const median = rated.sort((a, b) => b.net - a.net).find((v) => (half -= v.staked) <= 0)?.net ?? null;
     out.push({ key: 'reti', name: 'Réti pools', provider: 'Réti', url: 'https://reti.nodely.io', page: 'reti/index.html', kind: 'Staking pool', custody: 'Pool contracts', custodyNote: `${reti.summary.validators} validators' pools`, minimum: 'From 1 ALGO', minimumNote: 'set by each validator', exit: 'Withdraw any time', fee: `Commission, most often ${feeText(reti.summary.commonCommission)}`, feeNote: 'set by each validator', staked: reti.summary.staked, accounts: reti.summary.pools, net: median, netNote: 'median by stake' });
   }
   if (St?.xalgo) {

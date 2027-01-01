@@ -820,7 +820,7 @@ function retiPage({ reti, meta }) {
     { key: 'stakers', label: 'Stakers', num: true, fmt: n0 },
     { key: 'poolsHolding', label: 'Pools', num: true, fmt: n0 },
     { key: 'commission', label: 'Commission', num: true, fmt: commissionFmt },
-    { key: 'net', label: 'Paid stakers, a year', num: true, fmt: yearlyFmt },
+    { key: 'net', label: 'Paid stakers, a year', num: true, html: (v) => (v.stakeLeft ? '—<span class="muted sub">stake left</span>' : ok(v.net) ? yearlyFmt(v.net) : '—'), value: (v) => v.net ?? -1 },
     { key: 'minEntry', label: 'Minimum stake (ALGO)', num: true, fmt: n0 },
     { key: 'notes', label: 'Notes', value: (v) => retiNotes(v).join(', ') },
   ];
@@ -850,7 +850,7 @@ function validatorPage({ v, reti, meta }) {
   const pools = v.pools.filter((p) => p.staked > 0 || p.blocks30 > 0);
   const empty = v.pools.length - pools.length;
   const paid = v.payout30 > 0
-    ? ` and were paid ${n0(v.payout30)} ALGO: ${yearlyFmt(v.gross)} a year, or ${yearlyFmt(v.net)} for stakers after its ${commissionFmt(v.commission)} commission.`
+    ? ` and were paid ${n0(v.payout30)} ALGO${v.stakeLeft ? '. Stake has left since, so no yearly rate is given.' : `: ${yearlyFmt(v.gross)} a year, or ${yearlyFmt(v.net)} for stakers after its ${commissionFmt(v.commission)} commission.`}`
     : ', and were paid nothing.';
   const finding = `${esc(v.name)}'s ${n === 1 ? 'pool holds' : `${n0(n)} pools hold`} ${n0(v.staked)} ALGO for ${n0(v.stakers)} ${v.stakers === 1 ? 'staker' : 'stakers'}. In the last ${b.days} days ${n === 1 ? 'it' : 'they'} proposed ${n0(v.blocks30)} ${v.blocks30 === 1 ? 'block' : 'blocks'}${ok(v.ratio30) ? `, ${v.ratio30.toFixed(2)} times the ${expectedFmt(v.expected30)} ${n === 1 ? 'its' : 'their'} stake predicts,` : ''}${paid}`;
   const poolColumns = [
@@ -888,7 +888,7 @@ function validatorPage({ v, reti, meta }) {
 ${tile('Staked', `${compact(v.staked)} ALGO`, v.share ? `${share(v.share)} of online stake` : '')}
 ${tile('Stakers', n0(v.stakers), 'counted once in each pool they use')}
 ${tile('Commission', commissionFmt(v.commission), 'of what its pools are paid')}
-${tile(`Paid stakers, last ${b.days} days`, ok(v.net) ? `${yearlyFmt(v.net)} a year` : '—', ok(b.yearly) ? `staking paid ${yearlyFmt(b.yearly)} before commission` : '')}
+${tile(`Paid stakers, last ${b.days} days`, ok(v.net) ? `${yearlyFmt(v.net)} a year` : '—', v.stakeLeft ? 'no rate: stake left during these days' : ok(b.yearly) ? `staking paid ${yearlyFmt(b.yearly)} before commission` : '')}
 </div>
 <h2>Pools</h2>
 ${table('pools', poolColumns, pools, { sortable: false })}
@@ -3158,7 +3158,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Validators and pools</strong> come from Réti's registry contract (app ${RETI_REGISTRY}): each validator's record holds its settings, its pools and what each pool has staked. Records of validators holding stake are read daily, the rest weekly.</li>
 <li><strong>Names</strong> come from the NFD a validator chose to describe itself, read from that NFD's own contract weekly; a validator without one goes by its number. Each pool is named for its validator wherever the site lists it.</li>
 <li><strong>Blocks and pay</strong> are the pools' own, from the Stake table: each pool is an account that proposes blocks and is paid like any other. Pools under 30,000 ALGO are paid nothing for their blocks.</li>
-<li><strong>Paid stakers, a year</strong> is what a validator's pools were paid over Stake's last 30 days, divided by what's staked with it now, scaled from the window's rounds to a year's at the current block time, less its commission. It's a simple yearly rate: payouts compound for stakers, which adds a little. Stake that came or went during the window makes it look higher or lower, and over 30 days luck still moves small validators' numbers.</li>
+<li><strong>Paid stakers, a year</strong> is what a validator's pools were paid over Stake's last 30 days, divided by what's staked with it now, scaled from the window's rounds to a year's at the current block time, less its commission. It's a simple yearly rate: payouts compound for stakers, which adds a little. No rate is given where a validator proposed far more blocks than its stake now could, because stake has left. Stake added during the window makes a rate look lower, and over 30 days luck still moves small validators' numbers.</li>
 <li><strong>Staking paid</strong> is what an account taking rewards earned on average over the same window: the average payout of a paid block, times a year's blocks, divided by online stake.</li>
 <li><strong>Stakers</strong> is the registry's count for each pool, so someone in two pools counts twice.</li>
 </ul>

@@ -132,7 +132,11 @@ export function buildReti({ R, stake, blockTime }) {
       const known = pools.filter((p) => p.expected30 != null);
       const expected30 = known.length ? sum(known, 'expected30') : null;
       const blocks30 = sum(pools, 'blocks30');
-      const gross = scale ? (payout30 / staked) * scale : null;
+      // Blocks far beyond what today's stake could propose mean stake has since left: dividing the window's pay
+      // by what's left would overstate the rate many times over, so none is given.
+      const implied = s.onlineStake && s.paidBlocks30 ? (staked / s.onlineStake) * s.paidBlocks30 : null;
+      const stakeLeft = implied != null && blocks30 > implied * 1.25 && blocks30 - implied > 3 * Math.sqrt(implied);
+      const gross = scale && !stakeLeft ? (payout30 / staked) * scale : null;
       return {
         id: v.id,
         ...retiName(R, v),
@@ -146,6 +150,7 @@ export function buildReti({ R, stake, blockTime }) {
         expected30,
         ratio30: expected30 != null && expected30 >= 5 ? blocks30 / expected30 : null,
         payout30,
+        stakeLeft,
         gross,
         net: gross != null ? gross * (1 - v.commission) : null,
         minEntry: v.minEntry / ALGO,

@@ -393,10 +393,19 @@ const R = {
   },
   nfd: { 77: { at: nowSec, name: 'pool<x>.algo' } },
 };
-const reti = buildReti({ R, stake, blockTime: sb.headline.blockTime });
+// online stake small enough that the fixture's blocks are within what its validators' stake could propose
+const reti = buildReti({ R, stake: { ...stake, summary: { ...stake.summary, onlineStake: 1e8 } }, blockTime: sb.headline.blockTime });
 const v1 = reti.rows[0];
 assert(reti.rows.length === 2 && v1.id === 1 && v1.name === 'pool<x>.algo' && v1.nameFrom === 'nfd' && reti.rows[1].name === 'Validator 2' && v1.blocks30 > 0 && v1.payout30 > 0 && Math.abs(v1.net - v1.gross * 0.95) < 1e-12 && reti.rows[1].net === 0, `Réti validators measured: ${JSON.stringify(reti.rows.map((r) => [r.id, r.name, r.blocks30, r.payout30, r.gross, r.net]))}`);
 assert(reti.base.yearly > 0 && reti.summary.staked === 6_020_000 && reti.summary.validators === 2 && reti.summary.pools === 3 && reti.summary.commonCommission === 0.05, `Réti summary: ${JSON.stringify(reti.summary)} ${JSON.stringify(reti.base)}`);
+// Stake that left: blocks from a much bigger balance give no rate, not a many-times-too-high one.
+{
+  const shrunk = { ...R, validators: { 1: { ...R.validators[1], staked: 1000e6, pools: [[9001, 10, 1000e6], [9002, 2, 0]] } } };
+  const busy = { ...stake, summary: { ...stake.summary, onlineStake: 1e9, paidBlocks30: 900_000 }, rows: stake.rows.map((r) => (r.address === appAddress(9001) ? { ...r, blocks30: 500, payout30: 4000 } : r)) };
+  const [row] = buildReti({ R: shrunk, stake: busy, blockTime: sb.headline.blockTime }).rows;
+  assert(row.stakeLeft && row.gross === null && row.net === null && row.payout30 >= 4000, `no rate once stake has left: ${JSON.stringify([row.blocks30, row.stakeLeft, row.net])}`);
+  assert(!v1.stakeLeft && v1.net > 0, 'a steady validator keeps its rate');
+}
 // Ways to stake: liquid staking, Valar and Pact measured from their accounts' blocks, with each one's fee.
 const St = {
   xalgo: { at: nowSec, fee: 0.1, accounts: [proposers[10], proposers[11]] },
@@ -408,7 +417,7 @@ const ways = buildStaking({ St, stake, reti, appIds: new Map([[proposers[15], { 
 const way = Object.fromEntries(ways.rows.map((w) => [w.key, w]));
 const { yearRounds } = stakingRates(stake, sb.headline.blockTime);
 const valarFees = (1000 * yearRounds) / 1e6 + (1000 * yearRounds) / 1e6 / 0.25;
-assert(ways.rows[0].key === 'node' && ways.rows[0].net === reti.base.yearly && way.xalgo.accounts === 2 && Math.abs(way.xalgo.net - way.xalgo.gross * 0.9) < 1e-12 && way.talgo.accounts === 1 && Math.abs(way.talgo.net - way.talgo.gross * 0.92) < 1e-12 && way.dualstake.staked === 0 && way.dualstake.fee === '6.5% to 7% of rewards' && way.dualstake.feeNote === 'by contract' && way.pact.accounts === 1 && way.pact.net === null, `ways measured: ${JSON.stringify(ways.rows.map((w) => [w.key, w.accounts, w.staked, w.gross, w.net]))}`);
+assert(ways.rows[0].key === 'node' && ways.rows[0].net === stakingRates(stake, sb.headline.blockTime).base && way.xalgo.accounts === 2 && Math.abs(way.xalgo.net - way.xalgo.gross * 0.9) < 1e-12 && way.talgo.accounts === 1 && Math.abs(way.talgo.net - way.talgo.gross * 0.92) < 1e-12 && way.dualstake.staked === 0 && way.dualstake.fee === '6.5% to 7% of rewards' && way.dualstake.feeNote === 'by contract' && way.pact.accounts === 1 && way.pact.net === null, `ways measured: ${JSON.stringify(ways.rows.map((w) => [w.key, w.accounts, w.staked, w.gross, w.net]))}`);
 assert(way.valar.delegators === 2 && way.valar.nodeRunners === 1 && Math.abs(way.valar.feeYear - valarFees) < 1e-6 && Math.abs(way.valar.net - (way.valar.gross - valarFees / way.valar.staked)) < 1e-12 && !ways.named[proposers[13]] && ways.named[proposers[10]].note === 'Folks Finance proposer 1', `Valar measured, its delegators unnamed: ${JSON.stringify(way.valar)}`);
 assert(Math.abs(way.reti.net - v1.net) < 1e-12 && ways.rows.slice(1).every((w, k, list) => k === 0 || (list[k - 1].staked ?? 0) >= (w.staked ?? 0)), 'Réti joins the ways at its median; ways are ordered by stake');
 // Tardly stakes in one Réti pool: its own row, measured from that pool, and left out of the staked total.
