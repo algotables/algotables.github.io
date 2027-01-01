@@ -21,20 +21,20 @@ export const emptyCompare = () => ({ at: null, btc: null, eth: null, quotes: nul
 // Post-quantum readiness, piece by piece. Checked by hand, not collected: change `checked` with any cell. Dates are targets.
 // Each cell is [state, note], in the order of `chains`.
 export const PQ = {
-  checked: '2026-12-23',
+  checked: '2027-01-01',
   chains: ['Algorand', 'Bitcoin', 'Ethereum', 'Solana'],
   pieces: [
-    ['Accounts', ['Live', 'Falcon'], ['Proposal'], ['Planned', 'Q1 2027'], ['Planned', 'Feb 2027']],
+    ['Accounts', ['Live', 'Falcon'], ['Proposal'], ['Planned', 'Q1–Q2 2027'], ['Planned', 'Feb 2027']],
     ['Crypto agility', ['Live'], ['No'], ['Planned'], ['Planned']],
     ['History proofs', ['Live', 'since 2022'], ['None found'], ['None found'], ['None found']],
-    ['Block votes', ['Planned', 'by end 2027'], ['Not needed', 'mining'], ['Planned', '2027'], ['Planned', 'end 2027']],
-    ['Choosing who makes blocks', ['Research'], ['Not needed', 'mining'], ['Proposal'], ['None found']],
+    ['Block votes', ['Planned', 'by end 2027'], ['Not needed', 'mining'], ['Planned', '2027'], ['Planned', 'Feb 2027']],
+    ['Choosing who makes blocks', ['Planned', 'by end 2027'], ['Not needed', 'mining'], ['Proposal'], ['None found']],
   ],
   sources: [
     ['Algorand', 'https://algorand.co/blog/algorand-foundation-announces-post-quantum-security-roadmap-targets-broad-quantum-resilience-by-2027'],
     ['Bitcoin', 'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki'],
     ['Ethereum', 'https://pq.ethereum.org/plan/'],
-    ['Solana', 'https://solana.com/news/solana-is-going-post-quantum'],
+    ['Solana', 'https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus'],
   ],
 };
 // How many pieces each chain has live on its main network.
