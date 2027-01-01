@@ -13,8 +13,9 @@ export const CORRIDORS = [['USD', 'EUR', 'euros'], ['USD', 'MXN', 'Mexican pesos
 // pays the 0.001 ALGO minimum fee, or 0.003 ALGO when it is signed with a post-quantum Falcon signature.
 export const SIZES = { btcVbytes: 141, ethGas: 21_000, solLamports: 5000, algoFee: 0.001, falconFee: 0.003 };
 // How long until the payment can't be reversed: Bitcoin's usual six confirmations, Ethereum's two epochs, Solana's
-// finalised commitment. Algorand's comes from the live block time, each block being final.
-export const FINAL_SECONDS = { bitcoin: 3600, ethereum: 768, solana: 13 };
+// finalised commitment (about 0.2 seconds since Alpenglow went live in October 2026; measured by stake.fish on Dec 8,
+// blog.stake.fish/solana-after-alpenglow-data). Algorand's comes from the live block time, each block being final.
+export const FINAL_SECONDS = { bitcoin: 3600, ethereum: 768, solana: 0.2 };
 
 export const emptyCompare = () => ({ at: null, btc: null, eth: null, quotes: null, quotesAt: null });
 

@@ -1702,3 +1702,10 @@ for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) =
   assert(stale.length === 1 && stale[0] === 'Haystack Staking: last read 25 hours ago', 'figures over a day old are listed');
   console.log('defi backup price and stale list ok');
 }
+
+// Solana's time to final is the Alpenglow figure, not the old 13 seconds.
+{
+  const { FINAL_SECONDS } = await import('./compare.mjs');
+  assert(FINAL_SECONDS.solana === 0.2, 'Solana time to final is the Alpenglow figure');
+  console.log('Solana time to final ok');
+}
