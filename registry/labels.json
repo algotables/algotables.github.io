@@ -45,6 +45,8 @@
     "27D6WYEDJZHLFCLJNDJF63RFYFO32KZHOYBHET7BSVDHSTJQQI5GFN2QVI": {"label": "Coinbase", "kind": "exchange", "from": "Haystack", "source": "Haystack's USDC holders list (hay.app), Dec 24, 2026"},
     "ZY76E5SDLK4KFKMA5LMZYQJMTWEPB57CSOKHN7COHVV5SRZHFRKROHBHTU": {"label": "Binance", "kind": "exchange", "from": "Haystack", "source": "Haystack's USDC holders list (hay.app), Dec 24, 2026"},
     "NS4ZRBV4D7CARUMXCSTL7LFPCMYD7JT5P5ZAYCFDMDNMXZ2WFVSHT7T6EA": {"label": "Crypto.com", "kind": "exchange", "from": "Haystack", "source": "Haystack's USDC holders list (hay.app), Dec 24, 2026"},
-    "76PQEPBMSP6KRZ523HQWPQSPLCVKCP3SXBZOJ2OXDJHV26RCZH6GSH7U6M": {"label": "FTX", "kind": "exchange", "from": "Haystack", "source": "Haystack's USDC holders list (hay.app), Dec 24, 2026"}
+    "76PQEPBMSP6KRZ523HQWPQSPLCVKCP3SXBZOJ2OXDJHV26RCZH6GSH7U6M": {"label": "FTX", "kind": "exchange", "from": "Haystack", "source": "Haystack's USDC holders list (hay.app), Dec 24, 2026"},
+    "UXVAPU4KERSMNUILDVZUKKF4KMWQ7RFSSYPXYSEGSYNYILC4FEHISKRBNM": {"label": "Coinbase", "kind": "exchange", "from": "Haystack", "source": "Haystack's USDC holders list (hay.app), Jan 1, 2027"},
+    "LWUWBZPVBS24TDBDZ72LUYJJF75KUJ3IUP6YGG45PVKGNAJYRGQD5CSCPA": {"label": "Coinbase", "kind": "exchange", "from": "Haystack", "source": "Haystack's USDC holders list (hay.app), Jan 1, 2027"}
   }
 }
