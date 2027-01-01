@@ -1691,3 +1691,14 @@ for (const f of (await readdir(`${dir}/site`, { recursive: true })).filter((n) =
   assert(!defiSmallDue({ ...whole, hay: null, at: now - 900 }, now) && defiSmallDue({ ...whole, hay: null }, now), 'a missing part waits an hour');
   console.log('defi retry spacing ok');
 }
+
+// When Tinyman's prices can't be had, a recent Pact price with some depth stands in; old kept figures are listed.
+{
+  const { backupPrice, defiStale } = await import('./defi.mjs');
+  const now = 1_800_000_000;
+  const dex = { pact: { at: now - 3600, prices: { 7: [0.5, 5000], 8: [0.5, 10] } } };
+  assert(backupPrice(dex, 7, now) === 0.5 && !backupPrice(dex, 8, now) && !backupPrice(dex, 7, now + 2 * 86400) && !backupPrice(null, 7, now), 'Pact price stands in only when recent and deep enough');
+  const stale = defiStale({ hay: { at: now - 90000 }, pact: { at: now - 60 } }, now);
+  assert(stale.length === 1 && stale[0] === 'Haystack Staking: last read 25 hours ago', 'figures over a day old are listed');
+  console.log('defi backup price and stale list ok');
+}

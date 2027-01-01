@@ -29,6 +29,27 @@ const USDC_ID = 31566704;
 export const ALPHA_STAKE = 'X7YSJCJBNHXR3WHOCZ7JLAOIUICU343QR23FC5BSGNXTB5ESXYQBRHN5SA';
 export const ALPHA_ID = 2726252423;
 export const STAKER_SHARE = 0.7;
+// HAY and ALPHA are priced by Tinyman; when its price feed can't be read, the site's last Pact price stands in, as long
+// as it is recent and the pool behind it has some depth.
+const BACKUP_MAX_AGE = 36 * 3600;
+const BACKUP_MIN_USD = 1000;
+export function backupPrice(dex, id, nowSec) {
+  const [price, depth] = dex?.pact?.prices?.[String(id)] ?? [];
+  return price > 0 && depth >= BACKUP_MIN_USD && nowSec - dex.pact.at <= BACKUP_MAX_AGE ? price : 0;
+}
+export async function tokenPrice(id, nowSec, dex) {
+  let list = null, failed = null;
+  try { list = await getJSON(TINYMAN_PRICES); } catch (e) { failed = e; }
+  const price = Number(list?.[id]?.price) || backupPrice(dex, id, nowSec);
+  if (!price && failed) throw failed;
+  return price;
+}
+
+// The kept figures that are more than a day old, for the daily check.
+export function defiStale(D, nowSec) {
+  const parts = { 'Haystack Staking': D.hay?.at, 'Myth Finance': D.myth?.at, Tardly: D.tardly?.at, Pact: D.pact?.at, 'Pact farm rates': D.pact?.farmsAt, 'Alpha Arcade Staking': D.alphaStake?.at, 'Haystack staking fees': D.hayFees?.at, Tinyman: D.tiny?.at };
+  return Object.entries(parts).filter(([, at]) => at && nowSec - at > 86400).map(([name, at]) => `${name}: last read ${Math.floor((nowSec - at) / 3600)} hours ago`);
+}
 export function tallyFeesIn(txns, address) {
   let usd = 0;
   const walk = (t) => {
@@ -54,11 +75,10 @@ export async function hayFeesTotal(nowSec) {
   if (next !== null) throw new Error('incomplete');
   return { fees30: tallyFeesIn(txns, HAY_ESCROW), d: 30, at: nowSec };
 }
-export async function alphaStakeTotal(nowSec) {
+export async function alphaStakeTotal(nowSec, dex) {
   const held = await getJSON(`${ALGOD}/v2/accounts/${ALPHA_STAKE}/assets/${ALPHA_ID}`, { allow: [404] });
   const alpha = Number(held?.['asset-holding']?.amount ?? 0) / 1e6;
-  const prices = await getJSON(TINYMAN_PRICES);
-  const price = Number(prices?.[ALPHA_ID]?.price);
+  const price = await tokenPrice(ALPHA_ID, nowSec, dex);
   if (!(alpha > 0) || !(price > 0)) throw new Error('no stake or price');
   const after = new Date((nowSec - 30 * 86400) * 1000).toISOString();
   const txns = [];
@@ -269,7 +289,7 @@ export function defiSmallDue(D, nowSec) {
   return nowSec - D.at >= (whole ? EVERY : RETRY);
 }
 
-export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
+export async function refreshDefi(D, nowSec, reserveMs = 60_000, dex = null) {
   const smallDue = defiSmallDue(D, nowSec);
   const tinyDue = !(D.tiny?.at && nowSec - D.tiny.at < 24 * 3600);
   const stakeDue = !(D.alphaStake?.d === 30 && D.alphaStake?.at && nowSec - D.alphaStake.at < 24 * 3600);
@@ -281,7 +301,7 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
     try { D.hayFees = await hayFeesTotal(nowSec); got.push('Haystack staking'); } catch (e) { got.push(`Haystack staking failed: ${e.message}`); }
   }
   if (stakeDue) {
-    try { D.alphaStake = await alphaStakeTotal(nowSec); got.push('Alpha staking'); } catch (e) { got.push(`Alpha staking failed: ${e.message}`); }
+    try { D.alphaStake = await alphaStakeTotal(nowSec, dex); got.push('Alpha staking'); } catch (e) { got.push(`Alpha staking failed: ${e.message}`); }
   }
   if (feesDue) {
     try { D.tinyRates = await tinyPoolRates(D, nowSec); got.push('Tinyman rates'); } catch (e) { got.push(`Tinyman rates failed: ${e.message}`); }
@@ -297,10 +317,9 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
   if (!smallDue) return got.join('; ');
   try {
     const held = await getJSON(`${ALGOD}/v2/accounts/${HAY_ESCROW}/assets/${HAY_ID}`);
-    const prices = await getJSON('https://mainnet.analytics.tinyman.org/api/v1/current-asset-prices/');
     const staked = Number(held?.['asset-holding']?.amount) / 1e6;
-    const price = Number(prices?.[HAY_ID]?.price);
-    if (staked > 0 && price > 0) { D.hay = { staked, price }; got.push('Haystack'); } else D.hay = null;
+    const price = await tokenPrice(HAY_ID, nowSec, dex);
+    if (staked > 0 && price > 0) { D.hay = { staked, price, at: nowSec }; got.push('Haystack'); } else D.hay = null;
   } catch (e) { got.push(`Haystack failed: ${e.message}`); } // a failed read keeps the last figure
   try {
     const contracts = [];
@@ -314,13 +333,20 @@ export async function refreshDefi(D, nowSec, reserveMs = 60_000) {
     if (next !== null) throw new Error('incomplete');
     let algo = 0;
     for (const id of contracts) algo += Number((await getJSON(`${ALGOD}/v2/accounts/${appAddress(id)}?exclude=all`)).amount) / 1e6;
-    if (algo > 0) { D.myth = { algo, contracts: contracts.length }; got.push('Myth Finance'); } else D.myth = null;
-  } catch (e) { D.myth = null; got.push(`Myth failed: ${e.message}`); }
-  try { D.pact = await pactTotal(); got.push('Pact'); } catch (e) { got.push(`Pact failed: ${e.message}`); } // a failed read keeps the last figures
+    if (algo > 0) { D.myth = { algo, contracts: contracts.length, at: nowSec }; got.push('Myth Finance'); } else D.myth = null;
+  } catch (e) { got.push(`Myth failed: ${e.message}`); } // a failed read keeps the last figure
+  try {
+    const pact = await pactTotal();
+    pact.at = nowSec;
+    if (pact.farms) pact.farmsAt = nowSec;
+    else if (D.pact?.farms) Object.assign(pact, { farms: D.pact.farms, single: D.pact.single, farmsAt: D.pact.farmsAt }); // keep the last farm rates
+    D.pact = pact;
+    got.push('Pact');
+  } catch (e) { got.push(`Pact failed: ${e.message}`); } // a failed read keeps the last figures
   try {
     const algo = Number((await getJSON(`${ALGOD}/v2/accounts/${TARDLY_POOL}?exclude=all`)).amount) / 1e6;
-    if (algo > 0) { D.tardly = { algo }; got.push('Tardly'); } else D.tardly = null;
-  } catch (e) { D.tardly = null; got.push(`Tardly failed: ${e.message}`); }
+    if (algo > 0) { D.tardly = { algo, at: nowSec }; got.push('Tardly'); } else D.tardly = null;
+  } catch (e) { got.push(`Tardly failed: ${e.message}`); } // a failed read keeps the last figure
   if (!got.some((g) => !g.includes('failed'))) throw new Error(got.join('; ') || 'nothing read');
   D.at = nowSec;
   return got.join('; ');

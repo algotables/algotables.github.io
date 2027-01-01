@@ -21,7 +21,7 @@ import { emptyLofty, refreshLofty, buildLofty, loftyUnlisted } from './lofty.mjs
 import { emptyZillo, refreshZillo } from './zillo.mjs';
 import { emptyAlpha, refreshAlpha, buildAlphaRewards } from './alpha.mjs';
 import { emptyHayMarkets, refreshHayMarkets, buildHayMarkets } from './haymarkets.mjs';
-import { emptyDefi, refreshDefi, refreshHaystackPages, buildDefi, recordDefiDay, poolIndex, buildPredictions } from './defi.mjs';
+import { emptyDefi, refreshDefi, defiStale, refreshHaystackPages, buildDefi, recordDefiDay, poolIndex, buildPredictions } from './defi.mjs';
 import { emptyBuilders, refreshBuilders, buildBuilders } from './builders.mjs';
 import { emptyCompare, refreshCompare, buildCompare } from './compare.mjs';
 import { emptyStaking, refreshStaking, buildStaking, USDC } from './staking.mjs';
@@ -135,7 +135,7 @@ const foundation = JSON.parse(await readFile(new URL('../registry/foundation.jso
 const tip = await step('chain tip', async () => (await getJSON(`${ALGOD}/v2/status`))['last-round']);
 // One small request every 6 hours, so it goes before the forward reads: they can use a whole run's allowance, which starved it.
 await step('largest accounts', () => refreshBalances(B, nowSec, 1_000_000 * 1e6, 60_000));
-await step('defi', () => refreshDefi(Df, nowSec, 60_000)); // before the forward reads, so Tinyman's daily 15 MB scan has allowance left
+await step('defi', () => refreshDefi(Df, nowSec, 60_000, Dp)); // Dp: Pact prices, if Tinyman's can't be had // before the forward reads, so Tinyman's daily 15 MB scan has allowance left
 await step('lofty', () => refreshLofty(Lo, nowSec));
 await step('alpha', () => refreshAlpha(Al, nowSec));
 await step('haystack markets', () => refreshHayMarkets(Hm, nowSec));
@@ -361,6 +361,7 @@ if (node) { log('own node:', node.ok ? 'fine' : node.problems.join('; ')); await
 await rm(`${OUT}/site`, { recursive: true, force: true });
 const health = {
   ...(node ? { node } : {}),
+  stale: defiStale(Df, nowSec),
   generatedAt: meta.generatedAt,
   steps: Hs.steps,
   nodely: { usedBytes: U.bytes + budget.nodely, capBytes: dailyNodelyBytes(today), out: budget.quotaOut || U.out, resetsAt: (Math.floor(nowSec / 86400) + 1) * 86400, runBytes: budget.maxBytes },
