@@ -14,7 +14,7 @@ import { emptyTokens, applyRoot, addToPart, partTotals, verifyTokens, buildToken
 import { emptyApps, eachCall, applyAppRoot, addToAppPart, closeAppPart, appDaysMissing, prepare, appAddress, appAccounts, verifyApps, buildApps, pruneApps, useRegistry, encodeAddress } from './apps.mjs';
 import { decodeValidator, buildReti, retiPools } from './reti.mjs';
 import { buildStaking, stakingRates, USDC, TARDLY_POOL } from './staking.mjs';
-import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves } from './flows.mjs';
+import { buildFlows, flowWho, FLOW_ASSETS, foldMove, pruneMoves, findHole } from './flows.mjs';
 import { utcDay, addDays, runAllowance, getJSON, budget, takeSlot } from './lib.mjs';
 import { DATA_FILES } from './render.mjs';
 import { refreshZillo, emptyZillo } from './zillo.mjs';
@@ -448,6 +448,8 @@ const [A1, A2, A3, A4] = ['AARC', 'CARC', 'EARC', 'GARC'].map((x) => `${x}${'W'.
 const [B1, B2, B3, B4] = ['BARC', 'DARC', 'FARC', 'HARC'].map((x) => `${x}${'W'.repeat(54)}`);
 FL.archive = { back: 1, from: null, months: {} };
 for (const [days, from, to, amount] of [[500, A1, B1, 1_000_000], [1000, A2, B2, 2_000_000], [1500, A3, B3, 3_000_000], [2300, A4, B4, 4_000_000]]) foldMove(FL.archive, [1, nowSec - days * 86_400, from, to, amount * 1e6], FLOW_ASSETS.algo);
+const holed = [[10, 0], [20, 3600], [900, 9 * 86400], [910, 9 * 86400 + 60]];
+assert(JSON.stringify(findHole(holed)) === '{"next":21,"end":900}' && findHole(holed.slice(0, 2)) === null, 'a hole of days in the moves is found, by the rounds on each side');
 const flows = buildFlows({ F: FL, nowSec, who: flowWho({ feeSink: S.feeSink, appIds: appAccounts(AP), apps, retiPools: retiPools(R), named: ways.named, reserves: { [RESERVE]: 'USDC reserve' } }) });
 const fa = flows.algo;
 const exLabel = fa.windows['30d'].labelled.find((x) => x.name === 'Ex<change>');

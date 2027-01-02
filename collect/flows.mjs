@@ -98,6 +98,21 @@ export function pruneMoves(store, asset, cutoff) {
   store.moves = kept.sort((a, b) => a[0] - b[0] || b[4] - a[4]);
 }
 
+// A stretch of days with no move at all is a hole, not a quiet spell (both assets move this much many times a day).
+// Returns the rounds between the moves on each side of the widest one, or null.
+export function findHole(moves) {
+  const sorted = [...moves].sort((a, b) => a[0] - b[0]);
+  let hole = null;
+  let widest = 2 * DAY;
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = sorted[i][1] - sorted[i - 1][1];
+    if (gap <= widest) continue;
+    widest = gap;
+    hole = { next: sorted[i - 1][0] + 1, end: sorted[i][0] };
+  }
+  return hole;
+}
+
 // New rounds each run, then history back to floorRound (90 days), a day of rounds a request.
 async function refreshMoves(store, asset, tip, floorRound, nowSec, reserveMs) {
   if (store.fwd == null) {
@@ -118,6 +133,18 @@ async function refreshMoves(store, asset, tip, floorRound, nowSec, reserveMs) {
     store.moves.push(...got);
     added += got.length;
     store.back = from;
+  }
+  // Read once, what the old 90-day limit dropped before the year was kept (early September 2026).
+  if (!store.holeChecked) {
+    store.hole = findHole(store.moves);
+    store.holeChecked = true;
+  }
+  while (store.hole && !spent(reserveMs)) {
+    const to = Math.min(store.hole.end - 1, store.hole.next + STEP - 1);
+    const got = await movesIn(asset, store.hole.next, to);
+    store.moves.push(...got);
+    added += got.length;
+    store.hole = to + 1 >= store.hole.end ? null : { next: to + 1, end: store.hole.end };
   }
   // Once the year is whole, the archive starts below it and walks back to the first block.
   if (!store.archive && store.back != null && floorRound != null && store.back <= floorRound) store.archive = { back: store.back, from: null, months: {} };
@@ -358,8 +385,8 @@ function buildMoves(store, asset, { nowSec, who, names, floor, floorKeep }) {
     asOf: moves.at(-1)?.time ?? null,
     round: store.fwd,
     days: FLOW_DAYS,
-    complete: store.back != null && floor != null && store.back <= floor,
-    completeYear: store.back != null && floorKeep != null && store.back <= floorKeep,
+    complete: !store.hole && store.back != null && floor != null && store.back <= floor,
+    completeYear: !store.hole && store.back != null && floorKeep != null && store.back <= floorKeep,
     archiveDone: Boolean(A && A.back <= 1),
     archiveFrom: A?.from ?? null,
     keepDays: FLOW_KEEP_DAYS,
