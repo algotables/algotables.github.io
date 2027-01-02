@@ -65,6 +65,13 @@ export async function ownChecks(assert) {
     writeFileSync(`${dir}/${day}.json.gz`, packDay(file));
     return file;
   };
+  // The log of makers is read back in pieces smaller than a line or two, and gives the same list.
+  const ids = [999, 1000, 1001, 123456789012];
+  const who = 'A'.repeat(58);
+  writeFileSync(`${dir}/makers.tsv`, ids.map((id) => `${id}\t${id === 1001 ? appAddress(999) : who}\n`).join(''));
+  const back = new Makers();
+  back.load(`${dir}/makers.tsv`, 100);
+  assert(back.maker.size === 4 && ids.every((id) => back.maker.has(String(id))) && back.projectOf(1001) === who && back.at.get(appAddress(1000)) === '1000' && back.fresh.length === 0, 'the reader reads its list of makers back in pieces');
   const recent = makeDay('2026-12-01');
   makeDay('2025-01-05'); // before the year
   makeDay('2026-12-02');

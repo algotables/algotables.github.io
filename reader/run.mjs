@@ -53,8 +53,7 @@ const MAKERS = `${OUT}/makers.tsv`;
 const atomic = (file, data) => { writeFileSync(`${file}.tmp`, data); renameSync(`${file}.tmp`, file); };
 
 const makers = new Makers();
-if (existsSync(MAKERS)) for (const line of read(MAKERS, 'utf8').split('\n')) { const [id, maker] = line.split('\t'); if (maker) makers.add(id, maker); }
-makers.fresh = [];
+if (existsSync(MAKERS)) makers.load(MAKERS);
 let next = existsSync(STATE) ? JSON.parse(read(STATE, 'utf8')).next : Number(process.env.READER_FROM || 1);
 let part = existsSync(PARTIAL) ? DayPart.from(JSON.parse(gunzipSync(read(PARTIAL)).toString())) : null;
 if (part && part.last != null && part.last + 1 !== next) throw new Error(`saved day ends at round ${part.last} but the reader was to continue at ${next}`);

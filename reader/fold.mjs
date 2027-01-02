@@ -1,12 +1,17 @@
 // One UTC day of blocks, counted the way the collector counts a backfilled day, and the makers of apps (so the
 // projects an app belongs to can be worked out without a single lookup: reading oldest first, every app is seen being made).
 import { gzipSync } from 'node:zlib';
+import { openSync, readSync, closeSync } from 'node:fs';
 import { addToPart, partTotals } from '../collect/tokens.mjs';
 import { addToAppPart, appAddress } from '../collect/apps.mjs';
 import { isFalcon } from '../collect/quantum.mjs';
 
 const KEEP_ITEMS = 3000; // apps kept per day by most wallets; the collector keeps 1,000 in the year and 3,000 folded
 const KEEP_ROWS = 5000; // projects kept per day; the rest add up in `rest`
+
+// A fresh, compact copy of a string. An address built a letter at a time is held by Node as a chain of pieces of about
+// 1.5 KB; with millions of apps that filled the reader's memory. The same goes for a slice that keeps its whole source.
+const flat = (s) => Buffer.from(s, 'latin1').toString('latin1');
 
 // Walks the app calls in a root and its inner transactions, as the collector's own walker does.
 function walk(txn, fn, parent = null) {
@@ -24,13 +29,33 @@ export class Makers {
     this.maker = new Map(); // app id -> the account that made it
     this.at = new Map(); // an app's own account -> its id
     this.fresh = []; // made since the last checkpoint, for the log file
+    this.accounts = new Map(); // one copy of each maker's address, shared by all its apps
   }
-  add(id, maker) {
+  // Reads the log of makers back, a piece at a time: the file is too big to hold as one string.
+  load(file, chunk = 1 << 22) {
+    const fd = openSync(file, 'r');
+    const buf = Buffer.alloc(chunk);
+    let held = 0;
+    for (let got; (got = readSync(fd, buf, held, chunk - held, null)) > 0; ) {
+      const end = held + got;
+      let start = 0;
+      for (let nl; (nl = buf.indexOf(10, start)) >= 0 && nl < end; start = nl + 1) {
+        const tab = buf.indexOf(9, start);
+        if (tab > start && tab < nl - 1) this.add(buf.toString('latin1', start, tab), buf.toString('latin1', tab + 1, nl), false);
+      }
+      held = end - start;
+      buf.copy(buf, 0, start, end);
+    }
+    closeSync(fd);
+  }
+  add(id, maker, fresh = true) {
     id = String(id);
     if (this.maker.has(id)) return;
-    this.maker.set(id, maker);
-    this.at.set(appAddress(id), id);
-    this.fresh.push(`${id}\t${maker}`);
+    let one = this.accounts.get(maker);
+    if (one === undefined) this.accounts.set((one = flat(maker)), one);
+    this.maker.set(id, one);
+    this.at.set(flat(appAddress(id)), id);
+    if (fresh) this.fresh.push(`${id}\t${one}`);
   }
   // Apps made in a root. One made and deleted inside the same transaction was a throwaway helper: not kept.
   record(root) {
