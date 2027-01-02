@@ -1655,6 +1655,8 @@ ${sdays.length >= 3 ? (sdays[sdays.length - 1].total >= sdays[0].total ? barChar
 // Compare: what a payment costs and how long it takes, on Algorand and next to other chains and the banks.
 const sayTime = (sec) => (sec < 60 ? `${sec < 10 ? n1(sec) : n0(Math.round(sec))} seconds` : sec < 3600 ? `${n0(Math.round(sec / 60))} minutes` : `${n0(Math.round(sec / 3600))} ${Math.round(sec / 3600) === 1 ? 'hour' : 'hours'}`);
 function comparePage({ c, meta }) {
+  // Chains that fix their next block maker ahead of time, so it can be aimed at before it acts.
+  const knownAhead = new Set(['ethereum', 'solana']);
   const algo = c.chains.find((x) => x.id === 'algorand');
   const eur = c.corridors[0];
   // The headline compares against the cheapest row of the table, whichever currency that is.
@@ -1681,7 +1683,7 @@ function comparePage({ c, meta }) {
     { key: 'feeUsd', label: 'Cost of a payment', num: true, fmt: feeUsd },
     { key: 'finalSeconds', label: 'Time to final', num: true, fmt: (v) => (v ? sayTime(v) : '—') },
     { key: 'nextMaker', label: 'Next block maker', html: (x) => esc(x.nextMaker ?? '—'), sort: (x) => x.nextMaker ?? '' },
-    { key: 'times', label: 'Algorand is', html: (x) => (x.id === 'algorand' ? '' : [x.feeUsd > algo.feeUsd * 1.5 ? `${n0(Math.floor(x.feeUsd / algo.feeUsd))}× cheaper` : '', algo.finalSeconds && x.finalSeconds > algo.finalSeconds * 1.5 ? `${n0(Math.floor(x.finalSeconds / algo.finalSeconds))}× faster to final` : ''].filter(Boolean).join(', ')), sort: (x) => x.feeUsd },
+    { key: 'times', label: 'Algorand is', html: (x) => (x.id === 'algorand' ? '' : [x.feeUsd > algo.feeUsd * 1.5 ? `${n0(Math.floor(x.feeUsd / algo.feeUsd))}× cheaper` : '', algo.finalSeconds && x.finalSeconds > algo.finalSeconds * 1.5 ? `${n0(Math.floor(x.finalSeconds / algo.finalSeconds))}× faster to final` : '', knownAhead.has(x.id) ? 'harder to attack in advance' : ''].filter(Boolean).join(', ')), sort: (x) => x.feeUsd },
   ];
   const cCols = [
     { key: 'word', label: 'Sending $' + n0(eur?.send ?? 500) + ' to', html: (x) => esc(x.word), sort: (x) => x.word },
@@ -3125,7 +3127,7 @@ function methodologyPage({ meta, cross }) {
 <li><strong>Cost of a payment</strong> is a plain transfer priced at the current fee rate and coin price (prices from the Markets table). Algorand's is 0.003 ALGO, the price of a payment signed with a post-quantum Falcon signature: its larger size adds twice the 0.001 ALGO base fee (Algorand's fee documentation). A standard Ed25519 payment costs the 0.001 ALGO base. Bitcoin's rate is the fastest recommended rate from mempool.space times 141 virtual bytes, a typical one-input, two-output transfer. Ethereum's is the gas price from a public node times 21,000 gas. Solana's is its fixed signature fee of 5,000 lamports. Priority tips and busy-time surges are not included.</li>
 <li><strong>Post-quantum, piece by piece</strong> is checked by hand against each chain's published pages, not collected; the page gives the date. Live means on the main network today, and a date beside Planned is the chain's own target.</li>
 <li><strong>Time to final</strong> is when a payment can no longer be reversed: Algorand's block time, Bitcoin's usual six confirmations (about an hour), Ethereum's two epochs (about 13 minutes) and Solana's finalised commitment under Alpenglow (about 0.2 seconds, as <a href="https://blog.stake.fish/solana-after-alpenglow-data/" rel="noopener">measured in December 2026</a>). Bitcoin's and Ethereum's are protocol figures; none of the three is measured live here.</li>
-<li><strong>Next block maker</strong> is whether anyone can tell who makes the next block before it appears, checked by hand. Algorand's is drawn privately and shows itself only by proposing (<a href="https://dev.algorand.co/concepts/protocol/overview" rel="noopener">Algorand's docs</a>); Bitcoin's is whoever mines it; Ethereum fixes its proposers at least one epoch, 6.4 minutes, ahead (<a href="https://eips.ethereum.org/EIPS/eip-7917" rel="noopener">EIP-7917</a>); Solana publishes its leader schedule an epoch in advance (<a href="https://docs.anza.xyz/consensus/leader-rotation" rel="noopener">Anza's docs</a>).</li>
+<li><strong>Next block maker</strong> is whether anyone can tell who makes the next block before it appears, checked by hand. Algorand's is drawn privately and shows itself only by proposing (<a href="https://dev.algorand.co/concepts/protocol/overview" rel="noopener">Algorand's docs</a>); Bitcoin's is whoever mines it; Ethereum fixes its proposers at least one epoch, 6.4 minutes, ahead (<a href="https://eips.ethereum.org/EIPS/eip-7917" rel="noopener">EIP-7917</a>); Solana publishes its leader schedule an epoch in advance (<a href="https://docs.anza.xyz/consensus/leader-rotation" rel="noopener">Anza's docs</a>). "Harder to attack in advance" means the next block maker cannot be picked out and attacked before it proposes, as it can where it is known ahead.</li>
 <li><strong>Banks and apps</strong> are the providers in Wise's public comparison of sending $500 to each currency. The cost is what the recipient gets short of the mid-market rate, so it covers the fee and the exchange-rate margin. Quotes are refreshed about hourly.</li>
 </ul>
 <h2>Validation</h2>
