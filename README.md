@@ -2,6 +2,8 @@
 
 Independent, open tables about Algorand, live at https://algotables.github.io.
 
+[![The ALGO Tables home page](.github/screenshot.png)](https://algotables.github.io)
+
 No accounts, no ads, no tracking beyond basic analytics. On-chain numbers are computed from chain data; prices and some figures (Haystack, Alpha Arcade, Lofty, Zillow) come from those services. The site's Method page says how each is made.
 
 ## What's on the site
@@ -55,6 +57,8 @@ The site itself is static HTML with one small script (`collect/assets/app.js`) a
 - `registry/`: small hand-maintained lists: app and label names (`apps.json`, `labels.json`), Algorand's published figures (`foundation.json`), the promo bar (`promos.json`), protocols and Folks Finance pools left off the DeFi and Lending pages (`folks-hidden.json`) and a dated copy of DefiLlama's post-quantum readiness table (`quantum-readiness.json`), checked by hand each month, since the page refuses automated requests. The teams listed on Builders are a short constant in `collect/builders.mjs`.
 
 ## Running it
+
+You only need Node 22. There is nothing to install.
 
 ```sh
 node collect/test.mjs        # offline smoke test with synthetic data; also checks the rendered site
